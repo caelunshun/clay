@@ -2,8 +2,7 @@ use crate::{
     base::{Obj, Session, Span, Symbol},
     semantic::{
         lower::modules::{
-            ItemCategory, ItemPathFmt, ParentResolver, PathResolver, StepLookupError,
-            VisibilityResolver,
+            ItemCategory, ItemPathFmt, PathResolver, StepLookupError, VisibilityResolver,
         },
         syntax::{Item, TraitItem},
     },
@@ -18,7 +17,7 @@ pub struct FrozenVisibilityResolver<'a>(pub &'a Session);
 
 impl VisibilityResolver for FrozenVisibilityResolver<'_> {}
 
-impl ParentResolver for FrozenVisibilityResolver<'_> {
+impl PathResolver for FrozenVisibilityResolver<'_> {
     type Item = Obj<Item>;
 
     fn categorize(&self, def: Self::Item) -> super::ItemCategory {
@@ -32,9 +31,7 @@ impl ParentResolver for FrozenVisibilityResolver<'_> {
     fn scope_prelude(&self, def: Self::Item) -> Option<Self::Item> {
         Some(*def.r(self.0).krate.r(self.0).prelude)
     }
-}
 
-impl PathResolver for FrozenVisibilityResolver<'_> {
     fn path(&self, def: Self::Item) -> ItemPathFmt {
         let s = self.0;
 
@@ -76,7 +73,7 @@ impl PathResolver for FrozenVisibilityResolver<'_> {
 #[derive(Debug, Clone)]
 pub struct FrozenModuleResolver<'a>(pub &'a Session);
 
-impl ParentResolver for FrozenModuleResolver<'_> {
+impl PathResolver for FrozenModuleResolver<'_> {
     type Item = Obj<Item>;
 
     fn categorize(&self, def: Self::Item) -> ItemCategory {
@@ -90,9 +87,7 @@ impl ParentResolver for FrozenModuleResolver<'_> {
     fn scope_prelude(&self, def: Self::Item) -> Option<Self::Item> {
         Some(*def.r(self.0).krate.r(self.0).prelude)
     }
-}
 
-impl PathResolver for FrozenModuleResolver<'_> {
     fn path(&self, def: Self::Item) -> ItemPathFmt {
         let s = self.0;
         def.r(s).display_path(s)

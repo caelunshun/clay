@@ -1,5 +1,6 @@
 use crate::{
     base::{Diag, ErrorGuaranteed, HasSpan as _, LeafDiag, Session, Span, Symbol},
+    bool_enum,
     parse::ast::{AstBarePath, AstPathPart, AstPathPartKind, AstPathPartKw},
     symbol,
     utils::mem::Handle,
@@ -11,16 +12,16 @@ use std::fmt;
 // === ItemCategory === //
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum ItemCategoryAsA {
+pub enum ItemPurpose {
     VisibilityTarget,
     GlobUseTarget,
 }
 
-impl ItemCategoryAsA {
+impl ItemPurpose {
     pub fn as_a_what(self) -> Symbol {
         match self {
-            ItemCategoryAsA::VisibilityTarget => symbol!("a visibility target"),
-            ItemCategoryAsA::GlobUseTarget => symbol!("a glob-use target"),
+            ItemPurpose::VisibilityTarget => symbol!("a visibility target"),
+            ItemPurpose::GlobUseTarget => symbol!("a glob-use target"),
         }
     }
 }
@@ -64,9 +65,9 @@ impl ItemCategory {
         }
     }
 
-    pub fn is_valid_as_a(self, for_use: ItemCategoryAsA) -> bool {
-        match for_use {
-            ItemCategoryAsA::VisibilityTarget => match self {
+    pub fn is_valid_for_purpose(self, purpose: ItemPurpose) -> bool {
+        match purpose {
+            ItemPurpose::VisibilityTarget => match self {
                 ItemCategory::Module => true,
                 ItemCategory::Impl
                 | ItemCategory::Trait
@@ -76,7 +77,7 @@ impl ItemCategory {
                 | ItemCategory::Fn
                 | ItemCategory::TypeAlias => false,
             },
-            ItemCategoryAsA::GlobUseTarget => match self {
+            ItemPurpose::GlobUseTarget => match self {
                 ItemCategory::Module | ItemCategory::Enum => true,
                 ItemCategory::Impl
                 | ItemCategory::Trait
@@ -229,7 +230,14 @@ impl fmt::Display for ItemPathFmt {
     }
 }
 
-pub trait ParentResolver {
+bool_enum! {
+    pub enum IsSearchRoot {
+        true => Yes;
+        false => No;
+    }
+}
+
+pub trait PathResolver {
     type Item: Handle;
 
     fn categorize(&self, def: Self::Item) -> ItemCategory;
@@ -237,6 +245,26 @@ pub trait ParentResolver {
     fn direct_parent(&self, def: Self::Item) -> Option<Self::Item>;
 
     fn scope_prelude(&self, def: Self::Item) -> Option<Self::Item>;
+
+    fn path(&self, def: Self::Item) -> ItemPathFmt;
+
+    fn global_use_count(&mut self, curr: Self::Item) -> u32;
+
+    fn global_use_span(&mut self, curr: Self::Item, use_idx: u32) -> Span;
+
+    fn global_use_target(
+        &mut self,
+        vis_ctxt: Self::Item,
+        curr: Self::Item,
+        use_idx: u32,
+    ) -> Result<Self::Item, StepLookupError>;
+
+    fn lookup_direct(
+        &mut self,
+        vis_ctxt: Self::Item,
+        curr: Self::Item,
+        name: Symbol,
+    ) -> Result<Self::Item, StepLookupError>;
 
     fn is_descendant(&self, mut descendant: Self::Item, ancestor: Self::Item) -> bool {
         loop {
@@ -273,7 +301,7 @@ pub trait ParentResolver {
         self.direct_parent(def)
     }
 
-    fn scope_components(&self, mut def: Self::Item) -> SmallVec<[Self::Item; 3]> {
+    fn root_search_modules(&self, mut def: Self::Item) -> SmallVec<[Self::Item; 3]> {
         let mut collector = SmallVec::new();
 
         loop {
@@ -296,55 +324,38 @@ pub trait ParentResolver {
 
         collector
     }
-}
 
-pub trait PathResolver: ParentResolver {
-    fn path(&self, def: Self::Item) -> ItemPathFmt;
-
-    fn global_use_count(&mut self, curr: Self::Item) -> u32;
-
-    fn global_use_span(&mut self, curr: Self::Item, use_idx: u32) -> Span;
-
-    fn global_use_target(
+    fn resolve_step_maybe_root(
         &mut self,
+        is_root: &mut IsSearchRoot,
+        local_crate_root: Self::Item,
         vis_ctxt: Self::Item,
-        curr: Self::Item,
-        use_idx: u32,
-    ) -> Result<Self::Item, StepLookupError>;
+        finger: Self::Item,
+        part: AstPathPart,
+    ) -> Result<Self::Item, StepResolveError<Self::Item>> {
+        if is_root.is_truthy() {
+            *is_root = IsSearchRoot::No;
 
-    fn lookup_direct(
-        &mut self,
-        vis_ctxt: Self::Item,
-        curr: Self::Item,
-        name: Symbol,
-    ) -> Result<Self::Item, StepLookupError>;
+            for finger in self.root_search_modules(finger) {
+                match self.resolve_step_direct(local_crate_root, vis_ctxt, finger, part) {
+                    Err(StepResolveError::NotFound) => {}
+                    res @ (Ok(_) | Err(_)) => return res,
+                }
+            }
 
-    fn resolve_step(
+            Err(StepResolveError::NotFound)
+        } else {
+            self.resolve_step_direct(local_crate_root, vis_ctxt, finger, part)
+        }
+    }
+
+    fn resolve_step_direct(
         &mut self,
         local_crate_root: Self::Item,
         vis_ctxt: Self::Item,
         finger: Self::Item,
         part: AstPathPart,
     ) -> Result<Self::Item, StepResolveError<Self::Item>> {
-        // If we're in the visibility root, allow the first component to be
-        if vis_ctxt == finger {
-            for finger in self.scope_components(finger) {
-                match resolve_step_inner(
-                    self,
-                    local_crate_root,
-                    vis_ctxt,
-                    finger,
-                    part,
-                    &mut FastHashSet::default(),
-                ) {
-                    Err(StepResolveError::NotFound) => {}
-                    res @ (Ok(_) | Err(_)) => return res,
-                }
-            }
-
-            return Err(StepResolveError::NotFound);
-        }
-
         resolve_step_inner(
             self,
             local_crate_root,
@@ -363,9 +374,14 @@ pub trait PathResolver: ParentResolver {
     ) -> Result<Self::Item, PathResolveError<Self::Item>> {
         let mut finger = origin;
 
+        let mut is_root = IsSearchRoot::Yes;
+
         for &part in path.parts.iter() {
-            match self.resolve_step(local_crate_root, origin, finger, part) {
-                Ok(next) => finger = next,
+            match self.resolve_step_maybe_root(&mut is_root, local_crate_root, origin, finger, part)
+            {
+                Ok(next) => {
+                    finger = next;
+                }
                 Err(err) => return Err(err.bind(finger, part)),
             }
         }
@@ -383,25 +399,25 @@ pub trait PathResolver: ParentResolver {
             .map_err(|err| err.emit(self))
     }
 
-    fn resolve_bare_path_for_use(
+    fn resolve_bare_path_for_purpose(
         &mut self,
         local_crate_root: Self::Item,
         origin: Self::Item,
         path: &AstBarePath,
-        for_use: Option<ItemCategoryAsA>,
+        purpose: Option<ItemPurpose>,
     ) -> Result<Self::Item, ErrorGuaranteed> {
         let target = self.resolve_bare_path(local_crate_root, origin, path)?;
         let category = self.categorize(target);
 
-        if let Some(for_use) = for_use
-            && !category.is_valid_as_a(for_use)
+        if let Some(purpose) = purpose
+            && !category.is_valid_for_purpose(purpose)
         {
             return Err(Diag::span_err(
                 path.span,
                 format_args!(
                     "{} cannot be used as {}",
                     category.bare_what(),
-                    for_use.as_a_what()
+                    purpose.as_a_what()
                 ),
             )
             .emit());
@@ -418,11 +434,11 @@ pub trait VisibilityResolver: PathResolver {
         origin: Self::Item,
         path: &AstBarePath,
     ) -> Result<Self::Item, ErrorGuaranteed> {
-        let target = self.resolve_bare_path_for_use(
+        let target = self.resolve_bare_path_for_purpose(
             local_crate_root,
             origin,
             path,
-            Some(ItemCategoryAsA::VisibilityTarget),
+            Some(ItemPurpose::VisibilityTarget),
         )?;
 
         if !self.is_descendant(origin, target) {

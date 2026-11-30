@@ -7,7 +7,7 @@ use crate::{
             ClauseFuel, ClauseImportEnv, ElaboratedClause, FixArity, GenericSubst, HrtbUniverse,
             PromiseProbe, SpannedError, UnboundVarHandlingMode,
         },
-        lower::modules::{FrozenModuleResolver, ParentResolver as _, traits_in_single_scope},
+        lower::modules::{FrozenModuleResolver, PathResolver as _, traits_in_single_scope},
         syntax::{
             AdtCtorSyntax, AdtKind, FnDef, FnDefOwner, FnInstanceInner, FnOwner, HirExpr,
             InferTyVarSourceInfo, InstantiatedFnSig, Mutability, Re, RelationMode,
@@ -316,7 +316,7 @@ impl<'sess> BodyCtxt<'sess, '_> {
         let resolver = FrozenModuleResolver(s);
 
         resolver
-            .scope_components(self.item())
+            .root_search_modules(self.item())
             .into_iter()
             // : Iterator<Item = Obj<Item>>
             .flat_map(|scope| traits_in_single_scope(s, scope).iter().copied())

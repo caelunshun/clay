@@ -99,11 +99,13 @@ pub mod vec {
     }
 
     impl<T> Vec<T> {
+        #[lang("vec_new")]
         pub fn new() -> Self {
             // todo()
             loop {}
         }
 
+        #[lang("vec_push")]
         pub fn push<'a: &shorter Self>(&'a mut self, value: T) {
             // todo()
             loop {}

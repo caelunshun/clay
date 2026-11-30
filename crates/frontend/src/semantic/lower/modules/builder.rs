@@ -6,8 +6,8 @@ use crate::{
     },
     semantic::{
         lower::modules::{
-            FrozenModuleResolver, ItemCategory, ItemCategoryAsA, ItemPathFmt, ParentResolver,
-            PathResolver, StepLookupError, VisibilityResolver,
+            FrozenModuleResolver, ItemCategory, ItemPathFmt, ItemPurpose, PathResolver,
+            StepLookupError, VisibilityResolver,
         },
         syntax::{Crate, DirectUse, GlobUse, Item, Visibility},
     },
@@ -103,7 +103,7 @@ impl BuilderModuleTree {
     }
 
     fn push_direct_use(&mut self, target: BuilderItemId, direct: BuilderDirectUse) {
-        let target_category = self.categorize(target);
+        let target_category = self.items[target].category;
 
         match self.items[target].direct_uses.entry(direct.name.text) {
             indexmap::map::Entry::Vacant(entry) => {
@@ -351,7 +351,7 @@ impl BuilderModuleTree {
                 .stash_path(
                     item_id,
                     |tree| &mut tree.builder.items[item_id].glob_uses[use_idx].target,
-                    Some(ItemCategoryAsA::GlobUseTarget),
+                    Some(ItemPurpose::GlobUseTarget),
                 );
             }
         }
@@ -425,22 +425,6 @@ impl BuilderModuleTree {
     }
 }
 
-impl ParentResolver for BuilderModuleTree {
-    type Item = BuilderItemId;
-
-    fn categorize(&self, def: Self::Item) -> ItemCategory {
-        self.items[def].category
-    }
-
-    fn direct_parent(&self, def: Self::Item) -> Option<Self::Item> {
-        self.items[def].direct_parent
-    }
-
-    fn scope_prelude(&self, _def: Self::Item) -> Option<Self::Item> {
-        Some(BuilderItemId::PRELUDE)
-    }
-}
-
 fn convert_visibility(self_mod: BuilderItemId, ast: AstVisibility) -> BuilderVisibility {
     match ast.kind {
         AstVisibilityKind::Implicit | AstVisibilityKind::Priv => {
@@ -454,7 +438,9 @@ fn convert_visibility(self_mod: BuilderItemId, ast: AstVisibility) -> BuilderVis
 #[derive(Copy, Clone)]
 struct ModuleTreeVisibilityCx<'a>(&'a BuilderModuleTree);
 
-impl ParentResolver for ModuleTreeVisibilityCx<'_> {
+impl VisibilityResolver for ModuleTreeVisibilityCx<'_> {}
+
+impl PathResolver for ModuleTreeVisibilityCx<'_> {
     type Item = BuilderItemId;
 
     fn categorize(&self, def: Self::Item) -> ItemCategory {
@@ -468,11 +454,7 @@ impl ParentResolver for ModuleTreeVisibilityCx<'_> {
     fn scope_prelude(&self, _def: Self::Item) -> Option<Self::Item> {
         Some(BuilderItemId::PRELUDE)
     }
-}
 
-impl VisibilityResolver for ModuleTreeVisibilityCx<'_> {}
-
-impl PathResolver for ModuleTreeVisibilityCx<'_> {
     fn path(&self, def: Self::Item) -> ItemPathFmt {
         self.0.path(symbol!("crate"), def)
     }
@@ -512,7 +494,7 @@ struct ModuleTreeSolverCx<'a> {
     wip_root: Obj<Item>,
 }
 
-impl ParentResolver for ModuleTreeSolverCx<'_> {
+impl PathResolver for ModuleTreeSolverCx<'_> {
     type Item = AnyItemId;
 
     fn categorize(&self, def: Self::Item) -> ItemCategory {
@@ -539,9 +521,7 @@ impl ParentResolver for ModuleTreeSolverCx<'_> {
                 .map(AnyItemId::Extern),
         }
     }
-}
 
-impl PathResolver for ModuleTreeSolverCx<'_> {
     fn path(&self, def: Self::Item) -> ItemPathFmt {
         match def {
             AnyItemId::Local(def) => self.builder.path(symbol!("crate"), def),
@@ -599,7 +579,7 @@ impl PathResolver for ModuleTreeSolverCx<'_> {
         let Some(target) = self.stash_path(
             curr,
             |tree| &mut tree.builder.items[curr].glob_uses[use_idx as usize].target,
-            Some(ItemCategoryAsA::GlobUseTarget),
+            Some(ItemPurpose::GlobUseTarget),
         ) else {
             return Err(StepLookupError::NotFound);
         };
@@ -658,7 +638,7 @@ impl ModuleTreeSolverCx<'_> {
         &mut self,
         path_owner: BuilderItemId,
         fetch: impl Fn(&mut Self) -> &mut CachedPath,
-        for_use: Option<ItemCategoryAsA>,
+        for_use: Option<ItemPurpose>,
     ) -> Option<AnyItemId> {
         let path = fetch(self);
 
@@ -674,7 +654,7 @@ impl ModuleTreeSolverCx<'_> {
             unreachable!()
         };
 
-        let Ok(target) = self.resolve_bare_path_for_use(
+        let Ok(target) = self.resolve_bare_path_for_purpose(
             AnyItemId::Local(BuilderItemId::ROOT),
             AnyItemId::Local(path_owner),
             &path,

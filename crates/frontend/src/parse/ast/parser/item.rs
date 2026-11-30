@@ -312,11 +312,14 @@ pub fn parse_impl_ish_body(p: P) -> AstImplLikeBody {
 pub fn parse_impl_ish_member(p: P) -> Option<AstImplLikeMember> {
     let start = p.next_span();
 
+    let attrs = parse_attributes(p);
+
     let vis = parse_visibility(p);
 
     let make_member = |kind: AstImplLikeMemberKind, p: P| {
         Some(AstImplLikeMember {
             span: start.to(p.prev_span()),
+            attrs,
             vis,
             kind,
         })

@@ -164,6 +164,7 @@ pub struct AstImplLikeBody {
 #[derive(Debug, Clone)]
 pub struct AstImplLikeMember {
     pub span: Span,
+    pub attrs: Vec<AstAttribute>,
     pub vis: AstVisibility,
     pub kind: AstImplLikeMemberKind,
 }

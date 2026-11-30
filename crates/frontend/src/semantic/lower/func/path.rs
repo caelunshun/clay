@@ -10,7 +10,7 @@ use crate::{
     semantic::{
         lower::{
             entry::{DefinedGenericTy, IntraItemLowerCtxt},
-            modules::{FrozenModuleResolver, PathResolver, StepResolveError},
+            modules::{FrozenModuleResolver, IsSearchRoot, PathResolver, StepResolveError},
         },
         syntax::{
             AdtCtorUnresolved, AdtItem, EnumVariantItem, FnItem, HirLocal, Item, ItemKind,
@@ -413,9 +413,16 @@ impl IntraItemLowerCtxt<'_> {
         let mut finger = self.scope;
         let mut resolver = FrozenModuleResolver(s);
         let mut segments = path.segments.iter();
+        let mut is_root = IsSearchRoot::Yes;
 
         while let Some(segment) = segments.next() {
-            match resolver.resolve_step(self.root, self.scope, finger, segment.part) {
+            match resolver.resolve_step_maybe_root(
+                &mut is_root,
+                self.root,
+                self.scope,
+                finger,
+                segment.part,
+            ) {
                 Ok(target) => finger = target,
                 Err(err @ StepResolveError::NotFound) => {
                     if let Some(local_like) = local_like {
@@ -505,8 +512,13 @@ impl IntraItemLowerCtxt<'_> {
         });
 
         if let Some((first_additional, rest_additional)) = additional_segments.split_first() {
-            match resolver.resolve_step(self.root, self.scope, adt.r(s).item, first_additional.part)
-            {
+            match resolver.resolve_step_maybe_root(
+                &mut IsSearchRoot::No,
+                self.root,
+                self.scope,
+                adt.r(s).item,
+                first_additional.part,
+            ) {
                 Ok(variant) => {
                     let variant = variant
                         .r(s)

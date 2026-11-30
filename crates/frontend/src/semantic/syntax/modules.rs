@@ -2,7 +2,7 @@ use crate::{
     base::{Obj, Session, Span, Symbol},
     parse::token::Ident,
     semantic::{
-        lower::modules::{FrozenModuleResolver, ItemCategory, ItemPathFmt, ParentResolver as _},
+        lower::modules::{FrozenModuleResolver, ItemCategory, ItemPathFmt, PathResolver as _},
         syntax::{
             AdtEnumVariant, AdtItem, AdtKindEnum, Attribute, FnItem, ImplItem, TraitItem,
             TypeAliasItem,
