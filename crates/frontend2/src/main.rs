@@ -1,3 +1,9 @@
+use clay_frontend2::base::FileId;
+use salsa::DatabaseImpl;
+use std::path::PathBuf;
+
 fn main() {
-    println!("Hello, world!");
+    let db = DatabaseImpl::new();
+
+    let file = FileId::new(&db, PathBuf::new(), "Meow".to_string());
 }

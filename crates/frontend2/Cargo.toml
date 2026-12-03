@@ -4,4 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+compact_str.workspace = true
+index_vec.workspace = true
+paste.workspace = true
 salsa.workspace = true
+smallvec.workspace = true

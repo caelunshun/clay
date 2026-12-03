@@ -1,14 +1,6 @@
+use crate::base::{FileId, FileOffset};
 use salsa::{Database, SalsaValue};
-use std::{cmp::Ordering, path::PathBuf, range::Range};
-
-// === FileId === //
-
-#[salsa::tracked]
-pub struct FileId<'db> {
-    pub path: PathBuf,
-    #[tracked]
-    pub contents: String,
-}
+use std::{cmp::Ordering, range::RangeInclusive};
 
 // === FilePos === //
 
@@ -41,23 +33,20 @@ fn sort_pair_using<T>(ord: Ordering, pair: [T; 2]) -> [T; 2] {
 #[derive(Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct UndurableFilePos<'db> {
     file: FileId<'db>,
-    pos: u32,
+    pos: FileOffset,
 }
 
 impl<'db> UndurableFilePos<'db> {
-    pub fn new(file: FileId<'db>, byte_pos: usize) -> Self {
-        Self {
-            file,
-            pos: u32::try_from(byte_pos).expect("file too big"),
-        }
+    pub fn new(file: FileId<'db>, pos: FileOffset) -> Self {
+        Self { file, pos }
     }
 
     pub fn file(self) -> FileId<'db> {
         self.file
     }
 
-    pub fn byte_pos(self) -> usize {
-        self.pos as usize
+    pub fn pos(self) -> FileOffset {
+        self.pos
     }
 
     pub fn assert_cmp(self, other: Self) -> Ordering {
@@ -70,6 +59,14 @@ impl<'db> UndurableFilePos<'db> {
 
     pub fn assert_max(self, other: Self) -> Self {
         max_using(self.assert_cmp(other), self, other)
+    }
+
+    pub fn to(self, other: Self) -> UndurableSpan<'db> {
+        UndurableSpan::new(self, other)
+    }
+
+    pub fn to_unchecked(self, other: Self) -> UndurableSpan<'db> {
+        UndurableSpan::new_unchecked(self, other)
     }
 
     pub fn make_durable(self, db: &'db dyn Database, stable_owner_id: u64) -> DurableFilePos<'db> {
@@ -141,18 +138,44 @@ impl<'db> DurableFilePos<'db> {
     pub fn assert_max(self, db: &'db dyn Database, other: Self) -> Self {
         max_using(self.assert_cmp(db, other), self, other)
     }
+
+    pub fn to(self, db: &'db dyn Database, other: Self) -> DurableSpan<'db> {
+        DurableSpan::new(db, self, other)
+    }
+
+    pub fn to_unchecked(self, db: &'db dyn Database, other: Self) -> DurableSpan<'db> {
+        DurableSpan::new_unchecked(db, self, other)
+    }
 }
 
 // === Span === //
 
+pub trait HasUndurableSpan<'db> {
+    fn span(&self) -> UndurableSpan<'db>;
+}
+
+pub trait HasDurableSpan<'db> {
+    fn span(&self) -> DurableSpan<'db>;
+}
+
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
 pub struct UndurableSpan<'db> {
     file: FileId<'db>,
-    lo: u32,
-    hi: u32,
+    lo: FileOffset,
+    hi: FileOffset,
 }
 
 impl<'db> UndurableSpan<'db> {
+    pub fn new_file(file: FileId<'db>, range: RangeInclusive<FileOffset>) -> Self {
+        debug_assert!(range.start <= range.last, "malformed span");
+
+        Self {
+            file,
+            lo: range.start,
+            hi: range.last,
+        }
+    }
+
     pub fn new(first: UndurableFilePos<'db>, second: UndurableFilePos<'db>) -> Self {
         assert!(first.file == second.file, "{DISJOINT_FILE_ERR}");
 
@@ -200,16 +223,22 @@ impl<'db> UndurableSpan<'db> {
         Self {
             file: self.file,
             lo: self.lo,
-            hi: (self.lo + len as u32).min(self.hi),
+            hi: (self.lo + len).min(self.hi),
         }
     }
 
-    pub fn interpret_byte_range(self) -> Range<usize> {
-        ((self.lo as usize)..(self.hi as usize)).into()
+    pub fn interpret_byte_range(self) -> RangeInclusive<FileOffset> {
+        (self.lo..=self.hi).into()
+    }
+
+    pub fn make_durable(self, db: &'db dyn Database, stable_owner_id: u64) -> DurableSpan<'db> {
+        self.lo()
+            .make_durable(db, stable_owner_id)
+            .to_unchecked(db, self.hi().make_durable(db, stable_owner_id))
     }
 }
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Copy, Clone)]
 pub struct DurableSpan<'db>(DurableSpanInner<'db>);
 
 #[salsa::interned]
@@ -270,6 +299,34 @@ impl<'db> DurableSpan<'db> {
             lo: lo.pos,
             hi: hi.pos,
         }
+    }
+
+    pub fn eq(self, db: &'db dyn Database, other: Self) -> bool {
+        let [lhs_lo, lhs_hi] = self.lo_hi(db);
+        let [rhs_lo, rhs_hi] = other.lo_hi(db);
+
+        if lhs_lo.partial_cmp(db, rhs_lo) != Some(Ordering::Equal) {
+            return false;
+        }
+
+        if lhs_hi.partial_cmp(db, rhs_hi) != Some(Ordering::Equal) {
+            return false;
+        }
+
+        true
+    }
+
+    pub fn to_hashable(self) -> DurableSpanHashable<'db> {
+        DurableSpanHashable(self.0)
+    }
+}
+
+#[derive(Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
+pub struct DurableSpanHashable<'db>(DurableSpanInner<'db>);
+
+impl<'db> DurableSpanHashable<'db> {
+    pub fn unwrap(self) -> DurableSpan<'db> {
+        DurableSpan(self.0)
     }
 }
 

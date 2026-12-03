@@ -354,7 +354,11 @@ dependencies = [
 name = "clay-frontend2"
 version = "0.1.0"
 dependencies = [
+ "compact_str",
+ "index_vec",
+ "paste",
  "salsa",
+ "smallvec",
 ]
 
 [[package]]
