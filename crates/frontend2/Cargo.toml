@@ -4,8 +4,16 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+bumpalo.workspace = true
+cbit.workspace = true
+clay-core.workspace = true
 compact_str.workspace = true
+derive-where.workspace = true
+hashbrown.workspace = true
 index_vec.workspace = true
 paste.workspace = true
 salsa.workspace = true
 smallvec.workspace = true
+
+[dev-dependencies]
+rand.workspace = true

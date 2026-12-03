@@ -354,9 +354,15 @@ dependencies = [
 name = "clay-frontend2"
 version = "0.1.0"
 dependencies = [
+ "bumpalo",
+ "cbit",
+ "clay-core",
  "compact_str",
+ "derive-where",
+ "hashbrown 0.17.1",
  "index_vec",
  "paste",
+ "rand",
  "salsa",
  "smallvec",
 ]

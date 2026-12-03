@@ -65,3 +65,5 @@ macro_rules! symbol {
         $crate::base::Symbol::new($db, const { $text })
     };
 }
+
+pub use symbol;
