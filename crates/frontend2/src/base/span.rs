@@ -1,6 +1,9 @@
-use crate::base::{FileId, FileOffset};
+use crate::{
+    base::{FileId, FileOffset, LineCol},
+    utils::salsa::{with_attached_database_assert, with_attached_database_opt},
+};
 use salsa::{Database, SalsaValue};
-use std::{cmp::Ordering, range::RangeInclusive};
+use std::{cmp::Ordering, fmt, range::RangeInclusive};
 
 // === FilePos === //
 
@@ -36,6 +39,30 @@ pub struct UndurableFilePos<'db> {
     pos: FileOffset,
 }
 
+impl fmt::Debug for UndurableFilePos<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        with_attached_database_opt(|db| {
+            let Some(db) = db else {
+                return f
+                    .debug_struct("FilePos")
+                    .field("file", &self.file)
+                    .field("pos", &self.pos)
+                    .finish();
+            };
+
+            write!(f, "{}:{}", self.file.path(db).display(), self.line_col(db))
+        })
+    }
+}
+
+impl fmt::Display for UndurableFilePos<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        with_attached_database_assert(|db| {
+            write!(f, "{}:{}", self.file.path(db).display(), self.line_col(db))
+        })
+    }
+}
+
 impl<'db> UndurableFilePos<'db> {
     pub fn new(file: FileId<'db>, pos: FileOffset) -> Self {
         Self { file, pos }
@@ -61,12 +88,16 @@ impl<'db> UndurableFilePos<'db> {
         max_using(self.assert_cmp(other), self, other)
     }
 
-    pub fn to(self, other: Self) -> UndurableSpan<'db> {
+    pub fn up_to(self, other: Self) -> UndurableSpan<'db> {
         UndurableSpan::new(self, other)
     }
 
-    pub fn to_unchecked(self, other: Self) -> UndurableSpan<'db> {
+    pub fn up_to_unchecked(self, other: Self) -> UndurableSpan<'db> {
         UndurableSpan::new_unchecked(self, other)
+    }
+
+    pub fn line_col(self, db: &'db dyn Database) -> LineCol {
+        self.file.segment_info(db).offset_to_loc(self.pos)
     }
 
     pub fn make_durable(self, db: &'db dyn Database, stable_owner_id: u64) -> DurableFilePos<'db> {
@@ -95,6 +126,21 @@ struct DurableFilePosInner<'db> {
     #[tracked]
     #[returns(copy)]
     undurable: UndurableFilePos<'db>,
+}
+
+impl fmt::Debug for DurableFilePos<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        with_attached_database_opt(|db| {
+            let Some(db) = db else {
+                return f
+                    .debug_struct("FilePos")
+                    .field("[salsa id]", &self.0.0)
+                    .finish_non_exhaustive();
+            };
+
+            self.undurable(db).fmt(f)
+        })
+    }
 }
 
 impl<'db> DurableFilePos<'db> {
@@ -139,11 +185,11 @@ impl<'db> DurableFilePos<'db> {
         max_using(self.assert_cmp(db, other), self, other)
     }
 
-    pub fn to(self, db: &'db dyn Database, other: Self) -> DurableSpan<'db> {
+    pub fn up_to(self, db: &'db dyn Database, other: Self) -> DurableSpan<'db> {
         DurableSpan::new(db, self, other)
     }
 
-    pub fn to_unchecked(self, db: &'db dyn Database, other: Self) -> DurableSpan<'db> {
+    pub fn up_to_unchecked(self, db: &'db dyn Database, other: Self) -> DurableSpan<'db> {
         DurableSpan::new_unchecked(db, self, other)
     }
 }
@@ -165,8 +211,33 @@ pub struct UndurableSpan<'db> {
     hi: FileOffset,
 }
 
+impl fmt::Debug for UndurableSpan<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        with_attached_database_opt(|db| {
+            let Some(db) = db else {
+                return f
+                    .debug_struct("Span")
+                    .field("file", &self.file)
+                    .field("lo", &self.lo)
+                    .field("hi", &self.hi)
+                    .finish();
+            };
+
+            let segment_info = self.file.segment_info(db);
+
+            write!(
+                f,
+                "{}:{}-{}",
+                self.file.path(db).display(),
+                segment_info.offset_to_loc(self.lo),
+                segment_info.offset_to_loc(self.hi),
+            )
+        })
+    }
+}
+
 impl<'db> UndurableSpan<'db> {
-    pub fn new_file(file: FileId<'db>, range: RangeInclusive<FileOffset>) -> Self {
+    pub fn new_offset_range(file: FileId<'db>, range: RangeInclusive<FileOffset>) -> Self {
         debug_assert!(range.start <= range.last, "malformed span");
 
         Self {
@@ -227,14 +298,22 @@ impl<'db> UndurableSpan<'db> {
         }
     }
 
-    pub fn interpret_byte_range(self) -> RangeInclusive<FileOffset> {
+    pub fn offset_range(self) -> RangeInclusive<FileOffset> {
         (self.lo..=self.hi).into()
+    }
+
+    pub fn offset_lo(self) -> FileOffset {
+        self.lo
+    }
+
+    pub fn offset_hi(self) -> FileOffset {
+        self.hi
     }
 
     pub fn make_durable(self, db: &'db dyn Database, stable_owner_id: u64) -> DurableSpan<'db> {
         self.lo()
             .make_durable(db, stable_owner_id)
-            .to_unchecked(db, self.hi().make_durable(db, stable_owner_id))
+            .up_to_unchecked(db, self.hi().make_durable(db, stable_owner_id))
     }
 }
 
@@ -245,6 +324,21 @@ pub struct DurableSpan<'db>(DurableSpanInner<'db>);
 struct DurableSpanInner<'db> {
     #[returns(copy)]
     lo_hi: [DurableFilePos<'db>; 2],
+}
+
+impl fmt::Debug for DurableSpan<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        with_attached_database_opt(|db| {
+            let Some(db) = db else {
+                return f
+                    .debug_struct("Span")
+                    .field("[salsa id]", &self.0.0)
+                    .finish_non_exhaustive();
+            };
+
+            self.undurable(db).fmt(f)
+        })
+    }
 }
 
 impl<'db> DurableSpan<'db> {

@@ -1,4 +1,4 @@
-use crate::utils::salsa::with_attached_database_opt;
+use crate::utils::salsa::{with_attached_database_assert, with_attached_database_opt};
 use compact_str::{CompactString, ToCompactString as _};
 use salsa::Database;
 use std::fmt;
@@ -22,11 +22,7 @@ impl fmt::Debug for Symbol<'_> {
 
 impl fmt::Display for Symbol<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        with_attached_database_opt(|db| {
-            let db = db.expect("no database attached");
-
-            f.write_str(self.text(db))
-        })
+        with_attached_database_assert(|db| f.write_str(self.text(db)))
     }
 }
 

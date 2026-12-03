@@ -1,3 +1,4 @@
+use crate::utils::salsa::{with_attached_database_assert, with_attached_database_opt};
 use index_vec::define_index_type;
 use salsa::Database;
 use std::{fmt, path::PathBuf, range::RangeInclusive};
@@ -11,6 +12,27 @@ pub struct FileId<'db> {
     #[tracked]
     #[returns(deref)]
     pub text: String,
+}
+
+impl fmt::Debug for FileId<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        with_attached_database_opt(|db| {
+            let Some(db) = db else {
+                return f
+                    .debug_struct("FileId")
+                    .field("[salsa id]", &self.0)
+                    .finish_non_exhaustive();
+            };
+
+            write!(f, "{}", self.path(db).display())
+        })
+    }
+}
+
+impl fmt::Display for FileId<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        with_attached_database_assert(|db| write!(f, "{}", self.path(db).display()))
+    }
 }
 
 #[salsa::tracked]
