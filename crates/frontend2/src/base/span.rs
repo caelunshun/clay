@@ -477,7 +477,7 @@ impl<'db> DurableSpanHashable<'db> {
 }
 
 pub trait HasSpan<'db> {
-    fn span(&self) -> Span<'db>;
+    fn span(&self, db: &'db dyn Database) -> Span<'db>;
 }
 
 #[derive(Copy, Clone, SalsaValue)]
@@ -675,6 +675,20 @@ macro_rules! impl_joiners {
                     let (lo, hi) = $to;
 
                     Self::new_unchecked(db, lo, hi)
+                }
+            )*
+        }
+
+        impl<'db> Span<'db> {
+            $(
+                $(#[$($attr)*])*
+                #[allow(unused)]
+                pub fn $name(self, db: &'db dyn Database, other: Self) -> Self {
+                    match (self, other) {
+                        (Self::Undurable(lhs), Self::Undurable(rhs)) => lhs.$name(rhs).into(),
+                        (Self::Durable(lhs), Self::Durable(rhs)) => lhs.$name(db, rhs).into(),
+                        _ => self.undurable(db).to(other.undurable(db)).into(),
+                    }
                 }
             )*
         }

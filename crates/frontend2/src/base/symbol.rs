@@ -1,21 +1,19 @@
-use crate::utils::salsa::{with_attached_database_assert, with_attached_database_opt};
+use crate::utils::salsa::{debug_fmt_salsa_id, with_attached_database_assert};
 use compact_str::{CompactString, ToCompactString as _};
-use salsa::Database;
-use std::fmt;
+use salsa::{Database, SalsaValue};
+use std::fmt::{self, Write};
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct Symbol<'db> {
     inner: SymbolInner<'db>,
 }
 
 impl fmt::Debug for Symbol<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        with_attached_database_opt(|db| {
-            let Some(db) = db else {
-                return self.inner.0.fmt(f);
-            };
-
-            write!(f, "{}#", self.text(db))
+        debug_fmt_salsa_id(f, "Symbol", self.inner.0, |f, db| {
+            f.write_str(self.text(db))?;
+            f.write_char('#')?;
+            Ok(())
         })
     }
 }

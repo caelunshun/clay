@@ -1,10 +1,10 @@
 use crate::{
-    base::{HasUndurableSpan, Symbol, UndurableSpan},
+    base::{HasSpan, Span, SpanHashable, Symbol},
     symbol,
     syntax::ast::Keyword,
     utils::lang::ConstFmt,
 };
-use salsa::Database;
+use salsa::{Database, SalsaValue};
 use smallvec::SmallVec;
 use std::{
     fmt::{self, Display, Write},
@@ -15,7 +15,7 @@ use std::{
 
 // === TokenStream === //
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, SalsaValue)]
 pub struct TokenStream<'db>(Rc<Vec<TokenTree<'db>>>);
 
 impl<'db> TokenStream<'db> {
@@ -51,7 +51,7 @@ impl<'a, 'db> IntoIterator for &'a TokenStream<'db> {
 
 // === TokenTree === //
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, SalsaValue)]
 pub enum TokenTree<'db> {
     Group(TokenGroup<'db>),
     Ident(Ident<'db>),
@@ -62,16 +62,16 @@ pub enum TokenTree<'db> {
     CharLit(TokenCharLit<'db>),
 }
 
-impl<'db> HasUndurableSpan<'db> for TokenTree<'db> {
-    fn span(&self) -> UndurableSpan<'db> {
+impl<'db> HasSpan<'db> for TokenTree<'db> {
+    fn span(&self, db: &'db dyn Database) -> Span<'db> {
         match self {
-            Self::Group(v) => v.span(),
-            Self::Ident(v) => v.span(),
-            Self::Lifetime(v) => v.span(),
-            Self::Punct(v) => v.span(),
-            Self::NumLit(v) => v.span(),
-            Self::StrLit(v) => v.span(),
-            Self::CharLit(v) => v.span(),
+            Self::Group(v) => v.span(db),
+            Self::Ident(v) => v.span(db),
+            Self::Lifetime(v) => v.span(db),
+            Self::Punct(v) => v.span(db),
+            Self::NumLit(v) => v.span(db),
+            Self::StrLit(v) => v.span(db),
+            Self::CharLit(v) => v.span(db),
         }
     }
 }
@@ -125,15 +125,15 @@ token_tree_converters! {
     CharLit: TokenCharLit,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, SalsaValue)]
 pub struct TokenGroup<'db> {
-    pub span: UndurableSpan<'db>,
+    pub span: Span<'db>,
     pub delimiter: GroupDelimiter,
     pub tokens: TokenStream<'db>,
 }
 
-impl<'db> HasUndurableSpan<'db> for TokenGroup<'db> {
-    fn span(&self) -> UndurableSpan<'db> {
+impl<'db> HasSpan<'db> for TokenGroup<'db> {
+    fn span(&self, _db: &'db dyn Database) -> Span<'db> {
         self.span
     }
 }
@@ -190,25 +190,25 @@ impl GroupDelimiter {
     }
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct Ident<'db> {
-    pub span: UndurableSpan<'db>,
+    pub span: SpanHashable<'db>,
     pub text: Symbol<'db>,
     pub raw: bool,
 }
 
 impl<'db> Ident<'db> {
-    pub fn new(span: UndurableSpan<'db>, text: Symbol<'db>) -> Self {
+    pub fn new(span: Span<'db>, text: Symbol<'db>) -> Self {
         Self {
-            span,
+            span: span.to_hashable(),
             text,
             raw: true,
         }
     }
 
-    pub fn with_span(self, span: UndurableSpan<'db>) -> Self {
+    pub fn with_span(self, span: Span<'db>) -> Self {
         Self {
-            span,
+            span: span.to_hashable(),
             text: self.text,
             raw: self.raw,
         }
@@ -223,46 +223,46 @@ impl<'db> Ident<'db> {
     }
 }
 
-impl<'db> HasUndurableSpan<'db> for Ident<'db> {
-    fn span(&self) -> UndurableSpan<'db> {
-        self.span
+impl<'db> HasSpan<'db> for Ident<'db> {
+    fn span(&self, _db: &'db dyn Database) -> Span<'db> {
+        self.span.inner()
     }
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct Lifetime<'db> {
-    pub span: UndurableSpan<'db>,
+    pub span: SpanHashable<'db>,
     pub name: Symbol<'db>,
 }
 
-impl<'db> HasUndurableSpan<'db> for Lifetime<'db> {
-    fn span(&self) -> UndurableSpan<'db> {
-        self.span
+impl<'db> HasSpan<'db> for Lifetime<'db> {
+    fn span(&self, _db: &'db dyn Database) -> Span<'db> {
+        self.span.inner()
     }
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct TokenPunct<'db> {
-    pub span: UndurableSpan<'db>,
+    pub span: SpanHashable<'db>,
     pub ch: Punct,
     pub glued: bool,
 }
 
-impl<'db> HasUndurableSpan<'db> for TokenPunct<'db> {
-    fn span(&self) -> UndurableSpan<'db> {
-        self.span
+impl<'db> HasSpan<'db> for TokenPunct<'db> {
+    fn span(&self, _db: &'db dyn Database) -> Span<'db> {
+        self.span.inner()
     }
 }
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, SalsaValue)]
 pub struct TokenStrLit<'db> {
-    pub span: UndurableSpan<'db>,
+    pub span: Span<'db>,
     pub kind: StrLitKind,
     pub value: Symbol<'db>,
 }
 
-impl<'db> HasUndurableSpan<'db> for TokenStrLit<'db> {
-    fn span(&self) -> UndurableSpan<'db> {
+impl<'db> HasSpan<'db> for TokenStrLit<'db> {
+    fn span(&self, _db: &'db dyn Database) -> Span<'db> {
         self.span
     }
 }
@@ -286,19 +286,19 @@ impl StrLitKind {
     }
 }
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, SalsaValue)]
 pub struct TokenNumLit<'db> {
-    pub span: UndurableSpan<'db>,
+    pub span: Span<'db>,
     pub kind: TokenNumLitKind<'db>,
 }
 
-impl<'db> HasUndurableSpan<'db> for TokenNumLit<'db> {
-    fn span(&self) -> UndurableSpan<'db> {
+impl<'db> HasSpan<'db> for TokenNumLit<'db> {
+    fn span(&self, _db: &'db dyn Database) -> Span<'db> {
         self.span
     }
 }
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, SalsaValue)]
 pub enum TokenNumLitKind<'db> {
     Integral {
         base: NumLitBase,
@@ -454,14 +454,14 @@ impl NumLitBase {
     }
 }
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, SalsaValue)]
 pub struct TokenCharLit<'db> {
-    pub span: UndurableSpan<'db>,
+    pub span: Span<'db>,
     pub value: char,
 }
 
-impl<'db> HasUndurableSpan<'db> for TokenCharLit<'db> {
-    fn span(&self) -> UndurableSpan<'db> {
+impl<'db> HasSpan<'db> for TokenCharLit<'db> {
+    fn span(&self, _db: &'db dyn Database) -> Span<'db> {
         self.span
     }
 }
