@@ -1,7 +1,10 @@
 use crate::{
     base::{HasSpan, Span, SpanHashable, Symbol},
     symbol,
-    syntax::ast::Keyword,
+    syntax::{
+        ast::Keyword,
+        types::{FloatKind, IntKind},
+    },
     utils::lang::ConstFmt,
 };
 use salsa::{Database, SalsaValue};
@@ -314,7 +317,7 @@ pub enum TokenNumLitKind<'db> {
 }
 
 impl<'db> TokenNumLitKind<'db> {
-    pub fn split_by_dot(self, db: &'db dyn Database) -> SmallVec<[TokenNumLitKind; 2]> {
+    pub fn split_by_dot(self, db: &'db dyn Database) -> SmallVec<[TokenNumLitKind<'db>; 2]> {
         match self {
             TokenNumLitKind::Integral { .. } | TokenNumLitKind::Floating { dec_part: None, .. } => {
                 SmallVec::from_iter([self])

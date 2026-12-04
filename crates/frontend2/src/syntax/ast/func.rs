@@ -467,14 +467,12 @@ impl<'db> AstBindingMode<'db> {
     pub fn was_specified(self) -> bool {
         self.by_ref.was_explicit() || self.local_muta.was_explicit()
     }
-}
 
-impl<'db> HasSpan<'db> for AstBindingMode<'db> {
-    fn span(&self, db: &'db dyn Database) -> Span<'db> {
+    pub fn span(&self, db: &'db dyn Database) -> Option<Span<'db>> {
         match (self.by_ref.as_explicit(), self.local_muta.as_explicit()) {
-            (Some(v), None) | (None, Some(v)) => v.span(db),
-            (Some(lhs), Some(rhs)) => lhs.span(db).to(db, rhs.span(db)),
-            (None, None) => Span::DUMMY,
+            (Some(v), None) | (None, Some(v)) => Some(v.span(db)),
+            (Some(lhs), Some(rhs)) => Some(lhs.span(db).to(db, rhs.span(db))),
+            (None, None) => None,
         }
     }
 }

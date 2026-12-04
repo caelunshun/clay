@@ -354,6 +354,7 @@ dependencies = [
 name = "clay-frontend2"
 version = "0.1.0"
 dependencies = [
+ "bitflags",
  "bumpalo",
  "cbit",
  "clay-core",
