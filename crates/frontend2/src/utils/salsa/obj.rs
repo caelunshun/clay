@@ -139,14 +139,14 @@ impl<'db, T> ObjSlice<'db, T> {
     where
         T: ObjPointee<'db>,
     {
-        let Some(db_for_cache) = pointee_cache::DbActiveForCache::acquire(db) else {
+        let Some(db_for_cache) = obj_cache::DbActiveForObjCache::acquire(db) else {
             return ObjSlice {
                 owner,
                 elems: T::lookup_query(db, owner),
             };
         };
 
-        T::with_tls_pointee_cache(|cache| {
+        T::with_tls_obj_cache(|cache| {
             let resolved = unsafe {
                 // Safety: type match guaranteed by `ObjPointee`'s `unsafe` requirements.
                 cache.lookup::<T>(db_for_cache, owner)
@@ -281,8 +281,7 @@ mod obj_pointee_priv {
             owner: ObjOwner<'db>,
         ) -> &'db IndexSlice<ObjSlotIdx, [Self]>;
 
-        fn with_tls_pointee_cache<R>(f: impl FnOnce(&pointee_cache::FastObjPointeeCache) -> R)
-        -> R;
+        fn with_tls_obj_cache<R>(f: impl FnOnce(&obj_cache::ObjCache) -> R) -> R;
     }
 }
 
@@ -295,8 +294,7 @@ pub trait ObjPointee<'db>: 'db + Sized + obj_pointee_priv::ObjPointeePriv<'db> {
 #[doc(hidden)]
 pub mod obj_pointee_internals {
     pub use super::{
-        ObjOwner, ObjPointee, ObjSlotIdx, obj_pointee_priv::ObjPointeePriv,
-        pointee_cache::FastObjPointeeCache,
+        ObjOwner, ObjPointee, ObjSlotIdx, obj_cache::ObjCache, obj_pointee_priv::ObjPointeePriv,
     };
     pub use index_vec::{IndexSlice, IndexVec};
     use salsa::SalsaValue;
@@ -360,14 +358,14 @@ macro_rules! obj_pointee {
                     &obj_query(db, owner).0
                 }
 
-                fn with_tls_pointee_cache<R>(
+                fn with_tls_obj_cache<R>(
                     f: impl $crate::utils::salsa::obj_pointee_internals::FnOnce(
-                        &$crate::utils::salsa::obj_pointee_internals::FastObjPointeeCache
+                        &$crate::utils::salsa::obj_pointee_internals::ObjCache
                     ) -> R,
                 ) -> R {
                     $crate::utils::salsa::obj_pointee_internals::thread_local! {
-                        static CACHE: $crate::utils::salsa::obj_pointee_internals::FastObjPointeeCache
-                            = const { $crate::utils::salsa::obj_pointee_internals::FastObjPointeeCache::new() };
+                        static CACHE: $crate::utils::salsa::obj_pointee_internals::ObjCache
+                            = const { $crate::utils::salsa::obj_pointee_internals::ObjCache::new() };
                     }
 
                     CACHE.with(f)
@@ -382,7 +380,7 @@ pub use obj_pointee;
 // === Cache === //
 
 #[doc(hidden)]
-mod pointee_cache {
+mod obj_cache {
     use super::*;
 
     struct GlobalState {
@@ -399,7 +397,7 @@ mod pointee_cache {
         };
     }
 
-    pub fn bind_db_for_fast_pointee_cache(db: &dyn Database, f: impl FnOnce()) {
+    pub fn bind_db_for_obj_cache(db: &dyn Database, f: impl FnOnce()) {
         GLOBAL.with(|global| {
             let _guard = DropGuard::new(global.db.replace(Some(NonNull::from(db))), |replaced| {
                 global.db.set(replaced);
@@ -411,19 +409,19 @@ mod pointee_cache {
         })
     }
 
-    pub fn invalidate_fast_pointee_cache() {
+    pub fn invalidate_obj_cache() {
         GLOBAL.with(|global| {
             global.generation.update(|v| v + 1);
         });
     }
 
     #[derive(Copy, Clone)]
-    pub struct DbActiveForCache<'db> {
+    pub struct DbActiveForObjCache<'db> {
         _ty: PhantomData<&'db dyn Database>,
         generation: u64,
     }
 
-    impl<'db> DbActiveForCache<'db> {
+    impl<'db> DbActiveForObjCache<'db> {
         pub fn acquire(db: &'db dyn Database) -> Option<Self> {
             GLOBAL.with(|global| {
                 if global.db.get() != Some(NonNull::from(db)) {
@@ -438,25 +436,25 @@ mod pointee_cache {
         }
     }
 
-    pub struct FastObjPointeeCache {
-        entry: Cell<Option<FastObjPointeeCacheInner>>,
+    pub struct ObjCache {
+        entry: Cell<Option<ObjCacheInner>>,
     }
 
     #[derive(Copy, Clone)]
-    struct FastObjPointeeCacheInner {
+    struct ObjCacheInner {
         generation: u64,
         owner: salsa::Id,
         slice_base: NonNull<()>,
         slice_len: usize,
     }
 
-    impl Default for FastObjPointeeCache {
+    impl Default for ObjCache {
         fn default() -> Self {
             Self::new()
         }
     }
 
-    impl FastObjPointeeCache {
+    impl ObjCache {
         pub const fn new() -> Self {
             Self {
                 entry: Cell::new(None),
@@ -465,7 +463,7 @@ mod pointee_cache {
 
         pub unsafe fn lookup<'db, T>(
             &self,
-            db: DbActiveForCache<'db>,
+            db: DbActiveForObjCache<'db>,
             owner: ObjOwner<'db>,
         ) -> Option<ObjSlice<'db, T>> {
             let entry = self.entry.get()?;
@@ -490,8 +488,8 @@ mod pointee_cache {
             })
         }
 
-        pub unsafe fn put<'db, T>(&self, db: DbActiveForCache<'db>, slice: ObjSlice<'db, T>) {
-            self.entry.set(Some(FastObjPointeeCacheInner {
+        pub unsafe fn put<'db, T>(&self, db: DbActiveForObjCache<'db>, slice: ObjSlice<'db, T>) {
+            self.entry.set(Some(ObjCacheInner {
                 generation: db.generation,
                 owner: slice.owner.0,
                 slice_base: NonNull::<[T]>::from(slice.elems.as_raw_slice()).cast::<()>(),
@@ -501,23 +499,4 @@ mod pointee_cache {
     }
 }
 
-pub use self::pointee_cache::{bind_db_for_fast_pointee_cache, invalidate_fast_pointee_cache};
-
-mod demo {
-    use salsa::SalsaValue;
-    use std::marker::PhantomData;
-
-    #[derive(SalsaValue)]
-    pub struct Mew<'db> {
-        foo: PhantomData<&'db ()>,
-    }
-
-    obj_pointee!(Mew<'db> => [no_eq]);
-
-    #[derive(Eq, PartialEq)]
-    pub struct Meow {
-        foo: u32,
-    }
-
-    obj_pointee!(Meow);
-}
+pub use self::obj_cache::{bind_db_for_obj_cache, invalidate_obj_cache};
