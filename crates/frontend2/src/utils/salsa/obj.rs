@@ -33,18 +33,16 @@
 //! Salsa-friendly way. Objects can be referenced by `Obj`s using the `my_obj.r(db)` method. `Obj`s
 //! can be properly cyclic without issue.
 
-use clay_core::{FastHashMap, FixedFastHashBuilder};
+use clay_core::FastHashMap;
 use core::fmt;
 use derive_where::derive_where;
 use index_vec::{IndexSlice, IndexVec, define_index_type};
 use salsa::{Database, SalsaValue};
-use std::{
-    any::{Any, TypeId},
-    cell::Cell,
-    hash::{self, BuildHasher as _, Hasher as _},
-    marker::PhantomData,
-    ptr::NonNull,
-};
+use std::{any::TypeId, cell::Cell, hash, marker::PhantomData, mem::DropGuard, ptr::NonNull};
+
+fn assert_same_owner<'db>(expected: ObjOwnerId<'db>, actual: ObjOwnerId<'db>) {
+    assert_eq!(expected, actual);
+}
 
 // === ObjOwnerId === //
 
@@ -57,7 +55,7 @@ pub struct ObjOwnerId<'db>(ObjOwnerIdInner<'db>);
 
 #[salsa::tracked]
 struct ObjOwnerIdInner<'db> {
-    ns: ErasedNamespace<'db>,
+    ns: u64,
 }
 
 impl fmt::Debug for ObjOwnerId<'_> {
@@ -67,6 +65,10 @@ impl fmt::Debug for ObjOwnerId<'_> {
 }
 
 impl<'db> ObjOwnerId<'db> {
+    pub fn new(db: &'db dyn Database, ns: u64) -> Self {
+        Self(ObjOwnerIdInner::new(db, ns))
+    }
+
     pub fn from_salsa_id(id: salsa::Id) -> Self {
         Self(ObjOwnerIdInner(id, PhantomData))
     }
@@ -76,55 +78,88 @@ impl<'db> ObjOwnerId<'db> {
     }
 }
 
-#[derive(SalsaValue)]
-struct ErasedNamespace<'db>(Box<dyn 'db + ErasedNamespaceInner>);
-
-impl hash::Hash for ErasedNamespace<'_> {
-    fn hash<H: hash::Hasher>(&self, state: &mut H) {
-        state.write_u64(self.0.hash_erased());
-    }
-}
-
-impl Eq for ErasedNamespace<'_> {}
-
-impl PartialEq for ErasedNamespace<'_> {
-    fn eq(&self, other: &Self) -> bool {
-        self.0.eq_erased(&*other.0)
-    }
-}
-
-trait ErasedNamespaceInner: SalsaValue + Send + Sync {
-    fn hash_erased(&self) -> u64;
-
-    fn eq_erased(&self, other: &dyn ErasedNamespaceInner) -> bool;
-}
-
-impl<T> ErasedNamespaceInner for T
-where
-    T: SalsaValue + Send + Sync + hash::Hash + Eq,
-{
-    fn hash_erased(&self) -> u64 {
-        let mut hasher = FixedFastHashBuilder::with_seed(0).build_hasher();
-        self.hash(&mut hasher);
-        hasher.finish()
-    }
-
-    fn eq_erased(&self, other: &dyn ErasedNamespaceInner) -> bool {
-        todo!()
-    }
-}
-
 // === ObjOwnerBuilder === //
 
 pub struct ObjOwnerBuilder<'db> {
     db: &'db dyn Database,
     id: ObjOwnerId<'db>,
-    collections: FastHashMap<TypeId, Box<dyn Any>>,
+    collections: FastHashMap<TypeId, Box<dyn 'db + ErasedCollection<'db>>>,
+}
+
+trait ErasedCollection<'db> {
+    fn specify(self: Box<Self>, db: &'db dyn Database, owner: ObjOwnerId<'db>);
+}
+
+impl<'db, T: ObjPointee<'db>> ErasedCollection<'db> for IndexVec<ObjSlotIdx, T> {
+    fn specify(self: Box<Self>, db: &'db dyn Database, owner: ObjOwnerId<'db>) {
+        T::specify_query(db, owner, *self);
+    }
 }
 
 impl<'db> ObjOwnerBuilder<'db> {
-    pub fn new(db: &'db dyn Database) -> Self {
-        todo!()
+    pub fn new(db: &'db dyn Database, ns: u64) -> Self {
+        Self {
+            db,
+            id: ObjOwnerId::new(db, ns),
+            collections: FastHashMap::default(),
+        }
+    }
+
+    pub fn id(&self) -> ObjOwnerId<'db> {
+        self.id
+    }
+
+    pub fn alloc<T: ObjPointee<'db>>(&mut self, value: T) -> Obj<'db, T> {
+        let slot = self.pointee_slice_mut::<T>().push(value);
+
+        Obj {
+            _ty: PhantomData,
+            owner: self.id,
+            slot,
+        }
+    }
+
+    pub fn get<T: ObjPointee<'db>>(&self, obj: Obj<'db, T>) -> &T {
+        self.pointee_slice::<T>().get(obj)
+    }
+
+    pub fn get_mut<T: ObjPointee<'db>>(&mut self, obj: Obj<'db, T>) -> &mut T {
+        assert_same_owner(self.id, obj.owner);
+
+        &mut self.pointee_slice_mut::<T>()[obj.slot]
+    }
+
+    pub fn pointee_slice<T: ObjPointee<'db>>(&self) -> ObjSlice<'db, T> {
+        let Some(slot) = self.collections.get(&T::AS_KEY) else {
+            return ObjSlice {
+                owner: self.id,
+                elems: &IndexSlice::new(&[]),
+            };
+        };
+
+        let slot = &**slot as *const dyn ErasedCollection<'db> as *const IndexVec<ObjSlotIdx, T>;
+
+        ObjSlice {
+            owner: self.id,
+            elems: unsafe { &*slot },
+        }
+    }
+
+    pub fn pointee_slice_mut<T: ObjPointee<'db>>(&mut self) -> &mut IndexVec<ObjSlotIdx, T> {
+        let slot = self
+            .collections
+            .entry(T::AS_KEY)
+            .or_insert_with(|| Box::new(IndexVec::<ObjSlotIdx, T>::new()));
+
+        let slot = &mut **slot as *mut dyn ErasedCollection<'db> as *mut IndexVec<ObjSlotIdx, T>;
+
+        unsafe { &mut *slot }
+    }
+
+    pub fn finish(self) {
+        for collection in self.collections.into_values() {
+            collection.specify(self.db, self.id);
+        }
     }
 }
 
@@ -165,12 +200,17 @@ impl<'db, T> ObjSlice<'db, T> {
             resolved
         })
     }
+
+    pub fn get(self, obj: Obj<'db, T>) -> &'db T {
+        assert_same_owner(self.owner, obj.owner);
+
+        &self.elems[obj.slot]
+    }
 }
 
 #[doc(hidden)]
 mod pointee_cache {
     use super::*;
-    use std::mem::DropGuard;
 
     struct GlobalState {
         generation: Cell<u64>,
@@ -292,7 +332,7 @@ pub use self::pointee_cache::{bind_db_for_fast_pointee_cache, invalidate_fast_po
 
 // === ObjPointee === //
 
-pub unsafe trait ObjPointee<'db>: Sized + hash::Hash + Eq + SalsaValue {
+pub unsafe trait ObjPointee<'db>: 'db + Sized + hash::Hash + Eq + SalsaValue {
     const AS_KEY: TypeId;
 
     fn specify_query(
@@ -319,15 +359,18 @@ pub use obj_pointee;
 
 #[derive_where(Copy, Clone, Hash, Eq, PartialEq)]
 #[derive(SalsaValue)]
-pub struct Obj<'db, T: ObjPointee<'db>> {
+pub struct Obj<'db, T> {
     // Allow `T` to be upcasted.
     _ty: PhantomData<fn() -> T>,
     owner: ObjOwnerId<'db>,
     slot: ObjSlotIdx,
 }
 
-impl<'db, T: ObjPointee<'db>> Obj<'db, T> {
-    pub fn new(builder: &mut ObjOwnerBuilder<'db>, value: T) -> Self {
+impl<'db, T> Obj<'db, T> {
+    pub fn new(builder: &mut ObjOwnerBuilder<'db>, value: T) -> Self
+    where
+        T: ObjPointee<'db>,
+    {
         builder.alloc(value)
     }
 
@@ -347,23 +390,35 @@ impl<'db, T: ObjPointee<'db>> Obj<'db, T> {
         self.slot
     }
 
-    pub fn r(self, db: impl ReadObj<'db, T>) -> &'db T {
+    pub fn r<'a>(self, db: impl ReadObj<'a, 'db, T>) -> &'a T {
         db.read_obj(self)
     }
-}
 
-pub trait ReadObj<'db, T: ObjPointee<'db>>: Sized {
-    fn read_obj(self, obj: Obj<'db, T>) -> &'db T;
-}
-
-impl<'db, T: ObjPointee<'db>> ReadObj<'db, T> for ObjSlice<'db, T> {
-    fn read_obj(self, obj: Obj<'db, T>) -> &'db T {
-        assert_eq!(self.owner, obj.owner());
-        &self.elems[obj.slot()]
+    pub fn m<'a>(self, db: &'a mut ObjOwnerBuilder<'db>) -> &'a mut T
+    where
+        T: ObjPointee<'db>,
+    {
+        db.get_mut(self)
     }
 }
 
-impl<'db, T: ObjPointee<'db>> ReadObj<'db, T> for &'db dyn Database {
+pub trait ReadObj<'a, 'db, T>: Sized {
+    fn read_obj(self, obj: Obj<'db, T>) -> &'a T;
+}
+
+impl<'db, T> ReadObj<'db, 'db, T> for ObjSlice<'db, T> {
+    fn read_obj(self, obj: Obj<'db, T>) -> &'db T {
+        &self.get(obj)
+    }
+}
+
+impl<'a, 'db, T: ObjPointee<'db>> ReadObj<'a, 'db, T> for &'a ObjOwnerBuilder<'db> {
+    fn read_obj(self, obj: Obj<'db, T>) -> &'a T {
+        self.get(obj)
+    }
+}
+
+impl<'db, T: ObjPointee<'db>> ReadObj<'db, 'db, T> for &'db dyn Database {
     fn read_obj(self, obj: Obj<'db, T>) -> &'db T {
         &ObjSlice::<'db, T>::lookup(self, obj.owner()).elems[obj.slot()]
     }
