@@ -34,7 +34,6 @@
 //! can be properly cyclic without issue.
 
 use clay_core::FastHashMap;
-use core::fmt;
 use derive_where::derive_where;
 use index_vec::{IndexSlice, IndexVec, define_index_type};
 use salsa::{Database, SalsaValue};
@@ -50,32 +49,13 @@ define_index_type! {
     pub struct ObjSlotIdx = u32;
 }
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub struct ObjOwnerId<'db>(ObjOwnerIdInner<'db>);
+#[salsa::tracked(debug)]
+pub struct ObjOwnerId<'db> {
+    #[returns(copy)]
+    pub name: &'static str,
 
-#[salsa::tracked]
-struct ObjOwnerIdInner<'db> {
-    ns: u64,
-}
-
-impl fmt::Debug for ObjOwnerId<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("ObjOwnerId").field(&self.salsa_id()).finish()
-    }
-}
-
-impl<'db> ObjOwnerId<'db> {
-    pub fn new(db: &'db dyn Database, ns: u64) -> Self {
-        Self(ObjOwnerIdInner::new(db, ns))
-    }
-
-    pub fn from_salsa_id(id: salsa::Id) -> Self {
-        Self(ObjOwnerIdInner(id, PhantomData))
-    }
-
-    pub fn salsa_id(self) -> salsa::Id {
-        self.0.0
-    }
+    #[returns(copy)]
+    pub untracked: u64,
 }
 
 // === ObjOwnerBuilder === //
@@ -97,10 +77,10 @@ impl<'db, T: ObjPointee<'db>> ErasedCollection<'db> for IndexVec<ObjSlotIdx, T> 
 }
 
 impl<'db> ObjOwnerBuilder<'db> {
-    pub fn new(db: &'db dyn Database, ns: u64) -> Self {
+    pub fn new(db: &'db dyn Database, name: &'static str, untracked: u64) -> Self {
         Self {
             db,
-            id: ObjOwnerId::new(db, ns),
+            id: ObjOwnerId::new(db, name, untracked),
             collections: FastHashMap::default(),
         }
     }
@@ -177,7 +157,10 @@ impl<'db, T> ObjSlice<'db, T> {
         T: ObjPointee<'db>,
     {
         let Some(db_for_cache) = pointee_cache::DbActiveForCache::acquire(db) else {
-            return T::lookup_query(db, owner);
+            return ObjSlice {
+                owner,
+                elems: T::lookup_query(db, owner),
+            };
         };
 
         T::with_tls_pointee_cache(|cache| {
@@ -190,7 +173,10 @@ impl<'db, T> ObjSlice<'db, T> {
                 return resolved;
             }
 
-            let resolved = T::lookup_query(db, owner);
+            let resolved = ObjSlice {
+                owner,
+                elems: T::lookup_query(db, owner),
+            };
 
             unsafe {
                 // Safety: same as above
@@ -301,7 +287,7 @@ mod pointee_cache {
                 return None;
             }
 
-            if entry.owner != owner.salsa_id() {
+            if entry.owner != owner.0 {
                 return None;
             }
 
@@ -320,7 +306,7 @@ mod pointee_cache {
         pub unsafe fn put<'db, T>(&self, db: DbActiveForCache<'db>, slice: ObjSlice<'db, T>) {
             self.entry.set(Some(FastObjPointeeCacheInner {
                 generation: db.generation,
-                owner: slice.owner.salsa_id(),
+                owner: slice.owner.0,
                 slice_base: NonNull::<[T]>::from(slice.elems.as_raw_slice()).cast::<()>(),
                 slice_len: slice.elems.len(),
             }));
@@ -329,27 +315,122 @@ mod pointee_cache {
 }
 
 pub use self::pointee_cache::{bind_db_for_fast_pointee_cache, invalidate_fast_pointee_cache};
+use crate::utils::salsa::obj::obj_pointee_priv::ObjPointeePriv;
 
 // === ObjPointee === //
 
-pub unsafe trait ObjPointee<'db>: 'db + Sized + hash::Hash + Eq + SalsaValue {
-    const AS_KEY: TypeId;
+mod obj_pointee_priv {
+    use super::*;
 
-    fn specify_query(
-        db: &'db dyn Database,
-        owner: ObjOwnerId<'db>,
-        values: IndexVec<ObjSlotIdx, Self>,
+    pub unsafe trait ObjPointeePriv<'db>: Sized {
+        #[doc(hidden)]
+        const AS_KEY: TypeId;
+
+        #[doc(hidden)]
+        fn specify_query(
+            db: &'db dyn Database,
+            owner: ObjOwnerId<'db>,
+            values: IndexVec<ObjSlotIdx, Self>,
+        );
+
+        #[doc(hidden)]
+        fn lookup_query(
+            db: &'db dyn Database,
+            owner: ObjOwnerId<'db>,
+        ) -> &'db IndexSlice<ObjSlotIdx, [Self]>;
+
+        #[doc(hidden)]
+        fn with_tls_pointee_cache<R>(f: impl FnOnce(&pointee_cache::FastObjPointeeCache) -> R)
+        -> R;
+    }
+}
+
+pub trait ObjPointee<'db>:
+    'db + Sized + hash::Hash + Eq + SalsaValue + ObjPointeePriv<'db>
+{
+    fn alloc_obj(self, db: &mut ObjOwnerBuilder<'db>) -> Obj<'db, Self> {
+        db.alloc(self)
+    }
+}
+
+#[doc(hidden)]
+pub mod obj_pointee_internals {
+    pub use super::{
+        ObjOwnerId, ObjPointee, ObjSlotIdx, obj_pointee_priv::ObjPointeePriv,
+        pointee_cache::FastObjPointeeCache,
+    };
+    pub use index_vec::{IndexSlice, IndexVec};
+    use salsa::SalsaValue;
+    pub use salsa::{Database, tracked};
+    pub use std::{any::TypeId, ops::FnOnce, panic, thread_local};
+
+    #[derive(SalsaValue, Hash, Eq, PartialEq)]
+    pub struct IndexVecWrapper<T>(
+        #[salsa_value(unsafe(prove(T: SalsaValue)))] pub IndexVec<ObjSlotIdx, T>,
     );
-
-    fn lookup_query(db: &'db dyn Database, owner: ObjOwnerId<'db>) -> ObjSlice<'db, Self>;
-
-    fn with_tls_pointee_cache<R>(f: impl FnOnce(&pointee_cache::FastObjPointeeCache) -> R) -> R;
 }
 
 #[macro_export]
 macro_rules! obj_pointee {
     ($($ty:ty),*$(,)?) => {$(
-        // TODO
+        const _: () = {
+            #[$crate::utils::salsa::obj_pointee_internals::tracked(specify)]
+            fn obj_query<'db>(
+                db: &'db dyn $crate::utils::salsa::obj_pointee_internals::Database,
+                owner: $crate::utils::salsa::obj_pointee_internals::ObjOwnerId<'db>,
+            ) -> $crate::utils::salsa::obj_pointee_internals::IndexVecWrapper<$ty> {
+                _ = (db, owner);
+                $crate::utils::salsa::obj_pointee_internals::panic!("never finished");
+            }
+
+            impl<'db> $crate::utils::salsa::obj_pointee_internals::ObjPointee<'db> for $ty {}
+
+            unsafe impl<'db> $crate::utils::salsa::obj_pointee_internals::ObjPointeePriv<'db> for $ty {
+                const AS_KEY: $crate::utils::salsa::obj_pointee_internals::TypeId = {
+                    struct Key;
+
+                    $crate::utils::salsa::obj_pointee_internals::TypeId::of::<Key>()
+                };
+
+                fn specify_query(
+                    db: &'db dyn $crate::utils::salsa::obj_pointee_internals::Database,
+                    owner: $crate::utils::salsa::obj_pointee_internals::ObjOwnerId<'db>,
+                    values: $crate::utils::salsa::obj_pointee_internals::IndexVec<
+                        $crate::utils::salsa::obj_pointee_internals::ObjSlotIdx,
+                        Self,
+                    >,
+                ) {
+                    obj_query::specify(
+                        db,
+                        owner,
+                        $crate::utils::salsa::obj_pointee_internals::IndexVecWrapper(values),
+                    );
+                }
+
+                fn lookup_query(
+                    db: &'db dyn $crate::utils::salsa::obj_pointee_internals::Database,
+                    owner: $crate::utils::salsa::obj_pointee_internals::ObjOwnerId<'db>,
+                ) -> &'db $crate::utils::salsa::obj_pointee_internals::IndexSlice<
+                    $crate::utils::salsa::obj_pointee_internals::ObjSlotIdx,
+                    [Self],
+                > {
+                    &obj_query(db, owner).0
+                }
+
+                fn with_tls_pointee_cache<R>(
+                    f: impl $crate::utils::salsa::obj_pointee_internals::FnOnce(
+                        &$crate::utils::salsa::obj_pointee_internals::FastObjPointeeCache
+                    ) -> R,
+                ) -> R {
+                    $crate::utils::salsa::obj_pointee_internals::thread_local! {
+                        static CACHE: $crate::utils::salsa::obj_pointee_internals::FastObjPointeeCache
+                            = const { $crate::utils::salsa::obj_pointee_internals::FastObjPointeeCache::new() };
+                    }
+
+                    CACHE.with(f)
+                }
+            }
+        };
     )*};
 }
 
@@ -421,5 +502,35 @@ impl<'a, 'db, T: ObjPointee<'db>> ReadObj<'a, 'db, T> for &'a ObjOwnerBuilder<'d
 impl<'db, T: ObjPointee<'db>> ReadObj<'db, 'db, T> for &'db dyn Database {
     fn read_obj(self, obj: Obj<'db, T>) -> &'db T {
         &ObjSlice::<'db, T>::lookup(self, obj.owner()).elems[obj.slot()]
+    }
+}
+
+mod demo {
+    use crate::utils::salsa::{ObjOwnerBuilder, ObjPointee as _};
+    use salsa::{Database, SalsaValue};
+    use std::marker::PhantomData;
+
+    #[derive(Hash, Eq, PartialEq, SalsaValue)]
+    pub struct Meow<'db> {
+        foo: PhantomData<&'db ()>,
+    }
+
+    obj_pointee!(Meow<'db>);
+
+    #[derive(Hash, Eq, PartialEq, SalsaValue)]
+    pub struct Mew {
+        foo: u32,
+    }
+
+    obj_pointee!(Mew);
+
+    fn meow(db: &dyn Database) {
+        let mut arena = ObjOwnerBuilder::new(db, "meow", 0);
+
+        let mew = Mew { foo: 0 }.alloc_obj(&mut arena);
+
+        mew.m(&mut arena).foo += 1;
+
+        mew.r(&arena).foo;
     }
 }
