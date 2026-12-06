@@ -37,7 +37,7 @@ use clay_core::FastHashMap;
 use derive_where::derive_where;
 use index_vec::{IndexSlice, IndexVec, define_index_type};
 use salsa::{Database, SalsaValue};
-use std::{any::TypeId, cell::Cell, fmt, hash, marker::PhantomData, mem::DropGuard, ptr::NonNull};
+use std::{any::TypeId, cell::Cell, fmt, marker::PhantomData, mem::DropGuard, ptr::NonNull};
 
 fn assert_same_owner<'db>(expected: ObjOwner<'db>, actual: ObjOwner<'db>) {
     assert_eq!(expected, actual);
@@ -93,7 +93,7 @@ impl<'db, T> Obj<'db, T> {
 
     pub fn r<'inp, 'out, D>(self, db: &'inp D) -> &'out T
     where
-        D: ?Sized + ReadObj<'db, 'inp, 'out, T>,
+        D: ?Sized + ObjRead<'db, 'inp, 'out, T>,
     {
         db.read_obj(self)
     }
@@ -106,25 +106,25 @@ impl<'db, T> Obj<'db, T> {
     }
 }
 
-pub trait ReadObj<'db, 'inp, 'out, T> {
+pub trait ObjRead<'db, 'inp, 'out, T> {
     fn read_obj(&'inp self, obj: Obj<'db, T>) -> &'out T;
 }
 
-impl<'db, 'inp, T> ReadObj<'db, 'inp, 'db, T> for ObjSlice<'db, T> {
+impl<'db, 'inp, T> ObjRead<'db, 'inp, 'db, T> for ObjSlice<'db, T> {
     fn read_obj(&'inp self, obj: Obj<'db, T>) -> &'db T {
         &self.get(obj)
     }
 }
 
-impl<'db, 'inp, T: ObjPointee<'db>> ReadObj<'db, 'inp, 'inp, T> for ObjBuilder<'db> {
+impl<'db, 'inp, T: ObjPointee<'db>> ObjRead<'db, 'inp, 'inp, T> for ObjBuilder<'db> {
     fn read_obj(&'inp self, obj: Obj<'db, T>) -> &'inp T {
         self.get(obj)
     }
 }
 
-impl<'db, T: ObjPointee<'db>> ReadObj<'db, 'db, 'db, T> for dyn Database {
+impl<'db, T: ObjPointee<'db>> ObjRead<'db, 'db, 'db, T> for dyn Database {
     fn read_obj(&'db self, obj: Obj<'db, T>) -> &'db T {
-        &ObjSlice::<'db, T>::lookup(self, obj.owner()).elems[obj.slot()]
+        &ObjSlice::<'db, T>::fetch(self, obj.owner()).elems[obj.slot()]
     }
 }
 
@@ -135,7 +135,7 @@ pub struct ObjSlice<'db, T> {
 }
 
 impl<'db, T> ObjSlice<'db, T> {
-    pub fn lookup(db: &'db dyn Database, owner: ObjOwner<'db>) -> Self
+    pub fn fetch(db: &'db dyn Database, owner: ObjOwner<'db>) -> Self
     where
         T: ObjPointee<'db>,
     {
@@ -286,9 +286,7 @@ mod obj_pointee_priv {
     }
 }
 
-pub trait ObjPointee<'db>:
-    'db + Sized + SalsaValue + hash::Hash + Eq + obj_pointee_priv::ObjPointeePriv<'db>
-{
+pub trait ObjPointee<'db>: 'db + Sized + obj_pointee_priv::ObjPointeePriv<'db> {
     fn alloc_obj(self, db: &mut ObjBuilder<'db>) -> Obj<'db, Self> {
         db.alloc(self)
     }
@@ -313,9 +311,13 @@ pub mod obj_pointee_internals {
 
 #[macro_export]
 macro_rules! obj_pointee {
-    ($($ty:ty),*$(,)?) => {$(
+    ($($ty:ty $(=> [$($opts:tt)*])?),*$(,)?) => {$(
         const _: () = {
-            #[$crate::utils::salsa::obj_pointee_internals::tracked(specify)]
+            #[$crate::utils::salsa::obj_pointee_internals::tracked(
+                specify,
+                self_ty = $ty,
+                $($($opts)*)?
+            )]
             fn obj_query<'db>(
                 db: &'db dyn $crate::utils::salsa::obj_pointee_internals::Database,
                 owner: $crate::utils::salsa::obj_pointee_internals::ObjOwner<'db>,
@@ -500,3 +502,22 @@ mod pointee_cache {
 }
 
 pub use self::pointee_cache::{bind_db_for_fast_pointee_cache, invalidate_fast_pointee_cache};
+
+mod demo {
+    use salsa::SalsaValue;
+    use std::marker::PhantomData;
+
+    #[derive(SalsaValue)]
+    pub struct Mew<'db> {
+        foo: PhantomData<&'db ()>,
+    }
+
+    obj_pointee!(Mew<'db> => [no_eq]);
+
+    #[derive(Eq, PartialEq)]
+    pub struct Meow {
+        foo: u32,
+    }
+
+    obj_pointee!(Meow);
+}
