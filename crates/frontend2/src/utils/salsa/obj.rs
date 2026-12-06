@@ -471,7 +471,10 @@ impl<'db, T> Obj<'db, T> {
         self.slot
     }
 
-    pub fn r<'a>(self, db: impl ReadObj<'a, 'db, T>) -> &'a T {
+    pub fn r<'inp, 'out, D>(self, db: &'inp D) -> &'out T
+    where
+        D: ?Sized + ReadObj<'db, 'inp, 'out, T>,
+    {
         db.read_obj(self)
     }
 
@@ -483,54 +486,24 @@ impl<'db, T> Obj<'db, T> {
     }
 }
 
-pub trait ReadObj<'a, 'db, T>: Sized {
-    fn read_obj(self, obj: Obj<'db, T>) -> &'a T;
+pub trait ReadObj<'db, 'inp, 'out, T> {
+    fn read_obj(&'inp self, obj: Obj<'db, T>) -> &'out T;
 }
 
-impl<'db, T> ReadObj<'db, 'db, T> for ObjSlice<'db, T> {
-    fn read_obj(self, obj: Obj<'db, T>) -> &'db T {
+impl<'db, 'inp, T> ReadObj<'db, 'inp, 'db, T> for ObjSlice<'db, T> {
+    fn read_obj(&'inp self, obj: Obj<'db, T>) -> &'db T {
         &self.get(obj)
     }
 }
 
-impl<'a, 'db, T: ObjPointee<'db>> ReadObj<'a, 'db, T> for &'a ObjOwnerBuilder<'db> {
-    fn read_obj(self, obj: Obj<'db, T>) -> &'a T {
+impl<'db, 'inp, T: ObjPointee<'db>> ReadObj<'db, 'inp, 'inp, T> for ObjOwnerBuilder<'db> {
+    fn read_obj(&'inp self, obj: Obj<'db, T>) -> &'inp T {
         self.get(obj)
     }
 }
 
-impl<'db, T: ObjPointee<'db>> ReadObj<'db, 'db, T> for &'db dyn Database {
-    fn read_obj(self, obj: Obj<'db, T>) -> &'db T {
+impl<'db, T: ObjPointee<'db>> ReadObj<'db, 'db, 'db, T> for dyn Database {
+    fn read_obj(&'db self, obj: Obj<'db, T>) -> &'db T {
         &ObjSlice::<'db, T>::lookup(self, obj.owner()).elems[obj.slot()]
-    }
-}
-
-mod demo {
-    use crate::utils::salsa::{ObjOwnerBuilder, ObjPointee as _};
-    use salsa::{Database, SalsaValue};
-    use std::marker::PhantomData;
-
-    #[derive(Hash, Eq, PartialEq, SalsaValue)]
-    pub struct Meow<'db> {
-        foo: PhantomData<&'db ()>,
-    }
-
-    obj_pointee!(Meow<'db>);
-
-    #[derive(Hash, Eq, PartialEq, SalsaValue)]
-    pub struct Mew {
-        foo: u32,
-    }
-
-    obj_pointee!(Mew);
-
-    fn meow(db: &dyn Database) {
-        let mut arena = ObjOwnerBuilder::new(db, "meow", 0);
-
-        let mew = Mew { foo: 0 }.alloc_obj(&mut arena);
-
-        mew.m(&mut arena).foo += 1;
-
-        mew.r(&arena).foo;
     }
 }
