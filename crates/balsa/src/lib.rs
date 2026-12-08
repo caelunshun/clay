@@ -1,3 +1,5 @@
+//! Balsa: **B**atched object allocations for S**alsa**.
+
 use bumpalo::Bump;
 use clay_core::FastHashMap;
 use derive_where::derive_where;
@@ -18,7 +20,7 @@ use std::{
     rc::Rc,
     slice,
     sync::atomic::{
-        AtomicU64,
+        AtomicU32,
         Ordering::{Acquire, Relaxed, Release},
     },
     thread::LocalKey,
@@ -147,7 +149,7 @@ pub struct Session {
     db: NonNull<dyn Database>,
     cache_tag: NonZeroU64,
     builders: RefCell<FastHashMap<salsa::Id, Rc<BuilderInner>>>,
-    pending_late_init: RefCell<FastHashMap<u64, &'static Location<'static>>>,
+    pending_late_init: RefCell<FastHashMap<u32, &'static Location<'static>>>,
 }
 
 impl fmt::Debug for Session {
@@ -593,12 +595,12 @@ macro_rules! obj_pointee {
 
 // === LateInit === //
 
-const INIT_STATUS_DOING_INIT: u64 = 0;
-const INIT_STATUS_INIT: u64 = 1;
-const INIT_STATUS_UNINIT_NO_TICKET: u64 = 2;
+const INIT_STATUS_DOING_INIT: u32 = 0;
+const INIT_STATUS_INIT: u32 = 1;
+const INIT_STATUS_UNINIT_NO_TICKET: u32 = 2;
 
 pub struct LateInit<T> {
-    init_ticket_or_status: AtomicU64,
+    init_ticket_or_status: AtomicU32,
     value: UnsafeCell<MaybeUninit<T>>,
 }
 
@@ -625,27 +627,31 @@ impl<T> From<T> for LateInit<T> {
 impl<T> LateInit<T> {
     pub const fn new(value: T) -> Self {
         Self {
-            init_ticket_or_status: AtomicU64::new(INIT_STATUS_INIT),
+            init_ticket_or_status: AtomicU32::new(INIT_STATUS_INIT),
             value: UnsafeCell::new(MaybeUninit::new(value)),
         }
     }
 
     pub const fn uninit_untracked() -> Self {
         Self {
-            init_ticket_or_status: AtomicU64::new(INIT_STATUS_UNINIT_NO_TICKET),
+            init_ticket_or_status: AtomicU32::new(INIT_STATUS_UNINIT_NO_TICKET),
             value: UnsafeCell::new(MaybeUninit::uninit()),
         }
     }
 
     #[track_caller]
     pub fn uninit(db: &Session) -> Self {
-        fn gen_init_ticket() -> u64 {
-            const BATCH_SIZE: u64 = 4096;
+        fn gen_init_ticket() -> u32 {
+            const BATCH_SIZE: u32 = 4096;
 
-            static GLOBAL_GEN: AtomicU64 = AtomicU64::new(0);
+            const {
+                assert!(BATCH_SIZE.wrapping_mul((u32::MAX / BATCH_SIZE) + 1) == 0);
+            }
+
+            static GLOBAL_GEN: AtomicU32 = AtomicU32::new(0);
 
             thread_local! {
-                static LOCAL_GEN: Cell<(u64, u64)> = const { Cell::new((0, 0)) };
+                static LOCAL_GEN: Cell<(u32, u32)> = const { Cell::new((0, 0)) };
             }
 
             let (mut curr, mut max) = LOCAL_GEN.get();
@@ -675,7 +681,7 @@ impl<T> LateInit<T> {
             .insert(init_ticket, Location::caller());
 
         Self {
-            init_ticket_or_status: AtomicU64::new(init_ticket),
+            init_ticket_or_status: AtomicU32::new(init_ticket),
             value: UnsafeCell::new(MaybeUninit::uninit()),
         }
     }
