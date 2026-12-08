@@ -1,4 +1,4 @@
-use balsa::{Obj, ObjBuilder, ObjPointee, Session, obj_pointee, salsa_value_caster};
+use balsa::{Obj, ObjBuilder, ObjPointee, SalsaValueType, Session, obj_pointee, salsa_value_type};
 use salsa::{Database, DatabaseImpl, SalsaValue};
 
 #[derive(SalsaValue)]
@@ -10,7 +10,7 @@ obj_pointee!(Foo<'db> => [no_eq]);
 
 #[salsa::tracked]
 fn make_obj<'db>(db: &'db dyn Database) -> Obj<'db, Foo<'db>> {
-    Session::acquire(db, salsa_value_caster!(obj<'db> Foo<'db>), |db| {
+    Session::acquire(db, salsa_value_type!(obj<'db> Foo<'db>), |db| {
         let builder = ObjBuilder::new(db, "my values", 0);
 
         let obj = Foo { bar: None }.alloc_obj(&builder);
@@ -31,7 +31,7 @@ pub struct UseObj<'db> {
 
 #[salsa::tracked]
 fn use_obj<'db>(db: &'db dyn Database, input: UseObj<'db>) {
-    Session::acquire(db, salsa_value_caster!(()), |db| {
+    Session::acquire(db, salsa_value_type!(()), |db| {
         dbg!(input.ptr(db).r(db).bar);
     })
 }
@@ -40,7 +40,7 @@ fn main() {
     let db = DatabaseImpl::new();
 
     db.attach(|db| {
-        Session::acquire(db, salsa_value_caster!(()), |db| {
+        Session::acquire(db, salsa_value_type!(()), |db| {
             let obj = make_obj(db);
             dbg!(obj.r(db).bar);
             dbg!(&obj.r(db).bar as *const _);

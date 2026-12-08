@@ -18,14 +18,14 @@ use std::{
     thread::LocalKey,
 };
 
-// === Caster === //
+// === SalsaValueType === //
 
-pub unsafe trait SalsaValueCaster: Sized + Copy + Default + 'static {
+pub unsafe trait SalsaValueType: Sized + Copy + Default + 'static {
     type WithLt<'db>: 'db;
 
     fn adjust_lt<'src, 'dst>(self, orig: Self::WithLt<'src>) -> Self::WithLt<'dst> {
         unsafe {
-            // Safety: guaranteed by safety requirements of `SalsaValueCaster`, which is derived
+            // Safety: guaranteed by safety requirements of `SalsaValueType`, which is derived
             // from the requirements of `SalsaValue`.
             mem::transmute(orig)
         }
@@ -33,7 +33,7 @@ pub unsafe trait SalsaValueCaster: Sized + Copy + Default + 'static {
 }
 
 #[doc(hidden)]
-pub mod salsa_value_caster_internals {
+pub mod salsa_value_type_internals {
     use super::*;
 
     #[rustfmt::skip]
@@ -41,76 +41,76 @@ pub mod salsa_value_caster_internals {
 
     // Static
     #[derive_where(Copy, Clone)]
-    pub struct SalsaValueCasterStatic<T: 'static> {
+    pub struct SalsaValueTypeStatic<T: 'static> {
         _ty: PhantomData<fn(T) -> T>,
     }
 
-    impl<T: 'static> Default for SalsaValueCasterStatic<T> {
+    impl<T: 'static> Default for SalsaValueTypeStatic<T> {
         fn default() -> Self {
             Self::new()
         }
     }
 
-    impl<T: 'static> SalsaValueCasterStatic<T> {
+    impl<T: 'static> SalsaValueTypeStatic<T> {
         pub const fn new() -> Self {
             Self { _ty: PhantomData }
         }
     }
 
-    unsafe impl<T: 'static> SalsaValueCaster for SalsaValueCasterStatic<T> {
+    unsafe impl<T: 'static> SalsaValueType for SalsaValueTypeStatic<T> {
         type WithLt<'db> = T;
     }
 
     // HRTB
     #[derive_where(Copy, Clone)]
-    pub struct SalsaValueCasterHrtb<T: ?Sized> {
+    pub struct SalsaValueTypeHrtb<T: ?Sized> {
         _ty: PhantomData<fn(T) -> T>,
     }
 
-    pub trait SalsaValueCasterHrtbHelper<'db> {
+    pub trait SalsaValueTypeHrtbHelper<'db> {
         type Ty: 'db + salsa::SalsaValue;
     }
 
-    impl<T: ?Sized> Default for SalsaValueCasterHrtb<T> {
+    impl<T: ?Sized> Default for SalsaValueTypeHrtb<T> {
         fn default() -> Self {
             Self::new()
         }
     }
 
-    impl<T: ?Sized> SalsaValueCasterHrtb<T> {
+    impl<T: ?Sized> SalsaValueTypeHrtb<T> {
         pub const fn new() -> Self {
             Self { _ty: PhantomData }
         }
     }
 
-    unsafe impl<T> SalsaValueCaster for SalsaValueCasterHrtb<T>
+    unsafe impl<T> SalsaValueType for SalsaValueTypeHrtb<T>
     where
-        T: ?Sized + 'static + for<'db> SalsaValueCasterHrtbHelper<'db>,
+        T: ?Sized + 'static + for<'db> SalsaValueTypeHrtbHelper<'db>,
     {
-        type WithLt<'db> = <T as SalsaValueCasterHrtbHelper<'db>>::Ty;
+        type WithLt<'db> = <T as SalsaValueTypeHrtbHelper<'db>>::Ty;
     }
 }
 
 #[macro_export]
-macro_rules! salsa_value_caster {
+macro_rules! salsa_value_type {
     (for<$lt:lifetime> $ty:ty) => {{
-        const fn term() -> $crate::salsa_value_caster_internals::SalsaValueCasterHrtb<
-            dyn for<$lt> $crate::salsa_value_caster_internals::SalsaValueCasterHrtbHelper<
+        const fn term() -> $crate::salsa_value_type_internals::SalsaValueTypeHrtb<
+            dyn for<$lt> $crate::salsa_value_type_internals::SalsaValueTypeHrtbHelper<
                     $lt,
                     Ty = $ty,
                 >,
         > {
-            $crate::salsa_value_caster_internals::SalsaValueCasterHrtb::new()
+            $crate::salsa_value_type_internals::SalsaValueTypeHrtb::new()
         }
 
         term()
     }};
     (obj<$lt:lifetime> $ty:ty) => {
-        $crate::salsa_value_caster!(for<$lt> $crate::salsa_value_caster_internals::Obj<$lt, $ty>)
+        $crate::salsa_value_type!(for<$lt> $crate::salsa_value_type_internals::Obj<$lt, $ty>)
     };
     ($ty:ty) => {{
-        const fn term() -> $crate::salsa_value_caster_internals::SalsaValueCasterStatic<$ty> {
-            $crate::salsa_value_caster_internals::SalsaValueCasterStatic::new()
+        const fn term() -> $crate::salsa_value_type_internals::SalsaValueTypeStatic<$ty> {
+            $crate::salsa_value_type_internals::SalsaValueTypeStatic::new()
         }
 
         term()
@@ -119,8 +119,8 @@ macro_rules! salsa_value_caster {
     // Variants which can access generics in the parent scope but are more error-prone as such.
     (let for<$lt:lifetime> $ty:ty) => {
         const {
-            $crate::salsa_value_caster_internals::SalsaValueCasterHrtb::<
-                dyn for<$lt> $crate::salsa_value_caster_internals::SalsaValueCasterHrtbHelper<
+            $crate::salsa_value_type_internals::SalsaValueTypeHrtb::<
+                dyn for<$lt> $crate::salsa_value_type_internals::SalsaValueTypeHrtbHelper<
                         $lt,
                         Ty = $ty,
                     >,
@@ -128,10 +128,10 @@ macro_rules! salsa_value_caster {
         }
     };
     (let obj<$lt:lifetime> $ty:ty) => {
-        $crate::salsa_value_caster!(let for<$lt> $crate::salsa_value_caster_internals::Obj<$lt, $ty>)
+        $crate::salsa_value_type!(let for<$lt> $crate::salsa_value_type_internals::Obj<$lt, $ty>)
     };
     (let $ty:ty) => {
-        const { $crate::salsa_value_caster_internals::SalsaValueCasterStatic::<$ty>::new() }
+        const { $crate::salsa_value_type_internals::SalsaValueTypeStatic::<$ty>::new() }
     };
 }
 
@@ -152,11 +152,11 @@ impl fmt::Debug for Session {
 impl Session {
     pub fn acquire<'db, R>(
         db: &'db dyn Database,
-        caster: R,
+        ret_ty: R,
         f: impl for<'s> FnOnce(&'s Session) -> R::WithLt<'s>,
     ) -> R::WithLt<'db>
     where
-        R: SalsaValueCaster,
+        R: SalsaValueType,
     {
         let session = Session {
             db: NonNull::from(db),
@@ -164,7 +164,7 @@ impl Session {
             builders: RefCell::new(FastHashMap::default()),
         };
 
-        caster.adjust_lt(f(&session))
+        ret_ty.adjust_lt(f(&session))
     }
 
     fn next_tls_cache_tag() -> NonZeroU64 {
