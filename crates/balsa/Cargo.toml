@@ -1,0 +1,9 @@
+[package]
+name = "balsa"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+clay-core.workspace = true
+derive-where.workspace = true
+salsa.workspace = true

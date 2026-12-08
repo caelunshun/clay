@@ -2,9 +2,11 @@
 resolver = "3"
 members = [
     #"crates/codegen",
+    "crates/balsa",
     "crates/core",
     "crates/frontend",
-    "crates/frontend/uitest", "crates/frontend2",
+    "crates/frontend/uitest",
+    "crates/frontend2",
     "crates/lir",
     "crates/lir/filetests",
     "crates/runtime",
