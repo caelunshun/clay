@@ -99,8 +99,8 @@ name = "balsa"
 version = "0.1.0"
 dependencies = [
  "bumpalo",
- "clay-core",
  "derive-where",
+ "foldhash 0.2.0",
  "salsa",
 ]
 

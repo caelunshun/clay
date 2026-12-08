@@ -1,8 +1,8 @@
 //! Balsa: **B**atched object allocations for S**alsa**.
 
 use bumpalo::Bump;
-use clay_core::FastHashMap;
 use derive_where::derive_where;
+use foldhash::HashMap;
 use salsa::{
     Database, DatabaseKeyIndex, SalsaValue,
     plumbing::{Zalsa, ZalsaDatabase, ZalsaLocal},
@@ -153,8 +153,8 @@ pub struct Session {
     db: NonNull<dyn Database>,
     query_key: Option<DatabaseKeyIndex>,
     cache_tag: NonZeroU64,
-    builders: RefCell<FastHashMap<salsa::Id, Rc<BuilderInner>>>,
-    pending_late_init: RefCell<FastHashMap<u32, &'static Location<'static>>>,
+    builders: RefCell<HashMap<salsa::Id, Rc<BuilderInner>>>,
+    pending_late_init: RefCell<HashMap<u32, &'static Location<'static>>>,
 }
 
 impl fmt::Debug for Session {
@@ -176,8 +176,8 @@ impl Session {
             db: NonNull::from(db),
             query_key: db.active_query_key(),
             cache_tag: Self::next_tls_cache_tag(),
-            builders: RefCell::new(FastHashMap::default()),
-            pending_late_init: RefCell::new(FastHashMap::default()),
+            builders: RefCell::new(HashMap::default()),
+            pending_late_init: RefCell::new(HashMap::default()),
         };
 
         let _guard = DropGuard::new(SESSION_TLS.replace(Some(NonNull::from(&session))), |old| {
@@ -409,7 +409,7 @@ pub struct ObjBuilder<'db> {
 struct BuilderInner {
     owner: salsa::Id,
     tmp_bump: Bump,
-    entries: RefCell<FastHashMap<TypeId, BuilderEntry>>,
+    entries: RefCell<HashMap<TypeId, BuilderEntry>>,
 }
 
 struct BuilderEntry {
@@ -430,7 +430,7 @@ impl<'db> ObjBuilder<'db> {
         let inner = Rc::new(BuilderInner {
             owner: owner.0,
             tmp_bump: Bump::new(),
-            entries: RefCell::new(FastHashMap::default()),
+            entries: RefCell::new(HashMap::default()),
         });
 
         db.builders.borrow_mut().insert(owner.0, inner.clone());
@@ -710,7 +710,7 @@ impl<T> LateInit<T> {
     }
 
     #[track_caller]
-    pub fn init(me: &Self, db: &Session, value: T) {
+    pub fn init(db: &Session, me: &Self, value: T) {
         let init_ticket_or_status = me.init_ticket_or_status.load(Relaxed);
 
         match init_ticket_or_status {

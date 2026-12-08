@@ -3,7 +3,8 @@ use salsa::{Database, DatabaseImpl, SalsaValue};
 
 #[derive(SalsaValue)]
 pub struct Foo<'db> {
-    bar: LateInit<Obj<'db, Self>>,
+    bar: Option<Obj<'db, Foo<'db>>>,
+    baz: LateInit<u32>,
 }
 
 obj_pointee!(Foo<'db> => [no_eq]);
@@ -14,14 +15,13 @@ fn make_obj<'db>(db: &'db dyn Database) -> Obj<'db, Foo<'db>> {
         let builder = ObjBuilder::new(db, "my values", 0);
 
         let obj = Foo {
-            bar: LateInit::uninit(db),
+            bar: None,
+            baz: LateInit::uninit(db),
         }
         .alloc_obj(&builder);
-        dbg!(obj);
 
-        // dbg!(&obj.r(db).bar);
-
-        // use_obj(db, UseObj::new(db, obj));
+        LateInit::init(db, &obj.r(db).baz, 1);
+        dbg!(*obj.r(db).baz);
 
         obj
     })
