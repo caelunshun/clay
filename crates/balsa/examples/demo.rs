@@ -1,35 +1,35 @@
-use balsa::{Bulk, BulkBuilder, Session, bulk_pointee, salsa_value_caster};
+use balsa::{Obj, ObjBuilder, ObjPointee, Session, obj_pointee, salsa_value_caster};
 use salsa::{Database, DatabaseImpl, SalsaValue};
 
 #[derive(SalsaValue)]
 pub struct Foo<'db> {
-    bar: Option<Bulk<'db, Self>>,
+    bar: Option<Obj<'db, Self>>,
 }
 
-bulk_pointee!(Foo<'db> => [no_eq]);
+obj_pointee!(Foo<'db> => [no_eq]);
 
 #[salsa::tracked]
-fn make_bulk<'db>(db: &'db dyn Database) -> Bulk<'db, Foo<'db>> {
-    Session::acquire(db, salsa_value_caster!(bulk<'db> Foo<'db>), |db| {
-        let builder = BulkBuilder::new(db, "my values", 0);
+fn make_obj<'db>(db: &'db dyn Database) -> Obj<'db, Foo<'db>> {
+    Session::acquire(db, salsa_value_caster!(obj<'db> Foo<'db>), |db| {
+        let builder = ObjBuilder::new(db, "my values", 0);
 
-        let bulk = builder.alloc(Foo { bar: None });
+        let obj = Foo { bar: None }.alloc_obj(&builder);
 
-        dbg!(bulk.r(db).bar);
+        dbg!(obj.r(db).bar);
 
-        use_bulk(db, UseBulk::new(db, bulk));
+        use_obj(db, UseObj::new(db, obj));
 
-        bulk
+        obj
     })
 }
 
 #[salsa::interned]
-pub struct UseBulk<'db> {
-    ptr: Bulk<'db, Foo<'db>>,
+pub struct UseObj<'db> {
+    ptr: Obj<'db, Foo<'db>>,
 }
 
 #[salsa::tracked]
-fn use_bulk<'db>(db: &'db dyn Database, input: UseBulk<'db>) {
+fn use_obj<'db>(db: &'db dyn Database, input: UseObj<'db>) {
     Session::acquire(db, salsa_value_caster!(()), |db| {
         dbg!(input.ptr(db).r(db).bar);
     })
@@ -40,15 +40,15 @@ fn main() {
 
     db.attach(|db| {
         Session::acquire(db, salsa_value_caster!(()), |db| {
-            let bulk = make_bulk(db);
-            dbg!(bulk.r(db).bar);
-            dbg!(&bulk.r(db).bar as *const _);
+            let obj = make_obj(db);
+            dbg!(obj.r(db).bar);
+            dbg!(&obj.r(db).bar as *const _);
 
-            let bulk = make_bulk(db);
-            dbg!(bulk.r(db).bar);
-            dbg!(&bulk.r(db).bar as *const _);
+            let obj = make_obj(db);
+            dbg!(obj.r(db).bar);
+            dbg!(&obj.r(db).bar as *const _);
 
-            use_bulk(db, UseBulk::new(db, bulk));
+            use_obj(db, UseObj::new(db, obj));
         });
     });
 }

@@ -37,7 +37,7 @@ pub mod salsa_value_caster_internals {
     use super::*;
 
     #[rustfmt::skip]
-    pub use crate::Bulk;
+    pub use crate::Obj;
 
     // Static
     #[derive_where(Copy, Clone)]
@@ -105,8 +105,8 @@ macro_rules! salsa_value_caster {
 
         term()
     }};
-    (bulk<$lt:lifetime> $ty:ty) => {
-        $crate::salsa_value_caster!(for<$lt> $crate::salsa_value_caster_internals::Bulk<$lt, $ty>)
+    (obj<$lt:lifetime> $ty:ty) => {
+        $crate::salsa_value_caster!(for<$lt> $crate::salsa_value_caster_internals::Obj<$lt, $ty>)
     };
     ($ty:ty) => {{
         const fn term() -> $crate::salsa_value_caster_internals::SalsaValueCasterStatic<$ty> {
@@ -127,8 +127,8 @@ macro_rules! salsa_value_caster {
             >::new()
         }
     };
-    (let bulk<$lt:lifetime> $ty:ty) => {
-        $crate::salsa_value_caster!(let for<$lt> $crate::salsa_value_caster_internals::Bulk<$lt, $ty>)
+    (let obj<$lt:lifetime> $ty:ty) => {
+        $crate::salsa_value_caster!(let for<$lt> $crate::salsa_value_caster_internals::Obj<$lt, $ty>)
     };
     (let $ty:ty) => {
         const { $crate::salsa_value_caster_internals::SalsaValueCasterStatic::<$ty>::new() }
@@ -214,10 +214,10 @@ impl Drop for Session {
     }
 }
 
-// === Bulk === //
+// === Obj === //
 
 #[salsa::tracked]
-pub struct BulkOwner<'db> {
+pub struct ObjOwner<'db> {
     #[returns(copy)]
     namespace: u64,
 
@@ -227,9 +227,9 @@ pub struct BulkOwner<'db> {
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct BulkSlot(u32);
+pub struct ObjSlot(u32);
 
-impl BulkSlot {
+impl ObjSlot {
     pub const fn new_usize(idx: usize) -> Option<Self> {
         const {
             assert!(
@@ -246,7 +246,7 @@ impl BulkSlot {
     }
 
     pub const fn new_u32(idx: u32) -> Self {
-        BulkSlot(idx)
+        ObjSlot(idx)
     }
 
     pub const fn as_u32(self) -> u32 {
@@ -259,30 +259,30 @@ impl BulkSlot {
 }
 
 #[derive_where(Copy, Clone, Hash, Eq, PartialEq)]
-pub struct Bulk<'db, T> {
+pub struct Obj<'db, T> {
     // Make `T` covariant.
     _ty: PhantomData<fn(T)>,
-    owner: BulkOwner<'db>,
-    slot: BulkSlot,
+    owner: ObjOwner<'db>,
+    slot: ObjSlot,
 }
 
-unsafe impl<T> SalsaValue for Bulk<'_, T> {}
+unsafe impl<T> SalsaValue for Obj<'_, T> {}
 
-impl<T> fmt::Debug for Bulk<'_, T> {
+impl<T> fmt::Debug for Obj<'_, T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         todo!()
     }
 }
 
-impl<'db, T> Bulk<'db, T> {
-    pub fn new(builder: &BulkBuilder<'db>, value: T) -> Self
+impl<'db, T> Obj<'db, T> {
+    pub fn new(builder: &ObjBuilder<'db>, value: T) -> Self
     where
-        T: BulkPointee<'db>,
+        T: ObjPointee<'db>,
     {
         builder.alloc(value)
     }
 
-    pub const fn from_parts(owner: BulkOwner<'db>, slot: BulkSlot) -> Self {
+    pub const fn from_parts(owner: ObjOwner<'db>, slot: ObjSlot) -> Self {
         Self {
             _ty: PhantomData,
             owner,
@@ -290,21 +290,21 @@ impl<'db, T> Bulk<'db, T> {
         }
     }
 
-    pub const fn owner(self) -> BulkOwner<'db> {
+    pub const fn owner(self) -> ObjOwner<'db> {
         self.owner
     }
 
-    pub const fn slot(self) -> BulkSlot {
+    pub const fn slot(self) -> ObjSlot {
         self.slot
     }
 
     pub fn r(self, db: &'db Session) -> &'db T
     where
-        T: BulkPointee<'db>,
+        T: ObjPointee<'db>,
     {
         #[cold]
         #[inline(never)]
-        fn slow_fetch<'db, T: BulkPointee<'db>>(db: &'db Session, ptr: Bulk<'db, T>) -> &'db T {
+        fn slow_fetch<'db, T: ObjPointee<'db>>(db: &'db Session, ptr: Obj<'db, T>) -> &'db T {
             // Attempt to resolve the pointer locally.
             if let Some(builder) = db.builders.borrow_mut().get(&ptr.owner.0) {
                 let ptr = builder.entries.borrow()[&T::KEY].values[ptr.slot.index()].cast::<T>();
@@ -316,7 +316,7 @@ impl<'db, T> Bulk<'db, T> {
             let resolved = T::resolve(db.db(), ptr.owner());
 
             T::TLS_CACHE.with(|cache| {
-                cache.value.set(bulk_pointee_pip::BulkTlsCacheInner {
+                cache.value.set(obj_pointee_pip::ObjTlsCacheInner {
                     tag: Some(db.cache_tag),
                     owner: Some(ptr.owner.0),
                     slice_base: resolved.as_ptr().cast(),
@@ -341,7 +341,7 @@ impl<'db, T> Bulk<'db, T> {
 
 // === Builder === //
 
-pub struct BulkBuilder<'db> {
+pub struct ObjBuilder<'db> {
     db: &'db Session,
     inner: Rc<BuilderInner>,
 }
@@ -357,15 +357,15 @@ struct BuilderEntry {
     values: Vec<*const ()>,
 }
 
-impl fmt::Debug for BulkBuilder<'_> {
+impl fmt::Debug for ObjBuilder<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("BulkBuilder").finish_non_exhaustive()
+        f.debug_struct("ObjBuilder").finish_non_exhaustive()
     }
 }
 
-impl<'db> BulkBuilder<'db> {
+impl<'db> ObjBuilder<'db> {
     pub fn new(db: &'db Session, friendly_name: impl fmt::Display, namespace: u64) -> Self {
-        let owner = BulkOwner::new(db, namespace, friendly_name.to_string());
+        let owner = ObjOwner::new(db, namespace, friendly_name.to_string());
 
         let inner = Rc::new(BuilderInner {
             owner: owner.0,
@@ -382,15 +382,15 @@ impl<'db> BulkBuilder<'db> {
         self.db
     }
 
-    pub fn owner(&self) -> BulkOwner<'db> {
-        BulkOwner(self.inner.owner, PhantomData)
+    pub fn owner(&self) -> ObjOwner<'db> {
+        ObjOwner(self.inner.owner, PhantomData)
     }
 
-    pub fn alloc<T>(&self, value: T) -> Bulk<'db, T>
+    pub fn alloc<T>(&self, value: T) -> Obj<'db, T>
     where
-        T: BulkPointee<'db>,
+        T: ObjPointee<'db>,
     {
-        unsafe fn specify_fn<'db, T: BulkPointee<'db>>(
+        unsafe fn specify_fn<'db, T: ObjPointee<'db>>(
             db: *const dyn Database,
             owner: salsa::Id,
             values: &[*const ()],
@@ -401,12 +401,12 @@ impl<'db> BulkBuilder<'db> {
                 .iter()
                 .map(|&value| unsafe {
                     // Safety: the session must have expired by this point, making all borrows through
-                    // it using this `BulkBuilder` invalid.
+                    // it using this `ObjBuilder` invalid.
                     value.cast::<T>().read()
                 })
                 .collect::<Vec<_>>();
 
-            T::specify(db, BulkOwner(owner, PhantomData), values);
+            T::specify(db, ObjOwner(owner, PhantomData), values);
         }
 
         let value = self.inner.tmp_bump.alloc(value) as *const T;
@@ -418,10 +418,10 @@ impl<'db> BulkBuilder<'db> {
             values: Vec::new(),
         });
 
-        let slot = BulkSlot::new_usize(entry.values.len()).expect("too many slots");
+        let slot = ObjSlot::new_usize(entry.values.len()).expect("too many slots");
         entry.values.push(value.cast::<()>());
 
-        Bulk {
+        Obj {
             _ty: PhantomData,
             owner: self.owner(),
             slot,
@@ -431,35 +431,35 @@ impl<'db> BulkBuilder<'db> {
 
 // === Pointee === //
 
-mod bulk_pointee_pip {
+mod obj_pointee_pip {
     use super::*;
 
-    pub struct BulkTlsCache {
-        pub(super) value: Cell<BulkTlsCacheInner>,
+    pub struct ObjTlsCache {
+        pub(super) value: Cell<ObjTlsCacheInner>,
     }
 
     #[derive(Copy, Clone)]
-    pub(super) struct BulkTlsCacheInner {
+    pub(super) struct ObjTlsCacheInner {
         pub(super) tag: Option<NonZeroU64>,
         pub(super) owner: Option<salsa::Id>,
         pub(super) slice_base: *const (),
         pub(super) slice_len: usize,
     }
 
-    pub unsafe trait BulkPointeeInternal<'db>: 'db + Sized + Send + Sync {
+    pub unsafe trait ObjPointeeInternal<'db>: 'db + Sized + Send + Sync {
         const KEY: TypeId;
-        const TLS_CACHE: LocalKey<BulkTlsCache>;
+        const TLS_CACHE: LocalKey<ObjTlsCache>;
 
-        fn specify(db: &'db dyn Database, owner: BulkOwner<'db>, values: Vec<Self>);
+        fn specify(db: &'db dyn Database, owner: ObjOwner<'db>, values: Vec<Self>);
 
-        fn resolve(db: &'db dyn Database, owner: BulkOwner<'db>) -> &'db [Self];
+        fn resolve(db: &'db dyn Database, owner: ObjOwner<'db>) -> &'db [Self];
     }
 }
 
-impl bulk_pointee_pip::BulkTlsCache {
+impl obj_pointee_pip::ObjTlsCache {
     pub const fn new() -> Self {
         Self {
-            value: Cell::new(bulk_pointee_pip::BulkTlsCacheInner {
+            value: Cell::new(obj_pointee_pip::ObjTlsCacheInner {
                 tag: None,
                 owner: None,
                 slice_base: ptr::null(),
@@ -469,23 +469,23 @@ impl bulk_pointee_pip::BulkTlsCache {
     }
 }
 
-pub trait BulkPointee<'db>:
-    'db + Sized + Send + Sync + bulk_pointee_pip::BulkPointeeInternal<'db>
+pub trait ObjPointee<'db>:
+    'db + Sized + Send + Sync + obj_pointee_pip::ObjPointeeInternal<'db>
 {
-    fn alloc_bulk(self, builder: &BulkBuilder<'db>) -> Bulk<'db, Self> {
+    fn alloc_obj(self, builder: &ObjBuilder<'db>) -> Obj<'db, Self> {
         builder.alloc(self)
     }
 }
 
 #[doc(hidden)]
-pub mod bulk_pointee_internals {
+pub mod obj_pointee_internals {
     // Caelum, why must you curse me with such terrible import formatting rules?
     #[rustfmt::skip]
     pub use {
         crate::{
-            BulkOwner,
-            BulkPointee,
-            bulk_pointee_pip::{BulkPointeeInternal, BulkTlsCache},
+            ObjOwner,
+            ObjPointee,
+            obj_pointee_pip::{ObjPointeeInternal, ObjTlsCache},
         },
         salsa,
         std::{
@@ -499,36 +499,36 @@ pub mod bulk_pointee_internals {
 }
 
 #[macro_export]
-macro_rules! bulk_pointee {
+macro_rules! obj_pointee {
     ($($ty:ty $(=> [$($attr:tt)*])?),* $(,)?) => {$(
         const _: () = {
-            #[$crate::bulk_pointee_internals::salsa::tracked(
+            #[$crate::obj_pointee_internals::salsa::tracked(
                 specify,
                 returns(deref),
                 self_ty = $ty,
                 $($($attr)*)?
             )]
             fn query<'db>(
-                db: &'db dyn $crate::bulk_pointee_internals::salsa::Database,
-                owner: $crate::bulk_pointee_internals::BulkOwner<'db>,
-            ) -> $crate::bulk_pointee_internals::Vec<$ty> {
+                db: &'db dyn $crate::obj_pointee_internals::salsa::Database,
+                owner: $crate::obj_pointee_internals::ObjOwner<'db>,
+            ) -> $crate::obj_pointee_internals::Vec<$ty> {
                 _ = (db, owner);
-                $crate::bulk_pointee_internals::panic!("owner has not yet been published");
+                $crate::obj_pointee_internals::panic!("owner has not yet been published");
             }
 
-            unsafe impl<'db> $crate::bulk_pointee_internals::BulkPointeeInternal<'db> for $ty {
-                const KEY: $crate::bulk_pointee_internals::TypeId = {
+            unsafe impl<'db> $crate::obj_pointee_internals::ObjPointeeInternal<'db> for $ty {
+                const KEY: $crate::obj_pointee_internals::TypeId = {
                     struct Anon;
 
-                    $crate::bulk_pointee_internals::TypeId::of::<Anon>()
+                    $crate::obj_pointee_internals::TypeId::of::<Anon>()
                 };
 
-                const TLS_CACHE: $crate::bulk_pointee_internals::LocalKey<
-                    $crate::bulk_pointee_internals::BulkTlsCache,
+                const TLS_CACHE: $crate::obj_pointee_internals::LocalKey<
+                    $crate::obj_pointee_internals::ObjTlsCache,
                 > = {
-                    $crate::bulk_pointee_internals::thread_local! {
-                        static TLS_CACHE: $crate::bulk_pointee_internals::BulkTlsCache = const {
-                            $crate::bulk_pointee_internals::BulkTlsCache::new()
+                    $crate::obj_pointee_internals::thread_local! {
+                        static TLS_CACHE: $crate::obj_pointee_internals::ObjTlsCache = const {
+                            $crate::obj_pointee_internals::ObjTlsCache::new()
                         }
                     }
 
@@ -536,22 +536,22 @@ macro_rules! bulk_pointee {
                 };
 
                 fn specify(
-                    db: &'db dyn $crate::bulk_pointee_internals::salsa::Database,
-                    owner: $crate::bulk_pointee_internals::BulkOwner<'db>,
-                    values: $crate::bulk_pointee_internals::Vec<Self>,
+                    db: &'db dyn $crate::obj_pointee_internals::salsa::Database,
+                    owner: $crate::obj_pointee_internals::ObjOwner<'db>,
+                    values: $crate::obj_pointee_internals::Vec<Self>,
                 ) {
                     query::specify(db, owner, values)
                 }
 
                 fn resolve(
-                    db: &'db dyn $crate::bulk_pointee_internals::salsa::Database,
-                    owner: $crate::bulk_pointee_internals::BulkOwner<'db>,
+                    db: &'db dyn $crate::obj_pointee_internals::salsa::Database,
+                    owner: $crate::obj_pointee_internals::ObjOwner<'db>,
                 ) -> &'db [Self] {
                     query(db, owner)
                 }
             }
 
-            impl<'db> $crate::bulk_pointee_internals::BulkPointee<'db> for $ty {}
+            impl<'db> $crate::obj_pointee_internals::ObjPointee<'db> for $ty {}
         };
     )*};
 }
