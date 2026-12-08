@@ -12,7 +12,7 @@ fn main() {}
 
 #[salsa::tracked]
 fn make_bulk<'db>(db: &'db dyn Database) -> Bulk<'db, Foo<'db>> {
-    Session::acquire(db, salsa_value_caster!(bulk<'db2> Foo), |db| {
+    Session::acquire(db, salsa_value_caster!(bulk<'db> Foo<'db>), |db| {
         let builder = BulkBuilder::new(db, "my values", 0);
 
         let foo = builder.alloc(Foo { bar: None });

@@ -92,7 +92,31 @@ pub mod salsa_value_caster_internals {
 
 #[macro_export]
 macro_rules! salsa_value_caster {
-    (for<$lt:lifetime> $ty:ty) => {
+    (for<$lt:lifetime> $ty:ty) => {{
+        const fn term() -> $crate::salsa_value_caster_internals::SalsaValueCasterHrtb<
+            dyn for<$lt> $crate::salsa_value_caster_internals::SalsaValueCasterHrtbHelper<
+                    $lt,
+                    Ty = $ty,
+                >,
+        > {
+            $crate::salsa_value_caster_internals::SalsaValueCasterHrtb::new()
+        }
+
+        term()
+    }};
+    (bulk<$lt:lifetime> $ty:ty) => {
+        $crate::salsa_value_caster!(for<$lt> $crate::salsa_value_caster_internals::Bulk<$lt, $ty>)
+    };
+    ($ty:ty) => {{
+        const fn term() -> $crate::salsa_value_caster_internals::SalsaValueCasterStatic<$ty> {
+            $crate::salsa_value_caster_internals::SalsaValueCasterStatic::new()
+        }
+
+        term()
+    }};
+
+    // Variants which can access generics in the parent scope but are more error-prone as such.
+    (let for<$lt:lifetime> $ty:ty) => {
         const {
             $crate::salsa_value_caster_internals::SalsaValueCasterHrtb::<
                 dyn for<$lt> $crate::salsa_value_caster_internals::SalsaValueCasterHrtbHelper<
@@ -102,10 +126,10 @@ macro_rules! salsa_value_caster {
             >::new()
         }
     };
-    (bulk<$lt:lifetime> $ty:ty) => {
-        $crate::salsa_value_caster!(for<$lt> $crate::salsa_value_caster_internals::Bulk<$lt, $ty>)
+    (let bulk<$lt:lifetime> $ty:ty) => {
+        $crate::salsa_value_caster!(let for<$lt> $crate::salsa_value_caster_internals::Bulk<$lt, $ty>)
     };
-    ($ty:ty) => {
+    (let $ty:ty) => {
         const { $crate::salsa_value_caster_internals::SalsaValueCasterStatic::<$ty>::new() }
     };
 }
@@ -443,22 +467,4 @@ macro_rules! bulk_pointee {
             impl<'db> $crate::bulk_pointee_internals::BulkPointee<'db> for $ty {}
         };
     )*};
-}
-
-// === Demo === //
-
-mod demo {
-    use crate::Session;
-
-    #[salsa::tracked]
-    pub struct MyId<'db> {}
-
-    #[salsa::tracked]
-    pub fn meow<'db>(db: &'db dyn salsa::Database) -> MyId<'db> {
-        Session::acquire(db, salsa_value_caster!(for<'db2> MyId<'db2>), |s| {
-            println!("Hello!");
-
-            MyId::new(s)
-        })
-    }
 }
