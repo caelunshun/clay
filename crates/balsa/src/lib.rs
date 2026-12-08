@@ -4,7 +4,7 @@ use bumpalo::Bump;
 use clay_core::FastHashMap;
 use derive_where::derive_where;
 use salsa::{
-    Database, SalsaValue,
+    Database, DatabaseKeyIndex, SalsaValue,
     plumbing::{Zalsa, ZalsaDatabase, ZalsaLocal},
 };
 use std::{
@@ -12,7 +12,7 @@ use std::{
     cell::{Cell, RefCell, UnsafeCell},
     fmt,
     marker::PhantomData,
-    mem::{self, MaybeUninit},
+    mem::{self, DropGuard, MaybeUninit},
     num::NonZeroU64,
     ops::Deref,
     panic::Location,
@@ -145,8 +145,13 @@ macro_rules! salsa_value_type {
 
 // === Session === //
 
+thread_local! {
+    static SESSION_TLS: Cell<Option<NonNull<Session>>> = const { Cell::new(None) };
+}
+
 pub struct Session {
     db: NonNull<dyn Database>,
+    query_key: Option<DatabaseKeyIndex>,
     cache_tag: NonZeroU64,
     builders: RefCell<FastHashMap<salsa::Id, Rc<BuilderInner>>>,
     pending_late_init: RefCell<FastHashMap<u32, &'static Location<'static>>>,
@@ -169,12 +174,30 @@ impl Session {
     {
         let session = Session {
             db: NonNull::from(db),
+            query_key: db.active_query_key(),
             cache_tag: Self::next_tls_cache_tag(),
             builders: RefCell::new(FastHashMap::default()),
             pending_late_init: RefCell::new(FastHashMap::default()),
         };
 
+        let _guard = DropGuard::new(SESSION_TLS.replace(Some(NonNull::from(&session))), |old| {
+            SESSION_TLS.set(old);
+        });
+
         ret_ty.adjust_lt(f(&session))
+    }
+
+    pub fn with_opt_attached<R>(f: impl FnOnce(Option<&Session>) -> R) -> R {
+        let session = SESSION_TLS
+            .get()
+            .map(|session| unsafe { session.as_ref() })
+            .filter(|session| session.query_key == session.db().active_query_key());
+
+        f(session)
+    }
+
+    pub fn with_attached<R>(f: impl FnOnce(&Session) -> R) -> R {
+        Self::with_opt_attached(|db| f(db.expect("no session bound")))
     }
 
     fn next_tls_cache_tag() -> NonZeroU64 {
@@ -749,5 +772,39 @@ impl<T> Deref for LateInit<T> {
     #[track_caller]
     fn deref(&self) -> &Self::Target {
         Self::get(self).expect("not initialized")
+    }
+}
+
+// === Tests === //
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use salsa::DatabaseImpl;
+
+    #[test]
+    fn session_attach() {
+        let db = DatabaseImpl::new();
+
+        Session::with_opt_attached(|v| assert!(v.is_none()));
+
+        Session::acquire(&db, salsa_value_type!(()), |db| {
+            Session::with_opt_attached(|v| assert!(v.is_some()));
+
+            #[salsa::tracked]
+            fn meow(db: &dyn Database) {
+                Session::with_opt_attached(|v| assert!(v.is_none()));
+
+                Session::acquire(db, salsa_value_type!(()), |_db| {
+                    Session::with_opt_attached(|v| assert!(v.is_some()));
+                });
+
+                Session::with_opt_attached(|v| assert!(v.is_none()));
+            }
+
+            meow(db);
+
+            Session::with_opt_attached(|v| assert!(v.is_some()));
+        });
     }
 }
