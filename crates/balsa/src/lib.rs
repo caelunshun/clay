@@ -12,8 +12,9 @@ use std::{
     marker::PhantomData,
     mem,
     num::NonZeroU64,
-    ptr::NonNull,
+    ptr::{self, NonNull},
     rc::Rc,
+    slice,
     thread::LocalKey,
 };
 
@@ -205,7 +206,11 @@ impl salsa::Database for Session {}
 
 impl Drop for Session {
     fn drop(&mut self) {
-        todo!()
+        for builder in self.builders.borrow().values() {
+            for entry in builder.entries.borrow().values() {
+                unsafe { (entry.specify_fn)(self.db(), builder.owner, &entry.values) };
+            }
+        }
     }
 }
 
@@ -296,7 +301,40 @@ impl<'db, T> Bulk<'db, T> {
     where
         T: BulkPointee<'db>,
     {
-        todo!()
+        #[cold]
+        #[inline(never)]
+        fn slow_fetch<'db, T: BulkPointee<'db>>(db: &'db Session, ptr: Bulk<'db, T>) -> &'db T {
+            // Attempt to resolve the pointer locally.
+            if let Some(builder) = db.builders.borrow_mut().get(&ptr.owner.0) {
+                let ptr = builder.entries.borrow()[&T::KEY].values[ptr.slot.index()].cast::<T>();
+
+                return unsafe { &*ptr };
+            }
+
+            // Otherwise, resolve it using a query.
+            let resolved = T::resolve(db.db(), ptr.owner());
+
+            T::TLS_CACHE.with(|cache| {
+                cache.value.set(bulk_pointee_pip::BulkTlsCacheInner {
+                    tag: Some(db.cache_tag),
+                    owner: Some(ptr.owner.0),
+                    slice_base: resolved.as_ptr().cast(),
+                    slice_len: resolved.len(),
+                })
+            });
+
+            &resolved[ptr.slot.index()]
+        }
+
+        let entry = T::TLS_CACHE.with(|cache| cache.value.get());
+
+        if entry.tag != Some(db.cache_tag) || entry.owner != Some(self.owner.0) {
+            return slow_fetch(db, self);
+        }
+
+        let slice = unsafe { slice::from_raw_parts(entry.slice_base.cast::<T>(), entry.slice_len) };
+
+        &slice[self.slot.index()]
     }
 }
 
@@ -328,7 +366,15 @@ impl<'db> BulkBuilder<'db> {
     pub fn new(db: &'db Session, friendly_name: impl fmt::Display, namespace: u64) -> Self {
         let owner = BulkOwner::new(db, namespace, friendly_name.to_string());
 
-        todo!()
+        let inner = Rc::new(BuilderInner {
+            owner: owner.0,
+            tmp_bump: Bump::new(),
+            entries: RefCell::new(FastHashMap::default()),
+        });
+
+        db.builders.borrow_mut().insert(owner.0, inner.clone());
+
+        Self { db, inner }
     }
 
     pub fn db(&self) -> &'db Session {
@@ -343,7 +389,42 @@ impl<'db> BulkBuilder<'db> {
     where
         T: BulkPointee<'db>,
     {
-        todo!()
+        unsafe fn specify_fn<'db, T: BulkPointee<'db>>(
+            db: *const dyn Database,
+            owner: salsa::Id,
+            values: &[*const ()],
+        ) {
+            let db = unsafe { &*db };
+
+            let values = values
+                .iter()
+                .map(|&value| unsafe {
+                    // Safety: the session must have expired by this point, making all borrows through
+                    // it using this `BulkBuilder` invalid.
+                    value.cast::<T>().read()
+                })
+                .collect::<Vec<_>>();
+
+            T::specify(db, BulkOwner(owner, PhantomData), values);
+        }
+
+        let value = self.inner.tmp_bump.alloc(value) as *const T;
+
+        let mut entries = self.inner.entries.borrow_mut();
+
+        let entry = entries.entry(T::KEY).or_insert_with(|| BuilderEntry {
+            specify_fn: specify_fn::<T>,
+            values: Vec::new(),
+        });
+
+        let slot = BulkSlot::new_usize(entry.values.len()).expect("too many slots");
+        entry.values.push(value.cast::<()>());
+
+        Bulk {
+            _ty: PhantomData,
+            owner: self.owner(),
+            slot,
+        }
     }
 }
 
@@ -353,14 +434,14 @@ mod bulk_pointee_pip {
     use super::*;
 
     pub struct BulkTlsCache {
-        pub(super) value: Cell<Option<BulkTlsCacheInner>>,
+        pub(super) value: Cell<BulkTlsCacheInner>,
     }
 
     #[derive(Copy, Clone)]
     pub(super) struct BulkTlsCacheInner {
-        pub(super) generation: NonZeroU64,
-        pub(super) owner: salsa::Id,
-        pub(super) slice_base: NonNull<()>,
+        pub(super) tag: Option<NonZeroU64>,
+        pub(super) owner: Option<salsa::Id>,
+        pub(super) slice_base: *const (),
         pub(super) slice_len: usize,
     }
 
@@ -374,6 +455,19 @@ mod bulk_pointee_pip {
     }
 }
 
+impl bulk_pointee_pip::BulkTlsCache {
+    pub const fn new() -> Self {
+        Self {
+            value: Cell::new(bulk_pointee_pip::BulkTlsCacheInner {
+                tag: None,
+                owner: None,
+                slice_base: ptr::null(),
+                slice_len: 0,
+            }),
+        }
+    }
+}
+
 pub trait BulkPointee<'db>:
     'db + Sized + Send + Sync + bulk_pointee_pip::BulkPointeeInternal<'db>
 {
@@ -384,8 +478,6 @@ pub trait BulkPointee<'db>:
 
 #[doc(hidden)]
 pub mod bulk_pointee_internals {
-    use std::cell::Cell;
-
     // Caelum, why must you curse me with such terrible import formatting rules?
     #[rustfmt::skip]
     pub use {
@@ -403,12 +495,6 @@ pub mod bulk_pointee_internals {
             vec::Vec,
         },
     };
-
-    pub const fn new_cache() -> BulkTlsCache {
-        BulkTlsCache {
-            value: Cell::new(None),
-        }
-    }
 }
 
 #[macro_export]
@@ -441,7 +527,7 @@ macro_rules! bulk_pointee {
                 > = {
                     $crate::bulk_pointee_internals::thread_local! {
                         static TLS_CACHE: $crate::bulk_pointee_internals::BulkTlsCache = const {
-                            $crate::bulk_pointee_internals::new_cache()
+                            $crate::bulk_pointee_internals::BulkTlsCache::new()
                         }
                     }
 
