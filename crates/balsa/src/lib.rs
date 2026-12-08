@@ -259,13 +259,14 @@ impl BulkSlot {
 }
 
 #[derive_where(Copy, Clone, Hash, Eq, PartialEq)]
-#[derive(SalsaValue)]
 pub struct Bulk<'db, T> {
     // Make `T` covariant.
     _ty: PhantomData<fn(T)>,
     owner: BulkOwner<'db>,
     slot: BulkSlot,
 }
+
+unsafe impl<T> SalsaValue for Bulk<'_, T> {}
 
 impl<T> fmt::Debug for Bulk<'_, T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -489,7 +490,7 @@ pub mod bulk_pointee_internals {
         salsa,
         std::{
             thread_local,
-            unreachable,
+            panic,
             any::TypeId,
             thread::LocalKey,
             vec::Vec,
@@ -512,7 +513,7 @@ macro_rules! bulk_pointee {
                 owner: $crate::bulk_pointee_internals::BulkOwner<'db>,
             ) -> $crate::bulk_pointee_internals::Vec<$ty> {
                 _ = (db, owner);
-                $crate::bulk_pointee_internals::unreachable!("created owner without publishing?");
+                $crate::bulk_pointee_internals::panic!("owner has not yet been published");
             }
 
             unsafe impl<'db> $crate::bulk_pointee_internals::BulkPointeeInternal<'db> for $ty {
