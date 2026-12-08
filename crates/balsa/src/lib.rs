@@ -216,7 +216,7 @@ impl Drop for Session {
 
 // === Obj === //
 
-#[salsa::tracked]
+#[salsa::tracked(debug)]
 pub struct ObjOwner<'db> {
     #[returns(copy)]
     namespace: u64,
@@ -270,7 +270,21 @@ unsafe impl<T> SalsaValue for Obj<'_, T> {}
 
 impl<T> fmt::Debug for Obj<'_, T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        todo!()
+        salsa::with_attached_database(|db| {
+            write!(
+                f,
+                "({:?} - {:?}).{}",
+                self.owner.0,
+                self.owner.friendly_name(db),
+                self.slot.index(),
+            )
+        })
+        .unwrap_or_else(|| {
+            f.debug_struct("Obj")
+                .field("owner", &self.owner)
+                .field("slot", &self.slot)
+                .finish()
+        })
     }
 }
 

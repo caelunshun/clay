@@ -14,6 +14,7 @@ fn make_obj<'db>(db: &'db dyn Database) -> Obj<'db, Foo<'db>> {
         let builder = ObjBuilder::new(db, "my values", 0);
 
         let obj = Foo { bar: None }.alloc_obj(&builder);
+        dbg!(obj);
 
         dbg!(obj.r(db).bar);
 
