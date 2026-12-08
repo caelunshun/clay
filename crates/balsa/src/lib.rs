@@ -1,10 +1,11 @@
 use clay_core::FastHashMap;
 use derive_where::derive_where;
 use salsa::{
-    Database,
+    Database, SalsaValue,
     plumbing::{Zalsa, ZalsaDatabase, ZalsaLocal},
 };
 use std::{
+    any::TypeId,
     cell::{Cell, RefCell},
     fmt,
     marker::PhantomData,
@@ -177,6 +178,162 @@ impl Drop for Session {
 }
 
 // === Bulk === //
+
+#[salsa::tracked]
+pub struct BulkOwner<'db> {
+    #[returns(copy)]
+    namespace: u64,
+
+    #[tracked]
+    #[returns(deref)]
+    pub friendly_name: String,
+}
+
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub struct BulkSlot(u32);
+
+impl BulkSlot {
+    pub const fn new_usize(idx: usize) -> Option<Self> {
+        const {
+            assert!(
+                mem::size_of::<usize>() >= mem::size_of::<u32>(),
+                "16-bit platforms not supported (does salsa even support those?)",
+            );
+        }
+
+        if idx <= u32::MAX as usize {
+            Some(Self(idx as u32))
+        } else {
+            None
+        }
+    }
+
+    pub const fn new_u32(idx: u32) -> Self {
+        BulkSlot(idx)
+    }
+
+    pub const fn as_u32(self) -> u32 {
+        self.0
+    }
+
+    pub const fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
+#[derive_where(Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(SalsaValue)]
+pub struct Bulk<'db, T> {
+    // Make `T` covariant.
+    _ty: PhantomData<fn(T)>,
+    owner: BulkOwner<'db>,
+    slot: BulkSlot,
+}
+
+impl<T> fmt::Debug for Bulk<'_, T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        todo!()
+    }
+}
+
+impl<'db, T> Bulk<'db, T> {
+    pub fn new(builder: &BulkBuilder<'db>, value: T) -> Self
+    where
+        T: BulkPointee<'db>,
+    {
+        builder.alloc(value)
+    }
+
+    pub const fn from_parts(owner: BulkOwner<'db>, slot: BulkSlot) -> Self {
+        Self {
+            _ty: PhantomData,
+            owner,
+            slot,
+        }
+    }
+
+    pub const fn owner(self) -> BulkOwner<'db> {
+        self.owner
+    }
+
+    pub const fn slot(self) -> BulkSlot {
+        self.slot
+    }
+
+    pub fn r(self, db: &'db Session) -> &'db T
+    where
+        T: BulkPointee<'db>,
+    {
+        todo!()
+    }
+}
+
+// === Builder === //
+
+pub struct BulkBuilder<'db> {
+    db: &'db Session,
+    inner: Rc<BuilderInner>,
+}
+
+struct BuilderInner {
+    owner: salsa::Id,
+}
+
+impl fmt::Debug for BulkBuilder<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("BulkBuilder").finish_non_exhaustive()
+    }
+}
+
+impl<'db> BulkBuilder<'db> {
+    pub fn new(db: &'db Session, friendly_name: impl fmt::Display, namespace: u64) -> Self {
+        let owner = BulkOwner::new(db, namespace, friendly_name.to_string());
+
+        todo!()
+    }
+
+    pub fn db(&self) -> &'db Session {
+        self.db
+    }
+
+    pub fn owner(&self) -> BulkOwner<'db> {
+        BulkOwner(self.inner.owner, PhantomData)
+    }
+
+    pub fn alloc<T>(&self, value: T) -> Bulk<'db, T>
+    where
+        T: BulkPointee<'db>,
+    {
+        todo!()
+    }
+}
+
+// === Pointee === //
+
+mod bulk_pointee_pip {
+    use super::*;
+
+    pub struct BulkTlsCache {}
+
+    #[derive(Copy, Clone)]
+    struct BulkTlsCacheInner {}
+
+    pub trait BulkPointeeInternal<'db>: 'db + Sized + Send + Sync {
+        const KEY: TypeId;
+
+        fn specify(db: &'db dyn Database, owner: BulkOwner<'db>, values: Vec<Self>);
+
+        fn resolve(db: &'db dyn Database, owner: BulkOwner<'db>) -> &'db [Self];
+    }
+}
+
+pub trait BulkPointee<'db>:
+    'db + Sized + Send + Sync + bulk_pointee_pip::BulkPointeeInternal<'db>
+{
+    fn alloc_bulk(self, builder: &BulkBuilder<'db>) -> Bulk<'db, Self> {
+        builder.alloc(self)
+    }
+}
 
 // === Demo === //
 
