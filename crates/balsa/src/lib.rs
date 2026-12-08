@@ -7,14 +7,20 @@ use salsa::{
 };
 use std::{
     any::TypeId,
-    cell::{Cell, RefCell},
+    cell::{Cell, RefCell, UnsafeCell},
     fmt,
     marker::PhantomData,
-    mem,
+    mem::{self, MaybeUninit},
     num::NonZeroU64,
+    ops::Deref,
+    panic::Location,
     ptr::{self, NonNull},
     rc::Rc,
     slice,
+    sync::atomic::{
+        AtomicU64,
+        Ordering::{Acquire, Relaxed, Release},
+    },
     thread::LocalKey,
 };
 
@@ -141,6 +147,7 @@ pub struct Session {
     db: NonNull<dyn Database>,
     cache_tag: NonZeroU64,
     builders: RefCell<FastHashMap<salsa::Id, Rc<BuilderInner>>>,
+    pending_late_init: RefCell<FastHashMap<u64, &'static Location<'static>>>,
 }
 
 impl fmt::Debug for Session {
@@ -162,6 +169,7 @@ impl Session {
             db: NonNull::from(db),
             cache_tag: Self::next_tls_cache_tag(),
             builders: RefCell::new(FastHashMap::default()),
+            pending_late_init: RefCell::new(FastHashMap::default()),
         };
 
         ret_ty.adjust_lt(f(&session))
@@ -210,6 +218,19 @@ impl Drop for Session {
             for entry in builder.entries.borrow().values() {
                 unsafe { (entry.specify_fn)(self.db(), builder.owner, &entry.values) };
             }
+        }
+
+        let pending_late_init = self.pending_late_init.borrow();
+
+        if !pending_late_init.is_empty() {
+            panic!(
+                "Some `LateInit`s created during this session have not been initialized: {}",
+                pending_late_init
+                    .values()
+                    .map(|v| v.to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
         }
     }
 }
@@ -568,4 +589,159 @@ macro_rules! obj_pointee {
             impl<'db> $crate::obj_pointee_internals::ObjPointee<'db> for $ty {}
         };
     )*};
+}
+
+// === LateInit === //
+
+const INIT_STATUS_DOING_INIT: u64 = 0;
+const INIT_STATUS_INIT: u64 = 1;
+const INIT_STATUS_UNINIT_NO_TICKET: u64 = 2;
+
+pub struct LateInit<T> {
+    init_ticket_or_status: AtomicU64,
+    value: UnsafeCell<MaybeUninit<T>>,
+}
+
+unsafe impl<T: SalsaValue> SalsaValue for LateInit<T> {}
+unsafe impl<T: Send> Send for LateInit<T> {}
+unsafe impl<T: Sync> Sync for LateInit<T> {}
+
+impl<T: fmt::Debug> fmt::Debug for LateInit<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some(value) = Self::get(self) {
+            value.fmt(f)
+        } else {
+            f.write_str("<uninit>")
+        }
+    }
+}
+
+impl<T> From<T> for LateInit<T> {
+    fn from(value: T) -> Self {
+        Self::new(value)
+    }
+}
+
+impl<T> LateInit<T> {
+    pub const fn new(value: T) -> Self {
+        Self {
+            init_ticket_or_status: AtomicU64::new(INIT_STATUS_INIT),
+            value: UnsafeCell::new(MaybeUninit::new(value)),
+        }
+    }
+
+    pub const fn uninit_untracked() -> Self {
+        Self {
+            init_ticket_or_status: AtomicU64::new(INIT_STATUS_UNINIT_NO_TICKET),
+            value: UnsafeCell::new(MaybeUninit::uninit()),
+        }
+    }
+
+    #[track_caller]
+    pub fn uninit(db: &Session) -> Self {
+        fn gen_init_ticket() -> u64 {
+            const BATCH_SIZE: u64 = 4096;
+
+            static GLOBAL_GEN: AtomicU64 = AtomicU64::new(0);
+
+            thread_local! {
+                static LOCAL_GEN: Cell<(u64, u64)> = const { Cell::new((0, 0)) };
+            }
+
+            let (mut curr, mut max) = LOCAL_GEN.get();
+
+            if curr == max {
+                curr = GLOBAL_GEN.fetch_add(BATCH_SIZE, Relaxed);
+                max = curr + BATCH_SIZE;
+
+                if curr < INIT_STATUS_UNINIT_NO_TICKET {
+                    curr = INIT_STATUS_UNINIT_NO_TICKET + 1;
+                }
+            }
+
+            let id = curr;
+            curr += 1;
+
+            LOCAL_GEN.set((curr, max));
+
+            id
+        }
+
+        let init_ticket = gen_init_ticket();
+        debug_assert!(init_ticket > INIT_STATUS_UNINIT_NO_TICKET);
+
+        db.pending_late_init
+            .borrow_mut()
+            .insert(init_ticket, Location::caller());
+
+        Self {
+            init_ticket_or_status: AtomicU64::new(init_ticket),
+            value: UnsafeCell::new(MaybeUninit::uninit()),
+        }
+    }
+
+    #[track_caller]
+    pub fn init(me: &Self, db: &Session, value: T) {
+        let init_ticket_or_status = me.init_ticket_or_status.load(Relaxed);
+
+        match init_ticket_or_status {
+            INIT_STATUS_DOING_INIT | INIT_STATUS_INIT => {
+                panic!("already initialized");
+            }
+            INIT_STATUS_UNINIT_NO_TICKET | _ => {
+                // (we're properly uninit)
+            }
+        }
+
+        if me
+            .init_ticket_or_status
+            .compare_exchange(
+                init_ticket_or_status,
+                INIT_STATUS_DOING_INIT,
+                Relaxed,
+                Relaxed,
+            )
+            .is_err()
+        {
+            // (probably a race with another initializer)
+            panic!("already initialized");
+        }
+
+        unsafe { me.value.as_mut_unchecked() }.write(value);
+
+        me.init_ticket_or_status.store(INIT_STATUS_INIT, Release);
+
+        match init_ticket_or_status {
+            INIT_STATUS_DOING_INIT | INIT_STATUS_INIT => unreachable!(),
+            INIT_STATUS_UNINIT_NO_TICKET => {
+                // (nothing to do)
+            }
+            ticket => {
+                db.pending_late_init.borrow_mut().remove(&ticket);
+            }
+        }
+    }
+
+    pub fn is_init(me: &Self) -> bool {
+        me.init_ticket_or_status.load(Relaxed) == INIT_STATUS_INIT
+    }
+
+    pub fn get(me: &Self) -> Option<&T> {
+        let status = me.init_ticket_or_status.load(Acquire);
+
+        if status == INIT_STATUS_INIT {
+            Some(unsafe { me.value.as_ref_unchecked().assume_init_ref() })
+        } else {
+            None
+        }
+    }
+}
+
+impl<T> Deref for LateInit<T> {
+    type Target = T;
+
+    #[track_caller]
+    fn deref(&self) -> &Self::Target {
+        Self::get(self).expect("not initialized")
+    }
 }

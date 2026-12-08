@@ -13,7 +13,6 @@ members = [
 ]
 
 [workspace.dependencies]
-balsa = { path = "crates/balsa" }
 clay-core = { path = "crates/core" }
 
 bit-set = "0.11.1"
