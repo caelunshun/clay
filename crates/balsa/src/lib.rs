@@ -1,3 +1,4 @@
+use bumpalo::Bump;
 use clay_core::FastHashMap;
 use derive_where::derive_where;
 use salsa::{
@@ -13,6 +14,7 @@ use std::{
     num::NonZeroU64,
     ptr::NonNull,
     rc::Rc,
+    thread::LocalKey,
 };
 
 // === Caster === //
@@ -32,6 +34,9 @@ pub unsafe trait SalsaValueCaster: Sized + Copy + Default + 'static {
 #[doc(hidden)]
 pub mod salsa_value_caster_internals {
     use super::*;
+
+    #[rustfmt::skip]
+    pub use crate::Bulk;
 
     // Static
     #[derive_where(Copy, Clone)]
@@ -97,6 +102,9 @@ macro_rules! salsa_value_caster {
             >::new()
         }
     };
+    (bulk<$lt:lifetime> $ty:ty) => {
+        $crate::salsa_value_caster!(for<$lt> $crate::salsa_value_caster_internals::Bulk<$lt, $ty>)
+    };
     ($ty:ty) => {
         const { $crate::salsa_value_caster_internals::SalsaValueCasterStatic::<$ty>::new() }
     };
@@ -107,7 +115,7 @@ macro_rules! salsa_value_caster {
 pub struct Session {
     db: NonNull<dyn Database>,
     cache_tag: NonZeroU64,
-    to_publish: RefCell<FastHashMap<salsa::Id, Rc<()>>>,
+    builders: RefCell<FastHashMap<salsa::Id, Rc<BuilderInner>>>,
 }
 
 impl fmt::Debug for Session {
@@ -128,7 +136,7 @@ impl Session {
         let session = Session {
             db: NonNull::from(db),
             cache_tag: Self::next_tls_cache_tag(),
-            to_publish: RefCell::new(FastHashMap::default()),
+            builders: RefCell::new(FastHashMap::default()),
         };
 
         caster.adjust_lt(f(&session))
@@ -277,6 +285,13 @@ pub struct BulkBuilder<'db> {
 
 struct BuilderInner {
     owner: salsa::Id,
+    tmp_bump: Bump,
+    entries: RefCell<FastHashMap<TypeId, BuilderEntry>>,
+}
+
+struct BuilderEntry {
+    specify_fn: unsafe fn(db: *const dyn Database, owner: salsa::Id, values: &[*const ()]),
+    values: Vec<*const ()>,
 }
 
 impl fmt::Debug for BulkBuilder<'_> {
@@ -313,13 +328,21 @@ impl<'db> BulkBuilder<'db> {
 mod bulk_pointee_pip {
     use super::*;
 
-    pub struct BulkTlsCache {}
+    pub struct BulkTlsCache {
+        pub(super) value: Cell<Option<BulkTlsCacheInner>>,
+    }
 
     #[derive(Copy, Clone)]
-    struct BulkTlsCacheInner {}
+    pub(super) struct BulkTlsCacheInner {
+        pub(super) generation: NonZeroU64,
+        pub(super) owner: salsa::Id,
+        pub(super) slice_base: NonNull<()>,
+        pub(super) slice_len: usize,
+    }
 
-    pub trait BulkPointeeInternal<'db>: 'db + Sized + Send + Sync {
+    pub unsafe trait BulkPointeeInternal<'db>: 'db + Sized + Send + Sync {
         const KEY: TypeId;
+        const TLS_CACHE: LocalKey<BulkTlsCache>;
 
         fn specify(db: &'db dyn Database, owner: BulkOwner<'db>, values: Vec<Self>);
 
@@ -333,6 +356,93 @@ pub trait BulkPointee<'db>:
     fn alloc_bulk(self, builder: &BulkBuilder<'db>) -> Bulk<'db, Self> {
         builder.alloc(self)
     }
+}
+
+#[doc(hidden)]
+pub mod bulk_pointee_internals {
+    use std::cell::Cell;
+
+    // Caelum, why must you curse me with such terrible import formatting rules?
+    #[rustfmt::skip]
+    pub use {
+        crate::{
+            BulkOwner,
+            BulkPointee,
+            bulk_pointee_pip::{BulkPointeeInternal, BulkTlsCache},
+        },
+        salsa,
+        std::{
+            thread_local,
+            unreachable,
+            any::TypeId,
+            thread::LocalKey,
+            vec::Vec,
+        },
+    };
+
+    pub const fn new_cache() -> BulkTlsCache {
+        BulkTlsCache {
+            value: Cell::new(None),
+        }
+    }
+}
+
+#[macro_export]
+macro_rules! bulk_pointee {
+    ($($ty:ty $(=> [$($attr:tt)*])?),* $(,)?) => {$(
+        const _: () = {
+            #[$crate::bulk_pointee_internals::salsa::tracked(
+                specify,
+                returns(deref),
+                self_ty = $ty,
+                $($($attr)*)?
+            )]
+            fn query<'db>(
+                db: &'db dyn $crate::bulk_pointee_internals::salsa::Database,
+                owner: $crate::bulk_pointee_internals::BulkOwner<'db>,
+            ) -> $crate::bulk_pointee_internals::Vec<$ty> {
+                _ = (db, owner);
+                $crate::bulk_pointee_internals::unreachable!("created owner without publishing?");
+            }
+
+            unsafe impl<'db> $crate::bulk_pointee_internals::BulkPointeeInternal<'db> for $ty {
+                const KEY: $crate::bulk_pointee_internals::TypeId = {
+                    struct Anon;
+
+                    $crate::bulk_pointee_internals::TypeId::of::<Anon>()
+                };
+
+                const TLS_CACHE: $crate::bulk_pointee_internals::LocalKey<
+                    $crate::bulk_pointee_internals::BulkTlsCache,
+                > = {
+                    $crate::bulk_pointee_internals::thread_local! {
+                        static TLS_CACHE: $crate::bulk_pointee_internals::BulkTlsCache = const {
+                            $crate::bulk_pointee_internals::new_cache()
+                        }
+                    }
+
+                    TLS_CACHE
+                };
+
+                fn specify(
+                    db: &'db dyn $crate::bulk_pointee_internals::salsa::Database,
+                    owner: $crate::bulk_pointee_internals::BulkOwner<'db>,
+                    values: $crate::bulk_pointee_internals::Vec<Self>,
+                ) {
+                    query::specify(db, owner, values)
+                }
+
+                fn resolve(
+                    db: &'db dyn $crate::bulk_pointee_internals::salsa::Database,
+                    owner: $crate::bulk_pointee_internals::BulkOwner<'db>,
+                ) -> &'db [Self] {
+                    query(db, owner)
+                }
+            }
+
+            impl<'db> $crate::bulk_pointee_internals::BulkPointee<'db> for $ty {}
+        };
+    )*};
 }
 
 // === Demo === //
