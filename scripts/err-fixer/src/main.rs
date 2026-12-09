@@ -225,15 +225,30 @@ impl<'tcx> hir_visit::Visitor<'_> for AdtPatcher<'tcx> {
             && self.requires_db_param(target)
         {
             // If we never supply it, emit an error!
-            if let Some(generics) = generics {
-                if !generics.has_lifetime_args() {
-                    suggest_fix(tcx, generics.span().unwrap().shrink_to_lo(), "'db, ");
-                }
-            } else {
-                suggest_fix(tcx, ident.span.shrink_to_hi(), "<'db>");
-            }
+            let should_emit = 'should_emit: {
+                if let Some(generics) = generics {
+                    if let Some(arg) = generics.args.first()
+                        && let hir::GenericArg::Lifetime(lt) = arg
+                        && !matches!(lt.kind, hir::LifetimeKind::Error(_))
+                    {
+                        break 'should_emit false;
+                    }
 
-            if generics.is_none_or(|v| !v.has_lifetime_args()) {}
+                    break 'should_emit true;
+                } else {
+                    break 'should_emit true;
+                }
+            };
+
+            if should_emit {
+                if let Some(generics) = generics
+                    && let Some(span) = generics.span()
+                {
+                    suggest_fix(tcx, span.shrink_to_lo(), "'db, ");
+                } else {
+                    suggest_fix(tcx, ident.span.shrink_to_hi(), "<'db>");
+                }
+            }
         }
 
         hir_visit::walk_ty(self, ty);
