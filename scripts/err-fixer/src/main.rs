@@ -16,10 +16,7 @@ use rustc_hir::{
 };
 use rustc_interface::interface::Compiler;
 use rustc_lint::Applicability;
-use rustc_middle::{
-    hir::nested_filter::OnlyBodies,
-    ty::{GenericParamDefKind, Ty, TyCtxt, TyKind},
-};
+use rustc_middle::ty::{GenericParamDefKind, Ty, TyCtxt, TyKind};
 use rustc_session::{EarlyDiagCtxt, output::ErrorOutputType};
 use rustc_span::Span;
 use rustc_type_ir::{TypeSuperVisitable as _, TypeVisitor};
@@ -106,6 +103,7 @@ impl rustc_driver::Callbacks for MyCallbacks {
         let mut patcher = AdtPatcher {
             tcx,
             requires_db: FxHashMap::default(),
+            introduced_db_to_ty: false,
         };
 
         let items = tcx.hir_crate_items(());
@@ -120,12 +118,6 @@ impl rustc_driver::Callbacks for MyCallbacks {
             patcher.visit_item(item);
         }
 
-        for impl_id in items.impl_items() {
-            let item = tcx.hir_impl_item(impl_id);
-
-            patcher.visit_impl_item(item);
-        }
-
         Compilation::Continue
     }
 }
@@ -133,6 +125,7 @@ impl rustc_driver::Callbacks for MyCallbacks {
 struct AdtPatcher<'tcx> {
     tcx: TyCtxt<'tcx>,
     requires_db: FxHashMap<DefId, bool>,
+    introduced_db_to_ty: bool,
 }
 
 impl<'tcx> AdtPatcher<'tcx> {
@@ -236,10 +229,15 @@ impl<'tcx> AdtPatcher<'tcx> {
 }
 
 impl<'tcx> hir_visit::Visitor<'tcx> for AdtPatcher<'tcx> {
-    type NestedFilter = OnlyBodies;
+    type NestedFilter = rustc_middle::hir::nested_filter::All;
 
     fn maybe_tcx(&mut self) -> Self::MaybeTyCtxt {
         self.tcx
+    }
+
+    fn visit_item(&mut self, item: &'tcx hir::Item<'tcx>) {
+        dbg!(item.span);
+        hir_visit::walk_item(self, item);
     }
 
     fn visit_ty(&mut self, ty: &'tcx hir::Ty<'tcx, hir::AmbigArg>) {
@@ -286,6 +284,8 @@ impl<'tcx> hir_visit::Visitor<'tcx> for AdtPatcher<'tcx> {
                 } else {
                     suggest_fix(tcx, ident.span.shrink_to_hi(), "<'db>");
                 }
+
+                self.introduced_db_to_ty = true;
             }
         }
 
