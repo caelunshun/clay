@@ -107,9 +107,9 @@ impl rustc_driver::Callbacks for MyCallbacks {
         for item_id in tcx.hir_crate_items(()).free_items() {
             let item = tcx.hir_item(item_id);
 
-            // dbg!(tcx.def_span(item.owner_id.def_id));
-
-            if item.is_adt() {}
+            if item.is_adt() {
+                patcher.requires_db_param(item_id.owner_id.to_def_id());
+            }
 
             match item.kind {
                 rustc_hir::ItemKind::Enum(_name, _generics, enum_def) => {
