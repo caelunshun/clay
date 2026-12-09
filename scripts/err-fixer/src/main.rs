@@ -16,7 +16,10 @@ use rustc_hir::{
 };
 use rustc_interface::interface::Compiler;
 use rustc_lint::Applicability;
-use rustc_middle::ty::{GenericParamDefKind, Ty, TyCtxt, TyKind};
+use rustc_middle::{
+    hir::nested_filter::OnlyBodies,
+    ty::{GenericParamDefKind, Ty, TyCtxt, TyKind},
+};
 use rustc_session::{EarlyDiagCtxt, output::ErrorOutputType};
 use rustc_span::Span;
 use rustc_type_ir::{TypeSuperVisitable as _, TypeVisitor};
@@ -105,25 +108,22 @@ impl rustc_driver::Callbacks for MyCallbacks {
             requires_db: FxHashMap::default(),
         };
 
-        for item_id in tcx.hir_crate_items(()).free_items() {
+        let items = tcx.hir_crate_items(());
+
+        for item_id in items.free_items() {
             let item = tcx.hir_item(item_id);
 
             if item.is_adt() || matches!(item.kind, hir::ItemKind::TyAlias(..)) {
-                patcher.requires_db_param(item_id.owner_id.to_def_id());
+                patcher.ty_ctor_requires_db_param(item_id.owner_id.to_def_id());
             }
 
             patcher.visit_item(item);
+        }
 
-            // match item.kind {
-            //     rustc_hir::ItemKind::Enum(_name, _generics, enum_def) => {
-            //         patcher.visit_enum_def(&enum_def);
-            //     }
-            //     rustc_hir::ItemKind::Struct(_name, _generics, variant_data)
-            //     | rustc_hir::ItemKind::Union(_name, _generics, variant_data) => {
-            //         patcher.visit_variant_data(&variant_data);
-            //     }
-            //     _ => continue,
-            // }
+        for impl_id in items.impl_items() {
+            let item = tcx.hir_impl_item(impl_id);
+
+            patcher.visit_impl_item(item);
         }
 
         Compilation::Continue
@@ -136,7 +136,7 @@ struct AdtPatcher<'tcx> {
 }
 
 impl<'tcx> AdtPatcher<'tcx> {
-    pub fn requires_db_param(&mut self, target: DefId) -> bool {
+    pub fn ty_ctor_requires_db_param(&mut self, target: DefId) -> bool {
         let tcx = self.tcx;
 
         match self.requires_db.entry(target) {
@@ -165,7 +165,7 @@ impl<'tcx> AdtPatcher<'tcx> {
             impl<'a, 'tcx> TypeVisitor<TyCtxt<'tcx>> for MentionsDbParamVisitor<'a, 'tcx> {
                 fn visit_ty(&mut self, t: Ty<'tcx>) {
                     if let TyKind::Adt(def, _) = t.kind() {
-                        self.found_db_param |= self.patcher.requires_db_param(def.did());
+                        self.found_db_param |= self.patcher.ty_ctor_requires_db_param(def.did());
                     }
 
                     t.super_visit_with(self)
@@ -235,8 +235,14 @@ impl<'tcx> AdtPatcher<'tcx> {
     }
 }
 
-impl<'tcx> hir_visit::Visitor<'_> for AdtPatcher<'tcx> {
-    fn visit_ty(&mut self, ty: &hir::Ty<hir::AmbigArg>) {
+impl<'tcx> hir_visit::Visitor<'tcx> for AdtPatcher<'tcx> {
+    type NestedFilter = OnlyBodies;
+
+    fn maybe_tcx(&mut self) -> Self::MaybeTyCtxt {
+        self.tcx
+    }
+
+    fn visit_ty(&mut self, ty: &'tcx hir::Ty<'tcx, hir::AmbigArg>) {
         let tcx = self.tcx;
 
         // Scan for ADT references which require a `'db` parameter.
@@ -254,9 +260,9 @@ impl<'tcx> hir_visit::Visitor<'_> for AdtPatcher<'tcx> {
                 ..
             }) = path.segments.last()
             && generics.is_none_or(|v| v.parenthesized == GenericArgsParentheses::No)
-            && self.requires_db_param(target)
+            && self.ty_ctor_requires_db_param(target)
         {
-            // If we never supply it, emit an error!
+            // If we never supply it, make a suggestion!
             let should_emit = 'should_emit: {
                 if let Some(generics) = generics {
                     if let Some(arg) = generics.args.first()
