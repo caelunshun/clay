@@ -2,18 +2,32 @@
 // script to perform that same refactor?
 
 #![feature(rustc_private)]
+#![feature(exitcode_exit_method)]
 
+use rustc_data_structures::fx::FxHashMap;
 use rustc_driver::Compilation;
-use rustc_hir::def_id::LOCAL_CRATE;
+use rustc_hir::{
+    self as hir, GenericArgsParentheses,
+    def_id::{DefId, LOCAL_CRATE},
+    intravisit::{self as hir_visit, Visitor},
+};
 use rustc_interface::interface::Compiler;
-use rustc_middle::ty::TyCtxt;
+use rustc_middle::ty::{GenericParamDefKind, Ty, TyCtxt, TyKind};
 use rustc_session::{EarlyDiagCtxt, output::ErrorOutputType};
+use rustc_type_ir::{TypeSuperVisitable as _, TypeVisitor};
+use std::collections::hash_map;
 
+extern crate rustc_ast;
+extern crate rustc_attr_ir;
+extern crate rustc_data_structures;
 extern crate rustc_driver;
 extern crate rustc_hir;
+extern crate rustc_hir_id;
 extern crate rustc_interface;
 extern crate rustc_middle;
 extern crate rustc_session;
+extern crate rustc_span;
+extern crate rustc_type_ir;
 
 // Adapted from:
 // - https://github.com/rust-lang/miri/blob/dcbd2d433597494ae13352e25734c22295a03c27/src/bin/miri.rs#L422
@@ -33,6 +47,8 @@ fn main() {
     let exit_code = rustc_driver::catch_with_exit_code(move || {
         rustc_driver::compiler_entrypoint(&args, &mut MyCallbacks {})
     });
+
+    exit_code.exit_process();
 }
 
 struct MyCallbacks {}
@@ -40,21 +56,121 @@ struct MyCallbacks {}
 impl rustc_driver::Callbacks for MyCallbacks {
     // Thank goodness we don't have to override queries.
 
-    fn after_analysis<'tcx>(&mut self, _compiler: &Compiler, tcx: TyCtxt<'tcx>) -> Compilation {
+    fn after_expansion<'tcx>(&mut self, _compiler: &Compiler, tcx: TyCtxt<'tcx>) -> Compilation {
         if tcx.crate_name(LOCAL_CRATE).as_str() != "clay_frontend2" {
             return Compilation::Continue;
         }
 
+        let mut patcher = AdtPatcher {
+            tcx,
+            requires_db: FxHashMap::default(),
+        };
+
         for item_id in tcx.hir_crate_items(()).free_items() {
             let item = tcx.hir_item(item_id);
 
-            if !item.is_adt() {
-                continue;
-            }
+            // dbg!(tcx.def_span(item.owner_id.def_id));
 
-            dbg!(tcx.def_span(item.owner_id.def_id));
+            match item.kind {
+                rustc_hir::ItemKind::Enum(_name, generics, enum_def) => {
+                    // TODO
+                }
+                rustc_hir::ItemKind::Struct(_name, generics, variant_data) => {
+                    patcher.visit_variant_data(&variant_data);
+                }
+                _ => continue,
+            }
         }
 
         Compilation::Continue
+    }
+}
+
+struct AdtPatcher<'tcx> {
+    tcx: TyCtxt<'tcx>,
+    requires_db: FxHashMap<DefId, bool>,
+}
+
+impl<'tcx> AdtPatcher<'tcx> {
+    pub fn requires_db_param(&mut self, target: DefId) -> bool {
+        match self.requires_db.entry(target) {
+            hash_map::Entry::Occupied(entry) => {
+                return *entry.get();
+            }
+            hash_map::Entry::Vacant(entry) => {
+                // Coinductively assumes we don't need the parameter.
+                entry.insert(false);
+            }
+        }
+
+        'prove: {
+            if let Some(first_def_param) = self.tcx.generics_of(target).own_params.first()
+                && let GenericParamDefKind::Lifetime = first_def_param.kind
+                && first_def_param.name.as_str() == "'db"
+            {
+                break 'prove;
+            }
+
+            for field in self.tcx.adt_def(target).all_fields() {
+                struct DidVisitor<'a, 'tcx> {
+                    patcher: &'a mut AdtPatcher<'tcx>,
+                    found_db_param: bool,
+                }
+
+                impl<'a, 'tcx> TypeVisitor<TyCtxt<'tcx>> for DidVisitor<'a, 'tcx> {
+                    fn visit_ty(&mut self, t: Ty<'tcx>) {
+                        if let TyKind::Adt(def, _) = t.kind() {
+                            self.found_db_param |= self.patcher.requires_db_param(def.did());
+                        }
+
+                        t.super_visit_with(self)
+                    }
+                }
+
+                let field_ty = self.tcx.type_of(field.did).skip_binder();
+                let mut did_visitor = DidVisitor {
+                    patcher: self,
+                    found_db_param: false,
+                };
+                did_visitor.visit_ty(field_ty);
+
+                if did_visitor.found_db_param {
+                    break 'prove;
+                }
+            }
+
+            return false;
+        }
+
+        self.requires_db.insert(target, true);
+        true
+    }
+}
+
+impl<'tcx> hir_visit::Visitor<'_> for AdtPatcher<'tcx> {
+    fn visit_ty(&mut self, ty: &hir::Ty<hir::AmbigArg>) {
+        // Scan for ADT references which require a `'db` parameter.
+        if let hir::TyKind::Path(hir::QPath::Resolved(None, path)) = ty.kind
+            && let Some(&hir::PathSegment {
+                res:
+                    hir::def::Res::Def(
+                        hir::def::DefKind::Struct
+                        | hir::def::DefKind::Enum
+                        | hir::def::DefKind::Union,
+                        target,
+                    ),
+                args: generics,
+                ..
+            }) = path.segments.last()
+            && generics.is_none_or(|v| v.parenthesized == GenericArgsParentheses::No)
+            && self.requires_db_param(target)
+        {
+            // If we never supply it, emit an error!
+            if generics.is_none_or(|v| !v.has_lifetime_args()) {
+                dbg!(ty.span);
+            }
+        }
+
+        hir_visit::walk_ty(self, ty);
     }
 }

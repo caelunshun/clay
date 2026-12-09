@@ -2,6 +2,7 @@ use crate::{
     base::{ErrorGuaranteed, HasSpan, Span, Symbol},
     syntax::types::HrtbDebruijn,
 };
+use balsa::Obj;
 use salsa::Database;
 use smallvec::SmallVec;
 use std::fmt;
