@@ -20,7 +20,7 @@ use rustc_middle::ty::{GenericParamDefKind, Ty, TyCtxt, TyKind};
 use rustc_session::{EarlyDiagCtxt, output::ErrorOutputType};
 use rustc_span::Span;
 use rustc_type_ir::{TypeSuperVisitable as _, TypeVisitor};
-use std::collections::hash_map;
+use std::{collections::hash_map, mem};
 
 extern crate rustc_ast;
 extern crate rustc_attr_ir;
@@ -103,7 +103,7 @@ impl rustc_driver::Callbacks for MyCallbacks {
         let mut patcher = AdtPatcher {
             tcx,
             requires_db: FxHashMap::default(),
-            introduced_db_to_ty: false,
+            mentions_db_in_ty: false,
         };
 
         let items = tcx.hir_crate_items(());
@@ -125,7 +125,7 @@ impl rustc_driver::Callbacks for MyCallbacks {
 struct AdtPatcher<'tcx> {
     tcx: TyCtxt<'tcx>,
     requires_db: FxHashMap<DefId, bool>,
-    introduced_db_to_ty: bool,
+    mentions_db_in_ty: bool,
 }
 
 impl<'tcx> AdtPatcher<'tcx> {
@@ -236,8 +236,58 @@ impl<'tcx> hir_visit::Visitor<'tcx> for AdtPatcher<'tcx> {
     }
 
     fn visit_item(&mut self, item: &'tcx hir::Item<'tcx>) {
-        dbg!(item.span);
-        hir_visit::walk_item(self, item);
+        let tcx = self.tcx;
+
+        match item.kind {
+            hir::ItemKind::Impl(item) => {
+                let hir::Impl {
+                    generics,
+                    of_trait,
+                    self_ty,
+                    items,
+                    constness: _,
+                } = item;
+
+                let binds_db_lifetime = generics
+                    .params
+                    .iter()
+                    .any(|param| param.is_lifetime() && param.name.ident().as_str() == "'db");
+
+                self.visit_generics(generics);
+
+                let old_flag = mem::replace(&mut self.mentions_db_in_ty, false);
+
+                if let Some(hir::TraitImplHeader {
+                    safety: _,
+                    polarity: _,
+                    defaultness: _,
+                    defaultness_span: _,
+                    trait_ref,
+                }) = of_trait
+                {
+                    self.visit_trait_ref(trait_ref);
+                }
+                self.visit_ty_unambig(self_ty);
+
+                let did_mention_db = self.mentions_db_in_ty;
+                self.mentions_db_in_ty = old_flag;
+
+                if did_mention_db && !binds_db_lifetime {
+                    if let Some(span) = generics.span_for_lifetime_suggestion() {
+                        suggest_fix(tcx, span, "'db, ");
+                    } else {
+                        suggest_fix(tcx, generics.span.shrink_to_lo(), "<'db>");
+                    }
+                }
+
+                for item in items {
+                    self.visit_impl_item_ref(item);
+                }
+            }
+            _ => {
+                hir_visit::walk_item(self, item);
+            }
+        }
     }
 
     fn visit_ty(&mut self, ty: &'tcx hir::Ty<'tcx, hir::AmbigArg>) {
@@ -261,13 +311,27 @@ impl<'tcx> hir_visit::Visitor<'tcx> for AdtPatcher<'tcx> {
             && self.ty_ctor_requires_db_param(target)
         {
             // If we never supply it, make a suggestion!
-            let should_emit = 'should_emit: {
+            let is_missing = 'should_emit: {
                 if let Some(generics) = generics {
                     if let Some(arg) = generics.args.first()
                         && let hir::GenericArg::Lifetime(lt) = arg
-                        && !matches!(lt.kind, hir::LifetimeKind::Error(_))
                     {
-                        break 'should_emit false;
+                        match lt.kind {
+                            hir::LifetimeKind::Error(_) => {
+                                break 'should_emit true;
+                            }
+                            hir::LifetimeKind::Param(para) => {
+                                if tcx.hir_name(tcx.local_def_id_to_hir_id(para)).as_str() == "'db"
+                                {
+                                    self.mentions_db_in_ty = true;
+                                }
+
+                                break 'should_emit false;
+                            }
+                            _ => {
+                                break 'should_emit false;
+                            }
+                        }
                     }
 
                     break 'should_emit true;
@@ -276,7 +340,9 @@ impl<'tcx> hir_visit::Visitor<'tcx> for AdtPatcher<'tcx> {
                 }
             };
 
-            if should_emit {
+            if is_missing {
+                self.mentions_db_in_ty = true;
+
                 if let Some(generics) = generics
                     && let Some(span) = generics.span()
                 {
@@ -285,7 +351,7 @@ impl<'tcx> hir_visit::Visitor<'tcx> for AdtPatcher<'tcx> {
                     suggest_fix(tcx, ident.span.shrink_to_hi(), "<'db>");
                 }
 
-                self.introduced_db_to_ty = true;
+                self.mentions_db_in_ty = true;
             }
         }
 
