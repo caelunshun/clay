@@ -300,6 +300,24 @@ impl<'tcx> hir_visit::Visitor<'tcx> for AdtPatcher<'tcx> {
         }
     }
 
+    fn visit_qpath(
+        &mut self,
+        qpath: &'tcx hir::QPath<'tcx>,
+        id: hir::HirId,
+        _span: Span,
+    ) -> Self::Result {
+        match *qpath {
+            hir::QPath::Resolved(ref _maybe_qself, ref path) => {
+                // Intentionally do not visit self.
+                self.visit_path(path, id);
+            }
+            hir::QPath::TypeRelative(ref qself, ref segment) => {
+                // Intentionally do not visit self.
+                self.visit_path_segment(segment)
+            }
+        }
+    }
+
     fn visit_ty(&mut self, ty: &'tcx hir::Ty<'tcx, hir::AmbigArg>) {
         let tcx = self.tcx;
 
