@@ -10,6 +10,7 @@ use rustc_driver::Compilation;
 use rustc_errors::{Diag, DiagInner, ErrCode, Level, emitter::Emitter};
 use rustc_hir::{
     self as hir, GenericArgsParentheses,
+    def::DefKind,
     def_id::{DefId, LOCAL_CRATE},
     intravisit::{self as hir_visit, Visitor},
 };
@@ -107,20 +108,22 @@ impl rustc_driver::Callbacks for MyCallbacks {
         for item_id in tcx.hir_crate_items(()).free_items() {
             let item = tcx.hir_item(item_id);
 
-            if item.is_adt() {
+            if item.is_adt() || matches!(item.kind, hir::ItemKind::TyAlias(..)) {
                 patcher.requires_db_param(item_id.owner_id.to_def_id());
             }
 
-            match item.kind {
-                rustc_hir::ItemKind::Enum(_name, _generics, enum_def) => {
-                    patcher.visit_enum_def(&enum_def);
-                }
-                rustc_hir::ItemKind::Struct(_name, _generics, variant_data)
-                | rustc_hir::ItemKind::Union(_name, _generics, variant_data) => {
-                    patcher.visit_variant_data(&variant_data);
-                }
-                _ => continue,
-            }
+            patcher.visit_item(item);
+
+            // match item.kind {
+            //     rustc_hir::ItemKind::Enum(_name, _generics, enum_def) => {
+            //         patcher.visit_enum_def(&enum_def);
+            //     }
+            //     rustc_hir::ItemKind::Struct(_name, _generics, variant_data)
+            //     | rustc_hir::ItemKind::Union(_name, _generics, variant_data) => {
+            //         patcher.visit_variant_data(&variant_data);
+            //     }
+            //     _ => continue,
+            // }
         }
 
         Compilation::Continue
@@ -154,36 +157,63 @@ impl<'tcx> AdtPatcher<'tcx> {
                 break 'prove;
             }
 
-            for field in tcx.adt_def(target).all_fields() {
-                struct DidVisitor<'a, 'tcx> {
-                    patcher: &'a mut AdtPatcher<'tcx>,
-                    found_db_param: bool,
-                }
+            struct MentionsDbParamVisitor<'a, 'tcx> {
+                patcher: &'a mut AdtPatcher<'tcx>,
+                found_db_param: bool,
+            }
 
-                impl<'a, 'tcx> TypeVisitor<TyCtxt<'tcx>> for DidVisitor<'a, 'tcx> {
-                    fn visit_ty(&mut self, t: Ty<'tcx>) {
-                        if let TyKind::Adt(def, _) = t.kind() {
-                            self.found_db_param |= self.patcher.requires_db_param(def.did());
+            impl<'a, 'tcx> TypeVisitor<TyCtxt<'tcx>> for MentionsDbParamVisitor<'a, 'tcx> {
+                fn visit_ty(&mut self, t: Ty<'tcx>) {
+                    if let TyKind::Adt(def, _) = t.kind() {
+                        self.found_db_param |= self.patcher.requires_db_param(def.did());
+                    }
+
+                    t.super_visit_with(self)
+                }
+            }
+
+            let kind = tcx.def_kind(target);
+
+            if kind.is_adt() {
+                for field in tcx.adt_def(target).all_fields() {
+                    let mut did_visitor = MentionsDbParamVisitor {
+                        patcher: self,
+                        found_db_param: false,
+                    };
+                    did_visitor.visit_ty(tcx.type_of(field.did).skip_binder());
+
+                    if did_visitor.found_db_param {
+                        if let Some(target) = target.as_local()
+                            && let target = tcx.hir_node_by_def_id(target).expect_item()
+                            && let hir::ItemKind::Enum(_, generics, _)
+                            | hir::ItemKind::Struct(_, generics, _)
+                            | hir::ItemKind::Union(_, generics, _) = target.kind
+                        {
+                            // Matches rustc behavior (see `point_at_dyn_trait_in_field_def`)
+                            if let Some(suggest_span) = generics.span_for_lifetime_suggestion() {
+                                suggest_fix(tcx, suggest_span, "'db, ");
+                            } else {
+                                suggest_fix(tcx, generics.span, "<'db>");
+                            }
                         }
 
-                        t.super_visit_with(self)
+                        break 'prove;
                     }
                 }
+            }
 
-                let mut did_visitor = DidVisitor {
+            if kind == DefKind::TyAlias {
+                let mut did_visitor = MentionsDbParamVisitor {
                     patcher: self,
                     found_db_param: false,
                 };
-                did_visitor.visit_ty(tcx.type_of(field.did).skip_binder());
+                did_visitor.visit_ty(tcx.type_of(target).skip_binder());
 
                 if did_visitor.found_db_param {
                     if let Some(target) = target.as_local()
                         && let target = tcx.hir_node_by_def_id(target).expect_item()
-                        && let hir::ItemKind::Enum(_, generics, _)
-                        | hir::ItemKind::Struct(_, generics, _)
-                        | hir::ItemKind::Union(_, generics, _) = target.kind
+                        && let hir::ItemKind::TyAlias(_, generics, _) = target.kind
                     {
-                        // Matches rustc behavior (see `point_at_dyn_trait_in_field_def`)
                         if let Some(suggest_span) = generics.span_for_lifetime_suggestion() {
                             suggest_fix(tcx, suggest_span, "'db, ");
                         } else {
@@ -193,6 +223,8 @@ impl<'tcx> AdtPatcher<'tcx> {
 
                     break 'prove;
                 }
+
+                break 'prove;
             }
 
             return false;
