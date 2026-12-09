@@ -1,9 +1,6 @@
 mod drop;
 pub use self::drop::*;
 
-mod interner;
-pub use self::interner::*;
-
 mod rc;
 pub use self::rc::*;
 
