@@ -1,4 +1,5 @@
 use crate::{base::Symbol, semantic::syntax::DebruijnRelative, symbol};
+use balsa::Session;
 use smallvec::{SmallVec, smallvec};
 use std::fmt;
 
@@ -32,10 +33,10 @@ pub enum RelationDirection {
 }
 
 impl RelationDirection {
-    pub fn kw(self) -> Symbol {
+    pub fn kw<'db>(self, db: &'db Session) -> Symbol<'db> {
         match self {
-            RelationDirection::LhsOntoRhs => symbol!("&shorter"),
-            RelationDirection::RhsOntoLhs => symbol!("&longer"),
+            RelationDirection::LhsOntoRhs => symbol!(db, "&shorter"),
+            RelationDirection::RhsOntoLhs => symbol!(db, "&longer"),
         }
     }
 
@@ -105,17 +106,17 @@ pub enum Mutability {
 }
 
 impl Mutability {
-    pub fn adverb(self) -> Symbol {
+    pub fn adverb<'db>(self, db: &'db Session) -> Symbol<'db> {
         match self {
-            Mutability::Mut => symbol!("mutably"),
-            Mutability::Not => symbol!("immutably"),
+            Mutability::Mut => symbol!(db, "mutably"),
+            Mutability::Not => symbol!(db, "immutably"),
         }
     }
 
-    pub fn opt_space_qual(self) -> Symbol {
+    pub fn opt_space_qual<'db>(self, db: &'db Session) -> Symbol<'db> {
         match self {
-            Mutability::Not => symbol!(""),
-            Mutability::Mut => symbol!("mut "),
+            Mutability::Not => symbol!(db, ""),
+            Mutability::Mut => symbol!(db, "mut "),
         }
     }
 }

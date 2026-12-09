@@ -130,7 +130,7 @@ macro_rules! define_lang_items {
         impl LangItems {
             pub fn define(
                 &self,
-                s: &Session,
+                db: &Session,
                 name: Symbol,
                 name_span: Span,
                 item: Obj<Item>,
@@ -142,19 +142,19 @@ macro_rules! define_lang_items {
                         );
                     }
 
-                    if name == symbol!(stringify!($name)) {
+                    if name == symbol!(db, stringify!($name)) {
                         if let Some(&old) = LateInit::get(&self.$name) {
-                            let old = VALIDATOR.with(|validator| validator.as_item(s, old));
+                            let old = VALIDATOR.with(|validator| validator.as_item(db, old));
 
                             let mut diag = Diag::span_err(
                                 name_span,
                                 format_args!(
                                     "language item `{name}` already defined at `{}`",
-                                    old.r(s).display_path(s),
+                                    old.r(db).display_path(db),
                                 ),
                             );
 
-                            if let Some(prev_name) = old.r(s).name {
+                            if let Some(prev_name) = old.r(db).name {
                                 diag.push_child(
                                     LeafDiag::span_note(
                                         prev_name.span,
@@ -167,7 +167,7 @@ macro_rules! define_lang_items {
                         }
 
                         let output = VALIDATOR.with(|validator| validator.assign(
-                            s,
+                            db,
                             item,
                             name,
                             name_span

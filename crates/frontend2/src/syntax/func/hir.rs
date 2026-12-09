@@ -14,6 +14,7 @@ use crate::{
     symbol,
     utils::mem::LateInit,
 };
+use balsa::Session;
 use std::fmt;
 
 // === Pattern === //
@@ -293,21 +294,21 @@ impl LabelTargetKind {
         }
     }
 
-    pub fn what(self) -> Symbol {
+    pub fn what<'db>(self, db: &'db Session) -> Symbol<'db> {
         match self {
-            LabelTargetKind::Loop => symbol!("`loop`"),
-            LabelTargetKind::While => symbol!("`while` loop"),
-            LabelTargetKind::For => symbol!("`for` loop"),
-            LabelTargetKind::Block => symbol!("named block"),
+            LabelTargetKind::Loop => symbol!(db, "`loop`"),
+            LabelTargetKind::While => symbol!(db, "`while` loop"),
+            LabelTargetKind::For => symbol!(db, "`for` loop"),
+            LabelTargetKind::Block => symbol!(db, "named block"),
         }
     }
 
-    pub fn a_what(self) -> Symbol {
+    pub fn a_what<'db>(self, db: &'db Session) -> Symbol<'db> {
         match self {
-            LabelTargetKind::Loop => symbol!("a `loop`"),
-            LabelTargetKind::While => symbol!("a `while` loop"),
-            LabelTargetKind::For => symbol!("a `for` loop"),
-            LabelTargetKind::Block => symbol!("a named block"),
+            LabelTargetKind::Loop => symbol!(db, "a `loop`"),
+            LabelTargetKind::While => symbol!(db, "a `while` loop"),
+            LabelTargetKind::For => symbol!(db, "a `for` loop"),
+            LabelTargetKind::Block => symbol!(db, "a named block"),
         }
     }
 }

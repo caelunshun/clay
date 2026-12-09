@@ -89,7 +89,7 @@ pub enum AdtCtorOwner {
     EnumVariant(Obj<AdtEnumVariant>),
 }
 
-impl AdtCtorOwner {
+impl AdtCtorOwner<'db> {
     pub fn bare_identified_what(self, s: &Session) -> String {
         match self {
             AdtCtorOwner::Struct(struct_) => {
@@ -106,18 +106,18 @@ impl AdtCtorOwner {
         }
     }
 
-    pub fn bare_whats(self) -> Symbol {
+    pub fn bare_whats(self, db: &'db Session) -> Symbol {
         match self {
-            AdtCtorOwner::Struct(..) => symbol!("`struct`s"),
-            AdtCtorOwner::EnumVariant(..) => symbol!("`enum` variants"),
+            AdtCtorOwner::Struct(..) => symbol!(db, "`struct`s"),
+            AdtCtorOwner::EnumVariant(..) => symbol!(db, "`enum` variants"),
         }
     }
 
-    pub fn path(&self, s: &Session) -> ItemPathFmt {
+    pub fn path(&self, s: &'db Session) -> ItemPathFmt {
         self.item(s).r(s).item.r(s).display_path(s)
     }
 
-    pub fn item(self, s: &Session) -> Obj<AdtItem> {
+    pub fn item(self, s: &'db Session) -> Obj<AdtItem> {
         match self {
             AdtCtorOwner::Struct(def) => def.r(s).adt,
             AdtCtorOwner::EnumVariant(def) => def.r(s).owner.r(s).adt,
@@ -180,11 +180,11 @@ impl AdtCtorSyntaxStyle {
         matches!(self, AdtCtorSyntaxStyle::Named)
     }
 
-    pub fn style_name(self) -> Symbol {
+    pub fn style_name<'db>(self, db: &'db Session) -> Symbol<'db> {
         match self {
-            AdtCtorSyntaxStyle::Unit => symbol!("unit-style"),
-            AdtCtorSyntaxStyle::Tuple => symbol!("tuple-style"),
-            AdtCtorSyntaxStyle::Named => symbol!("braced"),
+            AdtCtorSyntaxStyle::Unit => symbol!(db, "unit-style"),
+            AdtCtorSyntaxStyle::Tuple => symbol!(db, "tuple-style"),
+            AdtCtorSyntaxStyle::Named => symbol!(db, "braced"),
         }
     }
 }

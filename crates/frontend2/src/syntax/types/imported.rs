@@ -569,7 +569,7 @@ bitflags::bitflags! {
 }
 
 impl SimpleTySet {
-    pub fn names(self) -> Vec<Symbol> {
+    pub fn names<'db>(self, db: &'db Session) -> Vec<Symbol<'db>> {
         let mut names = Vec::new();
         let mut bits = self.bits();
 
@@ -581,18 +581,18 @@ impl SimpleTySet {
                 SimpleTySet::OTHER => {
                     // (ignored)
                 }
-                SimpleTySet::U8 => names.push(symbol!("u8")),
-                SimpleTySet::U16 => names.push(symbol!("u16")),
-                SimpleTySet::U32 => names.push(symbol!("u32")),
-                SimpleTySet::U64 => names.push(symbol!("u64")),
-                SimpleTySet::I8 => names.push(symbol!("i8")),
-                SimpleTySet::I16 => names.push(symbol!("i16")),
-                SimpleTySet::I32 => names.push(symbol!("i32")),
-                SimpleTySet::I64 => names.push(symbol!("i64")),
-                SimpleTySet::F32 => names.push(symbol!("f32")),
-                SimpleTySet::F64 => names.push(symbol!("f64")),
-                SimpleTySet::BOOL => names.push(symbol!("bool")),
-                SimpleTySet::CHAR => names.push(symbol!("char")),
+                SimpleTySet::U8 => names.push(symbol!(db, "u8")),
+                SimpleTySet::U16 => names.push(symbol!(db, "u16")),
+                SimpleTySet::U32 => names.push(symbol!(db, "u32")),
+                SimpleTySet::U64 => names.push(symbol!(db, "u64")),
+                SimpleTySet::I8 => names.push(symbol!(db, "i8")),
+                SimpleTySet::I16 => names.push(symbol!(db, "i16")),
+                SimpleTySet::I32 => names.push(symbol!(db, "i32")),
+                SimpleTySet::I64 => names.push(symbol!(db, "i64")),
+                SimpleTySet::F32 => names.push(symbol!(db, "f32")),
+                SimpleTySet::F64 => names.push(symbol!(db, "f64")),
+                SimpleTySet::BOOL => names.push(symbol!(db, "bool")),
+                SimpleTySet::CHAR => names.push(symbol!(db, "char")),
 
                 v => unreachable!("{v:?}"),
             }
