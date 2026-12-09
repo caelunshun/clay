@@ -4,9 +4,10 @@
 #![feature(rustc_private)]
 #![feature(exitcode_exit_method)]
 
-use rustc_data_structures::fx::FxHashMap;
+use crate::cribbed::default_emitter;
+use rustc_data_structures::{fx::FxHashMap, sync::DynSend};
 use rustc_driver::Compilation;
-use rustc_errors::{Diag, Level};
+use rustc_errors::{Diag, DiagInner, ErrCode, Level, emitter::Emitter};
 use rustc_hir::{
     self as hir, GenericArgsParentheses,
     def_id::{DefId, LOCAL_CRATE},
@@ -33,6 +34,10 @@ extern crate rustc_middle;
 extern crate rustc_session;
 extern crate rustc_span;
 extern crate rustc_type_ir;
+
+mod cribbed;
+
+const SUGGEST_ERR_CODE: ErrCode = ErrCode::from_u32(6868);
 
 // Adapted from:
 // - https://github.com/rust-lang/miri/blob/dcbd2d433597494ae13352e25734c22295a03c27/src/bin/miri.rs#L422
@@ -61,6 +66,34 @@ struct MyCallbacks {}
 impl rustc_driver::Callbacks for MyCallbacks {
     // Thank goodness we don't have to override queries.
 
+    fn after_crate_root_parsing(
+        &mut self,
+        compiler: &Compiler,
+        _krate: &mut rustc_ast::Crate,
+    ) -> Compilation {
+        struct FixFilterEmitter {
+            emitter: Box<dyn Emitter + DynSend>,
+        }
+
+        impl Emitter for FixFilterEmitter {
+            fn emit_diagnostic(&mut self, diag: DiagInner) {
+                if diag.code == Some(SUGGEST_ERR_CODE) {
+                    self.emitter.emit_diagnostic(diag);
+                }
+            }
+
+            fn source_map(&self) -> Option<&rustc_span::source_map::SourceMap> {
+                self.emitter.source_map()
+            }
+        }
+
+        compiler.sess.dcx().set_emitter(Box::new(FixFilterEmitter {
+            emitter: default_emitter(&compiler.sess.opts, compiler.sess.psess.clone_source_map()),
+        }));
+
+        Compilation::Continue
+    }
+
     fn after_expansion<'tcx>(&mut self, _compiler: &Compiler, tcx: TyCtxt<'tcx>) -> Compilation {
         if tcx.crate_name(LOCAL_CRATE).as_str() != "clay_frontend2" {
             return Compilation::Continue;
@@ -76,11 +109,14 @@ impl rustc_driver::Callbacks for MyCallbacks {
 
             // dbg!(tcx.def_span(item.owner_id.def_id));
 
+            if item.is_adt() {}
+
             match item.kind {
-                rustc_hir::ItemKind::Enum(_name, generics, enum_def) => {
-                    // TODO
+                rustc_hir::ItemKind::Enum(_name, _generics, enum_def) => {
+                    patcher.visit_enum_def(&enum_def);
                 }
-                rustc_hir::ItemKind::Struct(_name, generics, variant_data) => {
+                rustc_hir::ItemKind::Struct(_name, _generics, variant_data)
+                | rustc_hir::ItemKind::Union(_name, _generics, variant_data) => {
                     patcher.visit_variant_data(&variant_data);
                 }
                 _ => continue,
@@ -207,6 +243,7 @@ impl<'tcx> hir_visit::Visitor<'_> for AdtPatcher<'tcx> {
 fn suggest_fix(tcx: TyCtxt<'_>, span: Span, replacement: &str) {
     let mut diag = Diag::new(tcx.dcx(), Level::Error, "oh nyo!");
     diag.span(span);
+    diag.code(SUGGEST_ERR_CODE);
     diag.span_suggestion(
         span,
         "let's fix this",
