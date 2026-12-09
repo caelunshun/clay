@@ -216,8 +216,6 @@ impl<'tcx> AdtPatcher<'tcx> {
 
                     break 'prove;
                 }
-
-                break 'prove;
             }
 
             return false;
@@ -300,7 +298,8 @@ impl<'tcx> hir_visit::Visitor<'tcx> for AdtPatcher<'tcx> {
                     hir::def::Res::Def(
                         hir::def::DefKind::Struct
                         | hir::def::DefKind::Enum
-                        | hir::def::DefKind::Union,
+                        | hir::def::DefKind::Union
+                        | hir::def::DefKind::TyAlias,
                         target,
                     ),
                 args: generics,
@@ -357,6 +356,10 @@ impl<'tcx> hir_visit::Visitor<'tcx> for AdtPatcher<'tcx> {
 }
 
 fn suggest_fix(tcx: TyCtxt<'_>, span: Span, replacement: &str) {
+    if span.from_expansion() {
+        return;
+    }
+
     let mut diag = Diag::new(tcx.dcx(), Level::Error, "oh nyo!");
     diag.span(span);
     diag.code(SUGGEST_ERR_CODE);
