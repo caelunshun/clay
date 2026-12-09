@@ -316,17 +316,14 @@ impl<'tcx> hir_visit::Visitor<'tcx> for AdtPatcher<'tcx> {
                     if let Some(arg) = generics.args.first()
                         && let hir::GenericArg::Lifetime(lt) = arg
                     {
+                        if tcx.hir_name(lt.hir_id).as_str() == "'db" {
+                            self.mentions_db_in_ty = true;
+                            break 'should_emit false;
+                        }
+
                         match lt.kind {
                             hir::LifetimeKind::Error(_) => {
                                 break 'should_emit true;
-                            }
-                            hir::LifetimeKind::Param(para) => {
-                                if tcx.hir_name(tcx.local_def_id_to_hir_id(para)).as_str() == "'db"
-                                {
-                                    self.mentions_db_in_ty = true;
-                                }
-
-                                break 'should_emit false;
                             }
                             _ => {
                                 break 'should_emit false;
