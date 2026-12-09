@@ -11,6 +11,7 @@ members = [
     "crates/lir/filetests",
     "crates/runtime",
 ]
+exclude = ["scripts"]
 
 [workspace.dependencies]
 balsa = { path = "crates/balsa" }
