@@ -1,12 +1,13 @@
 use crate::{
-    base::{Obj, Session, Span},
-    parse::token::Ident,
-    semantic::syntax::{
-        AdtCtor, AdtCtorFieldIdx, GenericBinder, HirExpr, HirPat, ImplItem, Item, MirBody, SigTy,
-        ThirBody, TraitItem, Ty, Visibility,
+    base::Span,
+    syntax::{
+        ast::Ident,
+        def::{Item, Visibility},
+        func::{HirExpr, HirPat, MirBody, ThirBody},
+        types::{AdtCtor, AdtCtorFieldIdx, GenericBinder, ImplItem, SigTy, TraitItem, Ty},
     },
-    utils::mem::LateInit,
 };
+use balsa::{LateInit, Obj, Session};
 use derive_where::derive_where;
 use std::{
     ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign},
@@ -16,34 +17,34 @@ use std::{
 // === FnItem === //
 
 #[derive(Debug, Clone)]
-pub struct FnItem {
-    pub item: Obj<Item>,
-    pub def: LateInit<Obj<FnDef>>,
+pub struct FnItem<'db> {
+    pub item: Obj<'db, Item<'db>>,
+    pub def: LateInit<Obj<'db, FnDef<'db>>>,
 }
 
 #[derive(Debug, Clone)]
-pub struct FnDef {
-    pub span: Span,
-    pub owner: LateInit<FnDefOwner>,
-    pub name: Ident,
-    pub impl_vis: Option<Visibility>,
-    pub generics: Obj<GenericBinder>,
+pub struct FnDef<'db> {
+    pub span: Span<'db>,
+    pub owner: LateInit<FnDefOwner<'db>>,
+    pub name: Ident<'db>,
+    pub impl_vis: Option<Visibility<'db>>,
+    pub generics: Obj<'db, GenericBinder<'db>>,
     pub has_self_param: LateInit<bool>,
-    pub args: LateInit<Obj<[FnArg]>>,
-    pub ret_ty: LateInit<SigTy>,
-    pub hir_body: LateInit<Option<Obj<HirExpr>>>,
-    pub thir_body: LateInit<Option<ThirBody>>,
-    pub mir_body: LateInit<Option<MirBody>>,
+    pub args: LateInit<Obj<'db, [FnArg<'db>]>>,
+    pub ret_ty: LateInit<SigTy<'db>>,
+    pub hir_body: LateInit<Option<Obj<'db, HirExpr<'db>>>>,
+    pub thir_body: LateInit<Option<ThirBody<'db>>>,
+    pub mir_body: LateInit<Option<MirBody<'db>>>,
 }
 
 #[derive(Debug, Copy, Clone)]
-pub enum FnDefOwner {
-    Item(Obj<FnItem>),
-    TraitMethod(Obj<TraitItem>, u32),
-    ImplMethod(Obj<ImplItem>, u32),
+pub enum FnDefOwner<'db> {
+    Item(Obj<'db, FnItem<'db>>),
+    TraitMethod(Obj<'db, TraitItem<'db>>, u32),
+    ImplMethod(Obj<'db, ImplItem<'db>>, u32),
 }
 
-impl FnDefOwner {
+impl<'db> FnDefOwner<'db> {
     pub fn as_item(self, s: &Session) -> Obj<Item> {
         match self {
             FnDefOwner::Item(def) => def.r(s).item,
@@ -54,10 +55,10 @@ impl FnDefOwner {
 }
 
 #[derive(Debug, Clone)]
-pub struct FnArg {
-    pub span: Span,
-    pub pat: Obj<HirPat>,
-    pub ty: SigTy,
+pub struct FnArg<'db> {
+    pub span: Span<'db>,
+    pub pat: Obj<'db, HirPat<'db>>,
+    pub ty: SigTy<'db>,
 }
 
 // === Divergence === //
@@ -175,12 +176,12 @@ impl<T> DivergenceAnd<T> {
 
 #[derive(Debug)]
 #[derive_where(Copy, Clone)]
-pub struct PatListFrontAndTail<T: 'static> {
-    pub front: Obj<[Obj<T>]>,
-    pub tail: Option<Obj<[Obj<T>]>>,
+pub struct PatListFrontAndTail<'db, T: 'static> {
+    pub front: Obj<'db, [Obj<'db, T>]>,
+    pub tail: Option<Obj<'db, [Obj<'db, T>]>>,
 }
 
-impl<T: 'static> PatListFrontAndTail<T> {
+impl<'db, T: 'static> PatListFrontAndTail<'db, T> {
     pub fn len(self, s: &Session) -> PatListFrontAndTailLen {
         if let Some(tail) = self.tail {
             PatListFrontAndTailLen::AtLeast(self.front.r(s).len() as u32 + tail.r(s).len() as u32)
@@ -218,13 +219,13 @@ pub enum PatListFrontAndTailLen {
     AtLeast(u32),
 }
 
-pub struct PatListFrontAndTailIter<'s, T, V>
+pub struct PatListFrontAndTailIter<'db, 's, T, V>
 where
     T: 'static,
     V: DoubleEndedIterator,
 {
-    front: slice::Iter<'s, Obj<T>>,
-    back: slice::Iter<'s, Obj<T>>,
+    front: slice::Iter<'s, Obj<'db, T>>,
+    back: slice::Iter<'s, Obj<'db, T>>,
     iter: V,
 }
 
@@ -240,7 +241,7 @@ where
     T: 'static,
     V: DoubleEndedIterator,
 {
-    type Item = (Obj<T>, V::Item);
+    type Item = (Obj<'db, T>, V::Item);
 
     fn next(&mut self) -> Option<Self::Item> {
         if let Some(&front) = self.front.next() {
@@ -264,7 +265,7 @@ where
 // === FieldIdx === //
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum ResolvedFieldIdx {
+pub enum ResolvedFieldIdx<'db> {
     Tuple { field_idx: u32, max_elems: u32 },
-    Adt(Obj<AdtCtor>, AdtCtorFieldIdx),
+    Adt(Obj<'db, AdtCtor<'db>>, AdtCtorFieldIdx),
 }

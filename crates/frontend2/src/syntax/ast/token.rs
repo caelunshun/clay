@@ -1,7 +1,10 @@
 use crate::{
     base::{HasSpan, Span, SpanHashable, Symbol},
     symbol,
-    syntax::ast::Keyword,
+    syntax::{
+        ast::Keyword,
+        types::{FloatKind, IntKind},
+    },
     utils::lang::ConstFmt,
 };
 use salsa::{Database, SalsaValue};

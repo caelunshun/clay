@@ -1,16 +1,14 @@
 use crate::{
-    base::{HasSession, HasSpan, Obj, ObjAllocExt, Session, Span, Symbol, ValueInternable},
-    parse::token::{Ident, Lifetime},
-    semantic::{
-        lower::modules::ItemPathFmt,
-        syntax::{
-            AdtInstance, FnDef, Item, Ty, TyKind, TyOrReKind, TyOrReList, Visibility,
-            types::signature::{SigTraitClauseList, SigTraitInstance, SigTy},
-        },
-    },
+    base::{Span, Symbol},
     symbol,
-    utils::mem::LateInit,
+    syntax::{
+        ast::Ident,
+        def::{Item, Visibility},
+        func::FnDef,
+        types::{AdtInstance, SigTraitClauseList, SigTraitInstance, SigTy, TyKind, TyOrReList},
+    },
 };
+use balsa::{LateInit, Obj, Session};
 use clay_core::FastHashMap;
 use derive_where::derive_where;
 use index_vec::{IndexVec, define_index_type};
@@ -19,13 +17,13 @@ use std::fmt;
 // === Adt Items === //
 
 #[derive(Clone)]
-pub struct AdtItem {
-    pub item: Obj<Item>,
-    pub generics: Obj<GenericBinder>,
-    pub kind: LateInit<AdtKind>,
+pub struct AdtItem<'db> {
+    pub item: Obj<'db, Item<'db>>,
+    pub generics: Obj<'db, GenericBinder<'db>>,
+    pub kind: LateInit<AdtKind<'db>>,
 }
 
-impl fmt::Debug for AdtItem {
+impl<'db> fmt::Debug for AdtItem<'db> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_tuple("AdtItem")
             .field(&self.item.r(&Session::fetch()).path)
@@ -34,20 +32,20 @@ impl fmt::Debug for AdtItem {
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum AdtKind {
-    Struct(Obj<AdtKindStruct>),
-    Enum(Obj<AdtKindEnum>),
+pub enum AdtKind<'db> {
+    Struct(Obj<'db, AdtKindStruct<'db>>),
+    Enum(Obj<'db, AdtKindEnum<'db>>),
 }
 
-impl AdtKind {
-    pub fn as_enum(self) -> Option<Obj<AdtKindEnum>> {
+impl<'db> AdtKind<'db> {
+    pub fn as_enum(self) -> Option<Obj<'db, AdtKindEnum<'db>>> {
         match self {
             AdtKind::Enum(def) => Some(def),
             AdtKind::Struct(_) => None,
         }
     }
 
-    pub fn as_struct(self) -> Option<Obj<AdtKindStruct>> {
+    pub fn as_struct(self) -> Option<Obj<'db, AdtKindStruct<'db>>> {
         match self {
             AdtKind::Struct(def) => Some(def),
             AdtKind::Enum(_) => None,
@@ -56,16 +54,16 @@ impl AdtKind {
 }
 
 #[derive(Debug, Clone)]
-pub struct AdtKindStruct {
-    pub adt: Obj<AdtItem>,
-    pub ctor: LateInit<Obj<AdtCtor>>,
+pub struct AdtKindStruct<'db> {
+    pub adt: Obj<'db, AdtItem<'db>>,
+    pub ctor: LateInit<Obj<'db, AdtCtor<'db>>>,
 }
 
 #[derive(Debug, Clone)]
-pub struct AdtKindEnum {
-    pub adt: Obj<AdtItem>,
-    pub variants: LateInit<IndexVec<AdtEnumVariantIdx, Obj<AdtEnumVariant>>>,
-    pub by_name: LateInit<FastHashMap<Symbol, AdtEnumVariantIdx>>,
+pub struct AdtKindEnum<'db> {
+    pub adt: Obj<'db, AdtItem<'db>>,
+    pub variants: LateInit<IndexVec<AdtEnumVariantIdx, Obj<'db, AdtEnumVariant<'db>>>>,
+    pub by_name: LateInit<FastHashMap<Symbol<'db>, AdtEnumVariantIdx>>,
 }
 
 define_index_type! {
@@ -73,23 +71,23 @@ define_index_type! {
 }
 
 #[derive(Debug, Clone)]
-pub struct AdtEnumVariant {
-    pub owner: Obj<AdtKindEnum>,
-    pub span: Span,
+pub struct AdtEnumVariant<'db> {
+    pub owner: Obj<'db, AdtKindEnum<'db>>,
+    pub span: Span<'db>,
     pub idx: AdtEnumVariantIdx,
-    pub ident: Ident,
-    pub ctor: LateInit<Obj<AdtCtor>>,
+    pub ident: Ident<'db>,
+    pub ctor: LateInit<Obj<'db, AdtCtor<'db>>>,
 }
 
 // === Adt Constructor === //
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum AdtCtorOwner {
-    Struct(Obj<AdtKindStruct>),
-    EnumVariant(Obj<AdtEnumVariant>),
+pub enum AdtCtorOwner<'db> {
+    Struct(Obj<'db, AdtKindStruct<'db>>),
+    EnumVariant(Obj<'db, AdtEnumVariant<'db>>),
 }
 
-impl AdtCtorOwner<'db> {
+impl<'db> AdtCtorOwner<'db> {
     pub fn bare_identified_what(self, s: &Session) -> String {
         match self {
             AdtCtorOwner::Struct(struct_) => {
@@ -106,7 +104,7 @@ impl AdtCtorOwner<'db> {
         }
     }
 
-    pub fn bare_whats(self, db: &'db Session) -> Symbol {
+    pub fn bare_whats(self, db: &'db Session) -> Symbol<'db> {
         match self {
             AdtCtorOwner::Struct(..) => symbol!(db, "`struct`s"),
             AdtCtorOwner::EnumVariant(..) => symbol!(db, "`enum` variants"),
@@ -117,7 +115,7 @@ impl AdtCtorOwner<'db> {
         self.item(s).r(s).item.r(s).display_path(s)
     }
 
-    pub fn item(self, s: &'db Session) -> Obj<AdtItem> {
+    pub fn item(self, s: &'db Session) -> Obj<'db, AdtItem<'db>> {
         match self {
             AdtCtorOwner::Struct(def) => def.r(s).adt,
             AdtCtorOwner::EnumVariant(def) => def.r(s).owner.r(s).adt,
@@ -130,20 +128,20 @@ define_index_type! {
 }
 
 #[derive(Debug, Clone)]
-pub struct AdtCtor {
-    pub owner: AdtCtorOwner,
-    pub syntax: AdtCtorSyntax,
-    pub fields: IndexVec<AdtCtorFieldIdx, AdtCtorField>,
+pub struct AdtCtor<'db> {
+    pub owner: AdtCtorOwner<'db>,
+    pub syntax: AdtCtorSyntax<'db>,
+    pub fields: IndexVec<AdtCtorFieldIdx, AdtCtorField<'db>>,
 }
 
 #[derive(Debug, Clone)]
-pub enum AdtCtorSyntax {
+pub enum AdtCtorSyntax<'db> {
     Unit,
     Tuple,
-    Named(FastHashMap<Symbol, AdtCtorFieldIdx>),
+    Named(FastHashMap<Symbol<'db>, AdtCtorFieldIdx>),
 }
 
-impl AdtCtorSyntax {
+impl<'db> AdtCtorSyntax<'db> {
     pub fn style(&self) -> AdtCtorSyntaxStyle {
         match self {
             AdtCtorSyntax::Unit => AdtCtorSyntaxStyle::Unit,
@@ -190,21 +188,21 @@ impl AdtCtorSyntaxStyle {
 }
 
 #[derive(Debug, Clone)]
-pub struct AdtCtorField {
-    pub span: Span,
+pub struct AdtCtorField<'db> {
+    pub span: Span<'db>,
     pub idx: AdtCtorFieldIdx,
-    pub vis: Visibility,
-    pub ident: Option<Ident>,
-    pub ty: LateInit<SigTy>,
+    pub vis: Visibility<'db>,
+    pub ident: Option<Ident<'db>>,
+    pub ty: LateInit<SigTy<'db>>,
 }
 
 #[derive(Debug, Copy, Clone)]
-pub struct AdtCtorInstance {
-    pub def: Obj<AdtCtor>,
+pub struct AdtCtorInstance<'db> {
+    pub def: Obj<'db, AdtCtor<'db>>,
     pub params: TyOrReList,
 }
 
-impl AdtCtorInstance {
+impl<'db> AdtCtorInstance<'db> {
     pub fn to_adt_instance(self, s: &Session) -> AdtInstance {
         AdtInstance {
             def: self.def.r(s).owner.item(s),
@@ -220,70 +218,70 @@ impl AdtCtorInstance {
 // === Type Aliases === //
 
 #[derive(Debug, Clone)]
-pub struct TypeAliasItem {
+pub struct TypeAliasItem<'db> {
     /// The item defining this trait.
-    pub item: Obj<Item>,
+    pub item: Obj<'db, Item<'db>>,
 
     /// The set of parameter generics and associated types defined by this type alias.
-    pub generics: Obj<GenericBinder>,
+    pub generics: Obj<'db, GenericBinder<'db>>,
 
     /// The body to which the type is expanded.
-    pub body: LateInit<SigTy>,
+    pub body: LateInit<SigTy<'db>>,
 }
 
 // === Traits === //
 
 #[derive(Debug, Clone)]
-pub struct TraitItem {
+pub struct TraitItem<'db> {
     /// The item defining this trait.
-    pub item: Obj<Item>,
+    pub item: Obj<'db, Item<'db>>,
 
     /// The set of parameter generics and associated types defined by this trait. This list starts
     /// with a `regular_generic_count` number of generic parameters followed by associated types.
-    pub generics: LateInit<Obj<GenericBinder>>,
+    pub generics: LateInit<Obj<'db, GenericBinder<'db>>>,
 
     /// The set of traits inherited by the current trait.
-    pub inherits: LateInit<SigTraitClauseList>,
+    pub inherits: LateInit<SigTraitClauseList<'db>>,
 
     /// The number of generic parameters taken by this trait.
     pub regular_generic_count: LateInit<u32>,
 
     /// Maps associated type names to their generic parameter as bound in `generics`.
-    pub associated_types: LateInit<FastHashMap<Symbol, Obj<TypeGeneric>>>,
+    pub associated_types: LateInit<FastHashMap<Symbol<'db>, Obj<'db, TypeGeneric<'db>>>>,
 
     /// The set of methods defined by this trait.
-    pub methods: LateInit<Vec<Obj<FnDef>>>,
+    pub methods: LateInit<Vec<Obj<'db, FnDef<'db>>>>,
 
     /// A map from method names to index.
-    pub name_to_method: LateInit<FastHashMap<Symbol, u32>>,
+    pub name_to_method: LateInit<FastHashMap<Symbol<'db>, u32>>,
 }
 
 #[derive(Debug, Clone)]
-pub struct ImplItem {
-    pub item: Obj<Item>,
-    pub generics: Obj<GenericBinder>,
-    pub trait_: LateInit<Option<SigTraitInstance>>,
-    pub target: LateInit<SigTy>,
-    pub methods: LateInit<Vec<Option<Obj<FnDef>>>>,
+pub struct ImplItem<'db> {
+    pub item: Obj<'db, Item<'db>>,
+    pub generics: Obj<'db, GenericBinder<'db>>,
+    pub trait_: LateInit<Option<SigTraitInstance<'db>>>,
+    pub target: LateInit<SigTy<'db>>,
+    pub methods: LateInit<Vec<Option<Obj<'db, FnDef<'db>>>>>,
 }
 
 // === Generics === //
 
 /// A container for a list of generics which can be substituted all at once.
 #[derive(Debug, Clone, Default)]
-pub struct GenericBinder {
-    pub defs: Vec<AnyGeneric>,
+pub struct GenericBinder<'db> {
+    pub defs: Vec<AnyGeneric<'db>>,
 }
 
-impl GenericBinder {
-    pub fn seal(self, s: &Session) -> Obj<GenericBinder> {
-        let binder = self.alloc_obj(s);
+impl<'db> GenericBinder<'db> {
+    pub fn seal(self, db: &Session) -> Obj<GenericBinder<'db>> {
+        let binder = self.alloc_obj(db);
 
-        for (i, generic) in binder.r(s).defs.iter().enumerate() {
+        for (i, generic) in binder.r(db).defs.iter().enumerate() {
             LateInit::init(
                 match generic {
-                    AnyGeneric::Re(generic) => &generic.r(s).binder,
-                    AnyGeneric::Ty(generic) => &generic.r(s).binder,
+                    AnyGeneric::Re(generic) => &generic.r(db).binder,
+                    AnyGeneric::Ty(generic) => &generic.r(db).binder,
                 },
                 PosInBinder {
                     def: binder,
@@ -297,12 +295,12 @@ impl GenericBinder {
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum AnyGeneric {
-    Re(Obj<RegionGeneric>),
-    Ty(Obj<TypeGeneric>),
+pub enum AnyGeneric<'db> {
+    Re(Obj<'db, RegionGeneric<'db>>),
+    Ty(Obj<'db, TypeGeneric<'db>>),
 }
 
-impl AnyGeneric {
+impl<'db> AnyGeneric<'db> {
     pub fn kind(self) -> TyOrReKind {
         match self {
             AnyGeneric::Re(_) => TyOrReKind::Re,
@@ -310,36 +308,36 @@ impl AnyGeneric {
         }
     }
 
-    pub fn ident(self, s: &Session) -> AnyGenericIdent {
+    pub fn ident(self, s: &Session) -> AnyGenericIdent<'db> {
         match self {
             AnyGeneric::Re(def) => AnyGenericIdent::Re(def.r(s).lifetime),
             AnyGeneric::Ty(def) => AnyGenericIdent::Ty(def.r(s).ident),
         }
     }
 
-    pub fn as_re(self) -> Option<Obj<RegionGeneric>> {
+    pub fn as_re(self) -> Option<Obj<'db, RegionGeneric<'db>>> {
         match self {
             AnyGeneric::Re(v) => Some(v),
             _ => None,
         }
     }
 
-    pub fn as_ty(self) -> Option<Obj<TypeGeneric>> {
+    pub fn as_ty(self) -> Option<Obj<'db, TypeGeneric<'db>>> {
         match self {
             AnyGeneric::Ty(v) => Some(v),
             _ => None,
         }
     }
 
-    pub fn unwrap_re(self) -> Obj<RegionGeneric> {
+    pub fn unwrap_re(self) -> Obj<'db, RegionGeneric<'db>> {
         self.as_re().unwrap()
     }
 
-    pub fn unwrap_ty(self) -> Obj<TypeGeneric> {
+    pub fn unwrap_ty(self) -> Obj<'db, TypeGeneric<'db>> {
         self.as_ty().unwrap()
     }
 
-    pub fn binder(self, s: &Session) -> PosInBinder {
+    pub fn binder(self, s: &Session) -> PosInBinder<'db> {
         match self {
             AnyGeneric::Re(re) => *re.r(s).binder,
             AnyGeneric::Ty(ty) => *ty.r(s).binder,
@@ -363,39 +361,39 @@ impl AnyGeneric {
 
 #[derive_where(Debug)]
 #[derive(Clone)]
-pub struct RegionGeneric {
+pub struct RegionGeneric<'db> {
     #[derive_where(skip)]
-    pub span: Span,
+    pub span: Span<'db>,
     pub lifetime: Lifetime,
     #[derive_where(skip)]
-    pub binder: LateInit<PosInBinder>,
-    pub clauses: LateInit<SigTraitClauseList>,
+    pub binder: LateInit<PosInBinder<'db>>,
+    pub clauses: LateInit<SigTraitClauseList<'db>>,
 }
 
 #[derive_where(Debug)]
 #[derive(Clone)]
-pub struct TypeGeneric {
+pub struct TypeGeneric<'db> {
     #[derive_where(skip)]
-    pub span: Span,
-    pub ident: Ident,
+    pub span: Span<'db>,
+    pub ident: Ident<'db>,
     #[derive_where(skip)]
-    pub binder: LateInit<PosInBinder>,
-    pub clauses: LateInit<SigTraitClauseList>,
+    pub binder: LateInit<PosInBinder<'db>>,
+    pub clauses: LateInit<SigTraitClauseList<'db>>,
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct PosInBinder {
-    pub def: Obj<GenericBinder>,
+pub struct PosInBinder<'db> {
+    pub def: Obj<'db, GenericBinder<'db>>,
     pub idx: u32,
 }
 
 #[derive(Debug, Copy, Clone)]
-pub enum AnyGenericIdent {
+pub enum AnyGenericIdent<'db> {
     Re(Lifetime),
-    Ty(Ident),
+    Ty(Ident<'db>),
 }
 
-impl HasSpan for AnyGenericIdent {
+impl<'db> HasSpan for AnyGenericIdent<'db> {
     fn span(&self) -> Span {
         match self {
             AnyGenericIdent::Re(v) => v.span,
@@ -404,8 +402,8 @@ impl HasSpan for AnyGenericIdent {
     }
 }
 
-impl AnyGenericIdent {
-    pub fn text(self) -> Symbol {
+impl<'db> AnyGenericIdent<'db> {
+    pub fn text(self) -> Symbol<'db> {
         match self {
             AnyGenericIdent::Re(lifetime) => lifetime.name,
             AnyGenericIdent::Ty(ident) => ident.text,

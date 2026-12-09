@@ -183,7 +183,7 @@ define_index_type! {
 }
 
 #[derive(Debug, Copy, Clone)]
-pub enum UniversalTyRootSourceInfo {
+pub enum UniversalTyRootSourceInfo<'db> {
     /// A universal derived from a generic parameter.
     Root(Obj<TypeGeneric>),
 
@@ -195,10 +195,10 @@ pub enum UniversalTyRootSourceInfo {
     /// isomorphically to as if we had forced each `.use` expression to call a higher-ranked
     /// function generic over all possible of a given `dyn Trait`'s underlying types, making it
     /// sound.
-    UsedDyn { span: Span, site: DynSiteIdx },
+    UsedDyn { span: Span<'db>, site: DynSiteIdx },
 
     /// A universally instantiated HRTB variable for use in solving.
-    InstantiatedHrtb(Symbol),
+    InstantiatedHrtb(Symbol<'db>),
 
     /// A `Self` type for well-formedness checking.
     WfTraitSelf,
@@ -342,14 +342,14 @@ pub struct HrtbBinder {
     pub inner: TraitSpec,
 }
 
-pub type HrtbDebruijnDefList = Intern<[HrtbDebruijnDef]>;
+pub type HrtbDebruijnDefList = Intern<[HrtbDebruijnDef<'db>]>;
 
 list_internable!(HrtbDebruijnDef);
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct HrtbDebruijnDef {
-    pub span: Span,
-    pub name: Symbol,
+pub struct HrtbDebruijnDef<'db> {
+    pub span: Span<'db>,
+    pub name: Symbol<'db>,
     pub kind: TyOrReKind,
     pub clauses: TraitClauseList,
 }
@@ -462,10 +462,10 @@ define_index_type! {
 }
 
 #[derive(Debug, Clone)]
-pub enum InferTyVarSourceInfo {
+pub enum InferTyVarSourceInfo<'db> {
     LateAssocElabPlaceholder,
     HrtbLhsInstantiation {
-        span: Span,
+        span: Span<'db>,
         clauses: LateInit<TraitClauseList>,
     },
     Projection {
@@ -474,7 +474,7 @@ pub enum InferTyVarSourceInfo {
         idx: u32,
     },
     DirectlyImported {
-        span: Span,
+        span: Span<'db>,
     },
     TraitParam {
         trait_: Obj<TraitItem>,
@@ -492,40 +492,40 @@ pub enum InferTyVarSourceInfo {
         name: LocalNameIdent,
     },
     FunctionArgs {
-        span: Span,
+        span: Span<'db>,
     },
     FunctionRetVal {
-        span: Span,
+        span: Span<'db>,
     },
     MethodReceiver {
-        span: Span,
+        span: Span<'db>,
     },
     OverloadedResult {
-        span: Span,
+        span: Span<'db>,
     },
     Literal {
-        span: Span,
+        span: Span<'db>,
     },
     ForLoopElem {
-        span: Span,
+        span: Span<'db>,
     },
     IndexInput {
-        span: Span,
+        span: Span<'db>,
     },
     IndexOutput {
-        span: Span,
+        span: Span<'db>,
     },
     LoopDemand {
-        span: Span,
+        span: Span<'db>,
     },
     HoleInfer {
-        span: Span,
+        span: Span<'db>,
     },
     PatType {
-        span: Span,
+        span: Span<'db>,
     },
     EmptyArrayElem {
-        span: Span,
+        span: Span<'db>,
     },
     UnifyHelper,
     DerefHelper,

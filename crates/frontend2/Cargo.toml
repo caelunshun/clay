@@ -15,6 +15,7 @@ hashbrown.workspace = true
 index_vec.workspace = true
 paste.workspace = true
 salsa.workspace = true
+slotmap.workspace = true
 smallvec.workspace = true
 
 [dev-dependencies]

@@ -1,7 +1,10 @@
 use crate::{
     base::{HasSpan, Span, SpanHashable, Symbol},
     kw, punct,
-    syntax::ast::{AstGenericParamList, Ident, Keyword, Lifetime, Punct, TokenGroup},
+    syntax::{
+        ast::{AstGenericParamList, Ident, Keyword, Lifetime, Punct, TokenGroup},
+        types::Mutability,
+    },
 };
 use salsa::{Database, SalsaValue};
 use std::rc::Rc;

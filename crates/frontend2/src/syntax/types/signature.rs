@@ -1,29 +1,30 @@
 use crate::{
-    base::{ErrorGuaranteed, Obj, ObjAllocExt, Session, Span, Symbol},
-    semantic::syntax::{
-        AdtCtor, AdtItem, DynSiteIdx, FnItem, HrtbDebruijn, ImplItem, Mutability, RegionGeneric,
-        RelationDirection, SimpleTyKind, TraitItem, TyOrReKind, TypeAliasItem, TypeGeneric,
+    base::{ErrorGuaranteed, Span, Symbol},
+    syntax::types::{
+        DynSiteIdx, HrtbDebruijn, Mutability, RegionGeneric, RelationDirection, SimpleTyKind,
+        TraitItem, TyOrReKind, TypeAliasItem, TypeGeneric,
     },
 };
+use balsa::{Obj, Session};
 use std::fmt;
 
 // === Type === //
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct SigGenericList {
-    pub segment_span: Span,
-    pub elems: SigTyOrReList,
+pub struct SigGenericList<'db> {
+    pub segment_span: Span<'db>,
+    pub elems: SigTyOrReList<'db>,
 }
 
-pub type SigTyOrReList = Obj<[SigTyOrRe]>;
+pub type SigTyOrReList<'db> = Obj<'db, [SigTyOrRe<'db>]>;
 
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
-pub enum SigTyOrRe {
-    Re(SigRe),
-    Ty(SigTy),
+pub enum SigTyOrRe<'db> {
+    Re(SigRe<'db>),
+    Ty(SigTy<'db>),
 }
 
-impl fmt::Debug for SigTyOrRe {
+impl<'db> fmt::Debug for SigTyOrRe<'db> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             SigTyOrRe::Re(re) => re.fmt(f),
@@ -32,16 +33,16 @@ impl fmt::Debug for SigTyOrRe {
     }
 }
 
-impl SigTyOrRe {
-    pub fn span(self, s: &Session) -> Span {
+impl<'db> SigTyOrRe<'db> {
+    pub fn span(self, db: &'db Session) -> Span {
         match self {
             SigTyOrRe::Re(re) => re.span,
-            SigTyOrRe::Ty(ty) => ty.r(s).span,
+            SigTyOrRe::Ty(ty) => ty.r(db).span,
         }
     }
 }
 
-impl SigTyOrRe {
+impl<'db> SigTyOrRe<'db> {
     pub fn kind(self) -> TyOrReKind {
         match self {
             SigTyOrRe::Re(_) => TyOrReKind::Re,
@@ -49,37 +50,37 @@ impl SigTyOrRe {
         }
     }
 
-    pub fn as_re(self) -> Option<SigRe> {
+    pub fn as_re(self) -> Option<SigRe<'db>> {
         match self {
             SigTyOrRe::Re(v) => Some(v),
             SigTyOrRe::Ty(_) => None,
         }
     }
 
-    pub fn as_ty(self) -> Option<SigTy> {
+    pub fn as_ty(self) -> Option<SigTy<'db>> {
         match self {
             SigTyOrRe::Ty(v) => Some(v),
             SigTyOrRe::Re(_) => None,
         }
     }
 
-    pub fn unwrap_re(self) -> SigRe {
+    pub fn unwrap_re(self) -> SigRe<'db> {
         self.as_re().unwrap()
     }
 
-    pub fn unwrap_ty(self) -> SigTy {
+    pub fn unwrap_ty(self) -> SigTy<'db> {
         self.as_ty().unwrap()
     }
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct SigRe {
-    pub span: Span,
-    pub kind: SigReKind,
+pub struct SigRe<'db> {
+    pub span: Span<'db>,
+    pub kind: SigReKind<'db>,
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum SigReKind {
+pub enum SigReKind<'db> {
     /// The top region type. Essentially, this pointer is either managed by the garbage collector or
     /// lives for the entire duration of the program.
     Gc,
@@ -92,33 +93,33 @@ pub enum SigReKind {
     Infer,
 
     /// An instantiated generic lifetime parameter.
-    Generic(Obj<RegionGeneric>),
+    Generic(Obj<'db, RegionGeneric<'db>>),
 
     Error(ErrorGuaranteed),
 }
 
-impl SigReKind {
-    pub fn wrap(self, span: Span) -> SigRe {
+impl<'db> SigReKind<'db> {
+    pub fn wrap(self, span: Span) -> SigRe<'db> {
         SigRe { span, kind: self }
     }
 }
 
-pub type SigTy = Obj<SigTyInner>;
-pub type SigTyList = Obj<[SigTy]>;
+pub type SigTy<'db> = Obj<'db, SigTyInner<'db>>;
+pub type SigTyList<'db> = Obj<'db, [SigTy<'db>]>;
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct SigTyInner {
-    pub span: Span,
-    pub kind: SigTyKind,
+pub struct SigTyInner<'db> {
+    pub span: Span<'db>,
+    pub kind: SigTyKind<'db>,
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum SigTyKind {
+pub enum SigTyKind<'db> {
     /// The `Self` type.
     SelfTy,
 
     /// A reference to a type-generic.
-    Generic(Obj<TypeGeneric>),
+    Generic(Obj<'db, TypeGeneric<'db>>),
 
     /// A universal obtained by calling `.use` on a `dyn Trait`-object. The actual universals are
     /// spawned by the consumer of the inference context and passed as part of the import
@@ -131,76 +132,76 @@ pub enum SigTyKind {
     Infer,
 
     /// A request to expand a type alias.
-    Alias(Obj<TypeAliasItem>, SigGenericList),
+    Alias(Obj<'db, TypeAliasItem<'db>>, SigGenericList<'db>),
 
     /// A request to expand a projection of a trait.
-    Project(SigProjectType),
+    Project(SigProjectType<'db>),
 
     /// A simple primitive non-composite type living for `'gc`.
     Simple(SimpleTyKind),
 
     /// A reference type.
-    Reference(SigRe, Mutability, SigTy),
+    Reference(SigRe<'db>, Mutability, SigTy<'db>),
 
     /// An instantiation of an ADT.
-    Adt(SigAdtInstance),
+    Adt(SigAdtInstance<'db>),
 
     /// A `&'re dyn Trait` object.
-    Trait(SigRe, Mutability, SigTraitClauseList),
+    Trait(SigRe<'db>, Mutability, SigTraitClauseList<'db>),
 
     /// A tuple.
-    Tuple(SigTyList),
+    Tuple(SigTyList<'db>),
 
     /// A higher-ranked type variable within an HRTB binder (e.g. the `T` in the type `Foo<T>` in
     /// the clause `for<T> Foo<T>`).
     HrtbVar(HrtbDebruijn),
 
     /// A reference to a function instance. Generally only present in exported types.
-    FnDef(SigFnInstance),
+    FnDef(SigFnInstance<'db>),
 
     Error(ErrorGuaranteed),
 }
 
-impl SigTyKind {
-    pub fn wrap(self, s: &Session, span: Span) -> SigTy {
+impl<'db> SigTyKind<'db> {
+    pub fn wrap(self, s: &Session, span: Span) -> SigTy<'db> {
         SigTyInner { span, kind: self }.alloc_obj(s)
     }
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct SigAdtInstance {
-    pub def: Obj<AdtItem>,
-    pub params: SigGenericList,
+pub struct SigAdtInstance<'db> {
+    pub def: Obj<'db, AdtItem>,
+    pub params: SigGenericList<'db>,
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct SigFnInstance {
-    pub span: Span,
-    pub owner: SigFnOwner,
-    pub early_args: Option<SigGenericList>,
+pub struct SigFnInstance<'db> {
+    pub span: Span<'db>,
+    pub owner: SigFnOwner<'db>,
+    pub early_args: Option<SigGenericList<'db>>,
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum SigFnOwner {
-    Item(Obj<FnItem>),
+pub enum SigFnOwner<'db> {
+    Item(Obj<'db, FnItem>),
     Trait {
-        instance: SigTraitSpec,
-        self_ty: SigTy,
+        instance: SigTraitSpec<'db>,
+        self_ty: SigTy<'db>,
         method_idx: u32,
     },
     Inherent {
-        self_ty: SigTy,
-        block: Obj<ImplItem>,
+        self_ty: SigTy<'db>,
+        block: Obj<'db, ImplItem>,
         method_idx: u32,
     },
-    AdtCtor(Obj<AdtCtor>),
+    AdtCtor(Obj<'db, AdtCtor>),
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct SigProjectType {
-    pub target: SigTy,
-    pub spec: SigTraitSpec,
-    pub assoc_span: Span,
+pub struct SigProjectType<'db> {
+    pub target: SigTy<'db>,
+    pub spec: SigTraitSpec<'db>,
+    pub assoc_span: Span<'db>,
     pub assoc_idx: u32,
 }
 
@@ -208,69 +209,69 @@ pub struct SigProjectType {
 
 /// A trait clause with multiple parts (e.g. `'a + Foo<u32> + Bar<Item = Baz>`).
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct SigTraitClauseList {
-    pub span: Span,
-    pub elems: Obj<[SigTraitClause]>,
+pub struct SigTraitClauseList<'db> {
+    pub span: Span<'db>,
+    pub elems: Obj<'db, [SigTraitClause<'db>]>,
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct SigTraitClause {
-    pub span: Span,
-    pub kind: SigTraitClauseKind,
+pub struct SigTraitClause<'db> {
+    pub span: Span<'db>,
+    pub kind: SigTraitClauseKind<'db>,
 }
 
 /// A single trait clause (e.g. `'a` or `Trait<'re1, Ty1, Ty2, AssocA = Ty3, AssocC = Ty4>`).
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum SigTraitClauseKind {
-    Outlives(RelationDirection, SigTyOrRe),
-    Trait(SigHrtbBinder),
+pub enum SigTraitClauseKind<'db> {
+    Outlives(RelationDirection, SigTyOrRe<'db>),
+    Trait(SigHrtbBinder<'db>),
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct SigHrtbBinder {
-    pub defs_span: Span,
-    pub defs: SigHrtbDebruijnDefList,
-    pub inner: SigTraitSpec,
+pub struct SigHrtbBinder<'db> {
+    pub defs_span: Span<'db>,
+    pub defs: SigHrtbDebruijnDefList<'db>,
+    pub inner: SigTraitSpec<'db>,
 }
 
-pub type SigHrtbDebruijnDefList = Obj<[SigHrtbDebruijnDef]>;
+pub type SigHrtbDebruijnDefList<'db> = Obj<'db, [SigHrtbDebruijnDef<'db>]>;
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct SigHrtbDebruijnDef {
-    pub span: Span,
-    pub name: Symbol,
+pub struct SigHrtbDebruijnDef<'db> {
+    pub span: Span<'db>,
+    pub name: Symbol<'db>,
     pub kind: TyOrReKind,
-    pub clauses: SigTraitClauseList,
+    pub clauses: SigTraitClauseList<'db>,
 }
 
-pub type SigTraitParamList = Obj<[SigTraitParam]>;
+pub type SigTraitParamList<'db> = Obj<'db, [SigTraitParam<'db>]>;
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct SigTraitParam {
-    pub span: Span,
-    pub kind: SigTraitParamKind,
+pub struct SigTraitParam<'db> {
+    pub span: Span<'db>,
+    pub kind: SigTraitParamKind<'db>,
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum SigTraitParamKind {
-    Equals(SigTyOrRe),
-    Unspecified(SigTraitClauseList),
+pub enum SigTraitParamKind<'db> {
+    Equals(SigTyOrRe<'db>),
+    Unspecified(SigTraitClauseList<'db>),
 }
 
-impl SigTraitParamKind {
-    pub fn wrap(self, span: Span) -> SigTraitParam {
+impl<'db> SigTraitParamKind<'db> {
+    pub fn wrap(self, span: Span) -> SigTraitParam<'db> {
         SigTraitParam { span, kind: self }
     }
 }
 
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
-pub struct SigTraitSpec {
-    pub span: Span,
-    pub def: Obj<TraitItem>,
-    pub params: SigTraitParamList,
+pub struct SigTraitSpec<'db> {
+    pub span: Span<'db>,
+    pub def: Obj<'db, TraitItem<'db>>,
+    pub params: SigTraitParamList<'db>,
 }
 
-impl fmt::Debug for SigTraitSpec {
+impl<'db> fmt::Debug for SigTraitSpec<'db> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let s = &Session::fetch();
 
@@ -282,13 +283,13 @@ impl fmt::Debug for SigTraitSpec {
 }
 
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
-pub struct SigTraitInstance {
-    pub span: Span,
-    pub def: Obj<TraitItem>,
-    pub params: SigGenericList,
+pub struct SigTraitInstance<'db> {
+    pub span: Span<'db>,
+    pub def: Obj<'db, TraitItem<'db>>,
+    pub params: SigGenericList<'db>,
 }
 
-impl fmt::Debug for SigTraitInstance {
+impl<'db> fmt::Debug for SigTraitInstance<'db> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let s = &Session::fetch();
 

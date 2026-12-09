@@ -376,6 +376,7 @@ dependencies = [
  "paste",
  "rand",
  "salsa",
+ "slotmap",
  "smallvec",
 ]
 
