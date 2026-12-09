@@ -1,8 +1,8 @@
 use crate::{
     base::{ErrorGuaranteed, HasSpan, Span, Symbol},
-    syntax::types::HrtbDebruijn,
+    syntax::types::{HrtbDebruijn, TraitItem, TyOrReKind},
 };
-use balsa::Obj;
+use balsa::{Obj, Session};
 use salsa::Database;
 use smallvec::SmallVec;
 use std::fmt;

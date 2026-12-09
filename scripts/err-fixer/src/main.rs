@@ -6,14 +6,17 @@
 
 use rustc_data_structures::fx::FxHashMap;
 use rustc_driver::Compilation;
+use rustc_errors::{Diag, Level};
 use rustc_hir::{
     self as hir, GenericArgsParentheses,
     def_id::{DefId, LOCAL_CRATE},
     intravisit::{self as hir_visit, Visitor},
 };
 use rustc_interface::interface::Compiler;
+use rustc_lint::Applicability;
 use rustc_middle::ty::{GenericParamDefKind, Ty, TyCtxt, TyKind};
 use rustc_session::{EarlyDiagCtxt, output::ErrorOutputType};
+use rustc_span::Span;
 use rustc_type_ir::{TypeSuperVisitable as _, TypeVisitor};
 use std::collections::hash_map;
 
@@ -21,9 +24,11 @@ extern crate rustc_ast;
 extern crate rustc_attr_ir;
 extern crate rustc_data_structures;
 extern crate rustc_driver;
+extern crate rustc_errors;
 extern crate rustc_hir;
 extern crate rustc_hir_id;
 extern crate rustc_interface;
+extern crate rustc_lint;
 extern crate rustc_middle;
 extern crate rustc_session;
 extern crate rustc_span;
@@ -93,6 +98,8 @@ struct AdtPatcher<'tcx> {
 
 impl<'tcx> AdtPatcher<'tcx> {
     pub fn requires_db_param(&mut self, target: DefId) -> bool {
+        let tcx = self.tcx;
+
         match self.requires_db.entry(target) {
             hash_map::Entry::Occupied(entry) => {
                 return *entry.get();
@@ -104,14 +111,14 @@ impl<'tcx> AdtPatcher<'tcx> {
         }
 
         'prove: {
-            if let Some(first_def_param) = self.tcx.generics_of(target).own_params.first()
+            if let Some(first_def_param) = tcx.generics_of(target).own_params.first()
                 && let GenericParamDefKind::Lifetime = first_def_param.kind
                 && first_def_param.name.as_str() == "'db"
             {
                 break 'prove;
             }
 
-            for field in self.tcx.adt_def(target).all_fields() {
+            for field in tcx.adt_def(target).all_fields() {
                 struct DidVisitor<'a, 'tcx> {
                     patcher: &'a mut AdtPatcher<'tcx>,
                     found_db_param: bool,
@@ -127,14 +134,27 @@ impl<'tcx> AdtPatcher<'tcx> {
                     }
                 }
 
-                let field_ty = self.tcx.type_of(field.did).skip_binder();
                 let mut did_visitor = DidVisitor {
                     patcher: self,
                     found_db_param: false,
                 };
-                did_visitor.visit_ty(field_ty);
+                did_visitor.visit_ty(tcx.type_of(field.did).skip_binder());
 
                 if did_visitor.found_db_param {
+                    if let Some(target) = target.as_local()
+                        && let target = tcx.hir_node_by_def_id(target).expect_item()
+                        && let hir::ItemKind::Enum(_, generics, _)
+                        | hir::ItemKind::Struct(_, generics, _)
+                        | hir::ItemKind::Union(_, generics, _) = target.kind
+                    {
+                        // Matches rustc behavior (see `point_at_dyn_trait_in_field_def`)
+                        if let Some(suggest_span) = generics.span_for_lifetime_suggestion() {
+                            suggest_fix(tcx, suggest_span, "'db, ");
+                        } else {
+                            suggest_fix(tcx, generics.span, "<'db>");
+                        }
+                    }
+
                     break 'prove;
                 }
             }
@@ -149,6 +169,8 @@ impl<'tcx> AdtPatcher<'tcx> {
 
 impl<'tcx> hir_visit::Visitor<'_> for AdtPatcher<'tcx> {
     fn visit_ty(&mut self, ty: &hir::Ty<hir::AmbigArg>) {
+        let tcx = self.tcx;
+
         // Scan for ADT references which require a `'db` parameter.
         if let hir::TyKind::Path(hir::QPath::Resolved(None, path)) = ty.kind
             && let Some(&hir::PathSegment {
@@ -160,17 +182,36 @@ impl<'tcx> hir_visit::Visitor<'_> for AdtPatcher<'tcx> {
                         target,
                     ),
                 args: generics,
+                ident,
                 ..
             }) = path.segments.last()
             && generics.is_none_or(|v| v.parenthesized == GenericArgsParentheses::No)
             && self.requires_db_param(target)
         {
             // If we never supply it, emit an error!
-            if generics.is_none_or(|v| !v.has_lifetime_args()) {
-                dbg!(ty.span);
+            if let Some(generics) = generics {
+                if !generics.has_lifetime_args() {
+                    suggest_fix(tcx, generics.span().unwrap().shrink_to_lo(), "'db, ");
+                }
+            } else {
+                suggest_fix(tcx, ident.span.shrink_to_hi(), "<'db>");
             }
+
+            if generics.is_none_or(|v| !v.has_lifetime_args()) {}
         }
 
         hir_visit::walk_ty(self, ty);
     }
+}
+
+fn suggest_fix(tcx: TyCtxt<'_>, span: Span, replacement: &str) {
+    let mut diag = Diag::new(tcx.dcx(), Level::Error, "oh nyo!");
+    diag.span(span);
+    diag.span_suggestion(
+        span,
+        "let's fix this",
+        replacement,
+        Applicability::MachineApplicable,
+    );
+    diag.emit();
 }

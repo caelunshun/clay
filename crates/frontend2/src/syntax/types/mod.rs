@@ -1,20 +1,20 @@
 mod debruijn;
 pub use self::debruijn::*;
 
-// mod ops;
-// pub use self::ops::*;
+mod ops;
+pub use self::ops::*;
 
-// mod imported;
-// pub use self::imported::*;
+mod imported;
+pub use self::imported::*;
 
-// mod items;
-// pub use self::items::*;
+mod items;
+pub use self::items::*;
 
 mod shared;
 pub use self::shared::*;
 
-// mod signature;
-// pub use self::signature::*;
+mod signature;
+pub use self::signature::*;
 
-// mod ty_shape;
-// pub use ty_shape::*;
+mod ty_shape;
+pub use ty_shape::*;

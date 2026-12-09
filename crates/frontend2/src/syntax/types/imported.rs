@@ -2,11 +2,12 @@ use crate::{
     base::{ErrorGuaranteed, Span, Symbol},
     symbol,
     syntax::types::{
-        FloatKind, HrtbDebruijn, IntKind, Mutability, SigHrtbBinder, SigTraitClause, SimpleTyKind,
-        TyOrReKind,
+        AdtCtor, AdtItem, FloatKind, HrtbDebruijn, ImplItem, IntKind, Mutability, RegionGeneric,
+        RelationDirection, SigHrtbBinder, SigTraitClause, SimpleTyKind, TraitItem, TyOrReKind,
+        TypeGeneric,
     },
-    utils::mem::LateInit,
 };
+use balsa::{LateInit, Obj, Session};
 use index_vec::define_index_type;
 use salsa::{Database, SalsaValue};
 use smallvec::SmallVec;

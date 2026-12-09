@@ -1,4 +1,16 @@
-use crate::{symbol, utils::mem::LateInit};
+use crate::{
+    base::{Span, Symbol},
+    symbol,
+    syntax::{
+        ast::{Ident, Lifetime},
+        types::{
+            AdtInstance, SigTraitClauseList, SigTraitInstance, SigTy, Ty, TyKind, TyOrReKind,
+            TyOrReList,
+        },
+    },
+    utils::mem::LateInit,
+};
+use balsa::{Obj, Session};
 use clay_core::FastHashMap;
 use derive_where::derive_where;
 use index_vec::{IndexVec, define_index_type};
