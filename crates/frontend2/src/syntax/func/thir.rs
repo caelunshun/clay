@@ -1,0 +1,147 @@
+use crate::{
+    base::{ErrorGuaranteed, Obj, Session, Span},
+    parse::ast::{AstBinOpKind, AstLit, AstUnOpKind},
+    semantic::syntax::{
+        AdtCtor, AdtCtorFieldIdx, DynSiteIdx, LocalNameIdent, Mutability, PatListFrontAndTail,
+        ResolvedFieldIdx, SigTy, SigTyKind, SimpleTyKind,
+    },
+    utils::mem::LateInit,
+};
+
+// === Pattern === //
+
+#[derive(Debug, Clone)]
+pub struct ThirLocal {
+    pub mutability: Mutability,
+    pub name: LocalNameIdent,
+    pub ty: SigTy,
+}
+
+#[derive(Debug, Clone)]
+pub struct ThirPat {
+    pub span: Span,
+    pub ty: SigTy,
+    pub kind: LateInit<ThirPatKind>,
+}
+
+#[derive(Debug, Clone)]
+pub enum ThirPatKind {
+    Hole,
+    Binding {
+        by_ref: Option<Mutability>,
+        local: Obj<ThirLocal>,
+        and_bind: Option<Obj<ThirPat>>,
+    },
+    Deref(Obj<ThirPat>),
+    Or(Obj<[Obj<ThirPat>]>),
+    Slice(ThirPatListFrontAndTail),
+    Tuple(ThirPatListFrontAndTail),
+    Adt(Obj<AdtCtor>, Obj<[ThirPatField]>),
+    Error(ErrorGuaranteed),
+}
+
+#[derive(Debug, Clone)]
+pub struct ThirPatField {
+    pub idx: AdtCtorFieldIdx,
+    pub pat: Obj<ThirPat>,
+}
+
+pub type ThirPatListFrontAndTail = PatListFrontAndTail<ThirPat>;
+
+// === Body === //
+
+#[derive(Debug, Clone)]
+pub struct ThirBody {
+    pub arg_pats: Vec<Obj<ThirPat>>,
+    pub expr: Obj<ThirExpr>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ThirExpr {
+    pub span: Span,
+    pub ty: SigTy,
+    pub kind: LateInit<ThirExprKind>,
+}
+
+impl ThirExpr {
+    pub fn causes_divergence(&self, s: &Session) -> bool {
+        matches!(self.ty.r(s).kind, SigTyKind::Simple(SimpleTyKind::Never))
+    }
+}
+
+#[derive(Debug, Clone)]
+pub enum ThirExprKind {
+    CreateZst,
+    CreateLiteral(AstLit),
+    CreateTuple(Obj<[Obj<ThirExpr>]>),
+    PrimitiveBinOp(AstBinOpKind, Obj<ThirExpr>, Obj<ThirExpr>),
+    PrimitiveUnOp(AstUnOpKind, Obj<ThirExpr>),
+    NoOp(Obj<ThirExpr>),
+    Break(Obj<ThirExpr>, Obj<ThirExpr>),
+    Continue(Obj<ThirExpr>),
+    Return(Obj<ThirExpr>),
+    Assign(Obj<ThirExpr>, Obj<ThirExpr>),
+    Block(Obj<ThirBlock>),
+    Loop(Obj<ThirBlock>),
+    AddrOf(Mutability, Obj<ThirExpr>),
+    Call(Obj<ThirExpr>, Obj<[Obj<ThirExpr>]>),
+    Field(Obj<ThirExpr>, ResolvedFieldIdx),
+    CreateBracedAdt {
+        ctor: Obj<AdtCtor>,
+        fields: Obj<[ThirStructField]>,
+        rest: Option<Obj<ThirExpr>>,
+    },
+    Local(Obj<ThirLocal>),
+    If {
+        cond: Obj<ThirExpr>,
+        truthy: Obj<ThirExpr>,
+        falsy: Option<Obj<ThirExpr>>,
+    },
+    DynUse(DynSiteIdx, Obj<ThirExpr>),
+    Match(Obj<ThirExpr>, Obj<[ThirMatchArm]>),
+    Let(Obj<ThirPat>, Obj<ThirExpr>),
+    Error(ErrorGuaranteed),
+}
+
+#[derive(Debug, Copy, Clone)]
+pub struct ThirMatchArm {
+    pub span: Span,
+    pub pat: Obj<ThirPat>,
+    pub guard: Option<Obj<ThirExpr>>,
+    pub body: Obj<ThirExpr>,
+}
+
+#[derive(Debug, Copy, Clone)]
+pub struct ThirStructField {
+    pub span: Span,
+    pub idx: AdtCtorFieldIdx,
+    pub init: Obj<ThirExpr>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ThirBlock {
+    pub span: Span,
+    pub stmts: Vec<ThirStmt>,
+    pub last_expr: ThirBlockTrailing,
+}
+
+#[derive(Debug, Copy, Clone)]
+pub enum ThirBlockTrailing {
+    Present(Obj<ThirExpr>),
+    MissingCoerceNever,
+    MissingNotApplicable,
+}
+
+#[derive(Debug, Copy, Clone)]
+pub enum ThirStmt {
+    Expr(Obj<ThirExpr>),
+    Let(Obj<ThirLetStmt>),
+}
+
+#[derive(Debug, Clone)]
+pub struct ThirLetStmt {
+    pub span: Span,
+    pub pat: Obj<ThirPat>,
+    pub init: Option<Obj<ThirExpr>>,
+    pub else_clause: Option<Obj<ThirBlock>>,
+}

@@ -1,27 +1,29 @@
 use crate::{
-    base::{ErrorGuaranteed, HasSpan, Span, Symbol},
-    syntax::types::{HrtbDebruijn, TraitItem, TyOrReKind},
+    base::{ErrorGuaranteed, Obj, ObjAllocExt, Session, Span, Symbol},
+    semantic::syntax::{
+        AdtCtor, AdtItem, DynSiteIdx, FnItem, HrtbDebruijn, ImplItem, Mutability, RegionGeneric,
+        RelationDirection, SimpleTyKind, TraitItem, TyOrReKind, TypeAliasItem, TypeGeneric,
+    },
 };
-use balsa::{Obj, Session};
-use salsa::Database;
-use smallvec::SmallVec;
 use std::fmt;
 
 // === Type === //
 
-#[derive(Debug, Clone, Hash, Eq, PartialEq)]
-pub struct SigGenericList<'db> {
-    pub segment_span: Span<'db>,
-    pub elems: SmallVec<[SigTyOrRe<'db>; 4]>,
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub struct SigGenericList {
+    pub segment_span: Span,
+    pub elems: SigTyOrReList,
 }
+
+pub type SigTyOrReList = Obj<[SigTyOrRe]>;
 
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
-pub enum SigTyOrRe<'db> {
-    Re(SigRe<'db>),
-    Ty(SigTy<'db>),
+pub enum SigTyOrRe {
+    Re(SigRe),
+    Ty(SigTy),
 }
 
-impl fmt::Debug for SigTyOrRe<'_> {
+impl fmt::Debug for SigTyOrRe {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             SigTyOrRe::Re(re) => re.fmt(f),
@@ -30,11 +32,11 @@ impl fmt::Debug for SigTyOrRe<'_> {
     }
 }
 
-impl<'db> HasSpan<'db> for SigTyOrRe<'db> {
-    fn span(&self, db: &'db dyn Database) -> Span<'db> {
+impl SigTyOrRe {
+    pub fn span(self, s: &Session) -> Span {
         match self {
             SigTyOrRe::Re(re) => re.span,
-            SigTyOrRe::Ty(ty) => ty.span,
+            SigTyOrRe::Ty(ty) => ty.r(s).span,
         }
     }
 }
@@ -71,13 +73,13 @@ impl SigTyOrRe {
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct SigRe<'db> {
-    pub span: Span<'db>,
-    pub kind: SigReKind<'db>,
+pub struct SigRe {
+    pub span: Span,
+    pub kind: SigReKind,
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum SigReKind<'db> {
+pub enum SigReKind {
     /// The top region type. Essentially, this pointer is either managed by the garbage collector or
     /// lives for the entire duration of the program.
     Gc,

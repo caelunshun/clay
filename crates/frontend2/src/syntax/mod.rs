@@ -1,3 +1,4 @@
 pub mod ast;
-pub mod defs;
+pub mod def;
+pub mod func;
 pub mod types;

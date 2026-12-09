@@ -1,20 +1,19 @@
 use crate::{
-    base::{Span, Symbol},
-    symbol,
-    syntax::{
-        ast::{Ident, Lifetime},
-        types::{
-            AdtInstance, SigTraitClauseList, SigTraitInstance, SigTy, Ty, TyKind, TyOrReKind,
-            TyOrReList,
+    base::{HasSession, HasSpan, Obj, ObjAllocExt, Session, Span, Symbol, ValueInternable},
+    parse::token::{Ident, Lifetime},
+    semantic::{
+        lower::modules::ItemPathFmt,
+        syntax::{
+            AdtInstance, FnDef, Item, Ty, TyKind, TyOrReKind, TyOrReList, Visibility,
+            types::signature::{SigTraitClauseList, SigTraitInstance, SigTy},
         },
     },
+    symbol,
     utils::mem::LateInit,
 };
-use balsa::{Obj, Session};
 use clay_core::FastHashMap;
 use derive_where::derive_where;
 use index_vec::{IndexVec, define_index_type};
-use salsa::Database;
 use std::fmt;
 
 // === Adt Items === //
@@ -107,10 +106,10 @@ impl AdtCtorOwner {
         }
     }
 
-    pub fn bare_whats(self, db: &'db dyn Database) -> Symbol<'db> {
+    pub fn bare_whats(self) -> Symbol {
         match self {
-            AdtCtorOwner::Struct(..) => symbol!(db, "`struct`s"),
-            AdtCtorOwner::EnumVariant(..) => symbol!(db, "`enum` variants"),
+            AdtCtorOwner::Struct(..) => symbol!("`struct`s"),
+            AdtCtorOwner::EnumVariant(..) => symbol!("`enum` variants"),
         }
     }
 
@@ -181,11 +180,11 @@ impl AdtCtorSyntaxStyle {
         matches!(self, AdtCtorSyntaxStyle::Named)
     }
 
-    pub fn style_name<'db>(self, db: &'db dyn Database) -> Symbol<'db> {
+    pub fn style_name(self) -> Symbol {
         match self {
-            AdtCtorSyntaxStyle::Unit => symbol!(db, "unit-style"),
-            AdtCtorSyntaxStyle::Tuple => symbol!(db, "tuple-style"),
-            AdtCtorSyntaxStyle::Named => symbol!(db, "braced"),
+            AdtCtorSyntaxStyle::Unit => symbol!("unit-style"),
+            AdtCtorSyntaxStyle::Tuple => symbol!("tuple-style"),
+            AdtCtorSyntaxStyle::Named => symbol!("braced"),
         }
     }
 }

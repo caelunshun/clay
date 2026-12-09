@@ -1,32 +1,31 @@
 use crate::{
-    base::{ErrorGuaranteed, Span, Symbol},
-    symbol,
-    syntax::types::{
-        AdtCtor, AdtItem, FloatKind, HrtbDebruijn, ImplItem, IntKind, Mutability, RegionGeneric,
-        RelationDirection, SigHrtbBinder, SigTraitClause, SimpleTyKind, TraitItem, TyOrReKind,
-        TypeGeneric,
+    base::{ErrorGuaranteed, Intern, Obj, Session, Span, Symbol, ValueInternable},
+    list_internable,
+    semantic::syntax::{
+        AdtCtor, AdtItem, FloatKind, FnItem, HrtbDebruijn, ImplItem, IntKind, LocalNameIdent,
+        MirPlace, Mutability, RegionGeneric, RelationDirection, SigHrtbBinder, SigTraitClause,
+        SimpleTyKind, TraitItem, TyOrReKind, TypeGeneric,
     },
+    symbol,
+    utils::mem::LateInit,
+    value_internable,
 };
-use balsa::{LateInit, Obj, Session};
 use index_vec::define_index_type;
-use salsa::{Database, SalsaValue};
-use smallvec::SmallVec;
 use std::fmt;
 
 // === Type === //
 
-#[salsa::interned]
-pub struct TyOrReList<'db> {
-    pub elems: SmallVec<[TyOrRe<'db>; 4]>,
-}
+pub type TyOrReList = Intern<[TyOrRe]>;
+
+list_internable!(TyOrRe);
 
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
-pub enum TyOrRe<'db> {
+pub enum TyOrRe {
     Re(Re),
-    Ty(Ty<'db>),
+    Ty(Ty),
 }
 
-impl fmt::Debug for TyOrRe<'_> {
+impl fmt::Debug for TyOrRe {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             TyOrRe::Re(re) => re.fmt(f),
@@ -35,7 +34,7 @@ impl fmt::Debug for TyOrRe<'_> {
     }
 }
 
-impl<'db> TyOrRe<'db> {
+impl TyOrRe {
     pub fn kind(self) -> TyOrReKind {
         match self {
             TyOrRe::Re(_) => TyOrReKind::Re,
@@ -50,7 +49,7 @@ impl<'db> TyOrRe<'db> {
         }
     }
 
-    pub fn as_ty(self) -> Option<Ty<'db>> {
+    pub fn as_ty(self) -> Option<Ty> {
         match self {
             TyOrRe::Ty(v) => Some(v),
             TyOrRe::Re(_) => None,
@@ -61,18 +60,18 @@ impl<'db> TyOrRe<'db> {
         self.as_re().unwrap()
     }
 
-    pub fn unwrap_ty(self) -> Ty<'db> {
+    pub fn unwrap_ty(self) -> Ty {
         self.as_ty().unwrap()
     }
 }
 
-impl<'db> From<Ty<'db>> for TyOrRe<'db> {
-    fn from(value: Ty<'db>) -> Self {
+impl From<Ty> for TyOrRe {
+    fn from(value: Ty) -> Self {
         TyOrRe::Ty(value)
     }
 }
 
-impl<'db> From<Re> for TyOrRe<'db> {
+impl From<Re> for TyOrRe {
     fn from(value: Re) -> Self {
         TyOrRe::Re(value)
     }
@@ -107,25 +106,21 @@ impl Re {
     pub const ERASED: Re = Re::InferVar(InferReVar::ERASED);
 }
 
-#[salsa::interned]
-pub struct TyList<'db> {
-    #[returns(deref)]
-    pub elems: SmallVec<[Ty<'db>; 4]>,
-}
+pub type Ty = Intern<TyKind>;
 
-#[salsa::interned]
-pub struct Ty<'db> {
-    #[returns(copy)]
-    pub kind: TyKind<'db>,
-}
+value_internable!(TyKind);
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub enum TyKind<'db> {
+pub type TyList = Intern<[Ty]>;
+
+list_internable!(Ty);
+
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub enum TyKind {
     /// A simple primitive non-composite type living for `'gc`.
     Simple(SimpleTyKind),
 
     /// A reference type.
-    Reference(Re, Mutability, Ty<'db>),
+    Reference(Re, Mutability, Ty),
 
     /// An instantiation of an ADT.
     Adt(AdtInstance),
@@ -134,7 +129,7 @@ pub enum TyKind<'db> {
     Trait(Re, Mutability, TraitClauseList),
 
     /// A tuple.
-    Tuple(TyList<'db>),
+    Tuple(TyList),
 
     /// A statically-known function type. This can be coerced into a functional interface.
     FnDef(FnInstance),
@@ -159,12 +154,6 @@ pub enum TyKind<'db> {
     Universal(UniversalTy),
 
     Error(ErrorGuaranteed),
-}
-
-impl<'db> TyKind<'db> {
-    pub fn intern(self, db: &'db dyn Database) -> Ty<'db> {
-        Ty::new(db, self)
-    }
 }
 
 // === Universals === //
@@ -193,8 +182,8 @@ define_index_type! {
     pub struct DynSiteIdx = u32;
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub enum UniversalTyRootSourceInfo<'db> {
+#[derive(Debug, Copy, Clone)]
+pub enum UniversalTyRootSourceInfo {
     /// A universal derived from a generic parameter.
     Root(Obj<TypeGeneric>),
 
@@ -206,26 +195,21 @@ pub enum UniversalTyRootSourceInfo<'db> {
     /// isomorphically to as if we had forced each `.use` expression to call a higher-ranked
     /// function generic over all possible of a given `dyn Trait`'s underlying types, making it
     /// sound.
-    UsedDyn { span: Span<'db>, site: DynSiteIdx },
+    UsedDyn { span: Span, site: DynSiteIdx },
 
     /// A universally instantiated HRTB variable for use in solving.
-    InstantiatedHrtb(Symbol<'db>),
+    InstantiatedHrtb(Symbol),
 
     /// A `Self` type for well-formedness checking.
     WfTraitSelf,
 
     /// An instantiation of a universal reflexively implementing all the traits in a
     /// `SigTraitClause` list for the purposes of WF-checking such a list.
-    WfReflexive {
-        clauses: SmallVec<[SigTraitClause<'db>; 1]>,
-    },
+    WfReflexive { clauses: Obj<[SigTraitClause]> },
 
     /// A universal instantiation of an HRTB parameter for the purposes of WF-checking an HRTB
     /// binder.
-    WfHrtbUniversal {
-        binder: SigHrtbBinder<'db>,
-        idx: u32,
-    },
+    WfHrtbUniversal { binder: SigHrtbBinder, idx: u32 },
 }
 
 #[derive(Debug, Copy, Clone)]
@@ -585,7 +569,7 @@ bitflags::bitflags! {
 }
 
 impl SimpleTySet {
-    pub fn names<'db>(self, db: &'db dyn Database) -> Vec<Symbol<'db>> {
+    pub fn names(self) -> Vec<Symbol> {
         let mut names = Vec::new();
         let mut bits = self.bits();
 
@@ -597,18 +581,18 @@ impl SimpleTySet {
                 SimpleTySet::OTHER => {
                     // (ignored)
                 }
-                SimpleTySet::U8 => names.push(symbol!(db, "u8")),
-                SimpleTySet::U16 => names.push(symbol!(db, "u16")),
-                SimpleTySet::U32 => names.push(symbol!(db, "u32")),
-                SimpleTySet::U64 => names.push(symbol!(db, "u64")),
-                SimpleTySet::I8 => names.push(symbol!(db, "i8")),
-                SimpleTySet::I16 => names.push(symbol!(db, "i16")),
-                SimpleTySet::I32 => names.push(symbol!(db, "i32")),
-                SimpleTySet::I64 => names.push(symbol!(db, "i64")),
-                SimpleTySet::F32 => names.push(symbol!(db, "f32")),
-                SimpleTySet::F64 => names.push(symbol!(db, "f64")),
-                SimpleTySet::BOOL => names.push(symbol!(db, "bool")),
-                SimpleTySet::CHAR => names.push(symbol!(db, "char")),
+                SimpleTySet::U8 => names.push(symbol!("u8")),
+                SimpleTySet::U16 => names.push(symbol!("u16")),
+                SimpleTySet::U32 => names.push(symbol!("u32")),
+                SimpleTySet::U64 => names.push(symbol!("u64")),
+                SimpleTySet::I8 => names.push(symbol!("i8")),
+                SimpleTySet::I16 => names.push(symbol!("i16")),
+                SimpleTySet::I32 => names.push(symbol!("i32")),
+                SimpleTySet::I64 => names.push(symbol!("i64")),
+                SimpleTySet::F32 => names.push(symbol!("f32")),
+                SimpleTySet::F64 => names.push(symbol!("f64")),
+                SimpleTySet::BOOL => names.push(symbol!("bool")),
+                SimpleTySet::CHAR => names.push(symbol!("char")),
 
                 v => unreachable!("{v:?}"),
             }
@@ -617,8 +601,8 @@ impl SimpleTySet {
         names
     }
 
-    pub fn can_accept_type<'db>(self, db: &'db dyn Database, ty: Ty) -> bool {
-        match ty.kind(db) {
+    pub fn can_accept_type(self, ty: Ty, s: &Session) -> bool {
+        match *ty.r(s) {
             TyKind::Simple(SimpleTyKind::Uint(IntKind::S8)) => self.contains(SimpleTySet::U8),
             TyKind::Simple(SimpleTyKind::Uint(IntKind::S16)) => self.contains(SimpleTySet::U16),
             TyKind::Simple(SimpleTyKind::Uint(IntKind::S32)) => self.contains(SimpleTySet::U32),
@@ -647,7 +631,7 @@ impl SimpleTySet {
         }
     }
 
-    pub fn to_unique_type<'db>(self, db: &'db dyn Database) -> Option<Ty<'db>> {
+    pub fn to_unique_type(self, s: &Session) -> Option<Ty> {
         if self.bits().count_ones() != 1 {
             return None;
         }
@@ -670,32 +654,32 @@ impl SimpleTySet {
             v => unreachable!("{v:?}"),
         }?;
 
-        Some(TyKind::Simple(kind).intern(db))
+        Some(TyKind::Simple(kind).intern(s))
     }
 
-    pub fn to_infer_fallback<'db>(self, db: &'db dyn Database) -> Option<Ty<'db>> {
+    pub fn to_infer_fallback(self, s: &Session) -> Option<Ty> {
         if self.intersects(SimpleTySet::I32) {
-            return Some(TyKind::Simple(SimpleTyKind::Int(IntKind::S32)).intern(db));
+            return Some(TyKind::Simple(SimpleTyKind::Int(IntKind::S32)).intern(s));
         }
 
         if self.intersects(SimpleTySet::I64) {
-            return Some(TyKind::Simple(SimpleTyKind::Int(IntKind::S64)).intern(db));
+            return Some(TyKind::Simple(SimpleTyKind::Int(IntKind::S64)).intern(s));
         }
 
         if self.intersects(SimpleTySet::U32) {
-            return Some(TyKind::Simple(SimpleTyKind::Uint(IntKind::S32)).intern(db));
+            return Some(TyKind::Simple(SimpleTyKind::Uint(IntKind::S32)).intern(s));
         }
 
         if self.intersects(SimpleTySet::U64) {
-            return Some(TyKind::Simple(SimpleTyKind::Uint(IntKind::S64)).intern(db));
+            return Some(TyKind::Simple(SimpleTyKind::Uint(IntKind::S64)).intern(s));
         }
 
         if self.intersects(SimpleTySet::F32) {
-            return Some(TyKind::Simple(SimpleTyKind::Float(FloatKind::S32)).intern(db));
+            return Some(TyKind::Simple(SimpleTyKind::Float(FloatKind::S32)).intern(s));
         }
 
         if self.intersects(SimpleTySet::F64) {
-            return Some(TyKind::Simple(SimpleTyKind::Float(FloatKind::S64)).intern(db));
+            return Some(TyKind::Simple(SimpleTyKind::Float(FloatKind::S64)).intern(s));
         }
 
         None

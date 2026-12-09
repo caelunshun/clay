@@ -1,8 +1,8 @@
 use crate::{
-    base::Symbol,
-    syntax::types::{AdtItem, Mutability, SimpleTyKind, TraitItem},
+    base::{Intern, Obj, Symbol},
+    list_internable,
+    semantic::syntax::{AdtItem, Mutability, SimpleTyKind, TraitItem},
 };
-use balsa::Obj;
 
 pub type TyShapeList = Intern<[TyShape]>;
 
