@@ -77,10 +77,22 @@ impl rustc_driver::Callbacks for MyCallbacks {
         }
 
         impl Emitter for FixFilterEmitter {
-            fn emit_diagnostic(&mut self, diag: DiagInner) {
-                if diag.code == Some(SUGGEST_ERR_CODE) {
-                    self.emitter.emit_diagnostic(diag);
+            fn emit_diagnostic(&mut self, mut diag: DiagInner) {
+                if diag.code != Some(SUGGEST_ERR_CODE) {
+                    let mut empty = [];
+
+                    let suggestions = match &mut diag.suggestions {
+                        rustc_errors::Suggestions::Enabled(suggestions) => &mut *suggestions,
+                        rustc_errors::Suggestions::Sealed(suggestions) => &mut **suggestions,
+                        rustc_errors::Suggestions::Disabled => &mut empty,
+                    };
+
+                    for suggestion in suggestions {
+                        suggestion.applicability = Applicability::Unspecified;
+                    }
                 }
+
+                self.emitter.emit_diagnostic(diag);
             }
 
             fn source_map(&self) -> Option<&rustc_span::source_map::SourceMap> {
