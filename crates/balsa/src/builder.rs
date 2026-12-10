@@ -1,0 +1,91 @@
+use crate::{Obj, ObjOwner, ObjPointee, ObjSlot, Session};
+use bumpalo::Bump;
+use salsa::Database;
+use std::{any::TypeId, cell::RefCell, collections::HashMap, fmt, rc::Rc};
+
+pub struct ObjBuilder<'db> {
+    db: &'db Session,
+    inner: Rc<BuilderInner>,
+}
+
+pub(crate) struct BuilderInner {
+    pub(crate) owner: salsa::Id,
+    pub(crate) tmp_bump: Bump,
+    pub(crate) entries: RefCell<HashMap<TypeId, BuilderEntry>>,
+}
+
+pub(crate) struct BuilderEntry {
+    pub(crate) specify_fn:
+        unsafe fn(db: *const dyn Database, owner: salsa::Id, values: &[*const ()]),
+    pub(crate) values: Vec<*const ()>,
+}
+
+impl fmt::Debug for ObjBuilder<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ObjBuilder").finish_non_exhaustive()
+    }
+}
+
+impl<'db> ObjBuilder<'db> {
+    pub fn new(db: &'db Session, friendly_name: impl fmt::Display, namespace: u64) -> Self {
+        let owner = ObjOwner::new(db, namespace, friendly_name.to_string());
+
+        let inner = Rc::new(BuilderInner {
+            owner: owner.raw_id(),
+            tmp_bump: Bump::new(),
+            entries: RefCell::new(HashMap::default()),
+        });
+
+        db.builders
+            .borrow_mut()
+            .insert(owner.raw_id(), inner.clone());
+
+        Self { db, inner }
+    }
+
+    pub fn db(&self) -> &'db Session {
+        self.db
+    }
+
+    pub fn owner(&self) -> ObjOwner<'db> {
+        ObjOwner::from_raw_id(self.inner.owner)
+    }
+
+    pub fn alloc<T>(&self, value: T) -> Obj<'db, T>
+    where
+        T: ObjPointee<'db>,
+    {
+        unsafe fn specify_fn<'db, T: ObjPointee<'db>>(
+            db: *const dyn Database,
+            owner: salsa::Id,
+            values: &[*const ()],
+        ) {
+            let db = unsafe { &*db };
+
+            let values = values
+                .iter()
+                .map(|&value| unsafe {
+                    // Safety: the session must have expired by this point, making all borrows through
+                    // it using this `ObjBuilder` invalid.
+                    value.cast::<T>().read()
+                })
+                .collect::<Vec<_>>();
+
+            T::specify(db, ObjOwner::from_raw_id(owner), values);
+        }
+
+        let value = self.inner.tmp_bump.alloc(value) as *const T;
+
+        let mut entries = self.inner.entries.borrow_mut();
+
+        let entry = entries.entry(T::KEY).or_insert_with(|| BuilderEntry {
+            specify_fn: specify_fn::<T>,
+            values: Vec::new(),
+        });
+
+        let slot = ObjSlot::new_usize(entry.values.len()).expect("too many slots");
+        entry.values.push(value.cast::<()>());
+
+        Obj::from_parts(self.owner(), slot)
+    }
+}
