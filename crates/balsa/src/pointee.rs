@@ -1,4 +1,4 @@
-use crate::{KeyedObj, Obj, ObjBuilder, ObjOwner, Session};
+use crate::{KeyedObj, Obj, ObjBuilder, ObjList, ObjOwner, Session};
 use salsa::Database;
 use std::{any::TypeId, cell::Cell, num::NonZeroU64, ptr, slice, thread::LocalKey};
 
@@ -33,6 +33,13 @@ pub trait ObjPointee<'db>: 'db + Sized + Send + Sync {
 
     fn alloc_obj(self, builder: &ObjBuilder<'db>) -> Obj<'db, Self> {
         builder.alloc(self)
+    }
+
+    fn alloc_iter(
+        builder: &ObjBuilder<'db>,
+        iter: impl IntoIterator<Item = Obj<'db, Self>>,
+    ) -> ObjList<'db, Self> {
+        ObjList::new_iter(builder, iter)
     }
 }
 

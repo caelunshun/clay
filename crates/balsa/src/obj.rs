@@ -96,12 +96,12 @@ impl<'db, T, K> KeyedObj<'db, T, K> {
         builder.alloc(value)
     }
 
-    pub fn new_iter<I>(builder: &ObjBuilder<'db>, value: impl IntoIterator<Item = I>) -> Self
+    pub fn new_iter<I>(builder: &ObjBuilder<'db>, iter: impl IntoIterator<Item = I>) -> Self
     where
         K: ObjKey<'db, Value = T>,
         T: FromIterator<I>,
     {
-        Self::new(builder, value.into_iter().collect())
+        Self::new(builder, iter.into_iter().collect())
     }
 
     pub fn r(self, db: &'db Session) -> &'db T
