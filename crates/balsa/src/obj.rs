@@ -56,7 +56,8 @@ impl ObjSlot {
 }
 
 pub type Obj<'db, T> = KeyedObj<'db, T, <T as ObjPointee<'db>>::ValueKey>;
-pub type ObjList<'db, T> = KeyedObj<'db, Box<[Obj<'db, T>]>, <T as ObjPointee<'db>>::ListKey>;
+pub type ObjList<'db, T> = KeyedObj<'db, Box<[T]>, <T as ObjPointee<'db>>::ListKey>;
+pub type ObjPtrList<'db, T> = KeyedObj<'db, Box<[Obj<'db, T>]>, <T as ObjPointee<'db>>::PtrListKey>;
 
 #[derive_where(Copy, Clone, Hash, Eq, PartialEq)]
 pub struct KeyedObj<'db, T, K> {
@@ -128,4 +129,39 @@ impl<'db, T, S> KeyedObj<'db, T, S> {
     pub const fn slot(self) -> ObjSlot {
         self.slot
     }
+}
+
+pub trait ObjIterExt<'db>: Sized + IntoIterator {
+    fn alloc_objs_keyed<C, K>(self, builder: &ObjBuilder<'db>) -> KeyedObj<'db, C, K>
+    where
+        C: FromIterator<Self::Item>,
+        K: ObjKey<'db, Value = C>,
+    {
+        KeyedObj::new_iter(builder, self)
+    }
+
+    fn alloc_objs(self, builder: &ObjBuilder<'db>) -> ObjList<'db, Self::Item>
+    where
+        Self::Item: ObjPointee<'db>,
+    {
+        ObjList::new_iter(builder, self)
+    }
+}
+
+pub trait ObjPtrIterExt<'db>: Sized + IntoIterator<Item = Obj<'db, Self::Value>> {
+    type Value: ObjPointee<'db>;
+
+    fn alloc_ptr_objs(self, builder: &ObjBuilder<'db>) -> ObjPtrList<'db, Self::Value> {
+        ObjPtrList::new_iter(builder, self)
+    }
+}
+
+impl<'db, I: IntoIterator> ObjIterExt<'db> for I {}
+
+impl<'db, V, I> ObjPtrIterExt<'db> for I
+where
+    V: ObjPointee<'db>,
+    I: IntoIterator<Item = Obj<'db, V>>,
+{
+    type Value = V;
 }

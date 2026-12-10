@@ -1,9 +1,10 @@
 use balsa::{
-    LateInit, Obj, ObjBuilder, ObjList, ObjPointee, Session, obj_pointee, salsa_value_type,
+    LateInit, Obj, ObjBuilder, ObjIterExt, ObjPointee, ObjPtrIterExt as _, Session, obj_pointee,
+    salsa_value_type,
 };
 use salsa::{Database, DatabaseImpl, SalsaValue};
 
-#[derive(SalsaValue)]
+#[derive(Debug, SalsaValue)]
 pub struct Foo<'db> {
     bar: Option<Obj<'db, Foo<'db>>>,
     baz: LateInit<u32>,
@@ -22,8 +23,15 @@ fn make_obj<'db>(db: &'db dyn Database) -> Obj<'db, Foo<'db>> {
         }
         .alloc_obj(&builder);
 
-        let meow = ObjList::new_iter(&builder, [obj]);
+        let meow = [obj].alloc_ptr_objs(&builder);
+        let mew = [Foo {
+            bar: None,
+            baz: LateInit::new(1),
+        }]
+        .alloc_objs(&builder);
+
         dbg!(meow.r(db));
+        dbg!(mew.r(db));
 
         LateInit::init(db, &obj.r(db).baz, 1);
         dbg!(*obj.r(db).baz);

@@ -1,4 +1,4 @@
-use crate::{KeyedObj, Obj, ObjBuilder, ObjList, ObjOwner, Session};
+use crate::{KeyedObj, Obj, ObjBuilder, ObjList, ObjOwner, ObjPtrList, Session};
 use salsa::Database;
 use std::{any::TypeId, cell::Cell, num::NonZeroU64, ptr, slice, thread::LocalKey};
 
@@ -29,7 +29,8 @@ impl ObjTlsCache {
 
 pub trait ObjPointee<'db>: 'db + Sized + Send + Sync {
     type ValueKey: ObjKey<'db, Value = Self>;
-    type ListKey: ObjKey<'db, Value = Box<[Obj<'db, Self>]>>;
+    type ListKey: ObjKey<'db, Value = Box<[Self]>>;
+    type PtrListKey: ObjKey<'db, Value = Box<[Obj<'db, Self>]>>;
 
     fn alloc_obj(self, builder: &ObjBuilder<'db>) -> Obj<'db, Self> {
         builder.alloc(self)
@@ -37,9 +38,16 @@ pub trait ObjPointee<'db>: 'db + Sized + Send + Sync {
 
     fn alloc_iter(
         builder: &ObjBuilder<'db>,
-        iter: impl IntoIterator<Item = Obj<'db, Self>>,
+        iter: impl IntoIterator<Item = Self>,
     ) -> ObjList<'db, Self> {
         ObjList::new_iter(builder, iter)
+    }
+
+    fn alloc_ptr_iter(
+        builder: &ObjBuilder<'db>,
+        iter: impl IntoIterator<Item = Obj<'db, Self>>,
+    ) -> ObjPtrList<'db, Self> {
+        ObjPtrList::new_iter(builder, iter)
     }
 }
 
@@ -103,13 +111,13 @@ pub unsafe trait ObjKeyInternal<'db> {
 
 #[doc(hidden)]
 pub mod obj_pointee_internals {
-    use crate::Obj;
 
     // Caelum, why must you curse me with such terrible import formatting rules?
     #[rustfmt::skip]
     pub use {
         crate::{
             ObjOwner,
+            Obj,
             ObjPointee,
             ObjKey,
             obj_key,
@@ -122,10 +130,9 @@ pub mod obj_pointee_internals {
             any::TypeId,
             thread::LocalKey,
             vec::Vec,
+            boxed::Box,
         },
     };
-
-    pub type WrapListValue<'db, T> = Box<[Obj<'db, T>]>;
 }
 
 #[macro_export]
@@ -204,12 +211,16 @@ macro_rules! obj_pointee {
         const _: () = {
             $crate::obj_pointee_internals::obj_key! {
                 pub ValueKey $([$($salsa)*])? = $ty;
-                pub ListKey $([$($salsa)*])? = $crate::obj_pointee_internals::WrapListValue<'db, $ty>;
+                pub ListKey $([$($salsa)*])? = $crate::obj_pointee_internals::Box<[$ty]>;
+                pub PtrListKey $([$($salsa)*])? = $crate::obj_pointee_internals::Box<[
+                    $crate::obj_pointee_internals::Obj<'db, $ty>
+                ]>;
             }
 
             impl<'db> $crate::obj_pointee_internals::ObjPointee<'db> for $ty {
                 type ValueKey = ValueKey;
                 type ListKey = ListKey;
+                type PtrListKey = PtrListKey;
             }
         };
     )*};

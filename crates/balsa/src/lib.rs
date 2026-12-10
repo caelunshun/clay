@@ -10,7 +10,7 @@ mod value_type;
 pub use self::{
     builder::ObjBuilder,
     late_init::LateInit,
-    obj::{KeyedObj, Obj, ObjList, ObjOwner, ObjSlot},
+    obj::{KeyedObj, Obj, ObjIterExt, ObjList, ObjOwner, ObjPtrIterExt, ObjPtrList, ObjSlot},
     pointee::{ObjKey, ObjPointee, obj_pointee_internals},
     session::Session,
     value_type::{SalsaValueType, salsa_value_type_internals},
