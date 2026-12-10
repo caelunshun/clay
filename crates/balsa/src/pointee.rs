@@ -1,17 +1,17 @@
-use crate::{Obj, ObjBuilder, ObjOwner};
+use crate::{KeyedObj, Obj, ObjBuilder, ObjOwner, Session};
 use salsa::Database;
-use std::{any::TypeId, cell::Cell, num::NonZeroU64, ptr, thread::LocalKey};
+use std::{any::TypeId, cell::Cell, num::NonZeroU64, ptr, slice, thread::LocalKey};
 
 pub struct ObjTlsCache {
-    pub(crate) value: Cell<ObjTlsCacheInner>,
+    value: Cell<ObjTlsCacheInner>,
 }
 
 #[derive(Copy, Clone)]
-pub(crate) struct ObjTlsCacheInner {
-    pub(crate) tag: Option<NonZeroU64>,
-    pub(crate) owner: Option<salsa::Id>,
-    pub(crate) slice_base: *const (),
-    pub(crate) slice_len: usize,
+struct ObjTlsCacheInner {
+    tag: Option<NonZeroU64>,
+    owner: Option<salsa::Id>,
+    slice_base: *const (),
+    slice_len: usize,
 }
 
 impl ObjTlsCache {
@@ -27,31 +27,87 @@ impl ObjTlsCache {
     }
 }
 
-pub unsafe trait ObjPointeeInternal<'db>: 'db + Sized + Send + Sync {
-    const KEY: TypeId;
-    const TLS_CACHE: LocalKey<ObjTlsCache>;
+pub trait ObjPointee<'db>: 'db + Sized + Send + Sync {
+    type ValueKey: ObjKey<'db, Value = Self>;
+    type ListKey: ObjKey<'db, Value = Box<[Obj<'db, Self>]>>;
 
-    fn specify(db: &'db dyn Database, owner: ObjOwner<'db>, values: Vec<Self>);
-
-    fn resolve(db: &'db dyn Database, owner: ObjOwner<'db>) -> &'db [Self];
-}
-
-pub trait ObjPointee<'db>: 'db + Sized + Send + Sync + ObjPointeeInternal<'db> {
     fn alloc_obj(self, builder: &ObjBuilder<'db>) -> Obj<'db, Self> {
         builder.alloc(self)
     }
 }
 
+pub trait ObjKey<'db>: 'static + Sized + ObjKeyInternal<'db, Value_ = Self::Value> {
+    type Value: 'db + Sized + Send + Sync;
+
+    fn lookup(db: &'db Session, obj: KeyedObj<'db, Self::Value, Self>) -> &'db Self::Value {
+        #[cold]
+        #[inline(never)]
+        fn slow_fetch<'db, K>(db: &'db Session, ptr: KeyedObj<'db, K::Value, K>) -> &'db K::Value
+        where
+            K: ObjKey<'db>,
+        {
+            // Attempt to resolve the pointer locally.
+            if let Some(builder) = db.builders.borrow_mut().get(&ptr.owner().raw_id()) {
+                let ptr =
+                    builder.entries.borrow()[&K::KEY].values[ptr.slot().index()].cast::<K::Value>();
+
+                return unsafe { &*ptr };
+            }
+
+            // Otherwise, resolve it using a query.
+            let resolved = K::resolve(db.db(), ptr.owner());
+
+            K::TLS_CACHE.with(|cache| {
+                cache.value.set(ObjTlsCacheInner {
+                    tag: Some(db.cache_tag),
+                    owner: Some(ptr.owner().raw_id()),
+                    slice_base: resolved.as_ptr().cast(),
+                    slice_len: resolved.len(),
+                })
+            });
+
+            &resolved[ptr.slot().index()]
+        }
+
+        let entry = Self::TLS_CACHE.with(|cache| cache.value.get());
+
+        if entry.tag != Some(db.cache_tag) || entry.owner != Some(obj.owner().raw_id()) {
+            return slow_fetch(db, obj);
+        }
+
+        let slice = unsafe {
+            slice::from_raw_parts(entry.slice_base.cast::<Self::Value>(), entry.slice_len)
+        };
+
+        &slice[obj.slot().index()]
+    }
+}
+
+pub unsafe trait ObjKeyInternal<'db> {
+    type Value_: 'db + Sized + Send + Sync;
+
+    const KEY: TypeId;
+    const TLS_CACHE: LocalKey<ObjTlsCache>;
+
+    fn specify(db: &'db dyn Database, owner: ObjOwner<'db>, values: Vec<Self::Value_>);
+
+    fn resolve(db: &'db dyn Database, owner: ObjOwner<'db>) -> &'db [Self::Value_];
+}
+
 #[doc(hidden)]
 pub mod obj_pointee_internals {
+    use crate::Obj;
+
     // Caelum, why must you curse me with such terrible import formatting rules?
     #[rustfmt::skip]
     pub use {
         crate::{
             ObjOwner,
             ObjPointee,
+            ObjKey,
+            obj_key,
         },
-        super::{ObjPointeeInternal, ObjTlsCache},
+        super::{ObjTlsCache, ObjKeyInternal},
         salsa,
         std::{
             thread_local,
@@ -61,27 +117,43 @@ pub mod obj_pointee_internals {
             vec::Vec,
         },
     };
+
+    pub type WrapListValue<'db, T> = Box<[Obj<'db, T>]>;
 }
 
 #[macro_export]
-macro_rules! obj_pointee {
-    ($($ty:ty $(=> [$($attr:tt)*])?),* $(,)?) => {$(
+macro_rules! obj_key {
+    ($(
+        $(#[$($attr:tt)*])*
+        $vis:vis $key:ident $([$($salsa:tt)*])? = $value:ty;
+    )*) => {$(
+        $(#[$($attr)*])*
+        $vis struct $key(!);
+
         const _: () = {
+            type Value<'db> = $value;
+
             #[$crate::obj_pointee_internals::salsa::tracked(
                 specify,
                 returns(deref),
-                self_ty = $ty,
-                $($($attr)*)?
+                self_ty = Value<'db>,
+                $($($salsa)*)?
             )]
             fn query<'db>(
                 db: &'db dyn $crate::obj_pointee_internals::salsa::Database,
                 owner: $crate::obj_pointee_internals::ObjOwner<'db>,
-            ) -> $crate::obj_pointee_internals::Vec<$ty> {
+            ) -> $crate::obj_pointee_internals::Vec<Value<'db>> {
                 _ = (db, owner);
                 $crate::obj_pointee_internals::panic!("owner has not yet been published");
             }
 
-            unsafe impl<'db> $crate::obj_pointee_internals::ObjPointeeInternal<'db> for $ty {
+            impl<'db> $crate::obj_pointee_internals::ObjKey<'db> for $key {
+                type Value = Value<'db>;
+            }
+
+            unsafe impl<'db> $crate::obj_pointee_internals::ObjKeyInternal<'db> for $key {
+                type Value_ = Value<'db>;
+
                 const KEY: $crate::obj_pointee_internals::TypeId = {
                     struct Anon;
 
@@ -103,7 +175,7 @@ macro_rules! obj_pointee {
                 fn specify(
                     db: &'db dyn $crate::obj_pointee_internals::salsa::Database,
                     owner: $crate::obj_pointee_internals::ObjOwner<'db>,
-                    values: $crate::obj_pointee_internals::Vec<Self>,
+                    values: $crate::obj_pointee_internals::Vec<Value<'db>>,
                 ) {
                     query::specify(db, owner, values)
                 }
@@ -111,12 +183,27 @@ macro_rules! obj_pointee {
                 fn resolve(
                     db: &'db dyn $crate::obj_pointee_internals::salsa::Database,
                     owner: $crate::obj_pointee_internals::ObjOwner<'db>,
-                ) -> &'db [Self] {
+                ) -> &'db [Value<'db>] {
                     query(db, owner)
                 }
             }
+        };
+    )*};
+}
 
-            impl<'db> $crate::obj_pointee_internals::ObjPointee<'db> for $ty {}
+#[macro_export]
+macro_rules! obj_pointee {
+    ($($ty:ty $(=> [$($salsa:tt)*])?),* $(,)?) => {$(
+        const _: () = {
+            $crate::obj_pointee_internals::obj_key! {
+                pub ValueKey $([$($salsa)*])? = $ty;
+                pub ListKey $([$($salsa)*])? = $crate::obj_pointee_internals::WrapListValue<'db, $ty>;
+            }
+
+            impl<'db> $crate::obj_pointee_internals::ObjPointee<'db> for $ty {
+                type ValueKey = ValueKey;
+                type ListKey = ListKey;
+            }
         };
     )*};
 }

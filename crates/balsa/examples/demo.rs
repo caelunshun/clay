@@ -1,4 +1,6 @@
-use balsa::{LateInit, Obj, ObjBuilder, ObjPointee, Session, obj_pointee, salsa_value_type};
+use balsa::{
+    LateInit, Obj, ObjBuilder, ObjList, ObjPointee, Session, obj_pointee, salsa_value_type,
+};
 use salsa::{Database, DatabaseImpl, SalsaValue};
 
 #[derive(SalsaValue)]
@@ -19,6 +21,9 @@ fn make_obj<'db>(db: &'db dyn Database) -> Obj<'db, Foo<'db>> {
             baz: LateInit::uninit(db),
         }
         .alloc_obj(&builder);
+
+        let meow = ObjList::new_iter(&builder, [obj]);
+        dbg!(meow.r(db));
 
         LateInit::init(db, &obj.r(db).baz, 1);
         dbg!(*obj.r(db).baz);

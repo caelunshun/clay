@@ -1,7 +1,7 @@
-use crate::{ObjBuilder, ObjPointee, Session, pointee::ObjTlsCacheInner};
+use crate::{ObjBuilder, ObjKey, ObjPointee, Session};
 use derive_where::derive_where;
 use salsa::SalsaValue;
-use std::{fmt, marker::PhantomData, mem, slice};
+use std::{fmt, marker::PhantomData, mem};
 
 #[salsa::tracked(debug)]
 pub struct ObjOwner<'db> {
@@ -55,17 +55,20 @@ impl ObjSlot {
     }
 }
 
+pub type Obj<'db, T> = KeyedObj<'db, T, <T as ObjPointee<'db>>::ValueKey>;
+pub type ObjList<'db, T> = KeyedObj<'db, Box<[Obj<'db, T>]>, <T as ObjPointee<'db>>::ListKey>;
+
 #[derive_where(Copy, Clone, Hash, Eq, PartialEq)]
-pub struct Obj<'db, T> {
+pub struct KeyedObj<'db, T, K> {
     // Make `T` covariant.
-    _ty: PhantomData<fn(T)>,
+    _ty: PhantomData<fn(T, K)>,
     owner: ObjOwner<'db>,
     slot: ObjSlot,
 }
 
-unsafe impl<T> SalsaValue for Obj<'_, T> {}
+unsafe impl<T, K> SalsaValue for KeyedObj<'_, T, K> {}
 
-impl<T> fmt::Debug for Obj<'_, T> {
+impl<T, K> fmt::Debug for KeyedObj<'_, T, K> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         salsa::with_attached_database(|db| {
             write!(
@@ -85,14 +88,31 @@ impl<T> fmt::Debug for Obj<'_, T> {
     }
 }
 
-impl<'db, T> Obj<'db, T> {
+impl<'db, T, K> KeyedObj<'db, T, K> {
     pub fn new(builder: &ObjBuilder<'db>, value: T) -> Self
     where
-        T: ObjPointee<'db>,
+        K: ObjKey<'db, Value = T>,
     {
         builder.alloc(value)
     }
 
+    pub fn new_iter<I>(builder: &ObjBuilder<'db>, value: impl IntoIterator<Item = I>) -> Self
+    where
+        K: ObjKey<'db, Value = T>,
+        T: FromIterator<I>,
+    {
+        Self::new(builder, value.into_iter().collect())
+    }
+
+    pub fn r(self, db: &'db Session) -> &'db T
+    where
+        K: ObjKey<'db, Value = T>,
+    {
+        K::lookup(db, self)
+    }
+}
+
+impl<'db, T, S> KeyedObj<'db, T, S> {
     pub const fn from_parts(owner: ObjOwner<'db>, slot: ObjSlot) -> Self {
         Self {
             _ty: PhantomData,
@@ -107,45 +127,5 @@ impl<'db, T> Obj<'db, T> {
 
     pub const fn slot(self) -> ObjSlot {
         self.slot
-    }
-
-    pub fn r(self, db: &'db Session) -> &'db T
-    where
-        T: ObjPointee<'db>,
-    {
-        #[cold]
-        #[inline(never)]
-        fn slow_fetch<'db, T: ObjPointee<'db>>(db: &'db Session, ptr: Obj<'db, T>) -> &'db T {
-            // Attempt to resolve the pointer locally.
-            if let Some(builder) = db.builders.borrow_mut().get(&ptr.owner.0) {
-                let ptr = builder.entries.borrow()[&T::KEY].values[ptr.slot.index()].cast::<T>();
-
-                return unsafe { &*ptr };
-            }
-
-            // Otherwise, resolve it using a query.
-            let resolved = T::resolve(db.db(), ptr.owner());
-
-            T::TLS_CACHE.with(|cache| {
-                cache.value.set(ObjTlsCacheInner {
-                    tag: Some(db.cache_tag),
-                    owner: Some(ptr.owner.0),
-                    slice_base: resolved.as_ptr().cast(),
-                    slice_len: resolved.len(),
-                })
-            });
-
-            &resolved[ptr.slot.index()]
-        }
-
-        let entry = T::TLS_CACHE.with(|cache| cache.value.get());
-
-        if entry.tag != Some(db.cache_tag) || entry.owner != Some(self.owner.0) {
-            return slow_fetch(db, self);
-        }
-
-        let slice = unsafe { slice::from_raw_parts(entry.slice_base.cast::<T>(), entry.slice_len) };
-
-        &slice[self.slot.index()]
     }
 }

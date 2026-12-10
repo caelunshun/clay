@@ -1,4 +1,4 @@
-use crate::{Obj, ObjOwner, ObjPointee, ObjSlot, Session};
+use crate::{KeyedObj, ObjKey, ObjOwner, ObjSlot, Session};
 use bumpalo::Bump;
 use salsa::Database;
 use std::{any::TypeId, cell::RefCell, collections::HashMap, fmt, rc::Rc};
@@ -51,11 +51,11 @@ impl<'db> ObjBuilder<'db> {
         ObjOwner::from_raw_id(self.inner.owner)
     }
 
-    pub fn alloc<T>(&self, value: T) -> Obj<'db, T>
+    pub fn alloc<K>(&self, value: K::Value) -> KeyedObj<'db, K::Value, K>
     where
-        T: ObjPointee<'db>,
+        K: ObjKey<'db>,
     {
-        unsafe fn specify_fn<'db, T: ObjPointee<'db>>(
+        unsafe fn specify_fn<'db, K: ObjKey<'db>>(
             db: *const dyn Database,
             owner: salsa::Id,
             values: &[*const ()],
@@ -67,25 +67,25 @@ impl<'db> ObjBuilder<'db> {
                 .map(|&value| unsafe {
                     // Safety: the session must have expired by this point, making all borrows through
                     // it using this `ObjBuilder` invalid.
-                    value.cast::<T>().read()
+                    value.cast::<K::Value>().read()
                 })
                 .collect::<Vec<_>>();
 
-            T::specify(db, ObjOwner::from_raw_id(owner), values);
+            K::specify(db, ObjOwner::from_raw_id(owner), values);
         }
 
-        let value = self.inner.tmp_bump.alloc(value) as *const T;
+        let value = self.inner.tmp_bump.alloc(value) as *const K::Value;
 
         let mut entries = self.inner.entries.borrow_mut();
 
-        let entry = entries.entry(T::KEY).or_insert_with(|| BuilderEntry {
-            specify_fn: specify_fn::<T>,
+        let entry = entries.entry(K::KEY).or_insert_with(|| BuilderEntry {
+            specify_fn: specify_fn::<K>,
             values: Vec::new(),
         });
 
         let slot = ObjSlot::new_usize(entry.values.len()).expect("too many slots");
         entry.values.push(value.cast::<()>());
 
-        Obj::from_parts(self.owner(), slot)
+        KeyedObj::from_parts(self.owner(), slot)
     }
 }
