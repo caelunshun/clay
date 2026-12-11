@@ -14,7 +14,7 @@ use rustc_errors::{Diag, DiagInner, ErrCode, Level, emitter::Emitter};
 use rustc_hir::{
     self as hir, GenericArgsParentheses,
     def::DefKind,
-    def_id::{DefId, DefIndex, LOCAL_CRATE},
+    def_id::{DefId, DefIndex, LOCAL_CRATE, LocalDefId},
     intravisit::{self as hir_visit, Visitor},
 };
 use rustc_infer::{
@@ -157,14 +157,14 @@ impl rustc_driver::Callbacks for MyCallbacks {
 struct Patcher<'tcx> {
     tcx: TyCtxt<'tcx>,
     requires_db: FxHashMap<DefId, bool>,
-    ensured_impl_pointee: FxHashSet<DefId>,
+    ensured_impl_pointee: FxHashSet<LocalDefId>,
     mentions_db_in_ty: bool,
     obj_pointee_trait: Option<DefId>,
     requires_obj: Vec<DefId>,
 }
 
 impl<'tcx> Patcher<'tcx> {
-    fn ensure_impl_obj_pointee(&mut self, target: DefId) {
+    fn ensure_impl_obj_pointee(&mut self, target: LocalDefId) {
         let tcx = self.tcx;
 
         if !tcx.def_kind(target).is_adt() {
@@ -215,7 +215,29 @@ impl<'tcx> Patcher<'tcx> {
         ));
 
         if !ocx.try_evaluate_obligations().no_errors() {
-            dbg!(target);
+            let item = tcx
+                .hir_node(tcx.local_def_id_to_hir_id(target))
+                .expect_item();
+
+            let (hir::ItemKind::Enum(name, _, _)
+            | hir::ItemKind::Struct(name, _, _)
+            | hir::ItemKind::Union(name, _, _)) = item.kind
+            else {
+                unreachable!()
+            };
+
+            suggest_fix(
+                tcx,
+                item.span.shrink_to_hi(),
+                &format!(
+                    "\n\nbalsa::obj_pointee!({name}{});",
+                    if self.ty_ctor_requires_db_param(target.to_def_id()) {
+                        "<'db>"
+                    } else {
+                        ""
+                    }
+                ),
+            );
         }
     }
 
@@ -439,6 +461,7 @@ impl<'tcx> hir_visit::Visitor<'tcx> for Patcher<'tcx> {
                         ),
                     ..
                 }) = inner.segments.last()
+                && let Some(inner) = inner.as_local()
             {
                 self.ensure_impl_obj_pointee(inner);
             }
