@@ -11,14 +11,19 @@ use rustc_errors::{Diag, DiagInner, ErrCode, Level, emitter::Emitter};
 use rustc_hir::{
     self as hir, GenericArgsParentheses,
     def::DefKind,
-    def_id::{DefId, LOCAL_CRATE},
+    def_id::{DefId, DefIndex, LOCAL_CRATE},
     intravisit::{self as hir_visit, Visitor},
+};
+use rustc_infer::{
+    infer::TyCtxtInferExt,
+    traits::{Obligation, ObligationCause},
 };
 use rustc_interface::interface::Compiler;
 use rustc_lint::Applicability;
-use rustc_middle::ty::{GenericParamDefKind, Ty, TyCtxt, TyKind};
+use rustc_middle::ty::{GenericArg, GenericParamDefKind, TraitRef, Ty, TyCtxt, TyKind, TypingEnv};
 use rustc_session::{EarlyDiagCtxt, output::ErrorOutputType};
 use rustc_span::Span;
+use rustc_trait_selection::traits::ObligationCtxt;
 use rustc_type_ir::{TypeSuperVisitable as _, TypeVisitor};
 use std::{collections::hash_map, mem};
 
@@ -29,11 +34,13 @@ extern crate rustc_driver;
 extern crate rustc_errors;
 extern crate rustc_hir;
 extern crate rustc_hir_id;
+extern crate rustc_infer;
 extern crate rustc_interface;
 extern crate rustc_lint;
 extern crate rustc_middle;
 extern crate rustc_session;
 extern crate rustc_span;
+extern crate rustc_trait_selection;
 extern crate rustc_type_ir;
 
 mod cribbed;
@@ -112,10 +119,19 @@ impl rustc_driver::Callbacks for MyCallbacks {
             return Compilation::Continue;
         }
 
-        let mut patcher = AdtPatcher {
+        let mut patcher = Patcher {
             tcx,
             requires_db: FxHashMap::default(),
             mentions_db_in_ty: false,
+            obj_pointee_trait: find_item(tcx, "balsa", "ObjPointee"),
+            requires_obj: [
+                find_item(tcx, "balsa", "Obj"),
+                find_item(tcx, "balsa", "ObjPtrList"),
+                find_item(tcx, "balsa", "ObjList"),
+            ]
+            .into_iter()
+            .filter_map(|v| v)
+            .collect(),
         };
 
         let items = tcx.hir_crate_items(());
@@ -134,14 +150,63 @@ impl rustc_driver::Callbacks for MyCallbacks {
     }
 }
 
-struct AdtPatcher<'tcx> {
+struct Patcher<'tcx> {
     tcx: TyCtxt<'tcx>,
     requires_db: FxHashMap<DefId, bool>,
     mentions_db_in_ty: bool,
+    obj_pointee_trait: Option<DefId>,
+    requires_obj: Vec<DefId>,
 }
 
-impl<'tcx> AdtPatcher<'tcx> {
-    pub fn ty_ctor_requires_db_param(&mut self, target: DefId) -> bool {
+impl<'tcx> Patcher<'tcx> {
+    fn ensure_impl_obj_pointee(&mut self, target: DefId) {
+        let tcx = self.tcx;
+
+        if !tcx.def_kind(target).is_adt() {
+            return;
+        }
+
+        let target_ty = {
+            let generics = tcx.generics_of(target);
+
+            match &generics.own_params[..] {
+                [] => Ty::new_adt(tcx, tcx.adt_def(target), tcx.mk_args(&[])),
+                [unique] if tcx.def_kind(unique.def_id) == DefKind::LifetimeParam => Ty::new_adt(
+                    tcx,
+                    tcx.adt_def(target),
+                    tcx.mk_args(&[GenericArg::from(tcx.lifetimes.re_erased)]),
+                ),
+                _ => return,
+            }
+        };
+
+        let Some(obj_pointee_trait) = self.obj_pointee_trait else {
+            return;
+        };
+
+        let (infcx, env) = tcx
+            .infer_ctxt()
+            .ignoring_regions()
+            .build_with_typing_env(TypingEnv::non_body_analysis(tcx, target));
+
+        let ocx = ObligationCtxt::new(&infcx);
+
+        ocx.register_obligation(Obligation::new(
+            tcx,
+            ObligationCause::dummy(),
+            env,
+            TraitRef::new(
+                tcx,
+                obj_pointee_trait,
+                [
+                    GenericArg::from(target_ty),
+                    GenericArg::from(tcx.lifetimes.re_erased),
+                ],
+            ),
+        ));
+    }
+
+    fn ty_ctor_requires_db_param(&mut self, target: DefId) -> bool {
         let tcx = self.tcx;
 
         match self.requires_db.entry(target) {
@@ -163,7 +228,7 @@ impl<'tcx> AdtPatcher<'tcx> {
             }
 
             struct MentionsDbParamVisitor<'a, 'tcx> {
-                patcher: &'a mut AdtPatcher<'tcx>,
+                patcher: &'a mut Patcher<'tcx>,
                 found_db_param: bool,
             }
 
@@ -238,7 +303,7 @@ impl<'tcx> AdtPatcher<'tcx> {
     }
 }
 
-impl<'tcx> hir_visit::Visitor<'tcx> for AdtPatcher<'tcx> {
+impl<'tcx> hir_visit::Visitor<'tcx> for Patcher<'tcx> {
     type NestedFilter = rustc_middle::hir::nested_filter::All;
 
     fn maybe_tcx(&mut self) -> Self::MaybeTyCtxt {
@@ -311,7 +376,7 @@ impl<'tcx> hir_visit::Visitor<'tcx> for AdtPatcher<'tcx> {
                 // Intentionally do not visit self.
                 self.visit_path(path, id);
             }
-            hir::QPath::TypeRelative(ref qself, ref segment) => {
+            hir::QPath::TypeRelative(ref _qself, ref segment) => {
                 // Intentionally do not visit self.
                 self.visit_path_segment(segment)
             }
@@ -337,10 +402,40 @@ impl<'tcx> hir_visit::Visitor<'tcx> for AdtPatcher<'tcx> {
                 ..
             }) = path.segments.last()
             && generics.is_none_or(|v| v.parenthesized == GenericArgsParentheses::No)
-            && self.ty_ctor_requires_db_param(target)
         {
-            // If we never supply it, make a suggestion!
-            let is_missing = 'should_emit: {
+            let needs_db_lt = self.ty_ctor_requires_db_param(target);
+
+            // Ensure traits are implemented.
+            if self
+                .requires_obj
+                .iter()
+                .find(|&&did| target == did)
+                .is_some()
+                && let Some(generics) = generics
+                && let Some(inner) = generics.args.last()
+                && let hir::GenericArg::Type(inner) = *inner
+                && let hir::TyKind::Path(hir::QPath::Resolved(None, inner)) = inner.kind
+                && let Some(&hir::PathSegment {
+                    res:
+                        hir::def::Res::Def(
+                            hir::def::DefKind::Struct
+                            | hir::def::DefKind::Enum
+                            | hir::def::DefKind::Union
+                            | hir::def::DefKind::TyAlias,
+                            inner,
+                        ),
+                    ..
+                }) = inner.segments.last()
+            {
+                self.ensure_impl_obj_pointee(inner);
+            }
+
+            // Ensure `'db` lifetime is present.
+            let is_missing_db_lt = 'should_emit: {
+                if !needs_db_lt {
+                    break 'should_emit false;
+                }
+
                 if let Some(generics) = generics {
                     if let Some(arg) = generics.args.first()
                         && let hir::GenericArg::Lifetime(lt) = arg
@@ -366,7 +461,7 @@ impl<'tcx> hir_visit::Visitor<'tcx> for AdtPatcher<'tcx> {
                 }
             };
 
-            if is_missing {
+            if is_missing_db_lt {
                 self.mentions_db_in_ty = true;
 
                 if let Some(generics) = generics
@@ -400,4 +495,28 @@ fn suggest_fix(tcx: TyCtxt<'_>, span: Span, replacement: &str) {
         Applicability::MachineApplicable,
     );
     diag.emit();
+}
+
+fn find_item(tcx: TyCtxt<'_>, krate_name: &str, item_name: &str) -> Option<DefId> {
+    let krate = tcx
+        .crates(())
+        .iter()
+        .copied()
+        .find(|&krate| tcx.crate_name(krate).as_str() == krate_name)?;
+
+    let def_count = if krate == LOCAL_CRATE {
+        tcx.definitions().num_definitions()
+    } else {
+        tcx.num_extern_def_ids(krate)
+    };
+
+    (0..def_count)
+        .map(|idx| DefId {
+            krate,
+            index: DefIndex::from_usize(idx),
+        })
+        .find(|&did| {
+            tcx.opt_item_name(did)
+                .is_some_and(|v| v.as_str() == item_name)
+        })
 }
