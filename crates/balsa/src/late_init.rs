@@ -41,6 +41,15 @@ impl<T> From<T> for LateInit<T> {
     }
 }
 
+impl<T: Clone> Clone for LateInit<T> {
+    fn clone(&self) -> Self {
+        match Self::get(self) {
+            Some(value) => Self::new(value.clone()),
+            None => Self::uninit(),
+        }
+    }
+}
+
 impl<T> LateInit<T> {
     pub const fn new(value: T) -> Self {
         Self {
@@ -57,7 +66,7 @@ impl<T> LateInit<T> {
     }
 
     #[track_caller]
-    pub fn uninit(db: &Session) -> Self {
+    pub fn uninit() -> Self {
         fn gen_init_ticket() -> u32 {
             const BATCH_SIZE: u32 = 4096;
 
@@ -90,17 +99,23 @@ impl<T> LateInit<T> {
             id
         }
 
-        let init_ticket = gen_init_ticket();
-        debug_assert!(init_ticket > INIT_STATUS_UNINIT_NO_TICKET);
+        Session::with_opt_attached(|db| {
+            let Some(db) = db else {
+                return Self::uninit_untracked();
+            };
 
-        db.pending_late_init
-            .borrow_mut()
-            .insert(init_ticket, Location::caller());
+            let init_ticket = gen_init_ticket();
+            debug_assert!(init_ticket > INIT_STATUS_UNINIT_NO_TICKET);
 
-        Self {
-            init_ticket_or_status: AtomicU32::new(init_ticket),
-            value: UnsafeCell::new(MaybeUninit::uninit()),
-        }
+            db.pending_late_init
+                .borrow_mut()
+                .insert(init_ticket, Location::caller());
+
+            Self {
+                init_ticket_or_status: AtomicU32::new(init_ticket),
+                value: UnsafeCell::new(MaybeUninit::uninit()),
+            }
+        })
     }
 
     #[track_caller]

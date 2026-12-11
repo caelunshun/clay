@@ -1,6 +1,6 @@
 use crate::{
     base::{Span, Symbol},
-    build_hir::modules::{FrozenModuleResolver, ItemCategory, ItemPathFmt},
+    build_hir::modules::{FrozenModuleResolver, ItemCategory, ItemPathFmt, PathResolver as _},
     syntax::{
         ast::Ident,
         def::Attribute,
@@ -61,10 +61,10 @@ pub enum Visibility<'db> {
 }
 
 impl<'db> Visibility<'db> {
-    pub fn is_visible_to(self, s: &Session, vis_ctxt: Obj<Item<'db>>) -> bool {
+    pub fn is_visible_to(self, db: &'db Session, vis_ctxt: Obj<'db, Item<'db>>) -> bool {
         match self {
             Visibility::Pub => true,
-            Visibility::PubIn(vis_in) => FrozenModuleResolver(s).is_descendant(vis_ctxt, vis_in),
+            Visibility::PubIn(vis_in) => FrozenModuleResolver(db).is_descendant(vis_ctxt, vis_in),
         }
     }
 }
@@ -148,15 +148,15 @@ pub struct EnumVariantItem<'db> {
 obj_pointee!(EnumVariantItem<'db>);
 
 impl<'db> EnumVariantItem<'db> {
-    pub fn adt(&self, db: &'db Session) -> Obj<AdtItem<'db>> {
+    pub fn adt(&self, db: &'db Session) -> Obj<'db, AdtItem<'db>> {
         self.owner.r(db).kind.as_adt().unwrap()
     }
 
-    pub fn adt_as_enum(&self, db: &'db Session) -> Obj<AdtKindEnum<'db>> {
+    pub fn adt_as_enum(&self, db: &'db Session) -> Obj<'db, AdtKindEnum<'db>> {
         self.adt(db).r(db).kind.as_enum().unwrap()
     }
 
-    pub fn adt_variant(&self, db: &'db Session) -> Obj<AdtEnumVariant> {
+    pub fn adt_variant(&self, db: &'db Session) -> Obj<'db, AdtEnumVariant<'db>> {
         self.adt_as_enum(db).r(db).variants[self.idx as usize]
     }
 }

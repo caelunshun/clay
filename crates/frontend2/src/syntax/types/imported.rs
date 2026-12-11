@@ -1,5 +1,5 @@
 use crate::{
-    base::{ErrorGuaranteed, Span, Symbol},
+    base::{ErrorGuaranteed, Span, SpanHashable, Symbol},
     symbol,
     syntax::{
         func::{FnItem, LocalNameIdent, MirPlace},
@@ -12,6 +12,7 @@ use crate::{
 };
 use balsa::{LateInit, Obj, ObjList, Session};
 use index_vec::define_index_type;
+use salsa::SalsaValue;
 use std::fmt;
 
 // === Type === //
@@ -22,7 +23,7 @@ pub struct TyOrReList<'db> {
     pub elems: Vec<TyOrRe<'db>>,
 }
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub enum TyOrRe<'db> {
     Re(Re),
     Ty(Ty<'db>),
@@ -121,7 +122,7 @@ pub struct Ty<'db> {
     pub kind: TyKind<'db>,
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub enum TyKind<'db> {
     /// A simple primitive non-composite type living for `'gc`.
     Simple(SimpleTyKind),
@@ -163,9 +164,15 @@ pub enum TyKind<'db> {
     Error(ErrorGuaranteed),
 }
 
+impl<'db> TyKind<'db> {
+    pub fn intern(self, db: &'db Session) -> Ty<'db> {
+        Ty::new(db, self)
+    }
+}
+
 // === Universals === //
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub enum UniversalTy<'db> {
     Root(UniversalTyRoot),
     Projection(UniversalTyProj<'db>),
@@ -297,7 +304,7 @@ pub struct UniversalTyProj<'db> {
 ///     b) make it impossible to create universal projections with direct clauses that point to
 ///        themself.
 ///
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct UniversalTyProjInner<'db> {
     /// The base universal out of which we're projecting this universal.
     ///
@@ -321,13 +328,13 @@ pub struct UniversalTyProjInner<'db> {
     pub cache_idx: UniversalTyProjIdx,
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct AdtInstance<'db> {
     pub def: Obj<'db, AdtItem<'db>>,
     pub params: TyOrReList<'db>,
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct HrtbProjection<'db> {
     pub target: Ty<'db>,
     pub spec: TraitSpec<'db>,
@@ -350,13 +357,13 @@ pub struct TraitClauseList<'db> {
 }
 
 /// A single trait clause (e.g. `'a` or `Trait<'re1, Ty1, Ty2, AssocA = Ty3, AssocC = Ty4>`).
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub enum TraitClause<'db> {
     Outlives(RelationDirection, TyOrRe<'db>),
     Trait(HrtbBinder<'db>),
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct HrtbBinder<'db> {
     pub defs: HrtbDebruijnDefList<'db>,
     pub inner: TraitSpec<'db>,
@@ -368,27 +375,27 @@ pub struct HrtbDebruijnDefList<'db> {
     pub elems: Vec<HrtbDebruijnDef<'db>>,
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct HrtbDebruijnDef<'db> {
-    pub span: Span<'db>,
+    pub span: SpanHashable<'db>,
     pub name: Symbol<'db>,
     pub kind: TyOrReKind,
     pub clauses: TraitClauseList<'db>,
 }
 
-#[salsa::interned]
+#[salsa::interned(debug)]
 pub struct TraitParamList<'db> {
     #[returns(deref)]
     pub elems: Vec<TraitParam<'db>>,
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub enum TraitParam<'db> {
     Equals(TyOrRe<'db>),
     Unspecified(TraitClauseList<'db>),
 }
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct TraitSpec<'db> {
     pub def: Obj<'db, TraitItem<'db>>,
     pub params: TraitParamList<'db>,
@@ -405,7 +412,7 @@ impl<'db> fmt::Debug for TraitSpec<'db> {
     }
 }
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct TraitInstance<'db> {
     pub def: Obj<'db, TraitItem<'db>>,
     pub params: TyOrReList<'db>,
@@ -438,7 +445,7 @@ pub struct FnInstance {
     pub inner: FnInstanceInner<'db>,
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct FnInstanceInner<'db> {
     pub owner: FnOwner<'db>,
 
@@ -448,7 +455,7 @@ pub struct FnInstanceInner<'db> {
     pub early_args: Option<TyOrReList<'db>>,
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub enum FnOwner<'db> {
     Item(Obj<'db, FnItem<'db>>),
     Trait {
@@ -626,8 +633,8 @@ impl SimpleTySet {
         names
     }
 
-    pub fn can_accept_type(self, ty: Ty, s: &Session) -> bool {
-        match *ty.r(s) {
+    pub fn can_accept_type(self, ty: Ty, db: &Session) -> bool {
+        match ty.kind(db) {
             TyKind::Simple(SimpleTyKind::Uint(IntKind::S8)) => self.contains(SimpleTySet::U8),
             TyKind::Simple(SimpleTyKind::Uint(IntKind::S16)) => self.contains(SimpleTySet::U16),
             TyKind::Simple(SimpleTyKind::Uint(IntKind::S32)) => self.contains(SimpleTySet::U32),
@@ -656,7 +663,7 @@ impl SimpleTySet {
         }
     }
 
-    pub fn to_unique_type(self, s: &Session) -> Option<Ty> {
+    pub fn to_unique_type<'db>(self, db: &'db Session) -> Option<Ty<'db>> {
         if self.bits().count_ones() != 1 {
             return None;
         }
@@ -679,7 +686,7 @@ impl SimpleTySet {
             v => unreachable!("{v:?}"),
         }?;
 
-        Some(TyKind::Simple(kind).intern(s))
+        Some(TyKind::Simple(kind).intern(db))
     }
 
     pub fn to_infer_fallback(self, s: &Session) -> Option<Ty> {

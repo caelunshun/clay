@@ -9,6 +9,7 @@ use crate::{
 };
 use balsa::{Obj, Session};
 use index_vec::{IndexVec, define_index_type};
+use salsa::SalsaValue;
 use slotmap::{SecondaryMap, SlotMap, new_key_type};
 use smallvec::SmallVec;
 use std::{
@@ -721,7 +722,7 @@ pub enum MirStmtKind<'db> {
 
 impl<'db> TraverseMentions<'db> for MirStmtKind<'db> {
     fn traverse_mentions<B>(
-        s: &Session,
+        db: &'db Session,
         me: &Self,
         f: &mut impl FnMut(MirPlaceMention<'db>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
@@ -729,19 +730,19 @@ impl<'db> TraverseMentions<'db> for MirStmtKind<'db> {
             MirStmtKind::StorageLive(local) => {
                 f(MirPlaceMention {
                     kind: MirPlaceMentionKind::STORAGE_LIVE,
-                    place: MirPlace::new_root(s, *local),
+                    place: MirPlace::new_root(db, *local),
                 })?;
             }
             MirStmtKind::StorageDead(local) => {
                 f(MirPlaceMention {
                     kind: MirPlaceMentionKind::STORAGE_DEAD,
-                    place: MirPlace::new_root(s, *local),
+                    place: MirPlace::new_root(db, *local),
                 })?;
             }
             MirStmtKind::Assign(stmt) => {
                 let (lhs, rhs) = &**stmt;
 
-                TraverseMentions::traverse_mentions(s, rhs, f)?;
+                TraverseMentions::traverse_mentions(db, rhs, f)?;
 
                 f(MirPlaceMention {
                     kind: MirPlaceMentionKind::INIT,
@@ -751,7 +752,7 @@ impl<'db> TraverseMentions<'db> for MirStmtKind<'db> {
             MirStmtKind::Discard(stmt) => {
                 let (_ty, rhs) = &**stmt;
 
-                TraverseMentions::traverse_mentions(s, rhs, f)?;
+                TraverseMentions::traverse_mentions(db, rhs, f)?;
             }
         }
 
@@ -794,7 +795,7 @@ impl<'db> MirRvalue<'db> {
 
 impl<'db> TraverseMentions<'db> for MirRvalue<'db> {
     fn traverse_mentions<B>(
-        s: &Session,
+        db: &'db Session,
         me: &Self,
         f: &mut impl FnMut(MirPlaceMention<'db>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
@@ -806,13 +807,13 @@ impl<'db> TraverseMentions<'db> for MirRvalue<'db> {
                 // (empty)
             }
             MirRvalue::Tuple(operands) => {
-                TraverseMentions::traverse_mentions_iter(s, operands, f)?;
+                TraverseMentions::traverse_mentions_iter(db, operands, f)?;
             }
             MirRvalue::Adt(_adt, operands) => {
-                TraverseMentions::traverse_mentions_iter(s, operands, f)?;
+                TraverseMentions::traverse_mentions_iter(db, operands, f)?;
             }
             MirRvalue::Use(operand) => {
-                TraverseMentions::traverse_mentions(s, operand, f)?;
+                TraverseMentions::traverse_mentions(db, operand, f)?;
             }
             MirRvalue::MoveOutRef {
                 can_move_from,
@@ -837,11 +838,11 @@ impl<'db> TraverseMentions<'db> for MirRvalue<'db> {
                 })?;
             }
             MirRvalue::BinaryOp(_kind, operands) => {
-                TraverseMentions::traverse_mentions(s, &operands.0, f)?;
-                TraverseMentions::traverse_mentions(s, &operands.1, f)?;
+                TraverseMentions::traverse_mentions(db, &operands.0, f)?;
+                TraverseMentions::traverse_mentions(db, &operands.1, f)?;
             }
             MirRvalue::UnaryOp(_kind, operand) => {
-                TraverseMentions::traverse_mentions(s, operand, f)?;
+                TraverseMentions::traverse_mentions(db, operand, f)?;
             }
             MirRvalue::Discriminant(place) => {
                 f(MirPlaceMention {
@@ -850,7 +851,7 @@ impl<'db> TraverseMentions<'db> for MirRvalue<'db> {
                 })?;
             }
             MirRvalue::DynUse(_site, operand) => {
-                TraverseMentions::traverse_mentions(s, operand, f)?;
+                TraverseMentions::traverse_mentions(db, operand, f)?;
             }
         }
 
@@ -1056,7 +1057,7 @@ pub enum MirTerminatorKind<'db> {
 
 impl<'db> TraverseMentions<'db> for MirTerminatorKind<'db> {
     fn traverse_mentions<B>(
-        s: &Session,
+        db: &'db Session,
         me: &Self,
         f: &mut impl FnMut(MirPlaceMention<'db>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
@@ -1072,7 +1073,7 @@ impl<'db> TraverseMentions<'db> for MirTerminatorKind<'db> {
                 constants: _,
                 targets: _,
             } => {
-                TraverseMentions::traverse_mentions(s, discr, f)?;
+                TraverseMentions::traverse_mentions(db, discr, f)?;
             }
             MirTerminatorKind::Call {
                 callee,
@@ -1081,8 +1082,8 @@ impl<'db> TraverseMentions<'db> for MirTerminatorKind<'db> {
                 target: _,
                 unwind: _,
             } => {
-                TraverseMentions::traverse_mentions(s, callee, f)?;
-                TraverseMentions::traverse_mentions_iter(s, args, f)?;
+                TraverseMentions::traverse_mentions(db, callee, f)?;
+                TraverseMentions::traverse_mentions_iter(db, args, f)?;
 
                 f(MirPlaceMention {
                     kind: MirPlaceMentionKind::INIT,
@@ -1325,14 +1326,18 @@ impl<'db> MirPlace<'db> {
         Self { local, projections }
     }
 
-    pub fn new_root(s: &Session, local: MirLocalIdx) -> Self {
-        Self::new(local, MirPlaceElemList::new(s, &[]))
+    pub fn new_root(db: &'db Session, local: MirLocalIdx) -> Self {
+        Self::new(local, MirPlaceElemList::new(db, []))
     }
 
-    pub fn extend(self, s: &Session, proj: impl IntoIterator<Item = MirPlaceElem<'db>>) -> Self {
+    pub fn extend(
+        self,
+        db: &'db Session,
+        proj: impl IntoIterator<Item = MirPlaceElem<'db>>,
+    ) -> Self {
         Self {
             local: self.local,
-            projections: self.projections.extend(s, proj),
+            projections: self.projections.extend(db, proj),
         }
     }
 
@@ -1350,7 +1355,7 @@ pub struct MirPlaceElemList<'db> {
     pub elems: Vec<MirPlaceElem<'db>>,
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub enum MirPlaceElem<'db> {
     DerefPtr,
     Field(ResolvedFieldIdx<'db>),
@@ -1404,7 +1409,7 @@ impl<'db, 'a> MirPrettyFmt<'db, 'a> {
         }
     }
 
-    pub fn session(&self) -> &'a Session {
+    pub fn session(&self) -> &'db Session {
         self.session
     }
 

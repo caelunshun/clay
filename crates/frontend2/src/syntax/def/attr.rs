@@ -1,5 +1,5 @@
 use crate::{
-    base::{ErrorGuaranteed, Span, Symbol},
+    base::{Diag, ErrorGuaranteed, LeafDiag, Span, Symbol},
     symbol,
     syntax::{
         def::{Crate, Item, ModuleItem},
@@ -137,9 +137,9 @@ macro_rules! define_lang_items {
             pub fn define(
                 &self,
                 db: &'db Session,
-                name: Symbol,
-                name_span: Span,
-                item: Obj<Item>,
+                name: Symbol<'db>,
+                name_span: Span<'db>,
+                item: Obj<'db, Item<'db>>,
             ) -> Result<(), ErrorGuaranteed> {
                 $({
                     thread_local! {
@@ -163,7 +163,7 @@ macro_rules! define_lang_items {
                             if let Some(prev_name) = old.r(db).name {
                                 diag.push_child(
                                     LeafDiag::span_note(
-                                        prev_name.span,
+                                        prev_name.span.inner(),
                                         "previously defined here",
                                     )
                                 );
@@ -179,7 +179,7 @@ macro_rules! define_lang_items {
                             name_span
                         ))?;
 
-                        LateInit::init(&self.$name, output);
+                        LateInit::init(db, &self.$name, output);
 
                         return Ok(());
                     }
@@ -195,7 +195,7 @@ macro_rules! define_lang_items {
             }
 
             $(
-                pub fn $name(&self) -> Option<<$validator as LangItemValidator>::Stored> {
+                pub fn $name(&self) -> Option<<$validator as LangItemValidator<'db>>::Stored> {
                     LateInit::get(&self.$name).cloned()
                 }
             )*
@@ -207,7 +207,7 @@ macro_rules! define_lang_items {
 }
 
 impl<'db> LangItems<'db> {
-    pub fn populate(&mut self, s: &Session, krate: Obj<Crate>) {
+    pub fn populate(&mut self, s: &'db Session, krate: Obj<'db, Crate<'db>>) {
         for &def in &**krate.r(s).items {
             for attr in &**def.r(s).attrs {
                 let AttributeKind::Lang(EarlyAttrLang { name }) = attr.r(s).kind else {

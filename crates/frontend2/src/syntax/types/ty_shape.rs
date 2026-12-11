@@ -3,6 +3,7 @@ use crate::{
     syntax::types::{AdtItem, Mutability, SimpleTyKind, TraitItem},
 };
 use balsa::Obj;
+use salsa::SalsaValue;
 
 #[salsa::interned(debug)]
 pub struct TyShapeList<'db> {
@@ -10,19 +11,19 @@ pub struct TyShapeList<'db> {
     pub elems: Vec<TyShape<'db>>,
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub enum TyShape<'db> {
     Hole,
     Solid(SolidTyShape<'db>),
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct SolidTyShape<'db> {
     pub kind: SolidTyShapeKind<'db>,
     pub children: TyShapeList<'db>,
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub enum SolidTyShapeKind<'db> {
     /// A top-level impl-cache type indicating the implementation of a trait.
     ///

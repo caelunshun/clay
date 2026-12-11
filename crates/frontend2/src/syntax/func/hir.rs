@@ -1,5 +1,5 @@
 use crate::{
-    base::{ErrorGuaranteed, HasSpan, Span, Symbol},
+    base::{ErrorGuaranteed, HasSpan, Span, SpanHashable, Symbol},
     symbol,
     syntax::{
         ast::{
@@ -27,7 +27,7 @@ obj_pointee!(HirLocal<'db>);
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum LocalNameIdent<'db> {
     User(Ident<'db>),
-    SelfName(Span<'db>),
+    SelfName(SpanHashable<'db>),
 }
 
 impl<'db> fmt::Display for LocalNameIdent<'db> {
@@ -37,10 +37,10 @@ impl<'db> fmt::Display for LocalNameIdent<'db> {
 }
 
 impl<'db> LocalNameIdent<'db> {
-    pub fn with_span(self, span: Span) -> Self {
+    pub fn with_span(self, span: Span<'db>) -> Self {
         match self {
             LocalNameIdent::User(ident) => LocalNameIdent::User(ident.with_span(span)),
-            LocalNameIdent::SelfName(_span) => LocalNameIdent::SelfName(span),
+            LocalNameIdent::SelfName(_span) => LocalNameIdent::SelfName(span.to_hashable()),
         }
     }
 
@@ -56,7 +56,7 @@ impl<'db> HasSpan<'db> for LocalNameIdent<'db> {
     fn span(&self, db: &'db Session) -> Span<'db> {
         match *self {
             LocalNameIdent::User(ident) => ident.span(db),
-            LocalNameIdent::SelfName(span) => span,
+            LocalNameIdent::SelfName(span) => span.inner(),
         }
     }
 }

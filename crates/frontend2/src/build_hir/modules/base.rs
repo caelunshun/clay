@@ -1,5 +1,5 @@
 use crate::{
-    base::{ErrorGuaranteed, HasSpan as _, Span, Symbol},
+    base::{Diag, ErrorGuaranteed, HasSpan as _, LeafDiag, Span, Symbol},
     bool_enum, symbol,
     syntax::ast::{AstBarePath, AstPathPart, AstPathPartKind, AstPathPartKw},
     utils::mem::Handle,

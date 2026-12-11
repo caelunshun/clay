@@ -9,6 +9,7 @@ use crate::{
 };
 use balsa::{LateInit, Obj, ObjList, ObjPointee, ObjPtrList, Session, obj_pointee};
 use derive_where::derive_where;
+use salsa::SalsaValue;
 use std::{
     ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign},
     slice,
@@ -49,11 +50,11 @@ pub enum FnDefOwner<'db> {
 }
 
 impl<'db> FnDefOwner<'db> {
-    pub fn as_item(self, s: &Session) -> Obj<Item> {
+    pub fn as_item(self, db: &'db Session) -> Obj<'db, Item<'db>> {
         match self {
-            FnDefOwner::Item(def) => def.r(s).item,
-            FnDefOwner::TraitMethod(def, _) => def.r(s).item,
-            FnDefOwner::ImplMethod(def, _) => def.r(s).item,
+            FnDefOwner::Item(def) => def.r(db).item,
+            FnDefOwner::TraitMethod(def, _) => def.r(db).item,
+            FnDefOwner::ImplMethod(def, _) => def.r(db).item,
         }
     }
 }
@@ -188,11 +189,11 @@ pub struct PatListFrontAndTail<'db, T: ObjPointee<'db>> {
 }
 
 impl<'db, T: ObjPointee<'db>> PatListFrontAndTail<'db, T> {
-    pub fn len(self, s: &Session) -> PatListFrontAndTailLen {
+    pub fn len(self, db: &'db Session) -> PatListFrontAndTailLen {
         if let Some(tail) = self.tail {
-            PatListFrontAndTailLen::AtLeast(self.front.r(s).len() as u32 + tail.r(s).len() as u32)
+            PatListFrontAndTailLen::AtLeast(self.front.r(db).len() as u32 + tail.r(db).len() as u32)
         } else {
-            PatListFrontAndTailLen::Exactly(self.front.r(s).len() as u32)
+            PatListFrontAndTailLen::Exactly(self.front.r(db).len() as u32)
         }
     }
 
@@ -204,14 +205,14 @@ impl<'db, T: ObjPointee<'db>> PatListFrontAndTail<'db, T> {
             .copied()
     }
 
-    pub fn zip<'s, I>(self, iter: I, s: &'db Session) -> PatListFrontAndTailIter<'s, T, I::IntoIter>
+    pub fn zip<I>(self, iter: I, db: &'db Session) -> PatListFrontAndTailIter<'db, T, I::IntoIter>
     where
         I: IntoIterator<IntoIter: DoubleEndedIterator>,
     {
         PatListFrontAndTailIter {
-            front: self.front.r(s).iter(),
+            front: self.front.r(db).iter(),
             back: match self.tail {
-                Some(tail) => tail.r(s).iter(),
+                Some(tail) => tail.r(db).iter(),
                 None => [].iter(),
             },
             iter: iter.into_iter(),
@@ -270,7 +271,7 @@ where
 
 // === FieldIdx === //
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub enum ResolvedFieldIdx<'db> {
     Tuple { field_idx: u32, max_elems: u32 },
     Adt(Obj<'db, AdtCtor<'db>>, AdtCtorFieldIdx),

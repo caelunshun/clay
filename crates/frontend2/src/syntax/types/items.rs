@@ -16,11 +16,12 @@ use balsa::{LateInit, Obj, Session, obj_pointee};
 use clay_core::FastHashMap;
 use derive_where::derive_where;
 use index_vec::{IndexVec, define_index_type};
+use salsa::SalsaValue;
 use std::fmt;
 
 // === Adt Items === //
 
-#[derive(Clone)]
+#[derive(Clone, SalsaValue)]
 pub struct AdtItem<'db> {
     pub item: Obj<'db, Item<'db>>,
     pub generics: Obj<'db, GenericBinder<'db>>,
@@ -37,7 +38,7 @@ impl<'db> fmt::Debug for AdtItem<'db> {
     }
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub enum AdtKind<'db> {
     Struct(Obj<'db, AdtKindStruct<'db>>),
     Enum(Obj<'db, AdtKindEnum<'db>>),
@@ -59,7 +60,7 @@ impl<'db> AdtKind<'db> {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, SalsaValue)]
 pub struct AdtKindStruct<'db> {
     pub adt: Obj<'db, AdtItem<'db>>,
     pub ctor: LateInit<Obj<'db, AdtCtor<'db>>>,
@@ -67,7 +68,7 @@ pub struct AdtKindStruct<'db> {
 
 obj_pointee!(AdtKindStruct<'db>);
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, SalsaValue)]
 pub struct AdtKindEnum<'db> {
     pub adt: Obj<'db, AdtItem<'db>>,
     pub variants: LateInit<IndexVec<AdtEnumVariantIdx, Obj<'db, AdtEnumVariant<'db>>>>,
@@ -80,7 +81,7 @@ define_index_type! {
     pub struct AdtEnumVariantIdx = u32;
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, SalsaValue)]
 pub struct AdtEnumVariant<'db> {
     pub owner: Obj<'db, AdtKindEnum<'db>>,
     pub span: Span<'db>,
@@ -93,25 +94,33 @@ obj_pointee!(AdtEnumVariant<'db>);
 
 // === Adt Constructor === //
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub enum AdtCtorOwner<'db> {
     Struct(Obj<'db, AdtKindStruct<'db>>),
     EnumVariant(Obj<'db, AdtEnumVariant<'db>>),
 }
 
 impl<'db> AdtCtorOwner<'db> {
-    pub fn bare_identified_what(self, s: &Session) -> String {
+    pub fn bare_identified_what(self, db: &'db Session) -> String {
         match self {
             AdtCtorOwner::Struct(struct_) => {
                 format!(
                     "struct `{}`",
-                    struct_.r(s).adt.r(s).item.r(s).display_path(s),
+                    struct_.r(db).adt.r(db).item.r(db).display_path(db),
                 )
             }
             AdtCtorOwner::EnumVariant(variant) => format!(
                 "enum variant `{}::{}`",
-                variant.r(s).owner.r(s).adt.r(s).item.r(s).display_path(s),
-                variant.r(s).ident.text,
+                variant
+                    .r(db)
+                    .owner
+                    .r(db)
+                    .adt
+                    .r(db)
+                    .item
+                    .r(db)
+                    .display_path(db),
+                variant.r(db).ident.text,
             ),
         }
     }
@@ -139,7 +148,7 @@ define_index_type! {
     pub struct AdtCtorFieldIdx = u32;
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, SalsaValue)]
 pub struct AdtCtor<'db> {
     pub owner: AdtCtorOwner<'db>,
     pub syntax: AdtCtorSyntax<'db>,
