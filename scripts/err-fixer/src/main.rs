@@ -5,7 +5,10 @@
 #![feature(exitcode_exit_method)]
 
 use crate::cribbed::default_emitter;
-use rustc_data_structures::{fx::FxHashMap, sync::DynSend};
+use rustc_data_structures::{
+    fx::{FxHashMap, FxHashSet},
+    sync::DynSend,
+};
 use rustc_driver::Compilation;
 use rustc_errors::{Diag, DiagInner, ErrCode, Level, emitter::Emitter};
 use rustc_hir::{
@@ -97,9 +100,9 @@ impl rustc_driver::Callbacks for MyCallbacks {
                     for suggestion in suggestions {
                         suggestion.applicability = Applicability::Unspecified;
                     }
+                } else {
+                    self.emitter.emit_diagnostic(diag);
                 }
-
-                self.emitter.emit_diagnostic(diag);
             }
 
             fn source_map(&self) -> Option<&rustc_span::source_map::SourceMap> {
@@ -122,6 +125,7 @@ impl rustc_driver::Callbacks for MyCallbacks {
         let mut patcher = Patcher {
             tcx,
             requires_db: FxHashMap::default(),
+            ensured_impl_pointee: FxHashSet::default(),
             mentions_db_in_ty: false,
             obj_pointee_trait: find_item(tcx, "balsa", "ObjPointee"),
             requires_obj: [
@@ -153,6 +157,7 @@ impl rustc_driver::Callbacks for MyCallbacks {
 struct Patcher<'tcx> {
     tcx: TyCtxt<'tcx>,
     requires_db: FxHashMap<DefId, bool>,
+    ensured_impl_pointee: FxHashSet<DefId>,
     mentions_db_in_ty: bool,
     obj_pointee_trait: Option<DefId>,
     requires_obj: Vec<DefId>,
@@ -163,6 +168,10 @@ impl<'tcx> Patcher<'tcx> {
         let tcx = self.tcx;
 
         if !tcx.def_kind(target).is_adt() {
+            return;
+        }
+
+        if !self.ensured_impl_pointee.insert(target) {
             return;
         }
 
@@ -184,12 +193,12 @@ impl<'tcx> Patcher<'tcx> {
             return;
         };
 
-        let (infcx, env) = tcx
+        let (icx, env) = tcx
             .infer_ctxt()
             .ignoring_regions()
             .build_with_typing_env(TypingEnv::non_body_analysis(tcx, target));
 
-        let ocx = ObligationCtxt::new(&infcx);
+        let ocx = ObligationCtxt::new(&icx);
 
         ocx.register_obligation(Obligation::new(
             tcx,
@@ -204,6 +213,10 @@ impl<'tcx> Patcher<'tcx> {
                 ],
             ),
         ));
+
+        if !ocx.try_evaluate_obligations().no_errors() {
+            dbg!(target);
+        }
     }
 
     fn ty_ctor_requires_db_param(&mut self, target: DefId) -> bool {
