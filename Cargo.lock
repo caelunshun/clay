@@ -373,6 +373,7 @@ dependencies = [
  "derive-where",
  "hashbrown 0.17.1",
  "index_vec",
+ "indexmap",
  "paste",
  "rand",
  "salsa",

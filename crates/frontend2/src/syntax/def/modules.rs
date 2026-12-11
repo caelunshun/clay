@@ -1,5 +1,6 @@
 use crate::{
     base::{Span, Symbol},
+    build_hir::modules::{FrozenModuleResolver, ItemCategory, ItemPathFmt},
     syntax::{
         ast::Ident,
         def::Attribute,
@@ -37,7 +38,7 @@ pub struct Item<'db> {
 obj_pointee!(Item<'db>);
 
 impl<'db> Item<'db> {
-    pub fn display_path(&self, db: &'db Session) -> ItemPathFmt {
+    pub fn display_path(&self, db: &'db Session) -> ItemPathFmt<'db> {
         ItemPathFmt {
             prefix: self.krate.r(db).name,
             main_part: self.path,
@@ -45,7 +46,11 @@ impl<'db> Item<'db> {
     }
 
     pub fn bare_category_path(&self, db: &'db Session) -> String {
-        format!("{} `{}`", self.category.bare_what(), self.display_path(db))
+        format!(
+            "{} `{}`",
+            self.category.bare_what(db),
+            self.display_path(db)
+        )
     }
 }
 

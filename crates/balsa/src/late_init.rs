@@ -104,7 +104,7 @@ impl<T> LateInit<T> {
     }
 
     #[track_caller]
-    pub fn init(db: &Session, me: &Self, value: T) {
+    pub fn init<'me>(db: &Session, me: &'me Self, value: T) -> &'me T {
         let init_ticket_or_status = me.init_ticket_or_status.load(Relaxed);
 
         match init_ticket_or_status {
@@ -130,7 +130,7 @@ impl<T> LateInit<T> {
             panic!("already initialized");
         }
 
-        unsafe { me.value.as_mut_unchecked() }.write(value);
+        let out: &T = unsafe { me.value.as_mut_unchecked() }.write(value);
 
         me.init_ticket_or_status.store(INIT_STATUS_INIT, Release);
 
@@ -143,6 +143,8 @@ impl<T> LateInit<T> {
                 db.pending_late_init.borrow_mut().remove(&ticket);
             }
         }
+
+        out
     }
 
     pub fn is_init(me: &Self) -> bool {

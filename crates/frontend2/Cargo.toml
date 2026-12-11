@@ -13,6 +13,7 @@ compact_str.workspace = true
 derive-where.workspace = true
 hashbrown.workspace = true
 index_vec.workspace = true
+indexmap.workspace = true
 paste.workspace = true
 salsa.workspace = true
 slotmap.workspace = true

@@ -1,5 +1,6 @@
 use crate::{
     base::{HasSpan, Span, Symbol},
+    build_hir::modules::ItemPathFmt,
     symbol,
     syntax::{
         ast::{Ident, Lifetime},
@@ -122,7 +123,7 @@ impl<'db> AdtCtorOwner<'db> {
         }
     }
 
-    pub fn path(&self, s: &'db Session) -> ItemPathFmt {
+    pub fn path(&self, s: &'db Session) -> ItemPathFmt<'db> {
         self.item(s).r(s).item.r(s).display_path(s)
     }
 
@@ -420,7 +421,7 @@ pub enum AnyGenericIdent<'db> {
 }
 
 impl<'db> HasSpan<'db> for AnyGenericIdent<'db> {
-    fn span(&self, db: &'db Session) -> Span {
+    fn span(&self, db: &'db Session) -> Span<'db> {
         match self {
             AnyGenericIdent::Re(v) => v.span(db),
             AnyGenericIdent::Ty(v) => v.span(db),
