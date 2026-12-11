@@ -1,11 +1,14 @@
 use crate::{
     base::{ErrorGuaranteed, Span, Symbol},
-    syntax::types::{
-        DynSiteIdx, HrtbDebruijn, Mutability, RegionGeneric, RelationDirection, SimpleTyKind,
-        TraitItem, TyOrReKind, TypeAliasItem, TypeGeneric,
+    syntax::{
+        func::FnItem,
+        types::{
+            AdtCtor, AdtItem, DynSiteIdx, HrtbDebruijn, ImplItem, Mutability, RegionGeneric,
+            RelationDirection, SimpleTyKind, TraitItem, TyOrReKind, TypeAliasItem, TypeGeneric,
+        },
     },
 };
-use balsa::{Obj, Session};
+use balsa::{Obj, ObjList, ObjPtrList, Session, obj_pointee};
 use std::fmt;
 
 // === Type === //
@@ -16,13 +19,15 @@ pub struct SigGenericList<'db> {
     pub elems: SigTyOrReList<'db>,
 }
 
-pub type SigTyOrReList<'db> = Obj<'db, [SigTyOrRe<'db>]>;
+pub type SigTyOrReList<'db> = ObjList<'db, SigTyOrRe<'db>>;
 
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
 pub enum SigTyOrRe<'db> {
     Re(SigRe<'db>),
     Ty(SigTy<'db>),
 }
+
+obj_pointee!(SigTyOrRe<'db>);
 
 impl<'db> fmt::Debug for SigTyOrRe<'db> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -105,13 +110,15 @@ impl<'db> SigReKind<'db> {
 }
 
 pub type SigTy<'db> = Obj<'db, SigTyInner<'db>>;
-pub type SigTyList<'db> = Obj<'db, [SigTy<'db>]>;
+pub type SigTyList<'db> = ObjPtrList<'db, SigTyInner<'db>>;
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct SigTyInner<'db> {
     pub span: Span<'db>,
     pub kind: SigTyKind<'db>,
 }
+
+obj_pointee!(SigTyInner<'db>);
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum SigTyKind<'db> {
@@ -170,7 +177,7 @@ impl<'db> SigTyKind<'db> {
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct SigAdtInstance<'db> {
-    pub def: Obj<'db, AdtItem>,
+    pub def: Obj<'db, AdtItem<'db>>,
     pub params: SigGenericList<'db>,
 }
 
@@ -183,7 +190,7 @@ pub struct SigFnInstance<'db> {
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum SigFnOwner<'db> {
-    Item(Obj<'db, FnItem>),
+    Item(Obj<'db, FnItem<'db>>),
     Trait {
         instance: SigTraitSpec<'db>,
         self_ty: SigTy<'db>,
@@ -191,10 +198,10 @@ pub enum SigFnOwner<'db> {
     },
     Inherent {
         self_ty: SigTy<'db>,
-        block: Obj<'db, ImplItem>,
+        block: Obj<'db, ImplItem<'db>>,
         method_idx: u32,
     },
-    AdtCtor(Obj<'db, AdtCtor>),
+    AdtCtor(Obj<'db, AdtCtor<'db>>),
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
@@ -211,7 +218,7 @@ pub struct SigProjectType<'db> {
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct SigTraitClauseList<'db> {
     pub span: Span<'db>,
-    pub elems: Obj<'db, [SigTraitClause<'db>]>,
+    pub elems: ObjList<'db, SigTraitClause<'db>>,
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
@@ -219,6 +226,8 @@ pub struct SigTraitClause<'db> {
     pub span: Span<'db>,
     pub kind: SigTraitClauseKind<'db>,
 }
+
+obj_pointee!(SigTraitClause<'db>);
 
 /// A single trait clause (e.g. `'a` or `Trait<'re1, Ty1, Ty2, AssocA = Ty3, AssocC = Ty4>`).
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
@@ -234,7 +243,7 @@ pub struct SigHrtbBinder<'db> {
     pub inner: SigTraitSpec<'db>,
 }
 
-pub type SigHrtbDebruijnDefList<'db> = Obj<'db, [SigHrtbDebruijnDef<'db>]>;
+pub type SigHrtbDebruijnDefList<'db> = ObjList<'db, SigHrtbDebruijnDef<'db>>;
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct SigHrtbDebruijnDef<'db> {
@@ -244,13 +253,17 @@ pub struct SigHrtbDebruijnDef<'db> {
     pub clauses: SigTraitClauseList<'db>,
 }
 
-pub type SigTraitParamList<'db> = Obj<'db, [SigTraitParam<'db>]>;
+obj_pointee!(SigHrtbDebruijnDef<'db>);
+
+pub type SigTraitParamList<'db> = ObjList<'db, SigTraitParam<'db>>;
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct SigTraitParam<'db> {
     pub span: Span<'db>,
     pub kind: SigTraitParamKind<'db>,
 }
+
+obj_pointee!(SigTraitParam<'db>);
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum SigTraitParamKind<'db> {

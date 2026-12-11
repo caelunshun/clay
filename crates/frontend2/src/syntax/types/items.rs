@@ -1,14 +1,17 @@
 use crate::{
-    base::{Span, Symbol},
+    base::{HasSpan, Span, Symbol},
     symbol,
     syntax::{
-        ast::Ident,
+        ast::{Ident, Lifetime},
         def::{Item, Visibility},
         func::FnDef,
-        types::{AdtInstance, SigTraitClauseList, SigTraitInstance, SigTy, TyKind, TyOrReList},
+        types::{
+            AdtInstance, SigTraitClauseList, SigTraitInstance, SigTy, Ty, TyKind, TyOrReKind,
+            TyOrReList,
+        },
     },
 };
-use balsa::{LateInit, Obj, Session};
+use balsa::{LateInit, Obj, Session, obj_pointee};
 use clay_core::FastHashMap;
 use derive_where::derive_where;
 use index_vec::{IndexVec, define_index_type};
@@ -22,6 +25,8 @@ pub struct AdtItem<'db> {
     pub generics: Obj<'db, GenericBinder<'db>>,
     pub kind: LateInit<AdtKind<'db>>,
 }
+
+obj_pointee!(AdtItem<'db>);
 
 impl<'db> fmt::Debug for AdtItem<'db> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -59,12 +64,16 @@ pub struct AdtKindStruct<'db> {
     pub ctor: LateInit<Obj<'db, AdtCtor<'db>>>,
 }
 
+obj_pointee!(AdtKindStruct<'db>);
+
 #[derive(Debug, Clone)]
 pub struct AdtKindEnum<'db> {
     pub adt: Obj<'db, AdtItem<'db>>,
     pub variants: LateInit<IndexVec<AdtEnumVariantIdx, Obj<'db, AdtEnumVariant<'db>>>>,
     pub by_name: LateInit<FastHashMap<Symbol<'db>, AdtEnumVariantIdx>>,
 }
+
+obj_pointee!(AdtKindEnum<'db>);
 
 define_index_type! {
     pub struct AdtEnumVariantIdx = u32;
@@ -78,6 +87,8 @@ pub struct AdtEnumVariant<'db> {
     pub ident: Ident<'db>,
     pub ctor: LateInit<Obj<'db, AdtCtor<'db>>>,
 }
+
+obj_pointee!(AdtEnumVariant<'db>);
 
 // === Adt Constructor === //
 
@@ -133,6 +144,8 @@ pub struct AdtCtor<'db> {
     pub syntax: AdtCtorSyntax<'db>,
     pub fields: IndexVec<AdtCtorFieldIdx, AdtCtorField<'db>>,
 }
+
+obj_pointee!(AdtCtor<'db>);
 
 #[derive(Debug, Clone)]
 pub enum AdtCtorSyntax<'db> {
@@ -199,18 +212,18 @@ pub struct AdtCtorField<'db> {
 #[derive(Debug, Copy, Clone)]
 pub struct AdtCtorInstance<'db> {
     pub def: Obj<'db, AdtCtor<'db>>,
-    pub params: TyOrReList,
+    pub params: TyOrReList<'db>,
 }
 
 impl<'db> AdtCtorInstance<'db> {
-    pub fn to_adt_instance(self, s: &Session) -> AdtInstance {
+    pub fn to_adt_instance(self, s: &'db Session) -> AdtInstance<'db> {
         AdtInstance {
             def: self.def.r(s).owner.item(s),
             params: self.params,
         }
     }
 
-    pub fn to_adt_instance_ty(self, s: &Session) -> Ty {
+    pub fn to_adt_instance_ty(self, s: &'db Session) -> Ty<'db> {
         TyKind::Adt(self.to_adt_instance(s.session())).intern(s)
     }
 }
@@ -228,6 +241,8 @@ pub struct TypeAliasItem<'db> {
     /// The body to which the type is expanded.
     pub body: LateInit<SigTy<'db>>,
 }
+
+obj_pointee!(TypeAliasItem<'db>);
 
 // === Traits === //
 
@@ -256,6 +271,8 @@ pub struct TraitItem<'db> {
     pub name_to_method: LateInit<FastHashMap<Symbol<'db>, u32>>,
 }
 
+obj_pointee!(TraitItem<'db>);
+
 #[derive(Debug, Clone)]
 pub struct ImplItem<'db> {
     pub item: Obj<'db, Item<'db>>,
@@ -265,6 +282,8 @@ pub struct ImplItem<'db> {
     pub methods: LateInit<Vec<Option<Obj<'db, FnDef<'db>>>>>,
 }
 
+obj_pointee!(ImplItem<'db>);
+
 // === Generics === //
 
 /// A container for a list of generics which can be substituted all at once.
@@ -273,12 +292,15 @@ pub struct GenericBinder<'db> {
     pub defs: Vec<AnyGeneric<'db>>,
 }
 
+obj_pointee!(GenericBinder<'db>);
+
 impl<'db> GenericBinder<'db> {
-    pub fn seal(self, db: &Session) -> Obj<GenericBinder<'db>> {
+    pub fn seal(self, db: &'db Session) -> Obj<GenericBinder<'db>> {
         let binder = self.alloc_obj(db);
 
         for (i, generic) in binder.r(db).defs.iter().enumerate() {
             LateInit::init(
+                db,
                 match generic {
                     AnyGeneric::Re(generic) => &generic.r(db).binder,
                     AnyGeneric::Ty(generic) => &generic.r(db).binder,
@@ -364,11 +386,13 @@ impl<'db> AnyGeneric<'db> {
 pub struct RegionGeneric<'db> {
     #[derive_where(skip)]
     pub span: Span<'db>,
-    pub lifetime: Lifetime,
+    pub lifetime: Lifetime<'db>,
     #[derive_where(skip)]
     pub binder: LateInit<PosInBinder<'db>>,
     pub clauses: LateInit<SigTraitClauseList<'db>>,
 }
+
+obj_pointee!(RegionGeneric<'db>);
 
 #[derive_where(Debug)]
 #[derive(Clone)]
@@ -381,6 +405,8 @@ pub struct TypeGeneric<'db> {
     pub clauses: LateInit<SigTraitClauseList<'db>>,
 }
 
+obj_pointee!(TypeGeneric<'db>);
+
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct PosInBinder<'db> {
     pub def: Obj<'db, GenericBinder<'db>>,
@@ -389,15 +415,15 @@ pub struct PosInBinder<'db> {
 
 #[derive(Debug, Copy, Clone)]
 pub enum AnyGenericIdent<'db> {
-    Re(Lifetime),
+    Re(Lifetime<'db>),
     Ty(Ident<'db>),
 }
 
-impl<'db> HasSpan for AnyGenericIdent<'db> {
-    fn span(&self) -> Span {
+impl<'db> HasSpan<'db> for AnyGenericIdent<'db> {
+    fn span(&self, db: &'db Session) -> Span {
         match self {
-            AnyGenericIdent::Re(v) => v.span,
-            AnyGenericIdent::Ty(v) => v.span,
+            AnyGenericIdent::Re(v) => v.span(db),
+            AnyGenericIdent::Ty(v) => v.span(db),
         }
     }
 }

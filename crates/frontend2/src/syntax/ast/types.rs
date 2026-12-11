@@ -2,7 +2,8 @@ use crate::{
     base::{ErrorGuaranteed, HasSpan, Span},
     syntax::ast::{AstBarePath, AstOptMutability, Ident, Lifetime},
 };
-use salsa::{Database, SalsaValue};
+use balsa::Session;
+use salsa::SalsaValue;
 
 // === Clauses === //
 
@@ -99,7 +100,7 @@ pub enum AstGenericPositional<'db, 'a> {
 }
 
 impl<'db> AstGenericParamKind<'db> {
-    pub fn as_generic_def(&self, db: &'db dyn Database) -> Option<AstGenericDef<'db, '_>> {
+    pub fn as_generic_def(&self, db: &'db Session) -> Option<AstGenericDef<'db, '_>> {
         match self {
             AstGenericParamKind::PositionalTy(ty) => {
                 ty.as_ident(db).map(|ident| AstGenericDef::Ty(ident, None))
@@ -135,7 +136,7 @@ pub enum AstTyOrRe<'db> {
 }
 
 impl<'db> HasSpan<'db> for AstTyOrRe<'db> {
-    fn span(&self, db: &'db dyn Database) -> Span<'db> {
+    fn span(&self, db: &'db Session) -> Span<'db> {
         match self {
             AstTyOrRe::Re(v) => v.span(db),
             AstTyOrRe::Ty(v) => v.span,
@@ -171,7 +172,7 @@ pub enum AstTyKind<'db> {
 }
 
 impl<'db> AstTy<'db> {
-    pub fn as_ident(&self, db: &'db dyn Database) -> Option<Ident<'db>> {
+    pub fn as_ident(&self, db: &'db Session) -> Option<Ident<'db>> {
         match &self.kind {
             AstTyKind::Name(path, list) if list.is_none() => path.as_ident(db),
             _ => None,

@@ -1,12 +1,13 @@
 use crate::{
-    base::{ErrorGuaranteed, Intern, Obj, Session, Span},
-    list_internable,
-    parse::ast::{AstBinOpKind, AstLit, AstUnOpKind},
-    semantic::syntax::{
-        AdtCtor, AdtCtorOwner, AdtCtorSyntax, DynSiteIdx, Mutability, ResolvedFieldIdx, SigTy,
+    base::{ErrorGuaranteed, Span},
+    syntax::{
+        ast::{AstBinOpKind, AstLit, AstUnOpKind},
+        func::ResolvedFieldIdx,
+        types::{AdtCtor, AdtCtorOwner, AdtCtorSyntax, DynSiteIdx, Mutability, SigTy},
     },
     utils::format::{IndentedFmt, SimpleListFormatGlue, fmt_write, format_list},
 };
+use balsa::{Obj, Session};
 use index_vec::{IndexVec, define_index_type};
 use slotmap::{SecondaryMap, SlotMap, new_key_type};
 use smallvec::SmallVec;
@@ -48,13 +49,13 @@ impl MirLocalIdx {
 }
 
 #[derive(Debug, Copy, Clone)]
-pub struct MirLocal {
-    pub ty: SigTy,
+pub struct MirLocal<'db> {
+    pub ty: SigTy<'db>,
 }
 
 #[derive(Debug, Clone)]
 pub struct MirBody<'db> {
-    pub locals: IndexVec<MirLocalIdx, MirLocal>,
+    pub locals: IndexVec<MirLocalIdx, MirLocal<'db>>,
     pub arg_count: u32,
     pub entry: MirBlockIdx,
     pub cfg: MirBodyCfg<'db>,
@@ -72,7 +73,7 @@ impl<'db> Default for MirBody<'db> {
 }
 
 impl<'db> MirBody<'db> {
-    pub fn blocks<'a>(&'a self) -> impl ExactSizeIterator<Item = MirBlockRef<'a>> {
+    pub fn blocks<'a>(&'a self) -> impl ExactSizeIterator<Item = MirBlockRef<'db, 'a>> {
         self.cfg.blocks().map(move |id| MirBlockRef::new(self, id))
     }
 
@@ -80,7 +81,7 @@ impl<'db> MirBody<'db> {
         (1..self.arg_count + 1).map(MirLocalIdx::from_raw)
     }
 
-    pub fn entry(&self) -> MirBlockRef<'_> {
+    pub fn entry(&self) -> MirBlockRef<'db, '_> {
         MirBlockRef::new(self, self.entry)
     }
 }
@@ -91,26 +92,26 @@ pub struct MirBlockRef<'db, 'g> {
     pub block: MirBlockIdx,
 }
 
-impl<'g> MirBlockRef<'g> {
+impl<'db, 'g> MirBlockRef<'db, 'g> {
     pub fn new(body: &'g MirBody<'db>, block: MirBlockIdx) -> Self {
         Self { body, block }
     }
 
-    pub fn stmts(self, direction: MirBodyDirection) -> impl Iterator<Item = MirStmtRef<'g>> {
+    pub fn stmts(self, direction: MirBodyDirection) -> impl Iterator<Item = MirStmtRef<'db, 'g>> {
         self.body
             .cfg
             .block_stmts(self.block, direction)
             .map(move |stmt| MirStmtRef::new(self.body, stmt))
     }
 
-    pub fn first_stmt(self) -> Option<MirStmtRef<'g>> {
+    pub fn first_stmt(self) -> Option<MirStmtRef<'db, 'g>> {
         self.body
             .cfg
             .block_natural_first(self.block)
             .map(|stmt| MirStmtRef::new(self.body, stmt))
     }
 
-    pub fn last_stmt(self) -> Option<MirStmtRef<'g>> {
+    pub fn last_stmt(self) -> Option<MirStmtRef<'db, 'g>> {
         self.body
             .cfg
             .block_natural_last(self.block)
@@ -125,7 +126,7 @@ impl<'g> MirBlockRef<'g> {
         self.body.cfg.terminator(self.block)
     }
 
-    pub fn terminator_kind(self) -> &'g MirTerminatorKind {
+    pub fn terminator_kind(self) -> &'g MirTerminatorKind<'db> {
         &self.terminator().kind
     }
 
@@ -144,26 +145,26 @@ pub struct MirStmtRef<'db, 'g> {
     pub stmt: MirStmtIdx,
 }
 
-impl<'g> MirStmtRef<'g> {
+impl<'db, 'g> MirStmtRef<'db, 'g> {
     pub fn new(body: &'g MirBody<'db>, stmt: MirStmtIdx) -> Self {
         Self { body, stmt }
     }
 
-    pub fn block(self) -> Option<MirBlockRef<'g>> {
+    pub fn block(self) -> Option<MirBlockRef<'db, 'g>> {
         self.body
             .cfg
             .stmt_block(self.stmt)
             .map(|block| MirBlockRef::new(self.body, block))
     }
 
-    pub fn prev(self) -> Option<MirStmtRef<'g>> {
+    pub fn prev(self) -> Option<MirStmtRef<'db, 'g>> {
         self.body
             .cfg
             .stmt_natural_prev(self.stmt)
             .map(|stmt| MirStmtRef::new(self.body, stmt))
     }
 
-    pub fn next(self) -> Option<MirStmtRef<'g>> {
+    pub fn next(self) -> Option<MirStmtRef<'db, 'g>> {
         self.body
             .cfg
             .stmt_natural_next(self.stmt)
@@ -174,7 +175,7 @@ impl<'g> MirStmtRef<'g> {
         self.body.cfg.stmt(self.stmt)
     }
 
-    pub fn kind(self) -> &'g MirStmtKind {
+    pub fn kind(self) -> &'g MirStmtKind<'db> {
         &self.stmt().kind
     }
 }
@@ -444,7 +445,7 @@ impl<'db> MirBodyCfg<'db> {
         &self,
         stmt: Option<MirStmtIdx>,
         direction: MirBodyDirection,
-    ) -> MirStmtIter<'_> {
+    ) -> MirStmtIter<'db, '_> {
         self.stmts_after_inclusive_interactive(stmt, direction)
             .wrap(self)
     }
@@ -464,7 +465,7 @@ impl<'db> MirBodyCfg<'db> {
         &self,
         stmt: Option<MirStmtIdx>,
         direction: MirBodyDirection,
-    ) -> MirStmtIter<'_> {
+    ) -> MirStmtIter<'db, '_> {
         self.stmts_after_exclusive_interactive(stmt, direction)
             .wrap(self)
     }
@@ -477,7 +478,11 @@ impl<'db> MirBodyCfg<'db> {
         self.stmts_after_inclusive_interactive(self.block_dir_first(direction, block), direction)
     }
 
-    pub fn block_stmts(&self, block: MirBlockIdx, direction: MirBodyDirection) -> MirStmtIter<'_> {
+    pub fn block_stmts(
+        &self,
+        block: MirBlockIdx,
+        direction: MirBodyDirection,
+    ) -> MirStmtIter<'db, '_> {
         self.block_stmts_interactive(block, direction).wrap(self)
     }
 
@@ -666,11 +671,11 @@ impl MirStmtIterInteractive {
         }
     }
 
-    pub fn wrap<'a>(self, cfg: &'a MirBodyCfg<'db>) -> MirStmtIter<'a> {
+    pub fn wrap<'db, 'a>(self, cfg: &'a MirBodyCfg<'db>) -> MirStmtIter<'db, 'a> {
         MirStmtIter::new(cfg, self)
     }
 
-    pub fn next(&mut self, cfg: &MirBodyCfg<'db>) -> Option<MirStmtIdx> {
+    pub fn next<'db>(&mut self, cfg: &MirBodyCfg<'db>) -> Option<MirStmtIdx> {
         let curr = self.next?;
         self.next = cfg.stmt_dir_next(self.direction, curr);
 
@@ -684,13 +689,13 @@ pub struct MirStmtIter<'db, 'a> {
     iter: MirStmtIterInteractive,
 }
 
-impl<'a> MirStmtIter<'a> {
+impl<'db, 'a> MirStmtIter<'db, 'a> {
     pub fn new(cfg: &'a MirBodyCfg<'db>, iter: MirStmtIterInteractive) -> Self {
         Self { cfg, iter }
     }
 }
 
-impl Iterator for MirStmtIter<'_> {
+impl Iterator for MirStmtIter<'_, '_> {
     type Item = MirStmtIdx;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -703,22 +708,22 @@ impl Iterator for MirStmtIter<'_> {
 #[derive(Debug, Clone)]
 pub struct MirStmt<'db> {
     pub source_info: MirSourceInfo<'db>,
-    pub kind: MirStmtKind,
+    pub kind: MirStmtKind<'db>,
 }
 
 #[derive(Debug, Clone)]
-pub enum MirStmtKind {
+pub enum MirStmtKind<'db> {
     StorageLive(MirLocalIdx),
     StorageDead(MirLocalIdx),
-    Assign(Box<(MirPlace, MirRvalue)>),
-    Discard(Box<(SigTy, MirRvalue)>),
+    Assign(Box<(MirPlace<'db>, MirRvalue<'db>)>),
+    Discard(Box<(SigTy<'db>, MirRvalue<'db>)>),
 }
 
-impl TraverseMentions for MirStmtKind {
+impl<'db> TraverseMentions<'db> for MirStmtKind<'db> {
     fn traverse_mentions<B>(
         s: &Session,
         me: &Self,
-        f: &mut impl FnMut(MirPlaceMention) -> ControlFlow<B>,
+        f: &mut impl FnMut(MirPlaceMention<'db>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         match me {
             MirStmtKind::StorageLive(local) => {
@@ -755,30 +760,43 @@ impl TraverseMentions for MirStmtKind {
 }
 
 #[derive(Debug, Clone)]
-pub enum MirRvalue {
+pub enum MirRvalue<'db> {
     UnreachablePlaceholder,
-    Tuple(Box<[MirOperand]>),
-    Adt(Obj<AdtCtor>, Box<[MirOperand]>),
-    Use(MirOperand),
+    Tuple(Box<[MirOperand<'db>]>),
+    Adt(Obj<'db, AdtCtor<'db>>, Box<[MirOperand<'db>]>),
+    Use(MirOperand<'db>),
     MoveOutRef {
-        can_move_from: Vec<MirPlace>,
-        ref_place: MirPlace,
+        can_move_from: Vec<MirPlace<'db>>,
+        ref_place: MirPlace<'db>,
     },
-    Ref(Mutability, MirPlace),
-    Zst(SigTy),
-    Literal(SigTy, AstLit),
-    BinaryOp(MirStraightBinOpKind, Box<(MirOperand, MirOperand)>),
-    UnaryOp(MirStraightUnOpKind, MirOperand),
-    Discriminant(MirPlace),
-    DynUse(DynSiteIdx, MirOperand),
+    Ref(Mutability, MirPlace<'db>),
+    Zst(SigTy<'db>),
+    Literal(SigTy<'db>, AstLit<'db>),
+    BinaryOp(
+        MirStraightBinOpKind,
+        Box<(MirOperand<'db>, MirOperand<'db>)>,
+    ),
+    UnaryOp(MirStraightUnOpKind, MirOperand<'db>),
+    Discriminant(MirPlace<'db>),
+    DynUse(DynSiteIdx, MirOperand<'db>),
     Error(ErrorGuaranteed),
 }
 
-impl TraverseMentions for MirRvalue {
+impl<'db> MirRvalue<'db> {
+    /// Returns `true` if the mir rvalue is [`Adt`].
+    ///
+    /// [`Adt`]: MirRvalue::Adt
+    #[must_use]
+    pub fn is_adt(&self) -> bool {
+        matches!(self, Self::Adt(..))
+    }
+}
+
+impl<'db> TraverseMentions<'db> for MirRvalue<'db> {
     fn traverse_mentions<B>(
         s: &Session,
         me: &Self,
-        f: &mut impl FnMut(MirPlaceMention) -> ControlFlow<B>,
+        f: &mut impl FnMut(MirPlaceMention<'db>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         match me {
             MirRvalue::UnreachablePlaceholder
@@ -1008,26 +1026,26 @@ impl MirStraightUnOpKind {
 pub struct MirTerminator<'db> {
     pub debug_scope: MirScopeIdx,
     pub source_info: MirSourceInfo<'db>,
-    pub kind: MirTerminatorKind,
+    pub kind: MirTerminatorKind<'db>,
 }
 
 #[derive(Debug, Clone)]
-pub enum MirTerminatorKind {
+pub enum MirTerminatorKind<'db> {
     Goto(MirBlockIdx),
     SwitchInt {
-        discr: MirOperand,
+        discr: MirOperand<'db>,
         constants: SmallVec<[u64; 2]>,
         targets: Box<[MirBlockIdx]>,
     },
     Call {
-        callee: MirOperand,
-        args: Box<[MirOperand]>,
-        destination: MirPlace,
+        callee: MirOperand<'db>,
+        args: Box<[MirOperand<'db>]>,
+        destination: MirPlace<'db>,
         target: MirBlockIdx,
         unwind: MirUnwindBehavior,
     },
     EnsureDropped {
-        place: MirPlace,
+        place: MirPlace<'db>,
         target: MirBlockIdx,
         unwind: MirUnwindBehavior,
     },
@@ -1036,11 +1054,11 @@ pub enum MirTerminatorKind {
     UnwindResume,
 }
 
-impl TraverseMentions for MirTerminatorKind {
+impl<'db> TraverseMentions<'db> for MirTerminatorKind<'db> {
     fn traverse_mentions<B>(
         s: &Session,
         me: &Self,
-        f: &mut impl FnMut(MirPlaceMention) -> ControlFlow<B>,
+        f: &mut impl FnMut(MirPlaceMention<'db>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         match me {
             MirTerminatorKind::Goto(_)
@@ -1093,7 +1111,7 @@ pub struct MirTerminatorSuccessor {
     pub is_unwind: bool,
 }
 
-impl MirTerminatorKind {
+impl<'db> MirTerminatorKind<'db> {
     pub fn successors(&self) -> SmallVec<[MirTerminatorSuccessor; 2]> {
         match *self {
             MirTerminatorKind::Goto(target) => SmallVec::from_iter([MirTerminatorSuccessor {
@@ -1161,17 +1179,17 @@ impl MirUnwindBehavior {
 
 // === Operand === //
 
-pub trait TraverseMentions: Sized {
+pub trait TraverseMentions<'db>: Sized {
     fn traverse_mentions<B>(
-        s: &Session,
+        s: &'db Session,
         me: &Self,
-        f: &mut impl FnMut(MirPlaceMention) -> ControlFlow<B>,
+        f: &mut impl FnMut(MirPlaceMention<'db>) -> ControlFlow<B>,
     ) -> ControlFlow<B>;
 
     fn traverse_mentions_iter<'a, B>(
-        s: &Session,
+        s: &'db Session,
         me: impl IntoIterator<Item = &'a Self>,
-        f: &mut impl FnMut(MirPlaceMention) -> ControlFlow<B>,
+        f: &mut impl FnMut(MirPlaceMention<'db>) -> ControlFlow<B>,
     ) -> ControlFlow<B>
     where
         Self: 'a,
@@ -1185,13 +1203,13 @@ pub trait TraverseMentions: Sized {
 
     fn iter_mentions<B>(
         &self,
-        s: &Session,
-        mut f: impl FnMut(MirPlaceMention) -> ControlFlow<B>,
+        s: &'db Session,
+        mut f: impl FnMut(MirPlaceMention<'db>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         Self::traverse_mentions(s, self, &mut f)
     }
 
-    fn mentions(&self, s: &Session) -> SmallVec<[MirPlaceMention; 4]> {
+    fn mentions(&self, s: &'db Session) -> SmallVec<[MirPlaceMention<'db>; 4]> {
         let mut collector = SmallVec::new();
 
         cbit::cbit! {
@@ -1205,9 +1223,9 @@ pub trait TraverseMentions: Sized {
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct MirPlaceMention {
+pub struct MirPlaceMention<'db> {
     pub kind: MirPlaceMentionKind,
-    pub place: MirPlace,
+    pub place: MirPlace<'db>,
 }
 
 bitflags::bitflags! {
@@ -1255,7 +1273,7 @@ impl MirOperandMode {
         self == Self::Move
     }
 
-    pub fn to_operand(self, place: MirPlace) -> MirOperand {
+    pub fn to_operand<'db>(self, place: MirPlace<'db>) -> MirOperand<'db> {
         match self {
             MirOperandMode::Copy => MirOperand::Copy(place),
             MirOperandMode::Move => MirOperand::Move(place),
@@ -1264,16 +1282,16 @@ impl MirOperandMode {
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum MirOperand {
-    Copy(MirPlace),
-    Move(MirPlace),
+pub enum MirOperand<'db> {
+    Copy(MirPlace<'db>),
+    Move(MirPlace<'db>),
 }
 
-impl TraverseMentions for MirOperand {
+impl<'db> TraverseMentions<'db> for MirOperand<'db> {
     fn traverse_mentions<B>(
         _s: &Session,
         me: &Self,
-        f: &mut impl FnMut(MirPlaceMention) -> ControlFlow<B>,
+        f: &mut impl FnMut(MirPlaceMention<'db>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         match *me {
             MirOperand::Copy(place) => f(MirPlaceMention {
@@ -1288,8 +1306,8 @@ impl TraverseMentions for MirOperand {
     }
 }
 
-impl MirOperand {
-    pub fn place(self) -> MirPlace {
+impl<'db> MirOperand<'db> {
+    pub fn place(self) -> MirPlace<'db> {
         let (MirOperand::Copy(place) | MirOperand::Move(place)) = self;
 
         place
@@ -1297,21 +1315,21 @@ impl MirOperand {
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct MirPlace {
+pub struct MirPlace<'db> {
     pub local: MirLocalIdx,
-    pub projections: MirPlaceElemList,
+    pub projections: MirPlaceElemList<'db>,
 }
 
-impl MirPlace {
-    pub fn new(local: MirLocalIdx, projections: MirPlaceElemList) -> Self {
+impl<'db> MirPlace<'db> {
+    pub fn new(local: MirLocalIdx, projections: MirPlaceElemList<'db>) -> Self {
         Self { local, projections }
     }
 
     pub fn new_root(s: &Session, local: MirLocalIdx) -> Self {
-        Self::new(local, Intern::new_empty(s))
+        Self::new(local, MirPlaceElemList::new(s, &[]))
     }
 
-    pub fn extend(self, s: &Session, proj: impl IntoIterator<Item = MirPlaceElem>) -> Self {
+    pub fn extend(self, s: &Session, proj: impl IntoIterator<Item = MirPlaceElem<'db>>) -> Self {
         Self {
             local: self.local,
             projections: self.projections.extend(s, proj),
@@ -1326,14 +1344,16 @@ impl MirPlace {
     }
 }
 
-pub type MirPlaceElemList = Intern<[MirPlaceElem]>;
-
-list_internable!(MirPlaceElem);
+#[salsa::interned(debug)]
+pub struct MirPlaceElemList<'db> {
+    #[returns(deref)]
+    pub elems: Vec<MirPlaceElem<'db>>,
+}
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum MirPlaceElem {
+pub enum MirPlaceElem<'db> {
     DerefPtr,
-    Field(ResolvedFieldIdx),
+    Field(ResolvedFieldIdx<'db>),
 }
 
 // === Pretty === //
@@ -1342,13 +1362,13 @@ pub enum MirPlaceElem {
 pub struct MirPrettyFmt<'db, 'a> {
     pub session: &'a Session,
     pub body: &'a MirBody<'db>,
-    pub hooks: &'a (dyn 'a + MirPrettyFmtHooks),
+    pub hooks: &'a (dyn 'a + MirPrettyFmtHooks<'db>),
 }
 
-pub trait MirPrettyFmtHooks {
+pub trait MirPrettyFmtHooks<'db> {
     fn start_of_block(
         &self,
-        cx: &MirPrettyFmt<'_>,
+        cx: &MirPrettyFmt<'db, '_>,
         f: &mut fmt::Formatter<'_>,
         block: MirBlockIdx,
     ) -> fmt::Result {
@@ -1358,7 +1378,7 @@ pub trait MirPrettyFmtHooks {
 
     fn after_stmt(
         &self,
-        cx: &MirPrettyFmt<'_>,
+        cx: &MirPrettyFmt<'db, '_>,
         f: &mut fmt::Formatter<'_>,
         stmt: MirStmtIdx,
     ) -> fmt::Result {
@@ -1367,11 +1387,11 @@ pub trait MirPrettyFmtHooks {
     }
 }
 
-impl<'a> MirPrettyFmt<'a> {
-    pub const NO_HOOKS: &'static dyn MirPrettyFmtHooks = {
+impl<'db, 'a> MirPrettyFmt<'db, 'a> {
+    pub const NO_HOOKS: &'static dyn for<'db2> MirPrettyFmtHooks<'db2> = {
         struct Impl;
 
-        impl MirPrettyFmtHooks for Impl {}
+        impl<'db> MirPrettyFmtHooks<'db> for Impl {}
 
         &Impl
     };
@@ -1388,7 +1408,7 @@ impl<'a> MirPrettyFmt<'a> {
         self.session
     }
 
-    pub fn with_hooks<'b>(self, hooks: &'b dyn MirPrettyFmtHooks) -> MirPrettyFmt<'b>
+    pub fn with_hooks<'b>(self, hooks: &'b dyn MirPrettyFmtHooks) -> MirPrettyFmt<'db, 'b>
     where
         'a: 'b,
     {
@@ -1411,34 +1431,34 @@ impl<'a> MirPrettyFmt<'a> {
         fmt::from_fn(move |f| write!(f, "_{}", id.index()))
     }
 
-    pub fn place(&self, place: MirPlace) -> impl fmt::Display {
+    pub fn place(&self, place: MirPlace<'db>) -> impl fmt::Display {
         fmt::from_fn(move |f| {
-            let s = self.session();
+            let db = self.session();
 
             self.plain_local_name(place.local).fmt(f)?;
 
-            for elem in place.projections.r(s) {
+            for elem in place.projections.elems(db) {
                 match elem {
                     MirPlaceElem::DerefPtr => {
                         write!(f, ".*")?;
                     }
                     MirPlaceElem::Field(ResolvedFieldIdx::Adt(adt, idx)) => {
-                        match adt.r(s).owner {
+                        match adt.r(db).owner {
                             AdtCtorOwner::Struct(_) => {
                                 // (no coercion)
                             }
                             AdtCtorOwner::EnumVariant(variant) => {
-                                write!(f, ".as<{}>", variant.r(s).ident.text)?;
+                                write!(f, ".as<{}>", variant.r(db).ident.text)?;
                             }
                         }
 
-                        match &adt.r(s).syntax {
+                        match &adt.r(db).syntax {
                             AdtCtorSyntax::Unit => unreachable!(),
                             AdtCtorSyntax::Tuple => {
                                 write!(f, ".{}", idx.index())?;
                             }
                             AdtCtorSyntax::Named(_) => {
-                                write!(f, ".{}", adt.r(s).fields[*idx].ident.unwrap().text)?;
+                                write!(f, ".{}", adt.r(db).fields[*idx].ident.unwrap().text)?;
                             }
                         }
                     }
@@ -1452,16 +1472,16 @@ impl<'a> MirPrettyFmt<'a> {
         })
     }
 
-    pub fn operand(&self, operand: MirOperand) -> impl fmt::Display {
+    pub fn operand(&self, operand: MirOperand<'db>) -> impl fmt::Display {
         fmt::from_fn(move |f| match operand {
             MirOperand::Copy(place) => write!(f, "copy({})", self.place(place)),
             MirOperand::Move(place) => write!(f, "move({})", self.place(place)),
         })
     }
 
-    pub fn rvalue(&self, rvalue: &MirRvalue) -> impl fmt::Display {
+    pub fn rvalue(&self, rvalue: &MirRvalue<'db>) -> impl fmt::Display {
         fmt::from_fn(move |f| {
-            let s = self.session();
+            let db = self.session();
 
             match rvalue {
                 MirRvalue::UnreachablePlaceholder => {
@@ -1481,17 +1501,17 @@ impl<'a> MirPrettyFmt<'a> {
                         )?;
                     }
                 }
-                MirRvalue::Adt(ctor, operands) => match &ctor.r(s).syntax {
+                MirRvalue::Adt(ctor, operands) => match &ctor.r(db).syntax {
                     AdtCtorSyntax::Unit => {
                         assert!(operands.is_empty());
 
-                        write!(f, "{}", ctor.r(s).owner.path(s))?;
+                        write!(f, "{}", ctor.r(db).owner.path(db))?;
                     }
                     AdtCtorSyntax::Tuple => {
                         write!(
                             f,
                             "{}({})",
-                            ctor.r(s).owner.path(s),
+                            ctor.r(db).owner.path(db),
                             format_list(
                                 operands.iter().map(|&op| self.operand(op)),
                                 SimpleListFormatGlue::COMMA_LIST
@@ -1502,12 +1522,12 @@ impl<'a> MirPrettyFmt<'a> {
                         write!(
                             f,
                             "{} {{ {} }}",
-                            ctor.r(s).owner.path(s),
+                            ctor.r(db).owner.path(db),
                             format_list(
                                 operands.iter().enumerate().map(|(idx, &op)| {
                                     format!(
                                         "{}: {}",
-                                        ctor.r(s).fields[idx].ident.unwrap().text,
+                                        ctor.r(db).fields[idx].ident.unwrap().text,
                                         self.operand(op)
                                     )
                                 }),
@@ -1534,7 +1554,7 @@ impl<'a> MirPrettyFmt<'a> {
                     )?;
                 }
                 MirRvalue::Ref(muta, place) => {
-                    write!(f, "&{}{}", muta.opt_space_qual(), self.place(*place))?;
+                    write!(f, "&{}{}", muta.opt_space_qual(db), self.place(*place))?;
                 }
                 MirRvalue::Zst(ty) => {
                     write!(f, "zst({})", self.ty(*ty))?;
@@ -1547,7 +1567,7 @@ impl<'a> MirPrettyFmt<'a> {
                         f,
                         "{} {} {}",
                         self.operand(operands.0),
-                        kind.to_ast().punct().bare_name(),
+                        kind.to_ast().punct().bare_name(db),
                         self.operand(operands.1)
                     )?;
                 }
@@ -1555,7 +1575,7 @@ impl<'a> MirPrettyFmt<'a> {
                     write!(
                         f,
                         "{}{}",
-                        kind.to_ast().punct().bare_name(),
+                        kind.to_ast().punct().bare_name(db),
                         self.operand(*operand)
                     )?;
                 }
@@ -1599,7 +1619,7 @@ impl<'a> MirPrettyFmt<'a> {
         })
     }
 
-    pub fn plain_stmt_kind(&self, stmt: &MirStmtKind) -> impl fmt::Display {
+    pub fn plain_stmt_kind(&self, stmt: &MirStmtKind<'db>) -> impl fmt::Display {
         fmt::from_fn(move |f| {
             match &stmt {
                 MirStmtKind::StorageLive(local) => {
@@ -1636,7 +1656,7 @@ impl<'a> MirPrettyFmt<'a> {
         })
     }
 
-    pub fn plain_terminator_kind(&self, terminator: &MirTerminatorKind) -> impl fmt::Display {
+    pub fn plain_terminator_kind(&self, terminator: &MirTerminatorKind<'db>) -> impl fmt::Display {
         fmt::from_fn(move |f| {
             match terminator {
                 MirTerminatorKind::Goto(block) => {

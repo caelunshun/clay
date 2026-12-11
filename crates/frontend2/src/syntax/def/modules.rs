@@ -7,7 +7,7 @@ use crate::{
         types::{AdtEnumVariant, AdtItem, AdtKindEnum, ImplItem, TraitItem, TypeAliasItem},
     },
 };
-use balsa::{LateInit, Obj, Session};
+use balsa::{LateInit, Obj, Session, obj_pointee};
 use clay_core::{FastHashSet, FastIndexMap};
 
 #[derive(Debug, Clone)]
@@ -17,6 +17,8 @@ pub struct Crate<'db> {
     pub prelude: LateInit<Obj<'db, Item<'db>>>,
     pub items: LateInit<Vec<Obj<'db, Item<'db>>>>,
 }
+
+obj_pointee!(Crate<'db>);
 
 #[derive(Clone)]
 pub struct Item<'db> {
@@ -31,6 +33,8 @@ pub struct Item<'db> {
     pub attrs: LateInit<Vec<Obj<'db, Attribute<'db>>>>,
     pub kind: LateInit<ItemKind<'db>>,
 }
+
+obj_pointee!(Item<'db>);
 
 impl<'db> Item<'db> {
     pub fn display_path(&self, db: &'db Session) -> ItemPathFmt {
@@ -136,6 +140,8 @@ pub struct EnumVariantItem<'db> {
     pub idx: u32,
 }
 
+obj_pointee!(EnumVariantItem<'db>);
+
 impl<'db> EnumVariantItem<'db> {
     pub fn adt(&self, db: &'db Session) -> Obj<AdtItem<'db>> {
         self.owner.r(db).kind.as_adt().unwrap()
@@ -154,3 +160,5 @@ impl<'db> EnumVariantItem<'db> {
 pub struct ModuleItem<'db> {
     pub item: Obj<'db, Item<'db>>,
 }
+
+obj_pointee!(ModuleItem<'db>);

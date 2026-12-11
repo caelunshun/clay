@@ -11,7 +11,7 @@ use crate::{
         types::{Mutability, SigGenericList, SigTraitSpec, SigTy},
     },
 };
-use balsa::{LateInit, Obj, Session};
+use balsa::{LateInit, Obj, ObjList, ObjPtrList, Session, obj_pointee};
 use std::fmt;
 
 // === Pattern === //
@@ -21,6 +21,8 @@ pub struct HirLocal<'db> {
     pub mutability: Mutability,
     pub name: LocalNameIdent<'db>,
 }
+
+obj_pointee!(HirLocal<'db>);
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum LocalNameIdent<'db> {
@@ -51,7 +53,7 @@ impl<'db> LocalNameIdent<'db> {
 }
 
 impl<'db> HasSpan<'db> for LocalNameIdent<'db> {
-    fn span(&self, db: &'db Session) -> Span {
+    fn span(&self, db: &'db Session) -> Span<'db> {
         match *self {
             LocalNameIdent::User(ident) => ident.span(db),
             LocalNameIdent::SelfName(span) => span,
@@ -80,6 +82,8 @@ pub struct HirPat<'db> {
     pub kind: HirPatKind<'db>,
 }
 
+obj_pointee!(HirPat<'db>);
+
 #[derive(Debug, Clone)]
 pub enum HirPatKind<'db> {
     /// Ignore the destructure target.
@@ -102,7 +106,7 @@ pub enum HirPatKind<'db> {
     Lit(Obj<'db, HirExpr<'db>>),
 
     /// Match a variety of options.
-    Or(Obj<'db, [Obj<'db, HirPat<'db>>]>),
+    Or(ObjPtrList<'db, HirPat<'db>>),
 
     /// Match the dereference of something.
     Deref(Mutability, Obj<'db, HirPat<'db>>),
@@ -116,7 +120,7 @@ pub enum HirPatKind<'db> {
     /// Match a named struct or enum variant.
     AdtNamed(
         AdtCtorUnresolved<'db>,
-        Obj<'db, [HirPatNamedField<'db>]>,
+        ObjList<'db, HirPatNamedField<'db>>,
         AstPatStructRest<'db>,
     ),
 
@@ -143,6 +147,8 @@ pub struct HirPatNamedField<'db> {
     pub pat: Obj<'db, HirPat<'db>>,
 }
 
+obj_pointee!(HirPatNamedField<'db>);
+
 pub type HirPatListFrontAndTail<'db> = PatListFrontAndTail<'db, HirPat<'db>>;
 
 // === Body === //
@@ -153,6 +159,8 @@ pub struct HirBlock<'db> {
     pub stmts: Vec<HirStmt<'db>>,
     pub last_expr: Option<Obj<'db, HirExpr<'db>>>,
 }
+
+obj_pointee!(HirBlock<'db>);
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum HirStmt<'db> {
@@ -169,17 +177,21 @@ pub struct HirLetStmt<'db> {
     pub else_clause: Option<Obj<'db, HirBlock<'db>>>,
 }
 
+obj_pointee!(HirLetStmt<'db>);
+
 #[derive(Debug, Clone)]
 pub struct HirExpr<'db> {
     pub span: Span<'db>,
     pub kind: LateInit<HirExprKind<'db>>,
 }
 
+obj_pointee!(HirExpr<'db>);
+
 #[derive(Debug, Clone)]
 pub enum HirExprKind<'db> {
-    Array(Obj<'db, [Obj<'db, HirExpr<'db>>]>),
-    Call(Obj<'db, HirExpr<'db>>, Obj<'db, [Obj<'db, HirExpr<'db>>]>),
-    Tuple(Obj<'db, [Obj<'db, HirExpr<'db>>]>),
+    Array(ObjPtrList<'db, HirExpr<'db>>),
+    Call(Obj<'db, HirExpr<'db>>, ObjPtrList<'db, HirExpr<'db>>),
+    Tuple(ObjPtrList<'db, HirExpr<'db>>),
     Binary(
         AstBinOpSpanned<'db>,
         Obj<'db, HirExpr<'db>>,
@@ -211,10 +223,7 @@ pub enum HirExprKind<'db> {
         body: Obj<'db, HirBlock<'db>>,
     },
     Loop(Obj<'db, HirBlock<'db>>),
-    Match(
-        Obj<'db, HirExpr<'db>>,
-        Obj<'db, [Obj<'db, HirMatchArm<'db>>]>,
-    ),
+    Match(Obj<'db, HirExpr<'db>>, ObjPtrList<'db, HirMatchArm<'db>>),
     Block(Obj<'db, HirBlock<'db>>),
     Assign(Obj<'db, HirPat<'db>>, Obj<'db, HirExpr<'db>>),
     AssignOp(
@@ -227,7 +236,7 @@ pub enum HirExprKind<'db> {
         receiver: Obj<'db, HirExpr<'db>>,
         name: Ident<'db>,
         generics: Option<SigGenericList<'db>>,
-        args: Obj<'db, [Obj<'db, HirExpr<'db>>]>,
+        args: ObjPtrList<'db, HirExpr<'db>>,
     },
     Index(Obj<'db, HirExpr<'db>>, Obj<'db, HirExpr<'db>>),
     Range(HirRangeExpr<'db>),
@@ -254,7 +263,7 @@ pub struct HirRangeExpr<'db> {
 pub struct HirStructExpr<'db> {
     pub ctor_span: Span<'db>,
     pub ctor: AdtCtorUnresolved<'db>,
-    pub fields: Obj<'db, [HirStructNamedField<'db>]>,
+    pub fields: ObjList<'db, HirStructNamedField<'db>>,
     pub rest: Option<Obj<'db, HirExpr<'db>>>,
 }
 
@@ -264,6 +273,8 @@ pub struct HirStructNamedField<'db> {
     pub init: Obj<'db, HirExpr<'db>>,
 }
 
+obj_pointee!(HirStructNamedField<'db>);
+
 #[derive(Debug, Clone)]
 pub struct HirMatchArm<'db> {
     pub span: Span<'db>,
@@ -271,6 +282,8 @@ pub struct HirMatchArm<'db> {
     pub guard: Option<Obj<'db, HirExpr<'db>>>,
     pub body: Obj<'db, HirExpr<'db>>,
 }
+
+obj_pointee!(HirMatchArm<'db>);
 
 // === Labels === //
 

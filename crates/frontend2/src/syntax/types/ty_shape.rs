@@ -4,9 +4,11 @@ use crate::{
 };
 use balsa::Obj;
 
-pub type TyShapeList = Intern<[TyShape<'db>]>;
-
-list_internable!(TyShape);
+#[salsa::interned(debug)]
+pub struct TyShapeList<'db> {
+    #[returns(deref)]
+    pub elems: Vec<TyShape<'db>>,
+}
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum TyShape<'db> {
@@ -17,7 +19,7 @@ pub enum TyShape<'db> {
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct SolidTyShape<'db> {
     pub kind: SolidTyShapeKind<'db>,
-    pub children: TyShapeList,
+    pub children: TyShapeList<'db>,
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]

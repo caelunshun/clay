@@ -1,12 +1,12 @@
 use crate::{
     base::{ErrorGuaranteed, Span},
     syntax::{
-        ast::AstLit,
+        ast::{AstBinOpKind, AstLit, AstUnOpKind},
         func::{LocalNameIdent, PatListFrontAndTail, ResolvedFieldIdx},
         types::{AdtCtor, AdtCtorFieldIdx, DynSiteIdx, Mutability, SigTy, SigTyKind, SimpleTyKind},
     },
 };
-use balsa::{LateInit, Obj, Session};
+use balsa::{LateInit, Obj, ObjList, ObjPtrList, Session, obj_pointee};
 
 // === Pattern === //
 
@@ -17,12 +17,16 @@ pub struct ThirLocal<'db> {
     pub ty: SigTy<'db>,
 }
 
+obj_pointee!(ThirLocal<'db>);
+
 #[derive(Debug, Clone)]
 pub struct ThirPat<'db> {
     pub span: Span<'db>,
     pub ty: SigTy<'db>,
     pub kind: LateInit<ThirPatKind<'db>>,
 }
+
+obj_pointee!(ThirPat<'db>);
 
 #[derive(Debug, Clone)]
 pub enum ThirPatKind<'db> {
@@ -33,10 +37,10 @@ pub enum ThirPatKind<'db> {
         and_bind: Option<Obj<'db, ThirPat<'db>>>,
     },
     Deref(Obj<'db, ThirPat<'db>>),
-    Or(Obj<'db, [Obj<'db, ThirPat<'db>>]>),
+    Or(ObjPtrList<'db, ThirPat<'db>>),
     Slice(ThirPatListFrontAndTail<'db>),
     Tuple(ThirPatListFrontAndTail<'db>),
-    Adt(Obj<'db, AdtCtor<'db>>, Obj<'db, [ThirPatField<'db>]>),
+    Adt(Obj<'db, AdtCtor<'db>>, ObjList<'db, ThirPatField<'db>>),
     Error(ErrorGuaranteed),
 }
 
@@ -45,6 +49,8 @@ pub struct ThirPatField<'db> {
     pub idx: AdtCtorFieldIdx,
     pub pat: Obj<'db, ThirPat<'db>>,
 }
+
+obj_pointee!(ThirPatField<'db>);
 
 pub type ThirPatListFrontAndTail<'db> = PatListFrontAndTail<'db, ThirPat<'db>>;
 
@@ -63,6 +69,8 @@ pub struct ThirExpr<'db> {
     pub kind: LateInit<ThirExprKind<'db>>,
 }
 
+obj_pointee!(ThirExpr<'db>);
+
 impl<'db> ThirExpr<'db> {
     pub fn causes_divergence(&self, db: &'db Session) -> bool {
         matches!(self.ty.r(db).kind, SigTyKind::Simple(SimpleTyKind::Never))
@@ -73,7 +81,7 @@ impl<'db> ThirExpr<'db> {
 pub enum ThirExprKind<'db> {
     CreateZst,
     CreateLiteral(AstLit<'db>),
-    CreateTuple(Obj<'db, [Obj<'db, ThirExpr<'db>>]>),
+    CreateTuple(ObjPtrList<'db, ThirExpr<'db>>),
     PrimitiveBinOp(
         AstBinOpKind,
         Obj<'db, ThirExpr<'db>>,
@@ -88,11 +96,11 @@ pub enum ThirExprKind<'db> {
     Block(Obj<'db, ThirBlock<'db>>),
     Loop(Obj<'db, ThirBlock<'db>>),
     AddrOf(Mutability, Obj<'db, ThirExpr<'db>>),
-    Call(Obj<'db, ThirExpr<'db>>, Obj<'db, [Obj<'db, ThirExpr<'db>>]>),
+    Call(Obj<'db, ThirExpr<'db>>, ObjPtrList<'db, ThirExpr<'db>>),
     Field(Obj<'db, ThirExpr<'db>>, ResolvedFieldIdx<'db>),
     CreateBracedAdt {
         ctor: Obj<'db, AdtCtor<'db>>,
-        fields: Obj<'db, [ThirStructField<'db>]>,
+        fields: ObjList<'db, ThirStructField<'db>>,
         rest: Option<Obj<'db, ThirExpr<'db>>>,
     },
     Local(Obj<'db, ThirLocal<'db>>),
@@ -102,7 +110,7 @@ pub enum ThirExprKind<'db> {
         falsy: Option<Obj<'db, ThirExpr<'db>>>,
     },
     DynUse(DynSiteIdx, Obj<'db, ThirExpr<'db>>),
-    Match(Obj<'db, ThirExpr<'db>>, Obj<'db, [ThirMatchArm<'db>]>),
+    Match(Obj<'db, ThirExpr<'db>>, ObjList<'db, ThirMatchArm<'db>>),
     Let(Obj<'db, ThirPat<'db>>, Obj<'db, ThirExpr<'db>>),
     Error(ErrorGuaranteed),
 }
@@ -115,6 +123,8 @@ pub struct ThirMatchArm<'db> {
     pub body: Obj<'db, ThirExpr<'db>>,
 }
 
+obj_pointee!(ThirMatchArm<'db>);
+
 #[derive(Debug, Copy, Clone)]
 pub struct ThirStructField<'db> {
     pub span: Span<'db>,
@@ -122,12 +132,16 @@ pub struct ThirStructField<'db> {
     pub init: Obj<'db, ThirExpr<'db>>,
 }
 
+obj_pointee!(ThirStructField<'db>);
+
 #[derive(Debug, Clone)]
 pub struct ThirBlock<'db> {
     pub span: Span<'db>,
     pub stmts: Vec<ThirStmt<'db>>,
     pub last_expr: ThirBlockTrailing<'db>,
 }
+
+obj_pointee!(ThirBlock<'db>);
 
 #[derive(Debug, Copy, Clone)]
 pub enum ThirBlockTrailing<'db> {
@@ -149,3 +163,5 @@ pub struct ThirLetStmt<'db> {
     pub init: Option<Obj<'db, ThirExpr<'db>>>,
     pub else_clause: Option<Obj<'db, ThirBlock<'db>>>,
 }
+
+obj_pointee!(ThirLetStmt<'db>);

@@ -2,6 +2,7 @@ use crate::{
     base::{FileId, FileOffset, LineCol},
     utils::salsa::{debug_fmt_salsa_id, with_attached_database_assert, with_attached_database_opt},
 };
+use balsa::Session;
 use salsa::{Database, SalsaValue};
 use std::{cmp::Ordering, fmt, hash, range::RangeInclusive};
 
@@ -477,7 +478,7 @@ impl<'db> DurableSpanHashable<'db> {
 }
 
 pub trait HasSpan<'db> {
-    fn span(&self, db: &'db dyn Database) -> Span<'db>;
+    fn span(&self, db: &'db Session) -> Span<'db>;
 }
 
 #[derive(Copy, Clone, SalsaValue)]

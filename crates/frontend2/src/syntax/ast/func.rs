@@ -7,6 +7,7 @@ use crate::{
         TokenNumLit, TokenStrLit,
     },
 };
+use balsa::Session;
 use salsa::{Database, SalsaValue};
 use std::rc::Rc;
 
@@ -168,7 +169,7 @@ pub enum AstLit<'db> {
 }
 
 impl<'db> HasSpan<'db> for AstLit<'db> {
-    fn span(&self, _db: &'db dyn Database) -> Span<'db> {
+    fn span(&self, _db: &'db Session) -> Span<'db> {
         match self {
             AstLit::Number(v) => v.span,
             AstLit::Char(v) => v.span,
@@ -433,7 +434,7 @@ impl<'db> AstPatKind<'db> {
         }
     }
 
-    pub fn is_self_token(&self, db: &'db dyn Database) -> bool {
+    pub fn is_self_token(&self, db: &'db Session) -> bool {
         if let AstPatKind::Path {
             binding_mode:
                 AstBindingMode {
@@ -468,7 +469,7 @@ impl<'db> AstBindingMode<'db> {
         self.by_ref.was_explicit() || self.local_muta.was_explicit()
     }
 
-    pub fn span(&self, db: &'db dyn Database) -> Option<Span<'db>> {
+    pub fn span(&self, db: &'db Session) -> Option<Span<'db>> {
         match (self.by_ref.as_explicit(), self.local_muta.as_explicit()) {
             (Some(v), None) | (None, Some(v)) => Some(v.span(db)),
             (Some(lhs), Some(rhs)) => Some(lhs.span(db).to(db, rhs.span(db))),

@@ -230,7 +230,7 @@ impl<'tcx> Patcher<'tcx> {
                 tcx,
                 item.span.shrink_to_hi(),
                 &format!(
-                    "\n\nbalsa::obj_pointee!({name}{});",
+                    "\n\nobj_pointee!({name}{});",
                     if self.ty_ctor_requires_db_param(target.to_def_id()) {
                         "<'db>"
                     } else {

@@ -6,6 +6,7 @@ use crate::{
         types::Mutability,
     },
 };
+use balsa::Session;
 use salsa::{Database, SalsaValue};
 use std::rc::Rc;
 
@@ -36,11 +37,11 @@ impl<'db> AstBarePath<'db> {
             .filter(|_| self.parts.len() == 1)
     }
 
-    pub fn as_ident(&self, db: &'db dyn Database) -> Option<Ident<'db>> {
+    pub fn as_ident(&self, db: &'db Session) -> Option<Ident<'db>> {
         self.as_singleton().and_then(|v| v.ident(db))
     }
 
-    pub fn as_symbol(&self, db: &'db dyn Database) -> Option<Symbol<'db>> {
+    pub fn as_symbol(&self, db: &'db Session) -> Option<Symbol<'db>> {
         self.as_ident(db).map(|v| v.text)
     }
 }
@@ -80,7 +81,7 @@ pub struct AstPathPart<'db> {
 }
 
 impl<'db> HasSpan<'db> for AstPathPart<'db> {
-    fn span(&self, db: &'db dyn Database) -> Span<'db> {
+    fn span(&self, db: &'db Session) -> Span<'db> {
         self.raw.span(db)
     }
 }
@@ -90,7 +91,7 @@ impl<'db> AstPathPart<'db> {
         Self { raw }
     }
 
-    pub fn new_ident(db: &'db dyn Database, mut ident: Ident<'db>) -> Self {
+    pub fn new_ident(db: &'db Session, mut ident: Ident<'db>) -> Self {
         if Self::wrap_raw(ident).keyword(db).is_some() {
             ident.raw = true;
         }
@@ -102,7 +103,7 @@ impl<'db> AstPathPart<'db> {
         self.raw
     }
 
-    pub fn kind(self, db: &'db dyn Database) -> AstPathPartKind<'db> {
+    pub fn kind(self, db: &'db Session) -> AstPathPartKind<'db> {
         if self.raw.matches_kw(db, kw!("crate")) {
             return AstPathPartKind::Keyword(self.span(db).to_hashable(), AstPathPartKw::Crate);
         }
@@ -118,11 +119,11 @@ impl<'db> AstPathPart<'db> {
         AstPathPartKind::Regular(self.raw)
     }
 
-    pub fn keyword(self, db: &'db dyn Database) -> Option<AstPathPartKw> {
+    pub fn keyword(self, db: &'db Session) -> Option<AstPathPartKw> {
         self.kind(db).as_keyword()
     }
 
-    pub fn ident(self, db: &'db dyn Database) -> Option<Ident<'db>> {
+    pub fn ident(self, db: &'db Session) -> Option<Ident<'db>> {
         self.kind(db).as_regular()
     }
 }
@@ -184,7 +185,7 @@ impl<'db> AstMutability<'db> {
 }
 
 impl<'db> HasSpan<'db> for AstMutability<'db> {
-    fn span(&self, _db: &'db dyn Database) -> Span<'db> {
+    fn span(&self, _db: &'db Session) -> Span<'db> {
         let (AstMutability::Mut(span) | AstMutability::Ref(span)) = *self;
         span.inner()
     }

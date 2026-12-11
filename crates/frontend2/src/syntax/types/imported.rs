@@ -1,31 +1,34 @@
 use crate::{
-    base::{ErrorGuaranteed, Intern, Obj, Session, Span, Symbol, ValueInternable},
-    list_internable,
-    semantic::syntax::{
-        AdtCtor, AdtItem, FloatKind, FnItem, HrtbDebruijn, ImplItem, IntKind, LocalNameIdent,
-        MirPlace, Mutability, RegionGeneric, RelationDirection, SigHrtbBinder, SigTraitClause,
-        SimpleTyKind, TraitItem, TyOrReKind, TypeGeneric,
-    },
+    base::{ErrorGuaranteed, Span, Symbol},
     symbol,
-    utils::mem::LateInit,
-    value_internable,
+    syntax::{
+        func::{FnItem, LocalNameIdent, MirPlace},
+        types::{
+            AdtCtor, AdtItem, FloatKind, HrtbDebruijn, ImplItem, IntKind, Mutability,
+            RegionGeneric, RelationDirection, SigHrtbBinder, SigTraitClause, SimpleTyKind,
+            TraitItem, TyOrReKind, TypeGeneric,
+        },
+    },
 };
+use balsa::{LateInit, Obj, ObjList, Session};
 use index_vec::define_index_type;
 use std::fmt;
 
 // === Type === //
 
-pub type TyOrReList = Intern<[TyOrRe]>;
-
-list_internable!(TyOrRe);
-
-#[derive(Copy, Clone, Hash, Eq, PartialEq)]
-pub enum TyOrRe {
-    Re(Re),
-    Ty(Ty),
+#[salsa::interned(debug)]
+pub struct TyOrReList<'db> {
+    #[returns(deref)]
+    pub elems: Vec<TyOrRe<'db>>,
 }
 
-impl fmt::Debug for TyOrRe {
+#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+pub enum TyOrRe<'db> {
+    Re(Re),
+    Ty(Ty<'db>),
+}
+
+impl fmt::Debug for TyOrRe<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             TyOrRe::Re(re) => re.fmt(f),
@@ -34,7 +37,7 @@ impl fmt::Debug for TyOrRe {
     }
 }
 
-impl TyOrRe {
+impl<'db> TyOrRe<'db> {
     pub fn kind(self) -> TyOrReKind {
         match self {
             TyOrRe::Re(_) => TyOrReKind::Re,
@@ -49,7 +52,7 @@ impl TyOrRe {
         }
     }
 
-    pub fn as_ty(self) -> Option<Ty> {
+    pub fn as_ty(self) -> Option<Ty<'db>> {
         match self {
             TyOrRe::Ty(v) => Some(v),
             TyOrRe::Re(_) => None,
@@ -60,18 +63,18 @@ impl TyOrRe {
         self.as_re().unwrap()
     }
 
-    pub fn unwrap_ty(self) -> Ty {
+    pub fn unwrap_ty(self) -> Ty<'db> {
         self.as_ty().unwrap()
     }
 }
 
-impl From<Ty> for TyOrRe {
-    fn from(value: Ty) -> Self {
+impl<'db> From<Ty<'db>> for TyOrRe<'db> {
+    fn from(value: Ty<'db>) -> Self {
         TyOrRe::Ty(value)
     }
 }
 
-impl From<Re> for TyOrRe {
+impl<'db> From<Re> for TyOrRe<'db> {
     fn from(value: Re) -> Self {
         TyOrRe::Re(value)
     }
@@ -106,33 +109,37 @@ impl Re {
     pub const ERASED: Re = Re::InferVar(InferReVar::ERASED);
 }
 
-pub type Ty = Intern<TyKind>;
+#[salsa::interned(debug)]
+pub struct TyList<'db> {
+    #[returns(deref)]
+    pub elems: Vec<Ty<'db>>,
+}
 
-value_internable!(TyKind);
-
-pub type TyList = Intern<[Ty]>;
-
-list_internable!(Ty);
+#[salsa::interned(debug)]
+pub struct Ty<'db> {
+    #[returns(copy)]
+    pub kind: TyKind<'db>,
+}
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum TyKind {
+pub enum TyKind<'db> {
     /// A simple primitive non-composite type living for `'gc`.
     Simple(SimpleTyKind),
 
     /// A reference type.
-    Reference(Re, Mutability, Ty),
+    Reference(Re, Mutability, Ty<'db>),
 
     /// An instantiation of an ADT.
-    Adt(AdtInstance),
+    Adt(AdtInstance<'db>),
 
     /// A `&'re dyn Trait` object.
-    Trait(Re, Mutability, TraitClauseList),
+    Trait(Re, Mutability, TraitClauseList<'db>),
 
     /// A tuple.
-    Tuple(TyList),
+    Tuple(TyList<'db>),
 
     /// A statically-known function type. This can be coerced into a functional interface.
-    FnDef(FnInstance),
+    FnDef(FnInstance<'db>),
 
     /// An generic type variable within an HRTB binder (e.g. the `T` in the type
     /// `Foo<T>` in the clause `for<T> Foo<T>`).
@@ -145,13 +152,13 @@ pub enum TyKind {
     HrtbVar(HrtbDebruijn),
 
     /// An unresolved projection within an HRTB binder.
-    HrtbProjection(HrtbProjection),
+    HrtbProjection(HrtbProjection<'db>),
 
     /// An inference variable.
     InferVar(InferTyVar),
 
     /// An universal type.
-    Universal(UniversalTy),
+    Universal(UniversalTy<'db>),
 
     Error(ErrorGuaranteed),
 }
@@ -159,9 +166,9 @@ pub enum TyKind {
 // === Universals === //
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum UniversalTy {
+pub enum UniversalTy<'db> {
     Root(UniversalTyRoot),
-    Projection(UniversalTyProj),
+    Projection(UniversalTyProj<'db>),
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
@@ -185,7 +192,7 @@ define_index_type! {
 #[derive(Debug, Copy, Clone)]
 pub enum UniversalTyRootSourceInfo<'db> {
     /// A universal derived from a generic parameter.
-    Root(Obj<TypeGeneric>),
+    Root(Obj<'db, TypeGeneric<'db>>),
 
     /// A universal derived from the process of `.use`'ing a `dyn Trait`-object. It is the
     /// responsibility of the borrow-checker using the inference context to ensure that no code may
@@ -205,29 +212,38 @@ pub enum UniversalTyRootSourceInfo<'db> {
 
     /// An instantiation of a universal reflexively implementing all the traits in a
     /// `SigTraitClause` list for the purposes of WF-checking such a list.
-    WfReflexive { clauses: Obj<[SigTraitClause]> },
+    WfReflexive {
+        clauses: ObjList<'db, SigTraitClause<'db>>,
+    },
 
     /// A universal instantiation of an HRTB parameter for the purposes of WF-checking an HRTB
     /// binder.
-    WfHrtbUniversal { binder: SigHrtbBinder, idx: u32 },
+    WfHrtbUniversal {
+        binder: SigHrtbBinder<'db>,
+        idx: u32,
+    },
 }
 
 #[derive(Debug, Copy, Clone)]
-pub enum UniversalReVarSourceInfo {
-    Root(Obj<RegionGeneric>),
-    UniversalTyRepr(UniversalTy),
+pub enum UniversalReVarSourceInfo<'db> {
+    Root(Obj<'db, RegionGeneric<'db>>),
+    UniversalTyRepr(UniversalTy<'db>),
     InstantiatedHrtbVar,
-    HrtbWf { binder: SigHrtbBinder, idx: u32 },
-    MirPlace(MirPlace),
+    HrtbWf {
+        binder: SigHrtbBinder<'db>,
+        idx: u32,
+    },
+    MirPlace(MirPlace<'db>),
     UnitTest(&'static str),
 }
 
-pub type UniversalTyProj = Intern<UniversalTyProjInner>;
-
-value_internable!(UniversalTyProjInner);
-
 define_index_type! {
     pub struct UniversalTyProjIdx = u32;
+}
+
+#[salsa::interned(debug)]
+pub struct UniversalTyProj<'db> {
+    pub interned: UniversalTyProjInner<'db>,
 }
 
 /// A universally-quantified projection of an associated type belonging to another
@@ -282,17 +298,17 @@ define_index_type! {
 ///        themself.
 ///
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct UniversalTyProjInner {
+pub struct UniversalTyProjInner<'db> {
     /// The base universal out of which we're projecting this universal.
     ///
     /// This field must be updated in tandem with `cache_idx`.
-    pub target: UniversalTy,
+    pub target: UniversalTy<'db>,
 
     /// The specification as which this projection was instantiated. All associated parameters are
     /// expected to be left `Unspecified`.
     ///
     /// This field must be updated in tandem with `cache_idx`.
-    pub as_spec: TraitSpec,
+    pub as_spec: TraitSpec<'db>,
 
     /// The index of the associated type we're projecting.
     ///
@@ -306,71 +322,79 @@ pub struct UniversalTyProjInner {
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct AdtInstance {
-    pub def: Obj<AdtItem>,
-    pub params: TyOrReList,
+pub struct AdtInstance<'db> {
+    pub def: Obj<'db, AdtItem<'db>>,
+    pub params: TyOrReList<'db>,
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct HrtbProjection {
-    pub target: Ty,
-    pub spec: TraitSpec,
+pub struct HrtbProjection<'db> {
+    pub target: Ty<'db>,
+    pub spec: TraitSpec<'db>,
     pub assoc_idx: u32,
 }
 
 // === Trait === //
 
-pub type ListOfTraitClauseList = Intern<[TraitClauseList]>;
-
-list_internable!(TraitClauseList);
+#[salsa::interned(debug)]
+pub struct ListOfTraitClauseList<'db> {
+    #[returns(deref)]
+    pub elems: Vec<TraitClauseList<'db>>,
+}
 
 /// A trait clause with multiple parts (e.g. `'a + Foo<u32> + Bar<Item = Baz>`).
-pub type TraitClauseList = Intern<[TraitClause]>;
-
-list_internable!(TraitClause);
+#[salsa::interned(debug)]
+pub struct TraitClauseList<'db> {
+    #[returns(deref)]
+    pub elems: Vec<TraitClause<'db>>,
+}
 
 /// A single trait clause (e.g. `'a` or `Trait<'re1, Ty1, Ty2, AssocA = Ty3, AssocC = Ty4>`).
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum TraitClause {
-    Outlives(RelationDirection, TyOrRe),
-    Trait(HrtbBinder),
+pub enum TraitClause<'db> {
+    Outlives(RelationDirection, TyOrRe<'db>),
+    Trait(HrtbBinder<'db>),
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct HrtbBinder {
-    pub defs: HrtbDebruijnDefList,
-    pub inner: TraitSpec,
+pub struct HrtbBinder<'db> {
+    pub defs: HrtbDebruijnDefList<'db>,
+    pub inner: TraitSpec<'db>,
 }
 
-pub type HrtbDebruijnDefList = Intern<[HrtbDebruijnDef<'db>]>;
-
-list_internable!(HrtbDebruijnDef);
+#[salsa::interned(debug)]
+pub struct HrtbDebruijnDefList<'db> {
+    #[returns(deref)]
+    pub elems: Vec<HrtbDebruijnDef<'db>>,
+}
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct HrtbDebruijnDef<'db> {
     pub span: Span<'db>,
     pub name: Symbol<'db>,
     pub kind: TyOrReKind,
-    pub clauses: TraitClauseList,
+    pub clauses: TraitClauseList<'db>,
 }
 
-pub type TraitParamList = Intern<[TraitParam]>;
-
-list_internable!(TraitParam);
+#[salsa::interned]
+pub struct TraitParamList<'db> {
+    #[returns(deref)]
+    pub elems: Vec<TraitParam<'db>>,
+}
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum TraitParam {
-    Equals(TyOrRe),
-    Unspecified(TraitClauseList),
+pub enum TraitParam<'db> {
+    Equals(TyOrRe<'db>),
+    Unspecified(TraitClauseList<'db>),
 }
 
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
-pub struct TraitSpec {
-    pub def: Obj<TraitItem>,
-    pub params: TraitParamList,
+pub struct TraitSpec<'db> {
+    pub def: Obj<'db, TraitItem<'db>>,
+    pub params: TraitParamList<'db>,
 }
 
-impl fmt::Debug for TraitSpec {
+impl<'db> fmt::Debug for TraitSpec<'db> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let s = &Session::fetch();
 
@@ -382,12 +406,12 @@ impl fmt::Debug for TraitSpec {
 }
 
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
-pub struct TraitInstance {
-    pub def: Obj<TraitItem>,
-    pub params: TyOrReList,
+pub struct TraitInstance<'db> {
+    pub def: Obj<'db, TraitItem<'db>>,
+    pub params: TyOrReList<'db>,
 }
 
-impl fmt::Debug for TraitInstance {
+impl<'db> fmt::Debug for TraitInstance<'db> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let s = &Session::fetch();
 
@@ -398,8 +422,8 @@ impl fmt::Debug for TraitInstance {
     }
 }
 
-impl TraitInstance {
-    pub fn to_spec(self, s: &Session) -> TraitSpec {
+impl<'db> TraitInstance<'db> {
+    pub fn to_spec(self, s: &Session) -> TraitSpec<'db> {
         TraitSpec {
             def: self.def,
             params: self.params.map(s, TraitParam::Equals),
@@ -409,40 +433,41 @@ impl TraitInstance {
 
 // === FnInstance === //
 
-pub type FnInstance = Intern<FnInstanceInner>;
-
-value_internable!(FnInstanceInner);
+#[salsa::interned(debug)]
+pub struct FnInstance {
+    pub inner: FnInstanceInner<'db>,
+}
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct FnInstanceInner {
-    pub owner: FnOwner,
+pub struct FnInstanceInner<'db> {
+    pub owner: FnOwner<'db>,
 
     /// If the user provides an explicit set of generic arguments to a function, this will be
     /// `Some`. Otherwise, the function is allowed to range over all generic instantiations of that
     /// function.
-    pub early_args: Option<TyOrReList>,
+    pub early_args: Option<TyOrReList<'db>>,
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum FnOwner {
-    Item(Obj<FnItem>),
+pub enum FnOwner<'db> {
+    Item(Obj<'db, FnItem<'db>>),
     Trait {
-        instance: TraitSpec,
-        self_ty: Ty,
+        instance: TraitSpec<'db>,
+        self_ty: Ty<'db>,
         method_idx: u32,
     },
     Inherent {
-        self_ty: Ty,
-        block: Obj<ImplItem>,
+        self_ty: Ty<'db>,
+        block: Obj<'db, ImplItem<'db>>,
         method_idx: u32,
     },
-    AdtCtor(Obj<AdtCtor>),
+    AdtCtor(Obj<'db, AdtCtor<'db>>),
 }
 
 #[derive(Debug, Copy, Clone)]
-pub struct InstantiatedFnSig {
-    pub args: TyList,
-    pub ret_ty: Ty,
+pub struct InstantiatedFnSig<'db> {
+    pub args: TyList<'db>,
+    pub ret_ty: Ty<'db>,
 }
 
 // === Infer Var === //
@@ -466,30 +491,30 @@ pub enum InferTyVarSourceInfo<'db> {
     LateAssocElabPlaceholder,
     HrtbLhsInstantiation {
         span: Span<'db>,
-        clauses: LateInit<TraitClauseList>,
+        clauses: LateInit<TraitClauseList<'db>>,
     },
     Projection {
-        self_ty: Ty,
-        spec: TraitSpec,
+        self_ty: Ty<'db>,
+        spec: TraitSpec<'db>,
         idx: u32,
     },
     DirectlyImported {
         span: Span<'db>,
     },
     TraitParam {
-        trait_: Obj<TraitItem>,
+        trait_: Obj<'db, TraitItem<'db>>,
         idx: u32,
     },
     ImplBlockParam {
-        block: Obj<ImplItem>,
+        block: Obj<'db, ImplItem<'db>>,
         idx: u32,
     },
     LateBoundFnGeneric {
-        instance: FnInstance,
+        instance: FnInstance<'db>,
         idx: u32,
     },
     Local {
-        name: LocalNameIdent,
+        name: LocalNameIdent<'db>,
     },
     FunctionArgs {
         span: Span<'db>,

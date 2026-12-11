@@ -7,7 +7,7 @@ use crate::{
         types::{AdtCtor, AdtCtorFieldIdx, GenericBinder, ImplItem, SigTy, TraitItem, Ty},
     },
 };
-use balsa::{LateInit, Obj, Session};
+use balsa::{LateInit, Obj, ObjList, ObjPointee, ObjPtrList, Session, obj_pointee};
 use derive_where::derive_where;
 use std::{
     ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign},
@@ -22,6 +22,8 @@ pub struct FnItem<'db> {
     pub def: LateInit<Obj<'db, FnDef<'db>>>,
 }
 
+obj_pointee!(FnItem<'db>);
+
 #[derive(Debug, Clone)]
 pub struct FnDef<'db> {
     pub span: Span<'db>,
@@ -30,12 +32,14 @@ pub struct FnDef<'db> {
     pub impl_vis: Option<Visibility<'db>>,
     pub generics: Obj<'db, GenericBinder<'db>>,
     pub has_self_param: LateInit<bool>,
-    pub args: LateInit<Obj<'db, [FnArg<'db>]>>,
+    pub args: LateInit<ObjList<'db, FnArg<'db>>>,
     pub ret_ty: LateInit<SigTy<'db>>,
     pub hir_body: LateInit<Option<Obj<'db, HirExpr<'db>>>>,
     pub thir_body: LateInit<Option<ThirBody<'db>>>,
     pub mir_body: LateInit<Option<MirBody<'db>>>,
 }
+
+obj_pointee!(FnDef<'db>);
 
 #[derive(Debug, Copy, Clone)]
 pub enum FnDefOwner<'db> {
@@ -60,6 +64,8 @@ pub struct FnArg<'db> {
     pub pat: Obj<'db, HirPat<'db>>,
     pub ty: SigTy<'db>,
 }
+
+obj_pointee!(FnArg<'db>);
 
 // === Divergence === //
 
@@ -138,7 +144,7 @@ impl Divergence {
     }
 }
 
-pub type TyAndDivergence = DivergenceAnd<Ty>;
+pub type TyAndDivergence<'db> = DivergenceAnd<Ty<'db>>;
 
 #[derive(Debug, Copy, Clone)]
 #[must_use]
@@ -176,12 +182,12 @@ impl<T> DivergenceAnd<T> {
 
 #[derive(Debug)]
 #[derive_where(Copy, Clone)]
-pub struct PatListFrontAndTail<'db, T: 'static> {
-    pub front: Obj<'db, [Obj<'db, T>]>,
-    pub tail: Option<Obj<'db, [Obj<'db, T>]>>,
+pub struct PatListFrontAndTail<'db, T: ObjPointee<'db>> {
+    pub front: ObjPtrList<'db, T>,
+    pub tail: Option<ObjPtrList<'db, T>>,
 }
 
-impl<'db, T: 'static> PatListFrontAndTail<'db, T> {
+impl<'db, T: ObjPointee<'db>> PatListFrontAndTail<'db, T> {
     pub fn len(self, s: &Session) -> PatListFrontAndTailLen {
         if let Some(tail) = self.tail {
             PatListFrontAndTailLen::AtLeast(self.front.r(s).len() as u32 + tail.r(s).len() as u32)
@@ -190,7 +196,7 @@ impl<'db, T: 'static> PatListFrontAndTail<'db, T> {
         }
     }
 
-    pub fn all_elems<'s>(self, s: &'s Session) -> impl 's + Iterator<Item = Obj<T>> {
+    pub fn all_elems(self, s: &'db Session) -> impl 'db + Iterator<Item = Obj<T>> {
         self.front
             .r(s)
             .iter()
@@ -198,7 +204,7 @@ impl<'db, T: 'static> PatListFrontAndTail<'db, T> {
             .copied()
     }
 
-    pub fn zip<'s, I>(self, iter: I, s: &'s Session) -> PatListFrontAndTailIter<'s, T, I::IntoIter>
+    pub fn zip<'s, I>(self, iter: I, s: &'db Session) -> PatListFrontAndTailIter<'s, T, I::IntoIter>
     where
         I: IntoIterator<IntoIter: DoubleEndedIterator>,
     {
@@ -219,26 +225,26 @@ pub enum PatListFrontAndTailLen {
     AtLeast(u32),
 }
 
-pub struct PatListFrontAndTailIter<'db, 's, T, V>
+pub struct PatListFrontAndTailIter<'db, T, V>
 where
-    T: 'static,
+    T: ObjPointee<'db>,
     V: DoubleEndedIterator,
 {
-    front: slice::Iter<'s, Obj<'db, T>>,
-    back: slice::Iter<'s, Obj<'db, T>>,
+    front: slice::Iter<'db, Obj<'db, T>>,
+    back: slice::Iter<'db, Obj<'db, T>>,
     iter: V,
 }
 
-impl<T, V> ExactSizeIterator for PatListFrontAndTailIter<'_, T, V>
+impl<'db, T, V> ExactSizeIterator for PatListFrontAndTailIter<'db, T, V>
 where
-    T: 'static,
+    T: ObjPointee<'db>,
     V: DoubleEndedIterator,
 {
 }
 
-impl<T, V> Iterator for PatListFrontAndTailIter<'_, T, V>
+impl<'db, T, V> Iterator for PatListFrontAndTailIter<'db, T, V>
 where
-    T: 'static,
+    T: ObjPointee<'db>,
     V: DoubleEndedIterator,
 {
     type Item = (Obj<'db, T>, V::Item);

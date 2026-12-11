@@ -7,6 +7,7 @@ use crate::{
     },
     utils::lang::ConstFmt,
 };
+use balsa::Session;
 use salsa::{Database, SalsaValue};
 use smallvec::SmallVec;
 use std::{
@@ -66,7 +67,7 @@ pub enum TokenTree<'db> {
 }
 
 impl<'db> HasSpan<'db> for TokenTree<'db> {
-    fn span(&self, db: &'db dyn Database) -> Span<'db> {
+    fn span(&self, db: &'db Session) -> Span<'db> {
         match self {
             Self::Group(v) => v.span(db),
             Self::Ident(v) => v.span(db),
@@ -136,7 +137,7 @@ pub struct TokenGroup<'db> {
 }
 
 impl<'db> HasSpan<'db> for TokenGroup<'db> {
-    fn span(&self, _db: &'db dyn Database) -> Span<'db> {
+    fn span(&self, _db: &'db Session) -> Span<'db> {
         self.span
     }
 }
@@ -227,7 +228,7 @@ impl<'db> Ident<'db> {
 }
 
 impl<'db> HasSpan<'db> for Ident<'db> {
-    fn span(&self, _db: &'db dyn Database) -> Span<'db> {
+    fn span(&self, _db: &'db Session) -> Span<'db> {
         self.span.inner()
     }
 }
@@ -239,7 +240,7 @@ pub struct Lifetime<'db> {
 }
 
 impl<'db> HasSpan<'db> for Lifetime<'db> {
-    fn span(&self, _db: &'db dyn Database) -> Span<'db> {
+    fn span(&self, _db: &'db Session) -> Span<'db> {
         self.span.inner()
     }
 }
@@ -252,7 +253,7 @@ pub struct TokenPunct<'db> {
 }
 
 impl<'db> HasSpan<'db> for TokenPunct<'db> {
-    fn span(&self, _db: &'db dyn Database) -> Span<'db> {
+    fn span(&self, _db: &'db Session) -> Span<'db> {
         self.span.inner()
     }
 }
@@ -265,7 +266,7 @@ pub struct TokenStrLit<'db> {
 }
 
 impl<'db> HasSpan<'db> for TokenStrLit<'db> {
-    fn span(&self, _db: &'db dyn Database) -> Span<'db> {
+    fn span(&self, _db: &'db Session) -> Span<'db> {
         self.span
     }
 }
@@ -296,7 +297,7 @@ pub struct TokenNumLit<'db> {
 }
 
 impl<'db> HasSpan<'db> for TokenNumLit<'db> {
-    fn span(&self, _db: &'db dyn Database) -> Span<'db> {
+    fn span(&self, _db: &'db Session) -> Span<'db> {
         self.span
     }
 }
@@ -464,7 +465,7 @@ pub struct TokenCharLit<'db> {
 }
 
 impl<'db> HasSpan<'db> for TokenCharLit<'db> {
-    fn span(&self, _db: &'db dyn Database) -> Span<'db> {
+    fn span(&self, _db: &'db Session) -> Span<'db> {
         self.span
     }
 }
