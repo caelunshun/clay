@@ -1,4 +1,5 @@
 use crate::Session;
+use core::hash;
 use salsa::SalsaValue;
 use std::{
     cell::{Cell, UnsafeCell},
@@ -47,6 +48,20 @@ impl<T: Clone> Clone for LateInit<T> {
             Some(value) => Self::new(value.clone()),
             None => Self::uninit(),
         }
+    }
+}
+
+impl<T: hash::Hash> hash::Hash for LateInit<T> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        (**self).hash(state);
+    }
+}
+
+impl<T: Eq> Eq for LateInit<T> {}
+
+impl<T: PartialEq> PartialEq for LateInit<T> {
+    fn eq(&self, other: &Self) -> bool {
+        **self == **other
     }
 }
 

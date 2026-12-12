@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, ErrorGuaranteed, LeafDiag, Span, Symbol},
+    base::{Diag, ErrorGuaranteed, LeafDiag, Span, SpanHashable, Symbol},
     symbol,
     syntax::{
         def::{Crate, Item, ModuleItem},
@@ -8,25 +8,26 @@ use crate::{
     },
 };
 use balsa::{LateInit, Obj, Session, obj_pointee};
+use salsa::SalsaValue;
 use std::fmt;
 
 // === Attributes === //
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct Attribute<'db> {
-    pub span: Span<'db>,
+    pub span: SpanHashable<'db>,
     pub kind: AttributeKind<'db>,
 }
 
 obj_pointee!(Attribute<'db>);
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub enum AttributeKind<'db> {
     Lang(EarlyAttrLang<'db>),
     Late(Obj<'db, HirExpr<'db>>),
 }
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct EarlyAttrLang<'db> {
     pub name: Symbol<'db>,
 }
@@ -214,7 +215,8 @@ impl<'db> LangItems<'db> {
                     continue;
                 };
 
-                let (Ok(()) | Err(ErrorGuaranteed)) = self.define(s, name, attr.r(s).span, def);
+                let (Ok(()) | Err(ErrorGuaranteed)) =
+                    self.define(s, name, attr.r(s).span.inner(), def);
             }
         }
     }

@@ -509,6 +509,10 @@ impl fmt::Debug for Span<'_> {
 }
 
 impl<'db> Span<'db> {
+    pub fn dummy(db: &'db dyn Database) -> Self {
+        todo!()
+    }
+
     pub fn undurable(self, db: &'db dyn Database) -> UndurableSpan<'db> {
         match self {
             Span::Undurable(undurable) => undurable,

@@ -247,6 +247,7 @@ define_index_type! {
 
 #[salsa::interned(debug)]
 pub struct UniversalTyProj<'db> {
+    #[returns(copy)]
     pub interned: UniversalTyProjInner<'db>,
 }
 
@@ -323,6 +324,12 @@ pub struct UniversalTyProjInner<'db> {
     /// cached elaboration. This should not be considered as relevant to unification since multiple
     /// projections spawned in multiple places may still unify to one another.
     pub cache_idx: UniversalTyProjIdx,
+}
+
+impl<'db> UniversalTyProjInner<'db> {
+    pub fn intern(self, db: &'db Session) -> UniversalTyProj<'db> {
+        UniversalTyProj::new(db, self)
+    }
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
@@ -433,7 +440,8 @@ impl<'db> TraitInstance<'db> {
 
 #[salsa::interned(debug)]
 pub struct FnInstance {
-    pub inner: FnInstanceInner<'db>,
+    #[returns(copy)]
+    pub interned: FnInstanceInner<'db>,
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
@@ -444,6 +452,12 @@ pub struct FnInstanceInner<'db> {
     /// `Some`. Otherwise, the function is allowed to range over all generic instantiations of that
     /// function.
     pub early_args: Option<TyOrReList<'db>>,
+}
+
+impl<'db> FnInstanceInner<'db> {
+    pub fn intern(self, db: &'db Session) -> FnInstance<'db> {
+        FnInstance::new(db, self)
+    }
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]

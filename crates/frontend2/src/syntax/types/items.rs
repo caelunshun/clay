@@ -1,5 +1,5 @@
 use crate::{
-    base::{HasSpan, Span, Symbol},
+    base::{HasSpan, Span, SpanHashable, Symbol},
     build_hir::modules::ItemPathFmt,
     symbol,
     syntax::{
@@ -223,7 +223,7 @@ impl AdtCtorSyntaxStyle {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, SalsaValue)]
 pub struct AdtCtorField<'db> {
     pub span: Span<'db>,
     pub idx: AdtCtorFieldIdx,
@@ -232,7 +232,7 @@ pub struct AdtCtorField<'db> {
     pub ty: LateInit<SigTy<'db>>,
 }
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, SalsaValue)]
 pub struct AdtCtorInstance<'db> {
     pub def: Obj<'db, AdtCtor<'db>>,
     pub params: TyOrReList<'db>,
@@ -253,7 +253,7 @@ impl<'db> AdtCtorInstance<'db> {
 
 // === Type Aliases === //
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, SalsaValue)]
 pub struct TypeAliasItem<'db> {
     /// The item defining this trait.
     pub item: Obj<'db, Item<'db>>,
@@ -269,7 +269,7 @@ obj_pointee!(TypeAliasItem<'db>);
 
 // === Traits === //
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct TraitItem<'db> {
     /// The item defining this trait.
     pub item: Obj<'db, Item<'db>>,
@@ -285,18 +285,23 @@ pub struct TraitItem<'db> {
     pub regular_generic_count: LateInit<u32>,
 
     /// Maps associated type names to their generic parameter as bound in `generics`.
+    #[salsa_value(unsafe(prove(
+        Symbol<'db>: SalsaValue,
+        Obj<'db, TypeGeneric<'db>>: SalsaValue,
+    )))]
     pub associated_types: LateInit<FastHashMap<Symbol<'db>, Obj<'db, TypeGeneric<'db>>>>,
 
     /// The set of methods defined by this trait.
     pub methods: LateInit<Vec<Obj<'db, FnDef<'db>>>>,
 
     /// A map from method names to index.
+    #[salsa_value(unsafe(prove(Symbol<'db>: SalsaValue)))]
     pub name_to_method: LateInit<FastHashMap<Symbol<'db>, u32>>,
 }
 
 obj_pointee!(TraitItem<'db>);
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct ImplItem<'db> {
     pub item: Obj<'db, Item<'db>>,
     pub generics: Obj<'db, GenericBinder<'db>>,
@@ -310,7 +315,7 @@ obj_pointee!(ImplItem<'db>);
 // === Generics === //
 
 /// A container for a list of generics which can be substituted all at once.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq, Default, SalsaValue)]
 pub struct GenericBinder<'db> {
     pub defs: Vec<AnyGeneric<'db>>,
 }
@@ -340,7 +345,7 @@ impl<'db> GenericBinder<'db> {
     }
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub enum AnyGeneric<'db> {
     Re(Obj<'db, RegionGeneric<'db>>),
     Ty(Obj<'db, TypeGeneric<'db>>),
@@ -399,17 +404,17 @@ impl<'db> AnyGeneric<'db> {
 
     pub fn span(self, db: &'db Session) -> Span<'db> {
         match self {
-            AnyGeneric::Re(v) => v.r(db).span,
-            AnyGeneric::Ty(v) => v.r(db).span,
+            AnyGeneric::Re(v) => v.r(db).span.inner(),
+            AnyGeneric::Ty(v) => v.r(db).span.inner(),
         }
     }
 }
 
 #[derive_where(Debug)]
-#[derive(Clone)]
+#[derive(Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct RegionGeneric<'db> {
     #[derive_where(skip)]
-    pub span: Span<'db>,
+    pub span: SpanHashable<'db>,
     pub lifetime: Lifetime<'db>,
     #[derive_where(skip)]
     pub binder: LateInit<PosInBinder<'db>>,
@@ -419,10 +424,10 @@ pub struct RegionGeneric<'db> {
 obj_pointee!(RegionGeneric<'db>);
 
 #[derive_where(Debug)]
-#[derive(Clone)]
+#[derive(Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct TypeGeneric<'db> {
     #[derive_where(skip)]
-    pub span: Span<'db>,
+    pub span: SpanHashable<'db>,
     pub ident: Ident<'db>,
     #[derive_where(skip)]
     pub binder: LateInit<PosInBinder<'db>>,
@@ -431,13 +436,13 @@ pub struct TypeGeneric<'db> {
 
 obj_pointee!(TypeGeneric<'db>);
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct PosInBinder<'db> {
     pub def: Obj<'db, GenericBinder<'db>>,
     pub idx: u32,
 }
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, SalsaValue)]
 pub enum AnyGenericIdent<'db> {
     Re(Lifetime<'db>),
     Ty(Ident<'db>),

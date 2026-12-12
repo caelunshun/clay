@@ -90,7 +90,7 @@ impl<'db> BuilderModuleTree<'db> {
                 BuilderItem {
                     direct_parent: None,
                     category: ItemCategory::Module,
-                    name: Some(Ident::new(Span::DUMMY, symbol!(db, "prelude"))),
+                    name: Some(Ident::new(Span::dummy(db), symbol!(db, "prelude"))),
                     public_path: None,
                     glob_uses: Vec::new(),
                     direct_uses: FastIndexMap::default(),

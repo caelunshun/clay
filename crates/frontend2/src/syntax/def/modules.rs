@@ -10,6 +10,7 @@ use crate::{
 };
 use balsa::{LateInit, Obj, Session, obj_pointee};
 use clay_core::{FastHashSet, FastIndexMap};
+use salsa::SalsaValue;
 
 #[derive(Debug, Clone)]
 pub struct Crate<'db> {
@@ -55,7 +56,7 @@ impl<'db> Item<'db> {
     }
 }
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, SalsaValue)]
 pub enum Visibility<'db> {
     Pub,
     PubIn(Obj<'db, Item<'db>>),

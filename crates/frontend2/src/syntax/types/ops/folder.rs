@@ -1,11 +1,30 @@
-use crate::syntax::types::{
-    AdtInstance, FnInstance, FnInstanceInner, FnOwner, HrtbBinder, HrtbDebruijnDef,
-    HrtbDebruijnDefList, HrtbProjection, Re, TraitClause, TraitClauseList, TraitInstance,
-    TraitParam, TraitParamList, TraitSpec, Ty, TyKind, TyList, TyOrRe, TyOrReList, UniversalTy,
-    UniversalTyProj, UniversalTyProjInner,
+use crate::{
+    syntax::types::{
+        AdtInstance, FnInstance, FnInstanceInner, FnOwner, HrtbBinder, HrtbDebruijnDef,
+        HrtbDebruijnDefList, HrtbProjection, Re, TraitClause, TraitClauseList, TraitInstance,
+        TraitParam, TraitParamList, TraitSpec, Ty, TyKind, TyList, TyOrRe, TyOrReList, UniversalTy,
+        UniversalTyProj, UniversalTyProjInner,
+    },
+    utils::salsa::InternList,
 };
 use balsa::Session;
 use std::convert::Infallible;
+
+fn super_interned_list<'db, F, T>(folder: &mut F, values: T) -> Result<T, F::Error>
+where
+    F: ?Sized + TyFolder<'db>,
+    T: Copy + InternList<'db, Value: TyFoldable<'db>>,
+{
+    let db = folder.session();
+
+    let mut out = Vec::with_capacity(values.elems(db).len());
+
+    for &value in values.elems(db) {
+        out.push(folder.fold_fallible(value)?);
+    }
+
+    Ok(T::new_iter(db, out))
+}
 
 // === Core traits === //
 
@@ -357,7 +376,7 @@ impl<'db> TyFoldable<'db> for FnInstance<'db> {
     {
         let s = folder.session();
 
-        let FnInstanceInner { owner, early_args } = *me.r(s);
+        let FnInstanceInner { owner, early_args } = me.interned(s);
 
         Ok(FnInstanceInner {
             owner: folder.fold_fallible(owner)?,
@@ -460,7 +479,7 @@ impl<'db> TyFoldable<'db> for TyList<'db> {
     }
 }
 
-impl TyFoldable for Re {
+impl<'db> TyFoldable<'db> for Re {
     fn fold_raw<F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
         F: ?Sized + TyFolder<'db>,
@@ -496,10 +515,10 @@ impl<'db> TyFoldable<'db> for Ty<'db> {
     {
         let s = folder.session();
 
-        let kind = match *me.r(s) {
+        let kind = match me.kind(s) {
             TyKind::Simple(_) | TyKind::Error(_) | TyKind::HrtbVar(_) | TyKind::InferVar(_) => {
                 // (dead end)
-                *me.r(s)
+                me.kind(s)
             }
             TyKind::Universal(universal) => TyKind::Universal(folder.fold_fallible(universal)?),
             TyKind::Reference(re, muta, pointee) => TyKind::Reference(
@@ -569,7 +588,7 @@ impl<'db> TyFoldable<'db> for UniversalTyProj<'db> {
             as_spec,
             assoc_idx,
             cache_idx,
-        } = *me.r(s);
+        } = me.interned(s);
 
         Ok(UniversalTyProjInner {
             target: folder.fold_fallible(target)?,

@@ -256,7 +256,7 @@ pub struct SigHrtbBinder<'db> {
 
 pub type SigHrtbDebruijnDefList<'db> = ObjList<'db, SigHrtbDebruijnDef<'db>>;
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct SigHrtbDebruijnDef<'db> {
     pub span: SpanHashable<'db>,
     pub name: Symbol<'db>,
@@ -268,7 +268,7 @@ obj_pointee!(SigHrtbDebruijnDef<'db>);
 
 pub type SigTraitParamList<'db> = ObjList<'db, SigTraitParam<'db>>;
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct SigTraitParam<'db> {
     pub span: SpanHashable<'db>,
     pub kind: SigTraitParamKind<'db>,
@@ -276,7 +276,7 @@ pub struct SigTraitParam<'db> {
 
 obj_pointee!(SigTraitParam<'db>);
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub enum SigTraitParamKind<'db> {
     Equals(SigTyOrRe<'db>),
     Unspecified(SigTraitClauseList<'db>),
