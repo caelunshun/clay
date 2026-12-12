@@ -1,14 +1,13 @@
 use crate::{
     base::Symbol,
+    intern_list,
     syntax::types::{AdtItem, Mutability, SimpleTyKind, TraitItem},
 };
 use balsa::Obj;
 use salsa::SalsaValue;
 
-#[salsa::interned(debug)]
-pub struct TyShapeList<'db> {
-    #[returns(deref)]
-    pub elems: Vec<TyShape<'db>>,
+intern_list! {
+    pub TyShapeList = TyShape<'db>;
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]

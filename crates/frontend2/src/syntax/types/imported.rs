@@ -1,6 +1,6 @@
 use crate::{
     base::{ErrorGuaranteed, Span, SpanHashable, Symbol},
-    symbol,
+    intern_list, symbol,
     syntax::{
         func::{FnItem, LocalNameIdent, MirPlace},
         types::{
@@ -9,6 +9,7 @@ use crate::{
             TraitItem, TyOrReKind, TypeGeneric,
         },
     },
+    utils::salsa::InternList as _,
 };
 use balsa::{LateInit, Obj, ObjList, SalsaValueType as _, Session, salsa_value_type};
 use index_vec::define_index_type;
@@ -17,10 +18,8 @@ use std::fmt;
 
 // === Type === //
 
-#[salsa::interned(debug)]
-pub struct TyOrReList<'db> {
-    #[returns(deref)]
-    pub elems: Vec<TyOrRe<'db>>,
+intern_list! {
+    pub TyOrReList = TyOrRe<'db>;
 }
 
 #[derive(Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
@@ -110,10 +109,8 @@ impl Re {
     pub const ERASED: Re = Re::InferVar(InferReVar::ERASED);
 }
 
-#[salsa::interned(debug)]
-pub struct TyList<'db> {
-    #[returns(deref)]
-    pub elems: Vec<Ty<'db>>,
+intern_list! {
+    pub TyList = Ty<'db>;
 }
 
 #[salsa::interned(debug)]
@@ -343,17 +340,11 @@ pub struct HrtbProjection<'db> {
 
 // === Trait === //
 
-#[salsa::interned(debug)]
-pub struct ListOfTraitClauseList<'db> {
-    #[returns(deref)]
-    pub elems: Vec<TraitClauseList<'db>>,
-}
+intern_list! {
+    pub ListOfTraitClauseList = TraitClauseList<'db>;
 
-/// A trait clause with multiple parts (e.g. `'a + Foo<u32> + Bar<Item = Baz>`).
-#[salsa::interned(debug)]
-pub struct TraitClauseList<'db> {
-    #[returns(deref)]
-    pub elems: Vec<TraitClause<'db>>,
+    /// A trait clause with multiple parts (e.g. `'a + Foo<u32> + Bar<Item = Baz>`).
+    pub TraitClauseList = TraitClause<'db>;
 }
 
 /// A single trait clause (e.g. `'a` or `Trait<'re1, Ty1, Ty2, AssocA = Ty3, AssocC = Ty4>`).
@@ -369,10 +360,8 @@ pub struct HrtbBinder<'db> {
     pub inner: TraitSpec<'db>,
 }
 
-#[salsa::interned(debug)]
-pub struct HrtbDebruijnDefList<'db> {
-    #[returns(deref)]
-    pub elems: Vec<HrtbDebruijnDef<'db>>,
+intern_list! {
+    pub HrtbDebruijnDefList = HrtbDebruijnDef<'db>;
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
@@ -383,10 +372,8 @@ pub struct HrtbDebruijnDef<'db> {
     pub clauses: TraitClauseList<'db>,
 }
 
-#[salsa::interned(debug)]
-pub struct TraitParamList<'db> {
-    #[returns(deref)]
-    pub elems: Vec<TraitParam<'db>>,
+intern_list! {
+    pub TraitParamList = TraitParam<'db>;
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
@@ -434,10 +421,10 @@ impl<'db> fmt::Debug for TraitInstance<'db> {
 }
 
 impl<'db> TraitInstance<'db> {
-    pub fn to_spec(self, s: &Session) -> TraitSpec<'db> {
+    pub fn to_spec(self, db: &'db Session) -> TraitSpec<'db> {
         TraitSpec {
             def: self.def,
-            params: self.params.map(s, TraitParam::Equals),
+            params: self.params.map(db, TraitParam::Equals),
         }
     }
 }

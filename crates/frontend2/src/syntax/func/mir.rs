@@ -1,11 +1,15 @@
 use crate::{
     base::{ErrorGuaranteed, Span},
+    intern_list,
     syntax::{
         ast::{AstBinOpKind, AstLit, AstUnOpKind},
         func::ResolvedFieldIdx,
         types::{AdtCtor, AdtCtorOwner, AdtCtorSyntax, DynSiteIdx, Mutability, SigTy},
     },
-    utils::format::{IndentedFmt, SimpleListFormatGlue, fmt_write, format_list},
+    utils::{
+        format::{IndentedFmt, SimpleListFormatGlue, fmt_write, format_list},
+        salsa::InternList as _,
+    },
 };
 use balsa::{Obj, Session};
 use index_vec::{IndexVec, define_index_type};
@@ -1341,18 +1345,16 @@ impl<'db> MirPlace<'db> {
         }
     }
 
-    pub fn truncate_to_len(self, s: &Session, len: usize) -> Self {
+    pub fn truncate_to_len(self, db: &'db Session, len: usize) -> Self {
         Self {
             local: self.local,
-            projections: self.projections.truncate_to_len_copy(s, len),
+            projections: self.projections.truncate_to_len(db, len),
         }
     }
 }
 
-#[salsa::interned(debug)]
-pub struct MirPlaceElemList<'db> {
-    #[returns(deref)]
-    pub elems: Vec<MirPlaceElem<'db>>,
+intern_list! {
+    pub MirPlaceElemList = MirPlaceElem<'db>;
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
