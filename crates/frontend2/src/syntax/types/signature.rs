@@ -8,7 +8,10 @@ use crate::{
         },
     },
 };
-use balsa::{Obj, ObjBuilder, ObjList, ObjPointee as _, ObjPtrList, Session, obj_pointee};
+use balsa::{
+    Obj, ObjBuilder, ObjList, ObjPointee as _, ObjPtrList, SalsaValueType, Session, obj_pointee,
+    salsa_value_type,
+};
 use salsa::SalsaValue;
 use std::fmt;
 
@@ -294,16 +297,18 @@ pub struct SigTraitSpec<'db> {
 
 impl<'db> fmt::Debug for SigTraitSpec<'db> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let s = &Session::fetch();
+        Session::with_attached(|db| {
+            let this = salsa_value_type!(for<'db> SigTraitSpec<'db>).adjust_lt(*self);
 
-        f.debug_struct("TraitSpec")
-            .field("def", &self.def.r(s).item.r(s).name.unwrap().text)
-            .field("params", &self.params)
-            .finish()
+            f.debug_struct("TraitSpec")
+                .field("def", &this.def.r(db).item.r(db).name.unwrap().text)
+                .field("params", &this.params)
+                .finish()
+        })
     }
 }
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct SigTraitInstance<'db> {
     pub span: SpanHashable<'db>,
     pub def: Obj<'db, TraitItem<'db>>,
@@ -312,11 +317,13 @@ pub struct SigTraitInstance<'db> {
 
 impl<'db> fmt::Debug for SigTraitInstance<'db> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let s = &Session::fetch();
+        Session::with_attached(|db| {
+            let this = salsa_value_type!(for<'db> SigTraitInstance<'db>).adjust_lt(*self);
 
-        f.debug_struct("TraitInstance")
-            .field("def", &self.def.r(s).item.r(s).name.unwrap().text)
-            .field("params", &self.params)
-            .finish()
+            f.debug_struct("TraitInstance")
+                .field("def", &this.def.r(db).item.r(db).name.unwrap().text)
+                .field("params", &this.params)
+                .finish()
+        })
     }
 }

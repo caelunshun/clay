@@ -12,7 +12,10 @@ use crate::{
         },
     },
 };
-use balsa::{LateInit, Obj, Session, obj_pointee};
+use balsa::{
+    LateInit, Obj, ObjBuilder, ObjPointee as _, SalsaValueType, Session, obj_pointee,
+    salsa_value_type,
+};
 use clay_core::FastHashMap;
 use derive_where::derive_where;
 use index_vec::{IndexVec, define_index_type};
@@ -32,9 +35,10 @@ obj_pointee!(AdtItem<'db>);
 
 impl<'db> fmt::Debug for AdtItem<'db> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("AdtItem")
-            .field(&self.item.r(&Session::fetch()).path)
-            .finish()
+        Session::with_attached(|db| {
+            let item = salsa_value_type!(for<'db> Obj<'db, Item<'db>>).adjust_lt(self.item);
+            f.debug_tuple("AdtItem").field(&item.r(db).path).finish()
+        })
     }
 }
 
@@ -71,7 +75,11 @@ obj_pointee!(AdtKindStruct<'db>);
 #[derive(Debug, Clone, SalsaValue)]
 pub struct AdtKindEnum<'db> {
     pub adt: Obj<'db, AdtItem<'db>>,
+
+    #[salsa_value(unsafe(prove(Obj<'db, AdtEnumVariant<'db>>: SalsaValue)))]
     pub variants: LateInit<IndexVec<AdtEnumVariantIdx, Obj<'db, AdtEnumVariant<'db>>>>,
+
+    #[salsa_value(unsafe(prove(Symbol<'db>: SalsaValue)))]
     pub by_name: LateInit<FastHashMap<Symbol<'db>, AdtEnumVariantIdx>>,
 }
 
@@ -152,16 +160,21 @@ define_index_type! {
 pub struct AdtCtor<'db> {
     pub owner: AdtCtorOwner<'db>,
     pub syntax: AdtCtorSyntax<'db>,
+
+    #[salsa_value(unsafe(prove(AdtCtorField<'db>: SalsaValue)))]
     pub fields: IndexVec<AdtCtorFieldIdx, AdtCtorField<'db>>,
 }
 
 obj_pointee!(AdtCtor<'db>);
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, SalsaValue)]
 pub enum AdtCtorSyntax<'db> {
     Unit,
     Tuple,
-    Named(FastHashMap<Symbol<'db>, AdtCtorFieldIdx>),
+    Named(
+        #[salsa_value(unsafe(prove(Symbol<'db>: SalsaValue)))]
+        FastHashMap<Symbol<'db>, AdtCtorFieldIdx>,
+    ),
 }
 
 impl<'db> AdtCtorSyntax<'db> {
@@ -173,7 +186,7 @@ impl<'db> AdtCtorSyntax<'db> {
         }
     }
 
-    pub fn unwrap_names(&self) -> &FastHashMap<Symbol, AdtCtorFieldIdx> {
+    pub fn unwrap_names(&self) -> &FastHashMap<Symbol<'db>, AdtCtorFieldIdx> {
         match self {
             AdtCtorSyntax::Named(v) => v,
             _ => unreachable!(),
@@ -226,15 +239,15 @@ pub struct AdtCtorInstance<'db> {
 }
 
 impl<'db> AdtCtorInstance<'db> {
-    pub fn to_adt_instance(self, s: &'db Session) -> AdtInstance<'db> {
+    pub fn to_adt_instance(self, db: &'db Session) -> AdtInstance<'db> {
         AdtInstance {
-            def: self.def.r(s).owner.item(s),
+            def: self.def.r(db).owner.item(db),
             params: self.params,
         }
     }
 
-    pub fn to_adt_instance_ty(self, s: &'db Session) -> Ty<'db> {
-        TyKind::Adt(self.to_adt_instance(s.session())).intern(s)
+    pub fn to_adt_instance_ty(self, db: &'db Session) -> Ty<'db> {
+        TyKind::Adt(self.to_adt_instance(db)).intern(db)
     }
 }
 
@@ -305,8 +318,9 @@ pub struct GenericBinder<'db> {
 obj_pointee!(GenericBinder<'db>);
 
 impl<'db> GenericBinder<'db> {
-    pub fn seal(self, db: &'db Session) -> Obj<GenericBinder<'db>> {
-        let binder = self.alloc_obj(db);
+    pub fn seal(self, builder: &ObjBuilder<'db>) -> Obj<'db, GenericBinder<'db>> {
+        let db = builder.db();
+        let binder = self.alloc_obj(builder);
 
         for (i, generic) in binder.r(db).defs.iter().enumerate() {
             LateInit::init(
@@ -340,7 +354,7 @@ impl<'db> AnyGeneric<'db> {
         }
     }
 
-    pub fn ident(self, s: &Session) -> AnyGenericIdent<'db> {
+    pub fn ident(self, s: &'db Session) -> AnyGenericIdent<'db> {
         match self {
             AnyGeneric::Re(def) => AnyGenericIdent::Re(def.r(s).lifetime),
             AnyGeneric::Ty(def) => AnyGenericIdent::Ty(def.r(s).ident),
@@ -369,24 +383,24 @@ impl<'db> AnyGeneric<'db> {
         self.as_ty().unwrap()
     }
 
-    pub fn binder(self, s: &Session) -> PosInBinder<'db> {
+    pub fn binder(self, db: &'db Session) -> PosInBinder<'db> {
         match self {
-            AnyGeneric::Re(re) => *re.r(s).binder,
-            AnyGeneric::Ty(ty) => *ty.r(s).binder,
+            AnyGeneric::Re(re) => *re.r(db).binder,
+            AnyGeneric::Ty(ty) => *ty.r(db).binder,
         }
     }
 
-    pub fn clauses(self, s: &Session) -> SigTraitClauseList {
+    pub fn clauses(self, db: &'db Session) -> SigTraitClauseList<'db> {
         match self {
-            AnyGeneric::Re(re) => *re.r(s).clauses,
-            AnyGeneric::Ty(ty) => *ty.r(s).clauses,
+            AnyGeneric::Re(re) => *re.r(db).clauses,
+            AnyGeneric::Ty(ty) => *ty.r(db).clauses,
         }
     }
 
-    pub fn span(self, s: &Session) -> Span {
+    pub fn span(self, db: &'db Session) -> Span<'db> {
         match self {
-            AnyGeneric::Re(v) => v.r(s).span,
-            AnyGeneric::Ty(v) => v.r(s).span,
+            AnyGeneric::Re(v) => v.r(db).span,
+            AnyGeneric::Ty(v) => v.r(db).span,
         }
     }
 }

@@ -10,7 +10,7 @@ use crate::{
         },
     },
 };
-use balsa::{LateInit, Obj, ObjList, Session};
+use balsa::{LateInit, Obj, ObjList, SalsaValueType as _, Session, salsa_value_type};
 use index_vec::define_index_type;
 use salsa::SalsaValue;
 use std::fmt;
@@ -403,12 +403,14 @@ pub struct TraitSpec<'db> {
 
 impl<'db> fmt::Debug for TraitSpec<'db> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let s = &Session::fetch();
+        Session::with_attached(|db| {
+            let this = salsa_value_type!(for<'db> TraitSpec<'db>).adjust_lt(*self);
 
-        f.debug_struct("TraitSpec")
-            .field("def", &self.def.r(s).item.r(s).name.unwrap().text)
-            .field("params", &self.params)
-            .finish()
+            f.debug_struct("TraitSpec")
+                .field("def", &this.def.r(db).item.r(db).name.unwrap().text)
+                .field("params", &this.params)
+                .finish()
+        })
     }
 }
 
@@ -420,12 +422,14 @@ pub struct TraitInstance<'db> {
 
 impl<'db> fmt::Debug for TraitInstance<'db> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let s = &Session::fetch();
+        Session::with_attached(|db| {
+            let this = salsa_value_type!(for<'db> TraitInstance<'db>).adjust_lt(*self);
 
-        f.debug_struct("TraitInstance")
-            .field("def", &self.def.r(s).item.r(s).name.unwrap().text)
-            .field("params", &self.params)
-            .finish()
+            f.debug_struct("TraitInstance")
+                .field("def", &this.def.r(db).item.r(db).name.unwrap().text)
+                .field("params", &this.params)
+                .finish()
+        })
     }
 }
 
@@ -633,7 +637,7 @@ impl SimpleTySet {
         names
     }
 
-    pub fn can_accept_type(self, ty: Ty, db: &Session) -> bool {
+    pub fn can_accept_type<'db>(self, ty: Ty<'db>, db: &'db Session) -> bool {
         match ty.kind(db) {
             TyKind::Simple(SimpleTyKind::Uint(IntKind::S8)) => self.contains(SimpleTySet::U8),
             TyKind::Simple(SimpleTyKind::Uint(IntKind::S16)) => self.contains(SimpleTySet::U16),
@@ -689,7 +693,7 @@ impl SimpleTySet {
         Some(TyKind::Simple(kind).intern(db))
     }
 
-    pub fn to_infer_fallback(self, s: &Session) -> Option<Ty> {
+    pub fn to_infer_fallback<'db>(self, s: &'db Session) -> Option<Ty<'db>> {
         if self.intersects(SimpleTySet::I32) {
             return Some(TyKind::Simple(SimpleTyKind::Int(IntKind::S32)).intern(s));
         }

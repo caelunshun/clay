@@ -218,7 +218,7 @@ impl<'db> Ident<'db> {
         }
     }
 
-    pub fn matches_unescaped(self, kw: Symbol) -> bool {
+    pub fn matches_unescaped(self, kw: Symbol<'db>) -> bool {
         !self.raw && self.text == kw
     }
 

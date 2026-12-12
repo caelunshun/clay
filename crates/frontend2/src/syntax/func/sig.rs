@@ -197,7 +197,7 @@ impl<'db, T: ObjPointee<'db>> PatListFrontAndTail<'db, T> {
         }
     }
 
-    pub fn all_elems(self, s: &'db Session) -> impl 'db + Iterator<Item = Obj<T>> {
+    pub fn all_elems(self, s: &'db Session) -> impl 'db + Iterator<Item = Obj<'db, T>> {
         self.front
             .r(s)
             .iter()

@@ -19,7 +19,7 @@ fn make_obj<'db>(db: &'db dyn Database) -> Obj<'db, Foo<'db>> {
 
         let obj = Foo {
             bar: None,
-            baz: LateInit::uninit(db),
+            baz: LateInit::uninit(),
         }
         .alloc_obj(&builder);
 

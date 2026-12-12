@@ -44,7 +44,7 @@ impl<'db> PathResolver<'db> for FrozenVisibilityResolver<'db> {
         0
     }
 
-    fn global_use_span(&mut self, _curr: Self::Item, _use_idx: u32) -> Span {
+    fn global_use_span(&mut self, _curr: Self::Item, _use_idx: u32) -> Span<'db> {
         unreachable!()
     }
 
@@ -61,7 +61,7 @@ impl<'db> PathResolver<'db> for FrozenVisibilityResolver<'db> {
         &mut self,
         _vis_ctxt: Self::Item,
         curr: Self::Item,
-        name: Symbol,
+        name: Symbol<'db>,
     ) -> Result<Self::Item, StepLookupError> {
         match curr.r(self.0).direct_uses.get(&name) {
             Some(child) if child.is_direct_child => Ok(child.target),
@@ -103,7 +103,7 @@ impl<'db> PathResolver<'db> for FrozenModuleResolver<'db> {
         curr.r(self.0).glob_uses.len() as u32
     }
 
-    fn global_use_span(&mut self, curr: Self::Item, use_idx: u32) -> Span {
+    fn global_use_span(&mut self, curr: Self::Item, use_idx: u32) -> Span<'db> {
         curr.r(self.0).glob_uses[use_idx as usize].span
     }
 
@@ -127,7 +127,7 @@ impl<'db> PathResolver<'db> for FrozenModuleResolver<'db> {
         &mut self,
         vis_ctxt: Self::Item,
         curr: Self::Item,
-        name: Symbol,
+        name: Symbol<'db>,
     ) -> Result<Self::Item, StepLookupError> {
         let Some(direct_use) = &curr.r(self.0).direct_uses.get(&name) else {
             return Err(StepLookupError::NotFound);

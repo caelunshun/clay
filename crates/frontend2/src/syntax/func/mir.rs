@@ -1401,7 +1401,7 @@ impl<'db, 'a> MirPrettyFmt<'db, 'a> {
         &Impl
     };
 
-    pub fn new(session: &'a Session, body: &'a MirBody<'db>) -> Self {
+    pub fn new(session: &'db Session, body: &'a MirBody<'db>) -> Self {
         Self {
             session,
             body,
@@ -1413,7 +1413,7 @@ impl<'db, 'a> MirPrettyFmt<'db, 'a> {
         self.session
     }
 
-    pub fn with_hooks<'b>(self, hooks: &'b dyn MirPrettyFmtHooks) -> MirPrettyFmt<'db, 'b>
+    pub fn with_hooks<'b>(self, hooks: &'b dyn MirPrettyFmtHooks<'db>) -> MirPrettyFmt<'db, 'b>
     where
         'a: 'b,
     {
@@ -1599,14 +1599,14 @@ impl<'db, 'a> MirPrettyFmt<'db, 'a> {
         })
     }
 
-    pub fn ty(&self, ty: SigTy) -> impl fmt::Display {
+    pub fn ty(&self, ty: SigTy<'db>) -> impl fmt::Display {
         fmt::from_fn(move |f| {
             // TODO
             f.write_str("<type>")
         })
     }
 
-    pub fn lit(&self, lit: AstLit) -> impl fmt::Display {
+    pub fn lit(&self, lit: AstLit<'db>) -> impl fmt::Display {
         fmt::from_fn(move |f| {
             // TODO
             write!(f, "{:?}", lit)

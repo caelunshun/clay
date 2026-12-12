@@ -10,7 +10,7 @@ use crate::{
         def::{Crate, DirectUse, GlobUse, Item, Visibility},
     },
 };
-use balsa::{LateInit, Obj, Session};
+use balsa::{LateInit, Obj, ObjBuilder, ObjPointee as _, Session};
 use clay_core::FastIndexMap;
 use index_vec::{IndexVec, define_index_type};
 use std::mem;
@@ -130,7 +130,7 @@ impl<'db> BuilderModuleTree<'db> {
         parent: BuilderItemId,
         visibility: AstVisibility<'db>,
         category: ItemCategory,
-        name: Ident,
+        name: Ident<'db>,
     ) -> BuilderItemId {
         let child = self.items.push(BuilderItem {
             direct_parent: Some(parent),
@@ -158,7 +158,7 @@ impl<'db> BuilderModuleTree<'db> {
         &mut self,
         parent: BuilderItemId,
         category: ItemCategory,
-        name: Option<Ident>,
+        name: Option<Ident<'db>>,
     ) -> BuilderItemId {
         self.items.push(BuilderItem {
             direct_parent: Some(parent),
@@ -173,8 +173,8 @@ impl<'db> BuilderModuleTree<'db> {
     pub fn push_glob_use(
         &mut self,
         parent: BuilderItemId,
-        visibility: AstVisibility,
-        path: AstBarePath,
+        visibility: AstVisibility<'db>,
+        path: AstBarePath<'db>,
     ) {
         self.items[parent].glob_uses.push(BuilderGlobUse {
             span: path.span,
@@ -186,9 +186,9 @@ impl<'db> BuilderModuleTree<'db> {
     pub fn push_glob_external_use(
         &mut self,
         parent: BuilderItemId,
-        span: Span,
-        visibility: AstVisibility,
-        target: Obj<Item>,
+        span: Span<'db>,
+        visibility: AstVisibility<'db>,
+        target: Obj<'db, Item<'db>>,
     ) {
         self.items[parent].glob_uses.push(BuilderGlobUse {
             span,
@@ -200,9 +200,9 @@ impl<'db> BuilderModuleTree<'db> {
     pub fn push_single_use(
         &mut self,
         parent: BuilderItemId,
-        visibility: AstVisibility,
-        name: Ident,
-        path: AstBarePath,
+        visibility: AstVisibility<'db>,
+        name: Ident<'db>,
+        path: AstBarePath<'db>,
     ) {
         self.push_direct_use(
             parent,
@@ -218,9 +218,9 @@ impl<'db> BuilderModuleTree<'db> {
     pub fn push_single_external_use(
         &mut self,
         parent: BuilderItemId,
-        visibility: AstVisibility,
-        name: Ident,
-        target: Obj<Item>,
+        visibility: AstVisibility<'db>,
+        name: Ident<'db>,
+        target: Obj<'db, Item<'db>>,
     ) {
         self.push_direct_use(
             parent,
@@ -235,6 +235,7 @@ impl<'db> BuilderModuleTree<'db> {
 
     pub fn freeze_and_check(
         mut self,
+        builder: &ObjBuilder<'db>,
         krate: Obj<'db, Crate<'db>>,
     ) -> IndexVec<BuilderItemId, Obj<'db, Item<'db>>> {
         let db = self.session;
@@ -246,7 +247,7 @@ impl<'db> BuilderModuleTree<'db> {
                     let parent_name = self.items[parent].public_path.unwrap();
 
                     if let Some(own_name) = self.items[item_id].name {
-                        if parent_name.as_str(db).is_empty() {
+                        if parent_name.text(db).is_empty() {
                             self.items[item_id].public_path = Some(own_name.text);
                         } else {
                             self.items[item_id].public_path = Some(Symbol::new(
@@ -319,13 +320,13 @@ impl<'db> BuilderModuleTree<'db> {
                     category: item.category,
                     name: item.name,
                     path: item.public_path.unwrap(),
-                    direct_uses: LateInit::uninit(db),
-                    glob_uses: LateInit::uninit(db),
-                    traits_in_scope: LateInit::uninit(db),
-                    attrs: LateInit::uninit(db),
-                    kind: LateInit::uninit(db),
+                    direct_uses: LateInit::uninit(),
+                    glob_uses: LateInit::uninit(),
+                    traits_in_scope: LateInit::uninit(),
+                    attrs: LateInit::uninit(),
+                    kind: LateInit::uninit(),
                 }
-                .alloc_obj(db),
+                .alloc_obj(builder),
             );
         }
 
@@ -418,8 +419,9 @@ impl<'db> BuilderModuleTree<'db> {
         out_items
     }
 
-    fn path(&self, prefix: Symbol, target: BuilderItemId) -> ItemPathFmt<'db> {
+    fn path(&self, prefix: Symbol<'db>, target: BuilderItemId) -> ItemPathFmt<'db> {
         ItemPathFmt {
+            session: self.session,
             prefix,
             main_part: self.items[target].public_path.unwrap(),
         }
@@ -473,7 +475,7 @@ impl<'db> PathResolver<'db> for ModuleTreeVisibilityCx<'db, '_> {
         0
     }
 
-    fn global_use_span(&mut self, _curr: Self::Item, _use_idx: u32) -> Span {
+    fn global_use_span(&mut self, _curr: Self::Item, _use_idx: u32) -> Span<'db> {
         unreachable!()
     }
 
@@ -490,7 +492,7 @@ impl<'db> PathResolver<'db> for ModuleTreeVisibilityCx<'db, '_> {
         &mut self,
         _vis_ctxt: Self::Item,
         curr: Self::Item,
-        name: Symbol,
+        name: Symbol<'db>,
     ) -> Result<Self::Item, StepLookupError> {
         match self.0.items[curr].direct_uses[&name].target {
             CachedPath::Resolved(AnyItemId::Local(target)) => Ok(target),
@@ -554,7 +556,7 @@ impl<'db> PathResolver<'db> for ModuleTreeSolverCx<'db, '_> {
         }
     }
 
-    fn global_use_span(&mut self, curr: Self::Item, use_idx: u32) -> Span {
+    fn global_use_span(&mut self, curr: Self::Item, use_idx: u32) -> Span<'db> {
         match curr {
             AnyItemId::Local(curr) => self.builder.items[curr].glob_uses[use_idx as usize].span,
             AnyItemId::Extern(curr) => {
@@ -607,7 +609,7 @@ impl<'db> PathResolver<'db> for ModuleTreeSolverCx<'db, '_> {
         &mut self,
         vis_ctxt: Self::Item,
         curr: Self::Item,
-        name: Symbol,
+        name: Symbol<'db>,
     ) -> Result<Self::Item, StepLookupError> {
         let curr = match curr {
             AnyItemId::Local(curr) => curr,

@@ -143,6 +143,10 @@ impl rustc_driver::Callbacks for MyCallbacks {
         for item_id in items.free_items() {
             let item = tcx.hir_item(item_id);
 
+            if item.span.from_expansion() {
+                continue;
+            }
+
             if item.is_adt() || matches!(item.kind, hir::ItemKind::TyAlias(..)) {
                 patcher.ty_ctor_requires_db_param(item_id.owner_id.to_def_id());
             }
@@ -345,6 +349,15 @@ impl<'tcx> hir_visit::Visitor<'tcx> for Patcher<'tcx> {
         self.tcx
     }
 
+    fn visit_mod(
+        &mut self,
+        _m: &'tcx rustc_hir::Mod<'tcx>,
+        _s: Span,
+        _id: rustc_hir::def_id::LocalModId,
+    ) -> Self::Result {
+        // Do not intervisit
+    }
+
     fn visit_item(&mut self, item: &'tcx hir::Item<'tcx>) {
         let tcx = self.tcx;
 
@@ -479,6 +492,10 @@ impl<'tcx> hir_visit::Visitor<'tcx> for Patcher<'tcx> {
                         if tcx.hir_name(lt.hir_id).as_str() == "'db" {
                             self.mentions_db_in_ty = true;
                             break 'should_emit false;
+                        }
+
+                        if lt.is_implicit() {
+                            break 'should_emit true;
                         }
 
                         match lt.kind {

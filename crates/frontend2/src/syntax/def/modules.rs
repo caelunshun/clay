@@ -40,6 +40,7 @@ obj_pointee!(Item<'db>);
 impl<'db> Item<'db> {
     pub fn display_path(&self, db: &'db Session) -> ItemPathFmt<'db> {
         ItemPathFmt {
+            session: db,
             prefix: self.krate.r(db).name,
             main_part: self.path,
         }

@@ -28,66 +28,78 @@ pub trait TyFolder<'db> {
 
     fn fold_clause_list(
         &mut self,
-        clauses: TraitClauseList,
-    ) -> Result<TraitClauseList, Self::Error> {
+        clauses: TraitClauseList<'db>,
+    ) -> Result<TraitClauseList<'db>, Self::Error> {
         self.super_fallible(clauses)
     }
 
-    fn fold_clause(&mut self, clause: TraitClause) -> Result<TraitClause, Self::Error> {
+    fn fold_clause(&mut self, clause: TraitClause<'db>) -> Result<TraitClause<'db>, Self::Error> {
         self.super_fallible(clause)
     }
 
-    fn fold_param_list(&mut self, params: TraitParamList) -> Result<TraitParamList, Self::Error> {
+    fn fold_param_list(
+        &mut self,
+        params: TraitParamList<'db>,
+    ) -> Result<TraitParamList<'db>, Self::Error> {
         self.super_fallible(params)
     }
 
-    fn fold_param(&mut self, param: TraitParam) -> Result<TraitParam, Self::Error> {
+    fn fold_param(&mut self, param: TraitParam<'db>) -> Result<TraitParam<'db>, Self::Error> {
         self.super_fallible(param)
     }
 
     // === Instances === //
 
-    fn fold_trait_spec(&mut self, spec: TraitSpec) -> Result<TraitSpec, Self::Error> {
+    fn fold_trait_spec(&mut self, spec: TraitSpec<'db>) -> Result<TraitSpec<'db>, Self::Error> {
         self.super_fallible(spec)
     }
 
     fn fold_trait_instance(
         &mut self,
-        instance: TraitInstance,
-    ) -> Result<TraitInstance, Self::Error> {
+        instance: TraitInstance<'db>,
+    ) -> Result<TraitInstance<'db>, Self::Error> {
         self.super_fallible(instance)
     }
 
-    fn fold_adt_instance(&mut self, instance: AdtInstance) -> Result<AdtInstance, Self::Error> {
+    fn fold_adt_instance(
+        &mut self,
+        instance: AdtInstance<'db>,
+    ) -> Result<AdtInstance<'db>, Self::Error> {
         self.super_fallible(instance)
     }
 
     fn fold_hrtb_projection(
         &mut self,
-        projection: HrtbProjection,
-    ) -> Result<HrtbProjection, Self::Error> {
+        projection: HrtbProjection<'db>,
+    ) -> Result<HrtbProjection<'db>, Self::Error> {
         self.super_fallible(projection)
     }
 
-    fn fold_fn_instance(&mut self, instance: FnInstance) -> Result<FnInstance, Self::Error> {
+    fn fold_fn_instance(
+        &mut self,
+        instance: FnInstance<'db>,
+    ) -> Result<FnInstance<'db>, Self::Error> {
         self.super_fallible(instance)
     }
 
-    fn fold_fn_owner(&mut self, owner: FnOwner) -> Result<FnOwner, Self::Error> {
+    fn fold_fn_owner(&mut self, owner: FnOwner<'db>) -> Result<FnOwner<'db>, Self::Error> {
         self.super_fallible(owner)
     }
 
     // === Types === //
 
-    fn fold_ty_or_re(&mut self, ty_or_re: TyOrRe) -> Result<TyOrRe, Self::Error> {
+    fn fold_ty_or_re(&mut self, ty_or_re: TyOrRe<'db>) -> Result<TyOrRe<'db>, Self::Error> {
         self.super_fallible(ty_or_re)
     }
 
-    fn fold_ty_or_re_list(&mut self, list: TyOrReList) -> Result<TyOrReList, Self::Error> {
+    fn fold_ty_or_re_list(
+        &mut self,
+        list: TyOrReList<'db>,
+    ) -> Result<TyOrReList<'db>, Self::Error> {
         self.super_fallible(list)
     }
 
-    fn fold_ty_list(&mut self, list: TyList) -> Result<TyList, Self::Error> {
+    fn fold_ty_list(&mut self, list: TyList<'db>) -> Result<TyList<'db>, Self::Error> {
         self.super_fallible(list)
     }
 
@@ -95,13 +107,13 @@ pub trait TyFolder<'db> {
         self.super_fallible(re)
     }
 
-    fn fold_ty(&mut self, ty: Ty) -> Result<Ty, Self::Error> {
+    fn fold_ty(&mut self, ty: Ty<'db>) -> Result<Ty<'db>, Self::Error> {
         self.super_fallible(ty)
     }
 
     // === Universals === //
 
-    fn fold_universal(&mut self, ty: UniversalTy) -> Result<UniversalTy, Self::Error> {
+    fn fold_universal(&mut self, ty: UniversalTy<'db>) -> Result<UniversalTy<'db>, Self::Error> {
         self.super_fallible(ty)
     }
 
@@ -109,26 +121,29 @@ pub trait TyFolder<'db> {
     // peculiar semantics of `UniversalTyProj`. See its documentation for details.
     fn fold_universal_proj(
         &mut self,
-        projection: UniversalTyProj,
-    ) -> Result<UniversalTyProj, Self::Error>;
+        projection: UniversalTyProj<'db>,
+    ) -> Result<UniversalTyProj<'db>, Self::Error>;
 
     // === Binders === //
 
-    fn fold_hrtb_binder(&mut self, binder: HrtbBinder) -> Result<HrtbBinder, Self::Error> {
+    fn fold_hrtb_binder(
+        &mut self,
+        binder: HrtbBinder<'db>,
+    ) -> Result<HrtbBinder<'db>, Self::Error> {
         self.super_fallible(binder)
     }
 
     fn fold_hrtb_debruijn_def_list(
         &mut self,
-        defs: HrtbDebruijnDefList,
-    ) -> Result<HrtbDebruijnDefList, Self::Error> {
+        defs: HrtbDebruijnDefList<'db>,
+    ) -> Result<HrtbDebruijnDefList<'db>, Self::Error> {
         self.super_fallible(defs)
     }
 
     fn fold_hrtb_debruijn_def(
         &mut self,
-        defs: HrtbDebruijnDef,
-    ) -> Result<HrtbDebruijnDef, Self::Error> {
+        defs: HrtbDebruijnDef<'db>,
+    ) -> Result<HrtbDebruijnDef<'db>, Self::Error> {
         self.super_fallible(defs)
     }
 }

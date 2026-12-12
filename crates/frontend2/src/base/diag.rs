@@ -1,7 +1,7 @@
 use crate::{base::Span, flags::should_print_diagnostic_origins};
-use balsa::Session;
+use balsa::{SalsaValueType as _, Session, salsa_value_type};
 use derive_where::derive_where;
-use salsa::SalsaValue;
+use salsa::{Accumulator as _, SalsaValue};
 use std::{fmt, marker::PhantomData, panic::Location};
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
@@ -78,6 +78,7 @@ pub type SoftDiag<'db> = Diag<'db, Option<ErrorGuaranteed>>;
 pub type HardDiag<'db> = Diag<'db, ErrorGuaranteed>;
 
 #[derive_where(Debug, Clone)]
+#[derive(SalsaValue)]
 #[repr(C)]
 pub struct Diag<'db, E: EmissionGuarantee> {
     pub _guar: PhantomData<fn(E) -> E>,
@@ -95,7 +96,7 @@ impl<'db, E: EmissionGuarantee> Diag<'db, E> {
     pub fn cast_mut<E2: EmissionGuarantee>(&mut self) -> &mut Diag<'db, E2> {
         assert!(!E2::REQUIRES_FATAL || self.is_fatal());
 
-        unsafe { &mut *(self as *mut Diag<E> as *mut Diag<E2>) }
+        unsafe { &mut *(self as *mut Diag<'db, E> as *mut Diag<'db, E2>) }
     }
 
     pub fn cast<E2: EmissionGuarantee>(self) -> Diag<'db, E2> {
@@ -119,7 +120,12 @@ impl<'db, E: EmissionGuarantee> Diag<'db, E> {
             ));
         }
 
-        Session::with_attached(|db| DiagAccum::accumulate(self, db));
+        Session::with_attached(|db| {
+            DiagAccum::accumulate(
+                DiagAccum(salsa_value_type!(for<'db> SoftDiag<'db>).adjust_lt(self.cast())),
+                db,
+            )
+        });
 
         E::new_result(is_fatal.then(ErrorGuaranteed::new_unchecked))
     }
@@ -140,46 +146,46 @@ impl<'db> SoftDiag<'db> {
         LeafDiag::new(level, message).promote()
     }
 
-    pub fn span_warn(span: Span, message: impl fmt::Display) -> Self {
+    pub fn span_warn(span: Span<'db>, message: impl fmt::Display) -> Self {
         LeafDiag::span_warn(span, message).promote()
     }
 
-    pub fn span_note(span: Span, message: impl fmt::Display) -> Self {
+    pub fn span_note(span: Span<'db>, message: impl fmt::Display) -> Self {
         LeafDiag::span_note(span, message).promote()
     }
 
-    pub fn span_once_note(span: Span, message: impl fmt::Display) -> Self {
+    pub fn span_once_note(span: Span<'db>, message: impl fmt::Display) -> Self {
         LeafDiag::span_once_note(span, message).promote()
     }
 }
 
 impl<'db, E: EmissionGuarantee> Diag<'db, E> {
-    pub fn primary(mut self, span: Span, message: impl fmt::Display) -> Self {
+    pub fn primary(mut self, span: Span<'db>, message: impl fmt::Display) -> Self {
         self.push_primary(span, message);
         self
     }
 
-    pub fn secondary(mut self, span: Span, message: impl fmt::Display) -> Self {
+    pub fn secondary(mut self, span: Span<'db>, message: impl fmt::Display) -> Self {
         self.push_secondary(span, message);
         self
     }
 
-    pub fn push_primary(&mut self, span: Span, message: impl fmt::Display) -> &mut Self {
+    pub fn push_primary(&mut self, span: Span<'db>, message: impl fmt::Display) -> &mut Self {
         self.me.push_primary(span, message);
         self
     }
 
-    pub fn push_secondary(&mut self, span: Span, message: impl fmt::Display) -> &mut Self {
+    pub fn push_secondary(&mut self, span: Span<'db>, message: impl fmt::Display) -> &mut Self {
         self.me.push_secondary(span, message);
         self
     }
 
-    pub fn child(mut self, child: LeafDiag) -> Self {
+    pub fn child(mut self, child: LeafDiag<'db>) -> Self {
         self.push_child(child);
         self
     }
 
-    pub fn push_child(&mut self, child: LeafDiag) -> &mut Self {
+    pub fn push_child(&mut self, child: LeafDiag<'db>) -> &mut Self {
         self.children.push(child);
         self
     }
@@ -198,7 +204,7 @@ impl<'db, E: EmissionGuarantee> Diag<'db, E> {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, SalsaValue)]
 pub struct LeafDiag<'db> {
     pub level: Level,
     pub message: String,
@@ -214,19 +220,19 @@ impl<'db> LeafDiag<'db> {
         }
     }
 
-    pub fn span_err(span: Span, message: impl fmt::Display) -> Self {
+    pub fn span_err(span: Span<'db>, message: impl fmt::Display) -> Self {
         Self::new(Level::Error, message).primary(span, "")
     }
 
-    pub fn span_warn(span: Span, message: impl fmt::Display) -> Self {
+    pub fn span_warn(span: Span<'db>, message: impl fmt::Display) -> Self {
         Self::new(Level::Warning, message).primary(span, "")
     }
 
-    pub fn span_note(span: Span, message: impl fmt::Display) -> Self {
+    pub fn span_note(span: Span<'db>, message: impl fmt::Display) -> Self {
         Self::new(Level::Note, message).primary(span, "")
     }
 
-    pub fn span_once_note(span: Span, message: impl fmt::Display) -> Self {
+    pub fn span_once_note(span: Span<'db>, message: impl fmt::Display) -> Self {
         Self::new(Level::OnceNote, message).primary(span, "")
     }
 
@@ -238,23 +244,23 @@ impl<'db> LeafDiag<'db> {
         }
     }
 
-    pub fn primary(mut self, span: Span, message: impl fmt::Display) -> Self {
+    pub fn primary(mut self, span: Span<'db>, message: impl fmt::Display) -> Self {
         self.push_primary(span, message);
         self
     }
 
-    pub fn secondary(mut self, span: Span, message: impl fmt::Display) -> Self {
+    pub fn secondary(mut self, span: Span<'db>, message: impl fmt::Display) -> Self {
         self.push_secondary(span, message);
         self
     }
 
-    pub fn push_primary(&mut self, span: Span, message: impl fmt::Display) -> &mut Self {
+    pub fn push_primary(&mut self, span: Span<'db>, message: impl fmt::Display) -> &mut Self {
         self.spans.primary.push((span, message.to_string()));
 
         self
     }
 
-    pub fn push_secondary(&mut self, span: Span, message: impl fmt::Display) -> &mut Self {
+    pub fn push_secondary(&mut self, span: Span<'db>, message: impl fmt::Display) -> &mut Self {
         self.spans.secondary.push((span, message.to_string()));
 
         self
@@ -269,7 +275,7 @@ impl<'db> LeafDiag<'db> {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, SalsaValue)]
 pub struct MultiSpan<'db> {
     pub primary: Vec<(Span<'db>, String)>,
     pub secondary: Vec<(Span<'db>, String)>,
