@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
-    #"crates/codegen",
+    "crates/balsa",
     "crates/core",
     "crates/frontend",
     "crates/frontend/uitest",
@@ -9,6 +9,7 @@ members = [
     "crates/lir/filetests",
     "crates/runtime",
 ]
+exclude = ["scripts"]
 
 [workspace.dependencies]
 clay-core = { path = "crates/core" }
@@ -44,6 +45,11 @@ thiserror = "2.0.21"
 tracing-subscriber = "0.3.23"
 unicode-xid = "0.2.6"
 z3 = "0.23.0"
+
+[workspace.dependencies.salsa]
+version = "0.28.7"
+git = "https://github.com/Radbuglet/salsa.git"
+branch = "expose-curr-query-id"
 
 [workspace.dependencies.bumpalo]
 version = "3.20.3"

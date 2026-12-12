@@ -8,3 +8,6 @@ uitest-bless pat=default-uitest-pat:
 
 uitest-list:
     cargo nextest list --profile frontend-uitest
+
+fix-errors:
+    ./scripts/err-fixer/run.sh
