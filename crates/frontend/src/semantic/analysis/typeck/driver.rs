@@ -10,8 +10,8 @@ use clay_core::FastHashMap;
 
 // === Driver === //
 
-impl TyCtxt<'_> {
-    pub fn type_check_function(&self, def: Obj<FnDef>) {
+impl<'db> TyCtxt<'db, '_> {
+    pub fn type_check_function(&self, def: Obj<'db, FnDef<'db>>) {
         let s = self.session();
 
         // Setup a `ClauseCx` for signature validation.
@@ -82,19 +82,19 @@ impl TyCtxt<'_> {
 
 pub(super) struct BodyCtxt<'db, 'a> {
     pub ccx: &'a mut ClauseCx<'db>,
-    pub def: Obj<FnDef>,
-    pub import_env: &'a ClauseImportEnv,
-    pub local_types: FastHashMap<Obj<HirLocal>, Ty>,
-    pub block_break_demands: FastHashMap<HirLabelledBlock, Option<Ty>>,
+    pub def: Obj<'db, FnDef<'db>>,
+    pub import_env: &'a ClauseImportEnv<'db>,
+    pub local_types: FastHashMap<Obj<'db, HirLocal<'db>>, Ty<'db>>,
+    pub block_break_demands: FastHashMap<HirLabelledBlock<'db>, Option<Ty<'db>>>,
     pub confirm_state: BodyCtxtConfirmState<'db, 'a>,
-    pub return_ty: Ty,
+    pub return_ty: Ty<'db>,
 }
 
 impl<'db, 'a> BodyCtxt<'db, 'a> {
     pub fn new(
         ccx: &'a mut ClauseCx<'db>,
-        def: Obj<FnDef>,
-        import_env: &'a ClauseImportEnv,
+        def: Obj<'db, FnDef<'db>>,
+        import_env: &'a ClauseImportEnv<'db>,
     ) -> Self {
         let s = ccx.session();
 
@@ -119,7 +119,7 @@ impl<'db, 'a> BodyCtxt<'db, 'a> {
         self.ccx().lang_items()
     }
 
-    pub fn item(&self) -> Obj<Item> {
+    pub fn item(&self) -> Obj<'db, Item<'db>> {
         let s = self.session();
         self.def.r(s).owner.as_item(s)
     }
@@ -132,7 +132,7 @@ impl<'db, 'a> BodyCtxt<'db, 'a> {
         self.ccx
     }
 
-    pub fn type_of_local(&mut self, local: Obj<HirLocal>) -> Ty {
+    pub fn type_of_local(&mut self, local: Obj<'db, HirLocal<'db>>) -> Ty<'db> {
         let s = self.session();
 
         *self.local_types.entry(local).or_insert_with(|| {

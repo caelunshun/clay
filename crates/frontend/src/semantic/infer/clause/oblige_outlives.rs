@@ -14,8 +14,8 @@ impl<'db> ClauseCx<'db> {
         &mut self,
         mode: RelationMode,
         flags: RePermissionFlags,
-        lhs: impl Into<TyOrRe>,
-        rhs: impl Into<TyOrRe>,
+        lhs: impl Into<TyOrRe<'db>>,
+        rhs: impl Into<TyOrRe<'db>>,
     ) {
         let s = self.session();
 
@@ -33,9 +33,9 @@ impl<'db> ClauseCx<'db> {
     pub fn oblige_outlives(
         &mut self,
         mode: RelationMode,
-        lhs: impl Into<TyOrRe>,
-        rhs: impl Into<TyOrRe>,
-    ) -> Promise<'db, GeneralOutlivesError> {
+        lhs: impl Into<TyOrRe<'db>>,
+        rhs: impl Into<TyOrRe<'db>>,
+    ) -> Promise<'db, GeneralOutlivesError<'db>> {
         let s = self.session();
 
         let lhs = lhs.into();
@@ -63,8 +63,8 @@ impl<'db> ClauseCx<'db> {
         &mut self,
         mode: RelationMode,
         flags: RePermissionFlags,
-        lhs: TyOrReList,
-        rhs: TyOrReList,
+        lhs: TyOrReList<'db>,
+        rhs: TyOrReList<'db>,
     ) {
         let order = self.next_re_constraint();
 
@@ -81,9 +81,9 @@ impl<'db> ClauseCx<'db> {
     pub fn oblige_general_outlives(
         &mut self,
         mode: RelationMode,
-        lhs: TyOrReList,
-        rhs: TyOrReList,
-    ) -> Promise<'db, GeneralOutlivesError> {
+        lhs: TyOrReList<'db>,
+        rhs: TyOrReList<'db>,
+    ) -> Promise<'db, GeneralOutlivesError<'db>> {
         let (promise, handle) = Promise::new();
         let order = self.next_re_constraint();
 
@@ -101,13 +101,13 @@ impl<'db> ClauseCx<'db> {
 
     pub(super) fn run_oblige_ty_outlives_re(
         &mut self,
-        handle: Option<PromiseHandle<'db, GeneralOutlivesError>>,
+        handle: Option<PromiseHandle<'db, GeneralOutlivesError<'db>>>,
         order: ReConstraintOrder,
         mode: RelationMode,
         flags_if_applicable: RePermissionFlags,
-        lhs: TyOrReList,
-        rhs: TyOrReList,
-    ) -> ObligationResult {
+        lhs: TyOrReList<'db>,
+        rhs: TyOrReList<'db>,
+    ) -> ObligationResult<'db> {
         let lhs_regions = self
             .collect_dominating_regions_in_ty_or_re_list(lhs)
             .map_err(ObligationNotReady::UnresolvedInfer)?;
@@ -135,7 +135,7 @@ impl<'db> ClauseCx<'db> {
 
     fn collect_dominating_regions_in_ty_or_re_list(
         &mut self,
-        list: TyOrReList,
+        list: TyOrReList<'db>,
     ) -> Result<Vec<Re>, InferTyVar> {
         let s = self.session();
 
@@ -158,7 +158,7 @@ impl<'db> ClauseCx<'db> {
     fn collect_dominating_regions_in_ty(
         &mut self,
         collector: &mut Vec<Re>,
-        ty: Ty,
+        ty: Ty<'db>,
     ) -> Result<(), InferTyVar> {
         let s = self.session();
 

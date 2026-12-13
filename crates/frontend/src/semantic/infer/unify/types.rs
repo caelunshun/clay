@@ -9,34 +9,34 @@ use balsa::Session;
 use disjoint::DisjointSetVec;
 use index_vec::IndexVec;
 
-#[derive(Debug, Clone)]
-pub struct TyUnifyTracker {
-    disjoint: DisjointSetVec<DisjointTyInferNode>,
-    universals: IndexVec<UniversalTyRoot, UniversalTyVarDescriptor>,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct TyUnifyTracker<'db> {
+    disjoint: DisjointSetVec<DisjointTyInferNode<'db>>,
+    universals: IndexVec<UniversalTyRoot, UniversalTyVarDescriptor<'db>>,
 }
 
-#[derive(Debug, Clone)]
-struct DisjointTyInferNode {
-    root: Option<DisjointTyInferRoot>,
-    source_info: InferTyVarSourceInfo,
+#[derive(Debug, Clone, SalsaValue)]
+struct DisjointTyInferNode<'db> {
+    root: Option<DisjointTyInferRoot<'db>>,
+    source_info: InferTyVarSourceInfo<'db>,
 }
 
-#[derive(Debug, Clone)]
-enum DisjointTyInferRoot {
-    Known(Ty),
+#[derive(Debug, Clone, SalsaValue)]
+enum DisjointTyInferRoot<'db> {
+    Known(Ty<'db>),
     Floating {
         max_universe: HrtbUniverse,
         perm_set: SimpleTySet,
     },
 }
 
-#[derive(Debug, Clone)]
-struct UniversalTyVarDescriptor {
+#[derive(Debug, Clone, SalsaValue)]
+struct UniversalTyVarDescriptor<'db> {
     in_universe: HrtbUniverse,
-    source_info: UniversalTyRootSourceInfo,
+    source_info: UniversalTyRootSourceInfo<'db>,
 }
 
-impl Default for TyUnifyTracker {
+impl<'db> Default for TyUnifyTracker<'db> {
     fn default() -> Self {
         Self {
             disjoint: DisjointSetVec::new(),
@@ -45,11 +45,11 @@ impl Default for TyUnifyTracker {
     }
 }
 
-impl TyUnifyTracker {
+impl<'db> TyUnifyTracker<'db> {
     pub fn fresh_infer(
         &mut self,
         max_universe: HrtbUniverse,
-        source_info: InferTyVarSourceInfo,
+        source_info: InferTyVarSourceInfo<'db>,
         perm_set: SimpleTySet,
     ) -> InferTyVar {
         let var = self.next_infer();
@@ -70,7 +70,7 @@ impl TyUnifyTracker {
     pub fn fresh_universal(
         &mut self,
         in_universe: HrtbUniverse,
-        source_info: UniversalTyRootSourceInfo,
+        source_info: UniversalTyRootSourceInfo<'db>,
     ) -> UniversalTyRoot {
         self.universals.push(UniversalTyVarDescriptor {
             in_universe,
@@ -81,15 +81,19 @@ impl TyUnifyTracker {
     pub fn lookup_universal_root_src_info(
         &self,
         idx: UniversalTyRoot,
-    ) -> UniversalTyRootSourceInfo {
+    ) -> UniversalTyRootSourceInfo<'db> {
         self.universals[idx].source_info
     }
 
-    pub fn lookup_infer_src_info(&self, var: InferTyVar) -> InferTyVarSourceInfo {
+    pub fn lookup_infer_src_info(&self, var: InferTyVar) -> InferTyVarSourceInfo<'db> {
         self.disjoint[var.index()].source_info.clone()
     }
 
-    pub fn lookup_universal_hrtb_universe(&self, s: &Session, ty: UniversalTy) -> &HrtbUniverse {
+    pub fn lookup_universal_hrtb_universe(
+        &self,
+        s: &Session,
+        ty: UniversalTy<'db>,
+    ) -> &HrtbUniverse {
         match ty {
             UniversalTy::Root(var) => &self.universals[var].in_universe,
             UniversalTy::Projection(projection) => {
@@ -98,7 +102,7 @@ impl TyUnifyTracker {
         }
     }
 
-    pub fn lookup_infer(&self, var: InferTyVar) -> Result<Ty, FloatingInferVar<'_>> {
+    pub fn lookup_infer(&self, var: InferTyVar) -> Result<Ty<'db>, FloatingInferVar<'_>> {
         let root_var = self.disjoint.root_of(var.index());
 
         match self.disjoint[root_var].root.as_ref().unwrap() {
@@ -128,7 +132,7 @@ impl TyUnifyTracker {
         *max_universe = max_universe.min(other).clone();
     }
 
-    pub fn assign_floating_infer_to_non_var(&mut self, var: InferTyVar, ty: Ty) {
+    pub fn assign_floating_infer_to_non_var(&mut self, var: InferTyVar, ty: Ty<'db>) {
         let root_idx = self.disjoint.root_of(var.index());
         let root = self.disjoint[root_idx].root.as_mut().unwrap();
 

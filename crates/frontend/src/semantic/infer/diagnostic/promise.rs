@@ -33,6 +33,7 @@ impl PromiseProbe {
 pub type MultiPromise<'db, E> = Promise<'db, Vec<E>>;
 
 #[must_use]
+#[derive(SalsaValue)]
 pub struct Promise<'db, E: 'db> {
     builder: Rc<dyn 'db + PromiseNodeBuilder<'db, Error = E>>,
 }
@@ -208,6 +209,7 @@ impl<'db, E: 'db> MultiPromise<'db, E> {
 pub type MultiPromiseValue<'db, T, E> = PromiseValue<'db, T, Vec<E>>;
 
 #[must_use]
+#[derive(SalsaValue)]
 pub struct PromiseValue<'db, T, E: 'db> {
     pub value: T,
     pub promise: Promise<'db, E>,
@@ -356,6 +358,7 @@ impl PromiseMode {
 }
 
 #[derive_where(Clone)]
+#[derive(SalsaValue)]
 pub struct PromiseHandle<'db, E: 'db> {
     promise: Rc<PromiseNodeOrigin<'db, E>>,
 }
@@ -446,6 +449,7 @@ pub trait JoinablePromise<'db, E: 'db>: Sized {
     }
 }
 
+#[derive(SalsaValue)]
 pub struct RawMultiPromiseBuilder<'db, A: 'db> {
     node: Rc<PromiseNodeJoiner<'db, A>>,
 }
@@ -501,6 +505,7 @@ impl<'db, A: 'db> RawMultiPromiseBuilder<'db, A> {
 }
 
 #[derive_where(Default)]
+#[derive(SalsaValue)]
 pub struct MultiPromiseBuilder<'db, E: 'db> {
     builder: RawMultiPromiseBuilder<'db, Vec<E>>,
 }
@@ -530,6 +535,7 @@ impl<'db, E: 'db> JoinablePromise<'db, E> for MultiPromiseBuilder<'db, E> {
 }
 
 #[derive_where(Default)]
+#[derive(SalsaValue)]
 pub struct FixedMultiPromiseBuilder<'db, E: 'db> {
     builder: RawMultiPromiseBuilder<'db, Vec<Option<E>>>,
     len: u32,
@@ -561,9 +567,7 @@ pub mod typed_joiner_internals {
     use super::RawMultiPromiseBuilder;
     pub use std::option::Option;
 
-    pub fn new_raw_builder_with_hint<'db, A: 'db>(
-        _f: fn() -> A,
-    ) -> RawMultiPromiseBuilder<'db, A> {
+    pub fn new_raw_builder_with_hint<'db, A: 'db>(_f: fn() -> A) -> RawMultiPromiseBuilder<'db, A> {
         RawMultiPromiseBuilder::new()
     }
 }
@@ -626,6 +630,7 @@ trait PromiseNodeTarget<'db> {
 }
 
 #[derive_where(Default)]
+#[derive(SalsaValue)]
 struct LateBoundPromiseNodeTarget<'db, E> {
     target: OnceCell<BoundPromiseNodeTarget<'db, E>>,
 }
@@ -640,16 +645,14 @@ impl<'db, E> LateBoundPromiseNodeTarget<'db, E> {
     }
 }
 
+#[derive(SalsaValue)]
 struct BoundPromiseNodeTarget<'db, E> {
     receiver: Rc<dyn 'db + PromiseNodeTarget<'db, Error = E>>,
     userdata: u32,
 }
 
 impl<'db, E> BoundPromiseNodeTarget<'db, E> {
-    pub fn new(
-        receiver: Rc<dyn 'db + PromiseNodeTarget<'db, Error = E>>,
-        userdata: u32,
-    ) -> Self {
+    pub fn new(receiver: Rc<dyn 'db + PromiseNodeTarget<'db, Error = E>>, userdata: u32) -> Self {
         Self { receiver, userdata }
     }
 
@@ -667,6 +670,7 @@ impl<'db, E> BoundPromiseNodeTarget<'db, E> {
 }
 
 #[derive_where(Default)]
+#[derive(SalsaValue)]
 struct PromiseNodeOrigin<'db, E> {
     target: LateBoundPromiseNodeTarget<'db, E>,
     already_report_resolved: Cell<bool>,
@@ -714,6 +718,7 @@ impl<'db, E> PromiseNodeOrigin<'db, E> {
 }
 
 #[derive_where(Default)]
+#[derive(SalsaValue)]
 struct PromiseNodeTrivial<'db, E> {
     _ty: PhantomData<fn(&'db (), E) -> (&'db (), E)>,
 }
@@ -730,6 +735,7 @@ impl<'db, E> PromiseNodeBuilder<'db> for PromiseNodeTrivial<'db, E> {
     }
 }
 
+#[derive(SalsaValue)]
 struct PromiseNodeJoiner<'db, A> {
     target: LateBoundPromiseNodeTarget<'db, A>,
     err_resolutions: Cell<Option<A>>,
@@ -762,6 +768,7 @@ impl<'db, A> PromiseNodeJoiner<'db, A> {
         #[derive(TransparentWrapper)]
         #[repr(transparent)]
         #[transparent(PromiseNodeJoiner<'db, A>)]
+        #[derive(SalsaValue)]
         struct NodeTarget<'db, A, E, F> {
             _ty: PhantomData<fn(E, F) -> (E, F)>,
             inner: PromiseNodeJoiner<'db, A>,
@@ -833,6 +840,7 @@ impl<'db, A> PromiseNodeJoiner<'db, A> {
     }
 }
 
+#[derive(SalsaValue)]
 struct PromiseNodeFilterMapper<'db, E1, E2, F>
 where
     F: FnOnce(&mut ClauseCx<'db>, E1) -> Result<E2, ErrorGuaranteed>,
@@ -880,6 +888,7 @@ where
     }
 }
 
+#[derive(SalsaValue)]
 struct PromiseNodeReportSink<'db, E, F>
 where
     F: FnOnce(&mut ClauseCx<'db>, E) -> ErrorGuaranteed,
@@ -928,6 +937,7 @@ impl<'db, E> PromiseNodeTarget<'db> for PromiseNodeProbeSink<E> {
     }
 }
 
+#[derive(SalsaValue)]
 struct PromiseNodeForwardSink<'db, E> {
     handle: PromiseHandle<'db, E>,
 }
@@ -952,6 +962,7 @@ impl<'db, E> PromiseNodeTarget<'db> for PromiseNodeForwardSink<'db, E> {
 
 #[derive(Default)]
 #[must_use]
+#[derive(SalsaValue)]
 pub struct PromiseResolutionQueue<'db> {
     resolutions: Vec<Box<dyn 'db + AnyPromiseResolution<'db>>>,
 }
@@ -973,6 +984,7 @@ impl Clone for PromiseResolutionQueue<'_> {
 impl<'db> PromiseResolutionQueue<'db> {
     pub fn queue_accept<E: 'db>(&mut self, handle: PromiseHandle<'db, E>) {
         #[derive_where(Clone)]
+        #[derive(SalsaValue)]
         struct Resolution<'db, E> {
             handle: PromiseHandle<'db, E>,
         }
@@ -991,7 +1003,7 @@ impl<'db> PromiseResolutionQueue<'db> {
     }
 
     pub fn queue_reject<E: 'db + Clone>(&mut self, handle: PromiseHandle<'db, E>, error: E) {
-        #[derive(Clone)]
+        #[derive(Clone, SalsaValue)]
         struct Resolution<'db, E: 'db> {
             handle: PromiseHandle<'db, E>,
             error: E,

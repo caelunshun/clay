@@ -13,33 +13,37 @@ use balsa::{LateInit, Obj, Session};
 use clay_core::{FastHashSet, FastIndexMap};
 use derive_where::derive_where;
 
-#[derive(Debug, Clone)]
-pub struct Crate {
-    pub name: Symbol,
-    pub root: LateInit<Obj<Item>>,
-    pub prelude: LateInit<Obj<Item>>,
-    pub items: LateInit<Vec<Obj<Item>>>,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct Crate<'db> {
+    pub name: Symbol<'db>,
+    pub root: LateInit<Obj<'db, Item<'db>>>,
+    pub prelude: LateInit<Obj<'db, Item<'db>>>,
+    pub items: LateInit<Vec<Obj<'db, Item<'db>>>>,
 }
+
+balsa::obj_pointee!(Crate<'db> => [no_eq]);
 
 #[derive_where(Debug)]
-#[derive(Clone)]
-pub struct Item {
+#[derive(Clone, SalsaValue)]
+pub struct Item<'db> {
     #[derive_where(skip)]
-    pub krate: Obj<Crate>,
+    pub krate: Obj<'db, Crate<'db>>,
     #[derive_where(skip)]
-    pub direct_parent: Option<Obj<Item>>,
+    pub direct_parent: Option<Obj<'db, Item<'db>>>,
     pub category: ItemCategory,
-    pub name: Option<Ident>,
-    pub path: Symbol,
-    pub direct_uses: LateInit<FastIndexMap<Symbol, DirectUse>>,
-    pub glob_uses: LateInit<Vec<GlobUse>>,
-    pub traits_in_scope: LateInit<FastHashSet<Obj<TraitItem>>>,
-    pub attrs: LateInit<Vec<Obj<Attribute>>>,
-    pub kind: LateInit<ItemKind>,
+    pub name: Option<Ident<'db>>,
+    pub path: Symbol<'db>,
+    pub direct_uses: LateInit<FastIndexMap<Symbol<'db>, DirectUse<'db>>>,
+    pub glob_uses: LateInit<Vec<GlobUse<'db>>>,
+    pub traits_in_scope: LateInit<FastHashSet<Obj<'db, TraitItem<'db>>>>,
+    pub attrs: LateInit<Vec<Obj<'db, Attribute<'db>>>>,
+    pub kind: LateInit<ItemKind<'db>>,
 }
 
-impl Item {
-    pub fn display_path(&self, s: &Session) -> ItemPathFmt {
+balsa::obj_pointee!(Item<'db> => [no_eq]);
+
+impl<'db> Item<'db> {
+    pub fn display_path(&self, s: &Session) -> ItemPathFmt<'db> {
         ItemPathFmt {
             prefix: self.krate.r(s).name,
             main_part: self.path,
@@ -51,14 +55,14 @@ impl Item {
     }
 }
 
-#[derive(Debug, Copy, Clone)]
-pub enum Visibility {
+#[derive(Debug, Copy, Clone, SalsaValue)]
+pub enum Visibility<'db> {
     Pub,
-    PubIn(Obj<Item>),
+    PubIn(Obj<'db, Item<'db>>),
 }
 
-impl Visibility {
-    pub fn is_visible_to(self, s: &Session, vis_ctxt: Obj<Item>) -> bool {
+impl<'db> Visibility<'db> {
+    pub fn is_visible_to(self, s: &Session, vis_ctxt: Obj<'db, Item<'db>>) -> bool {
         match self {
             Visibility::Pub => true,
             Visibility::PubIn(vis_in) => FrozenModuleResolver(s).is_descendant(vis_ctxt, vis_in),
@@ -66,68 +70,68 @@ impl Visibility {
     }
 }
 
-#[derive(Debug, Clone)]
-pub struct GlobUse {
-    pub span: Span,
-    pub visibility: Visibility,
-    pub target: Obj<Item>,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct GlobUse<'db> {
+    pub span: Span<'db>,
+    pub visibility: Visibility<'db>,
+    pub target: Obj<'db, Item<'db>>,
 }
 
-#[derive(Debug, Clone)]
-pub struct DirectUse {
-    pub visibility: Visibility,
-    pub target: Obj<Item>,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct DirectUse<'db> {
+    pub visibility: Visibility<'db>,
+    pub target: Obj<'db, Item<'db>>,
     pub is_direct_child: bool,
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum ItemKind {
-    Module(Obj<ModuleItem>),
-    Adt(Obj<AdtItem>),
-    EnumVariant(Obj<EnumVariantItem>),
-    Trait(Obj<TraitItem>),
-    Impl(Obj<ImplItem>),
-    Fn(Obj<FnItem>),
-    TypeAlias(Obj<TypeAliasItem>),
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
+pub enum ItemKind<'db> {
+    Module(Obj<'db, ModuleItem<'db>>),
+    Adt(Obj<'db, AdtItem<'db>>),
+    EnumVariant(Obj<'db, EnumVariantItem<'db>>),
+    Trait(Obj<'db, TraitItem<'db>>),
+    Impl(Obj<'db, ImplItem<'db>>),
+    Fn(Obj<'db, FnItem<'db>>),
+    TypeAlias(Obj<'db, TypeAliasItem<'db>>),
 }
 
-impl ItemKind {
-    pub fn as_module(self) -> Option<Obj<ModuleItem>> {
+impl<'db> ItemKind<'db> {
+    pub fn as_module(self) -> Option<Obj<'db, ModuleItem<'db>>> {
         match self {
             ItemKind::Module(v) => Some(v),
             _ => None,
         }
     }
 
-    pub fn as_adt(self) -> Option<Obj<AdtItem>> {
+    pub fn as_adt(self) -> Option<Obj<'db, AdtItem<'db>>> {
         match self {
             ItemKind::Adt(v) => Some(v),
             _ => None,
         }
     }
 
-    pub fn as_enum_variant(self) -> Option<Obj<EnumVariantItem>> {
+    pub fn as_enum_variant(self) -> Option<Obj<'db, EnumVariantItem<'db>>> {
         match self {
             ItemKind::EnumVariant(v) => Some(v),
             _ => None,
         }
     }
 
-    pub fn as_trait(self) -> Option<Obj<TraitItem>> {
+    pub fn as_trait(self) -> Option<Obj<'db, TraitItem<'db>>> {
         match self {
             ItemKind::Trait(v) => Some(v),
             _ => None,
         }
     }
 
-    pub fn as_impl(self) -> Option<Obj<ImplItem>> {
+    pub fn as_impl(self) -> Option<Obj<'db, ImplItem<'db>>> {
         match self {
             ItemKind::Impl(v) => Some(v),
             _ => None,
         }
     }
 
-    pub fn as_func(self) -> Option<Obj<FnItem>> {
+    pub fn as_func(self) -> Option<Obj<'db, FnItem<'db>>> {
         match self {
             ItemKind::Fn(v) => Some(v),
             _ => None,
@@ -135,28 +139,32 @@ impl ItemKind {
     }
 }
 
-#[derive(Debug, Clone)]
-pub struct EnumVariantItem {
-    pub item: Obj<Item>,
-    pub owner: Obj<Item>,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct EnumVariantItem<'db> {
+    pub item: Obj<'db, Item<'db>>,
+    pub owner: Obj<'db, Item<'db>>,
     pub idx: u32,
 }
 
-impl EnumVariantItem {
-    pub fn adt(&self, s: &Session) -> Obj<AdtItem> {
+balsa::obj_pointee!(EnumVariantItem<'db> => [no_eq]);
+
+impl<'db> EnumVariantItem<'db> {
+    pub fn adt(&self, s: &Session) -> Obj<'db, AdtItem<'db>> {
         self.owner.r(s).kind.as_adt().unwrap()
     }
 
-    pub fn adt_as_enum(&self, s: &Session) -> Obj<AdtKindEnum> {
+    pub fn adt_as_enum(&self, s: &Session) -> Obj<'db, AdtKindEnum<'db>> {
         self.adt(s).r(s).kind.as_enum().unwrap()
     }
 
-    pub fn adt_variant(&self, s: &Session) -> Obj<AdtEnumVariant> {
+    pub fn adt_variant(&self, s: &Session) -> Obj<'db, AdtEnumVariant<'db>> {
         self.adt_as_enum(s).r(s).variants[self.idx as usize]
     }
 }
 
-#[derive(Debug, Clone)]
-pub struct ModuleItem {
-    pub item: Obj<Item>,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct ModuleItem<'db> {
+    pub item: Obj<'db, Item<'db>>,
 }
+
+balsa::obj_pointee!(ModuleItem<'db> => [no_eq]);

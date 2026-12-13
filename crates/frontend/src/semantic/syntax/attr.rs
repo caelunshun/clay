@@ -8,21 +8,23 @@ use std::fmt;
 
 // === Attributes === //
 
-#[derive(Debug, Clone)]
-pub struct Attribute {
-    pub span: Span,
-    pub kind: AttributeKind,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct Attribute<'db> {
+    pub span: Span<'db>,
+    pub kind: AttributeKind<'db>,
 }
 
-#[derive(Debug, Clone)]
-pub enum AttributeKind {
-    Lang(EarlyAttrLang),
-    Late(Obj<HirExpr>),
+balsa::obj_pointee!(Attribute<'db> => [no_eq]);
+
+#[derive(Debug, Clone, SalsaValue)]
+pub enum AttributeKind<'db> {
+    Lang(EarlyAttrLang<'db>),
+    Late(Obj<'db, HirExpr<'db>>),
 }
 
-#[derive(Debug, Copy, Clone)]
-pub struct EarlyAttrLang {
-    pub name: Symbol,
+#[derive(Debug, Copy, Clone, SalsaValue)]
+pub struct EarlyAttrLang<'db> {
+    pub name: Symbol<'db>,
 }
 
 // === Language Items === //
@@ -30,14 +32,14 @@ pub struct EarlyAttrLang {
 pub trait LangItemValidator: Sized {
     type Stored: fmt::Debug + Clone;
 
-    fn as_item(&self, s: &Session, stored: Self::Stored) -> Obj<Item>;
+    fn as_item(&self, s: &Session, stored: Self::Stored) -> Obj<'db, Item<'db>>;
 
     fn assign(
         &self,
         s: &Session,
-        item: Obj<Item>,
-        name: Symbol,
-        span: Span,
+        item: Obj<'db, Item<'db>>,
+        name: Symbol<'db>,
+        span: Span<'db>,
     ) -> Result<Self::Stored, ErrorGuaranteed>;
 }
 
@@ -45,18 +47,18 @@ pub trait LangItemValidator: Sized {
 pub struct TraitValidator;
 
 impl LangItemValidator for TraitValidator {
-    type Stored = Obj<TraitItem>;
+    type Stored = Obj<'db, TraitItem<'db>>;
 
-    fn as_item(&self, s: &Session, stored: Self::Stored) -> Obj<Item> {
+    fn as_item(&self, s: &Session, stored: Self::Stored) -> Obj<'db, Item<'db>> {
         stored.r(s).item
     }
 
     fn assign(
         &self,
         s: &Session,
-        item: Obj<Item>,
-        name: Symbol,
-        span: Span,
+        item: Obj<'db, Item<'db>>,
+        name: Symbol<'db>,
+        span: Span<'db>,
     ) -> Result<Self::Stored, ErrorGuaranteed> {
         item.r(s).kind.as_trait().ok_or_else(|| {
             Diag::span_err(span, format_args!("`{name}` language item must be a trait")).emit()
@@ -68,18 +70,18 @@ impl LangItemValidator for TraitValidator {
 pub struct TypeValidator;
 
 impl LangItemValidator for TypeValidator {
-    type Stored = Obj<AdtItem>;
+    type Stored = Obj<'db, AdtItem<'db>>;
 
-    fn as_item(&self, s: &Session, stored: Self::Stored) -> Obj<Item> {
+    fn as_item(&self, s: &Session, stored: Self::Stored) -> Obj<'db, Item<'db>> {
         stored.r(s).item
     }
 
     fn assign(
         &self,
         s: &Session,
-        item: Obj<Item>,
-        name: Symbol,
-        span: Span,
+        item: Obj<'db, Item<'db>>,
+        name: Symbol<'db>,
+        span: Span<'db>,
     ) -> Result<Self::Stored, ErrorGuaranteed> {
         item.r(s).kind.as_adt().ok_or_else(|| {
             Diag::span_err(span, format_args!("`{name}` language item must be an ADT")).emit()
@@ -91,18 +93,18 @@ impl LangItemValidator for TypeValidator {
 pub struct ModuleValidator;
 
 impl LangItemValidator for ModuleValidator {
-    type Stored = Obj<ModuleItem>;
+    type Stored = Obj<'db, ModuleItem<'db>>;
 
-    fn as_item(&self, s: &Session, stored: Self::Stored) -> Obj<Item> {
+    fn as_item(&self, s: &Session, stored: Self::Stored) -> Obj<'db, Item<'db>> {
         stored.r(s).item
     }
 
     fn assign(
         &self,
         s: &Session,
-        item: Obj<Item>,
-        name: Symbol,
-        span: Span,
+        item: Obj<'db, Item<'db>>,
+        name: Symbol<'db>,
+        span: Span<'db>,
     ) -> Result<Self::Stored, ErrorGuaranteed> {
         item.r(s).kind.as_module().ok_or_else(|| {
             Diag::span_err(
@@ -201,7 +203,7 @@ macro_rules! define_lang_items {
 }
 
 impl LangItems {
-    pub fn populate(&mut self, s: &Session, krate: Obj<Crate>) {
+    pub fn populate(&mut self, s: &Session, krate: Obj<'db, Crate<'db>>) {
         for &def in &**krate.r(s).items {
             for attr in &**def.r(s).attrs {
                 let AttributeKind::Lang(EarlyAttrLang { name }) = attr.r(s).kind else {

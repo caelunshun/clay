@@ -25,21 +25,21 @@ use balsa::Obj;
 
 // === Name Resolution === //
 
-#[derive(Debug, Copy, Clone)]
-pub enum TyPathResolution {
-    GenericSig(Obj<TypeGeneric>),
+#[derive(Debug, Copy, Clone, SalsaValue)]
+pub enum TyPathResolution<'db> {
+    GenericSig(Obj<'db, TypeGeneric<'db>>),
     GenericHrtb(HrtbDebruijn),
-    Adt(Obj<AdtItem>),
-    Trait(Obj<TraitItem>),
-    TypeAlias(Obj<TypeAliasItem>),
-    Other(Obj<Item>),
+    Adt(Obj<'db, AdtItem<'db>>),
+    Trait(Obj<'db, TraitItem<'db>>),
+    TypeAlias(Obj<'db, TypeAliasItem<'db>>),
+    Other(Obj<'db, Item<'db>>),
 }
 
 impl IntraItemLowerCtxt<'_> {
     pub fn resolve_ty_item_path(
         &self,
-        path: &AstBarePath,
-    ) -> Result<TyPathResolution, ErrorGuaranteed> {
+        path: &AstBarePath<'db>,
+    ) -> Result<TyPathResolution<'db>, ErrorGuaranteed> {
         let s = self.session;
         let mut resolver = FrozenModuleResolver(s);
 
@@ -78,8 +78,8 @@ impl IntraItemLowerCtxt<'_> {
 
     pub fn resolve_ty_item_path_as_trait(
         &self,
-        path: &AstBarePath,
-    ) -> Result<Obj<TraitItem>, ErrorGuaranteed> {
+        path: &AstBarePath<'db>,
+    ) -> Result<Obj<'db, TraitItem<'db>>, ErrorGuaranteed> {
         let s = self.session;
 
         let offending_item = match self.resolve_ty_item_path(path)? {
@@ -108,14 +108,14 @@ impl IntraItemLowerCtxt<'_> {
 // === Type Lowering === //
 
 impl IntraItemLowerCtxt<'_> {
-    pub fn lower_ty_or_re(&mut self, ast: &AstTyOrRe) -> SigTyOrRe {
+    pub fn lower_ty_or_re(&mut self, ast: &AstTyOrRe<'db>) -> SigTyOrRe<'db> {
         match ast {
             AstTyOrRe::Re(ast) => SigTyOrRe::Re(self.lower_re(ast)),
             AstTyOrRe::Ty(ast) => SigTyOrRe::Ty(self.lower_ty(ast)),
         }
     }
 
-    pub fn lower_re(&mut self, ast: &Lifetime) -> SigRe {
+    pub fn lower_re(&mut self, ast: &Lifetime<'db>) -> SigRe<'db> {
         if let Some(generic) = self.generic_re_names.lookup(ast.name) {
             return match *generic {
                 DefinedGenericRe::Sig(generic) => SigReKind::Generic(generic).wrap(ast.span),
@@ -138,11 +138,11 @@ impl IntraItemLowerCtxt<'_> {
         todo!()
     }
 
-    pub fn lower_opt_ty(&mut self, ast: Option<&AstTy>) -> Option<SigTy> {
+    pub fn lower_opt_ty(&mut self, ast: Option<&AstTy<'db>>) -> Option<SigTy<'db>> {
         ast.map(|ast| self.lower_ty(ast))
     }
 
-    pub fn lower_ty(&mut self, ast: &AstTy) -> SigTy {
+    pub fn lower_ty(&mut self, ast: &AstTy<'db>) -> SigTy<'db> {
         let s = self.session;
 
         match &ast.kind {
@@ -253,7 +253,7 @@ impl IntraItemLowerCtxt<'_> {
         }
     }
 
-    pub fn lower_tys(&mut self, ast: &[AstTy]) -> SigTyList {
+    pub fn lower_tys(&mut self, ast: &[AstTy<'db>]) -> SigTyList<'db> {
         let s = self.session;
 
         ast.iter().map(|ast| self.lower_ty(ast)).alloc_obj_list(s)
@@ -263,7 +263,10 @@ impl IntraItemLowerCtxt<'_> {
 // === Trait Clause Lowering === //
 
 impl IntraItemLowerCtxt<'_> {
-    pub fn lower_clauses(&mut self, ast: Option<&AstTraitClauseList>) -> SigTraitClauseList {
+    pub fn lower_clauses(
+        &mut self,
+        ast: Option<&AstTraitClauseList<'db>>,
+    ) -> SigTraitClauseList<'db> {
         let s = self.session;
 
         let Some(ast) = ast else {
@@ -295,8 +298,8 @@ impl IntraItemLowerCtxt<'_> {
 
     pub fn lower_clause(
         &mut self,
-        ast: &AstTraitClause,
-    ) -> Result<SigTraitClause, ErrorGuaranteed> {
+        ast: &AstTraitClause<'db>,
+    ) -> Result<SigTraitClause<'db>, ErrorGuaranteed> {
         match ast {
             AstTraitClause::Outlives(AstTraitOutlivesClause { span, kind, other }) => {
                 Ok(SigTraitClause {
@@ -339,8 +342,8 @@ impl IntraItemLowerCtxt<'_> {
 
     pub fn lower_trait_spec(
         &mut self,
-        ast: &AstNamedSpec,
-    ) -> Result<SigTraitSpec, ErrorGuaranteed> {
+        ast: &AstNamedSpec<'db>,
+    ) -> Result<SigTraitSpec<'db>, ErrorGuaranteed> {
         let s = self.session;
 
         // Figure out which trait we're talking about.

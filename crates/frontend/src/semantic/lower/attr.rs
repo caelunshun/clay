@@ -22,8 +22,8 @@ use balsa::{LateInit, Obj};
 impl IntraItemLowerCtxt<'_> {
     pub fn lower_item_attributes<'ast>(
         &mut self,
-        item: Obj<Item>,
-        attrs: impl IntoIterator<Item = &'ast AstAttribute>,
+        item: Obj<'db, Item<'db>>,
+        attrs: impl IntoIterator<Item = &'ast AstAttribute<'db>>,
     ) {
         let s = self.session;
 
@@ -38,8 +38,8 @@ impl IntraItemLowerCtxt<'_> {
 
     pub fn lower_attribute(
         &mut self,
-        ast: &AstAttribute,
-    ) -> Result<Obj<Attribute>, ErrorGuaranteed> {
+        ast: &AstAttribute<'db>,
+    ) -> Result<Obj<'db, Attribute<'db>>, ErrorGuaranteed> {
         let s = self.session;
 
         let mut resolver = FrozenModuleResolver(s);
@@ -64,8 +64,8 @@ impl IntraItemLowerCtxt<'_> {
 
     fn lower_early_attribute(
         &mut self,
-        attr: &AstAttribute,
-    ) -> Result<Option<AttributeKind>, ErrorGuaranteed> {
+        attr: &AstAttribute<'db>,
+    ) -> Result<Option<AttributeKind<'db>>, ErrorGuaranteed> {
         if attr.path.as_symbol() == Some(symbol!(s, "lang")) {
             return self
                 .lower_early_attribute_lang(attr)
@@ -78,8 +78,8 @@ impl IntraItemLowerCtxt<'_> {
 
     fn lower_early_attribute_lang(
         &mut self,
-        attr: &AstAttribute,
-    ) -> Result<EarlyAttrLang, ErrorGuaranteed> {
+        attr: &AstAttribute<'db>,
+    ) -> Result<EarlyAttrLang<'db>, ErrorGuaranteed> {
         let mut p = TokenParser::new(&attr.params);
         let p = &mut p;
 

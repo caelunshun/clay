@@ -22,34 +22,34 @@ use std::{
 
 // === TokenStream === //
 
-#[derive(Debug, Clone, Default)]
-pub struct TokenStream(Rc<Vec<TokenTree>>);
+#[derive(Debug, Clone, Default, SalsaValue)]
+pub struct TokenStream<'db>(Rc<Vec<TokenTree<'db>>>);
 
-impl TokenStream {
+impl<'db> TokenStream<'db> {
     pub fn new() -> Self {
         Self::default()
     }
 
-    pub fn tokens_mut(&mut self) -> &mut Vec<TokenTree> {
+    pub fn tokens_mut(&mut self) -> &mut Vec<TokenTree<'db>> {
         Rc::make_mut(&mut self.0)
     }
 
-    pub fn push(&mut self, token: impl Into<TokenTree>) {
+    pub fn push(&mut self, token: impl Into<TokenTree<'db>>) {
         self.tokens_mut().push(token.into());
     }
 }
 
-impl Deref for TokenStream {
-    type Target = [TokenTree];
+impl<'db> Deref for TokenStream<'db> {
+    type Target = [TokenTree<'db>];
 
     fn deref(&self) -> &Self::Target {
         &self.0
     }
 }
 
-impl<'a> IntoIterator for &'a TokenStream {
-    type Item = &'a TokenTree;
-    type IntoIter = slice::Iter<'a, TokenTree>;
+impl<'db, 'a> IntoIterator for &'a TokenStream<'db> {
+    type Item = &'a TokenTree<'db>;
+    type IntoIter = slice::Iter<'a, TokenTree<'db>>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.0.iter()
@@ -58,18 +58,18 @@ impl<'a> IntoIterator for &'a TokenStream {
 
 // === TokenTree === //
 
-#[derive(Debug, Clone)]
-pub enum TokenTree {
-    Group(TokenGroup),
-    Ident(Ident),
-    Lifetime(Lifetime),
-    Punct(TokenPunct),
-    NumLit(TokenNumLit),
-    StrLit(TokenStrLit),
-    CharLit(TokenCharLit),
+#[derive(Debug, Clone, SalsaValue)]
+pub enum TokenTree<'db> {
+    Group(TokenGroup<'db>),
+    Ident(Ident<'db>),
+    Lifetime(Lifetime<'db>),
+    Punct(TokenPunct<'db>),
+    NumLit(TokenNumLit<'db>),
+    StrLit(TokenStrLit<'db>),
+    CharLit(TokenCharLit<'db>),
 }
 
-impl AtomSimplify for TokenTree {
+impl<'db> AtomSimplify for TokenTree<'db> {
     type Simplified = Self;
 
     fn simplify(self) -> Self::Simplified {
@@ -81,8 +81,8 @@ impl AtomSimplify for TokenTree {
     }
 }
 
-impl<'db> HasSpan<'db> for TokenTree {
-    fn span(&self, s: &'db Session) -> Span {
+impl<'db> HasSpan<'db> for TokenTree<'db> {
+    fn span(&self, s: &'db Session) -> Span<'db> {
         match self {
             Self::Group(v) => v.span(),
             Self::Ident(v) => v.span(),
@@ -144,15 +144,15 @@ token_tree_converters! {
     CharLit: TokenCharLit,
 }
 
-#[derive(Debug, Clone)]
-pub struct TokenGroup {
-    pub span: Span,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct TokenGroup<'db> {
+    pub span: Span<'db>,
     pub delimiter: GroupDelimiter,
-    pub tokens: TokenStream,
+    pub tokens: TokenStream<'db>,
 }
 
-impl<'db> HasSpan<'db> for TokenGroup {
-    fn span(&self, s: &'db Session) -> Span {
+impl<'db> HasSpan<'db> for TokenGroup<'db> {
+    fn span(&self, s: &'db Session) -> Span<'db> {
         self.span
     }
 }
@@ -179,7 +179,7 @@ impl GroupDelimiter {
         }
     }
 
-    pub fn opening_name(self) -> Symbol {
+    pub fn opening_name(self) -> Symbol<'db> {
         match self {
             GroupDelimiter::Brace => symbol!(s, "`{`"),
             GroupDelimiter::Bracket => symbol!(s, "`[`"),
@@ -198,7 +198,7 @@ impl GroupDelimiter {
         }
     }
 
-    pub fn closing_name(self) -> Symbol {
+    pub fn closing_name(self) -> Symbol<'db> {
         match self {
             GroupDelimiter::Brace => symbol!(s, "`}`"),
             GroupDelimiter::Bracket => symbol!(s, "`]`"),
@@ -209,15 +209,15 @@ impl GroupDelimiter {
     }
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct Ident {
-    pub span: Span,
-    pub text: Symbol,
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
+pub struct Ident<'db> {
+    pub span: Span<'db>,
+    pub text: Symbol<'db>,
     pub raw: bool,
 }
 
-impl Ident {
-    pub fn new(span: Span, text: Symbol) -> Self {
+impl<'db> Ident<'db> {
+    pub fn new(span: Span<'db>, text: Symbol<'db>) -> Self {
         Self {
             span,
             text,
@@ -225,7 +225,7 @@ impl Ident {
         }
     }
 
-    pub fn with_span(self, span: Span) -> Self {
+    pub fn with_span(self, span: Span<'db>) -> Self {
         Self {
             span,
             text: self.text,
@@ -233,7 +233,7 @@ impl Ident {
         }
     }
 
-    pub fn matches_unescaped(self, kw: Symbol) -> bool {
+    pub fn matches_unescaped(self, kw: Symbol<'db>) -> bool {
         !self.raw && self.text == kw
     }
 
@@ -242,46 +242,46 @@ impl Ident {
     }
 }
 
-impl<'db> HasSpan<'db> for Ident {
-    fn span(&self, s: &'db Session) -> Span {
+impl<'db> HasSpan<'db> for Ident<'db> {
+    fn span(&self, s: &'db Session) -> Span<'db> {
         self.span
     }
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct Lifetime {
-    pub span: Span,
-    pub name: Symbol,
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
+pub struct Lifetime<'db> {
+    pub span: Span<'db>,
+    pub name: Symbol<'db>,
 }
 
-impl<'db> HasSpan<'db> for Lifetime {
-    fn span(&self, s: &'db Session) -> Span {
+impl<'db> HasSpan<'db> for Lifetime<'db> {
+    fn span(&self, s: &'db Session) -> Span<'db> {
         self.span
     }
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct TokenPunct {
-    pub span: Span,
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
+pub struct TokenPunct<'db> {
+    pub span: Span<'db>,
     pub ch: Punct,
     pub glued: bool,
 }
 
-impl<'db> HasSpan<'db> for TokenPunct {
-    fn span(&self, s: &'db Session) -> Span {
+impl<'db> HasSpan<'db> for TokenPunct<'db> {
+    fn span(&self, s: &'db Session) -> Span<'db> {
         self.span
     }
 }
 
-#[derive(Debug, Copy, Clone)]
-pub struct TokenStrLit {
-    pub span: Span,
+#[derive(Debug, Copy, Clone, SalsaValue)]
+pub struct TokenStrLit<'db> {
+    pub span: Span<'db>,
     pub kind: StrLitKind,
-    pub value: Symbol,
+    pub value: Symbol<'db>,
 }
 
-impl<'db> HasSpan<'db> for TokenStrLit {
-    fn span(&self, s: &'db Session) -> Span {
+impl<'db> HasSpan<'db> for TokenStrLit<'db> {
+    fn span(&self, s: &'db Session) -> Span<'db> {
         self.span
     }
 }
@@ -296,7 +296,7 @@ pub enum StrLitKind {
 impl StrLitKind {
     pub const VARIANTS: [Self; 3] = [Self::Utf8Slice, Self::ByteLiteral, Self::NulTerminated];
 
-    pub fn prefix(self) -> Symbol {
+    pub fn prefix(self) -> Symbol<'db> {
         match self {
             Self::Utf8Slice => symbol!(s, ""),
             Self::ByteLiteral => symbol!(s, "b"),
@@ -305,35 +305,35 @@ impl StrLitKind {
     }
 }
 
-#[derive(Debug, Copy, Clone)]
-pub struct TokenNumLit {
-    pub span: Span,
-    pub kind: TokenNumLitKind,
+#[derive(Debug, Copy, Clone, SalsaValue)]
+pub struct TokenNumLit<'db> {
+    pub span: Span<'db>,
+    pub kind: TokenNumLitKind<'db>,
 }
 
-impl<'db> HasSpan<'db> for TokenNumLit {
-    fn span(&self, s: &'db Session) -> Span {
+impl<'db> HasSpan<'db> for TokenNumLit<'db> {
+    fn span(&self, s: &'db Session) -> Span<'db> {
         self.span
     }
 }
 
-#[derive(Debug, Copy, Clone)]
-pub enum TokenNumLitKind {
+#[derive(Debug, Copy, Clone, SalsaValue)]
+pub enum TokenNumLitKind<'db> {
     Integral {
         base: NumLitBase,
-        value: Symbol,
+        value: Symbol<'db>,
         suffix: Option<IntegralKind>,
     },
     Floating {
-        int_part: Symbol,
-        dec_part: Option<Symbol>,
-        exp_part: Option<Symbol>,
+        int_part: Symbol<'db>,
+        dec_part: Option<Symbol<'db>>,
+        exp_part: Option<Symbol<'db>>,
         suffix: Option<FloatKind>,
     },
 }
 
-impl TokenNumLitKind {
-    pub fn split_by_dot(self) -> SmallVec<[TokenNumLitKind; 2]> {
+impl<'db> TokenNumLitKind<'db> {
+    pub fn split_by_dot(self) -> SmallVec<[TokenNumLitKind<'db>; 2]> {
         match self {
             TokenNumLitKind::Integral { .. } | TokenNumLitKind::Floating { dec_part: None, .. } => {
                 SmallVec::from_iter([self])
@@ -445,7 +445,7 @@ impl NumLitBase {
         })
     }
 
-    pub fn name(self) -> Symbol {
+    pub fn name(self) -> Symbol<'db> {
         match self {
             NumLitBase::Decimal => symbol!(s, "decimal"),
             NumLitBase::Binary => symbol!(s, "binary"),
@@ -454,7 +454,7 @@ impl NumLitBase {
         }
     }
 
-    pub fn digit_name(self) -> Symbol {
+    pub fn digit_name(self) -> Symbol<'db> {
         match self {
             NumLitBase::Decimal => symbol!(s, "decimal digit"),
             NumLitBase::Binary => symbol!(s, "binary digit"),
@@ -473,14 +473,14 @@ impl NumLitBase {
     }
 }
 
-#[derive(Debug, Copy, Clone)]
-pub struct TokenCharLit {
-    pub span: Span,
+#[derive(Debug, Copy, Clone, SalsaValue)]
+pub struct TokenCharLit<'db> {
+    pub span: Span<'db>,
     pub value: char,
 }
 
-impl<'db> HasSpan<'db> for TokenCharLit {
-    fn span(&self, s: &'db Session) -> Span {
+impl<'db> HasSpan<'db> for TokenCharLit<'db> {
+    fn span(&self, s: &'db Session) -> Span<'db> {
         self.span
     }
 }
@@ -580,36 +580,36 @@ pub use punct;
 
 // === TokenCursor === //
 
-pub type TokenParser<'g> = Parser<RawTokenCursor<'g>>;
-pub type TokenCursor<'ch> = Cursor<RawTokenCursor<'ch>>;
+pub type TokenParser<'db, 'g> = Parser<'db, RawTokenCursor<'db, 'g>>;
+pub type TokenCursor<'db, 'ch> = Cursor<'db, RawTokenCursor<'db, 'ch>>;
 
 #[derive(Debug, Clone)]
-pub struct RawTokenCursor<'a> {
-    group: &'a TokenGroup,
-    tokens: std::slice::Iter<'a, TokenTree>,
+pub struct RawTokenCursor<'db, 'a> {
+    group: &'a TokenGroup<'db>,
+    tokens: std::slice::Iter<'a, TokenTree<'db>>,
 }
 
-impl<'a> RawTokenCursor<'a> {
-    pub fn new(group: &'a TokenGroup) -> Self {
+impl<'db, 'a> RawTokenCursor<'db, 'a> {
+    pub fn new(group: &'a TokenGroup<'db>) -> Self {
         Self {
             group,
             tokens: group.tokens.iter(),
         }
     }
 
-    pub fn group(&self) -> &'a TokenGroup {
+    pub fn group(&self) -> &'a TokenGroup<'db> {
         self.group
     }
 }
 
-impl<'a> From<&'a TokenGroup> for RawTokenCursor<'a> {
-    fn from(value: &'a TokenGroup) -> Self {
+impl<'db, 'a> From<&'a TokenGroup<'db>> for RawTokenCursor<'db, 'a> {
+    fn from(value: &'a TokenGroup<'db>) -> Self {
         Self::new(value)
     }
 }
 
-impl<'a> Iterator for RawTokenCursor<'a> {
-    type Item = TokenCursorElement<'a>;
+impl<'db, 'a> Iterator for RawTokenCursor<'db, 'a> {
+    type Item = TokenCursorElement<'db, 'a>;
 
     fn next(&mut self) -> Option<Self::Item> {
         Some(match self.tokens.next() {
@@ -619,24 +619,24 @@ impl<'a> Iterator for RawTokenCursor<'a> {
     }
 }
 
-impl Delimited for RawTokenCursor<'_> {
-    fn start_span(&self) -> Span {
+impl<'db> Delimited for RawTokenCursor<'db, '_> {
+    fn start_span(&self) -> Span<'db> {
         Span::new_sized(self.group.span.lo, 1)
     }
 
-    fn end_span(&self) -> Span {
+    fn end_span(&self) -> Span<'db> {
         Span::new_sized(self.group.span.hi - 1u32, 1)
     }
 }
 
 #[derive(Debug, Copy, Clone)]
-pub enum TokenCursorElement<'a> {
-    Ending(Span),
-    Token(&'a TokenTree),
+pub enum TokenCursorElement<'db, 'a> {
+    Ending(Span<'db>),
+    Token(&'a TokenTree<'db>),
 }
 
-impl<'db> HasSpan<'db> for TokenCursorElement<'_> {
-    fn span(&self, s: &'db Session) -> Span {
+impl<'db> HasSpan<'db> for TokenCursorElement<'db, '_> {
+    fn span(&self, s: &'db Session) -> Span<'db> {
         match *self {
             TokenCursorElement::Ending(span) => span,
             TokenCursorElement::Token(token) => token.span(),
@@ -644,8 +644,8 @@ impl<'db> HasSpan<'db> for TokenCursorElement<'_> {
     }
 }
 
-impl<'a> AtomSimplify for TokenCursorElement<'a> {
-    type Simplified = Option<&'a TokenTree>;
+impl<'db, 'a> AtomSimplify for TokenCursorElement<'db, 'a> {
+    type Simplified = Option<&'a TokenTree<'db>>;
 
     fn simplify(self) -> Self::Simplified {
         match self {
@@ -662,17 +662,17 @@ impl<'a> AtomSimplify for TokenCursorElement<'a> {
     }
 }
 
-pub trait TokenMatcher: for<'a> Matcher<RawTokenCursor<'a>> {}
+pub trait TokenMatcher: for<'a> Matcher<RawTokenCursor<'db, 'a>> {}
 
-impl<T> TokenMatcher for T where T: for<'a> Matcher<RawTokenCursor<'a>> {}
+impl<T> TokenMatcher for T where T: for<'a> Matcher<RawTokenCursor<'db, 'a>> {}
 
-pub trait TokenParserLike<'a>: ParserLike<Cursor = RawTokenCursor<'a>> {}
+pub trait TokenParserLike<'a>: ParserLike<Cursor = RawTokenCursor<'db, 'a>> {}
 
-impl<'a, T> TokenParserLike<'a> for T where T: ParserLike<Cursor = RawTokenCursor<'a>> {}
+impl<'a, T> TokenParserLike<'a> for T where T: ParserLike<Cursor = RawTokenCursor<'db, 'a>> {}
 
-pub fn token_matcher<F, R>(name: Symbol, matcher: F) -> (Symbol, F)
+pub fn token_matcher<F, R>(name: Symbol<'db>, matcher: F) -> (Symbol<'db>, F)
 where
-    F: Fn(&mut Cursor<RawTokenCursor<'_>>, &mut StuckHinter<'_>) -> R,
+    F: Fn(&mut Cursor<'db, RawTokenCursor<'db, '_>>, &mut StuckHinter<'db, '_>) -> R,
     R: LookaheadResult,
 {
     (name, matcher)

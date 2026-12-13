@@ -28,7 +28,7 @@ define_index_type! {
     MAX_INDEX = (u32::MAX - 2) as usize;
 }
 
-#[derive(Clone)]
+#[derive(Clone, SalsaValue)]
 pub struct RegionRelationGraph<'db> {
     buffer: IndexVec<BufferIdx, RegionFormulaTerm>,
     relations: IndexVec<RelationIdx, Relation<'db>>,
@@ -36,7 +36,7 @@ pub struct RegionRelationGraph<'db> {
     next_infer: InferReVar,
 }
 
-#[derive(Clone)]
+#[derive(Clone, SalsaValue)]
 struct Relation<'db> {
     /// A handle if this is a constraint or `None` if this is the assertion portion of a permission.
     handle: Option<PromiseHandle<'db, ReAndReUnifyError>>,

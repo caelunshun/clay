@@ -17,6 +17,7 @@ use crate::{
         },
     },
     symbol,
+    utils::salsa::ListIntern,
 };
 use balsa::{LateInit, Obj};
 
@@ -25,9 +26,9 @@ use balsa::{LateInit, Obj};
 impl BodyCtxt<'_, '_> {
     pub fn check_expr_inner_lit(
         &mut self,
-        expr: Obj<HirExpr>,
-        lit: AstLit,
-    ) -> ThirExprConfirmedWithTy {
+        expr: Obj<'db, HirExpr<'db>>,
+        lit: AstLit<'db>,
+    ) -> ThirExprConfirmedWithTy<'db> {
         let s = self.session();
 
         let ty = match lit {
@@ -97,12 +98,12 @@ impl BodyCtxt<'_, '_> {
 
     pub fn check_expr_inner_bin_op(
         &mut self,
-        expr: Obj<HirExpr>,
-        kind: AstBinOpSpanned,
-        lhs_expr: Obj<HirExpr>,
-        rhs_expr: Obj<HirExpr>,
+        expr: Obj<'db, HirExpr<'db>>,
+        kind: AstBinOpSpanned<'db>,
+        lhs_expr: Obj<'db, HirExpr<'db>>,
+        rhs_expr: Obj<'db, HirExpr<'db>>,
         divergence: &mut Divergence,
-    ) -> ThirExprConfirmedWithTy {
+    ) -> ThirExprConfirmedWithTy<'db> {
         let s = self.session();
 
         let lhs = self.check_expr(lhs_expr, None).and_do(divergence);
@@ -264,11 +265,11 @@ impl BodyCtxt<'_, '_> {
 
     pub fn check_expr_inner_un_op(
         &mut self,
-        expr: Obj<HirExpr>,
+        expr: Obj<'db, HirExpr<'db>>,
         kind: AstUnOpKind,
-        lhs: Obj<HirExpr>,
+        lhs: Obj<'db, HirExpr<'db>>,
         divergence: &mut Divergence,
-    ) -> ThirExprConfirmedWithTy {
+    ) -> ThirExprConfirmedWithTy<'db> {
         let s = self.session();
 
         let lhs_ty = self.check_expr(lhs, None).and_do(divergence);
@@ -350,12 +351,12 @@ impl BodyCtxt<'_, '_> {
 
     pub fn check_expr_inner_assign_op(
         &mut self,
-        expr: Obj<HirExpr>,
+        expr: Obj<'db, HirExpr<'db>>,
         kind: AstAssignOpKind,
-        lhs_expr: Obj<HirExpr>,
-        rhs_expr: Obj<HirExpr>,
+        lhs_expr: Obj<'db, HirExpr<'db>>,
+        rhs_expr: Obj<'db, HirExpr<'db>>,
         divergence: &mut Divergence,
-    ) -> ThirExprConfirmedWithTy {
+    ) -> ThirExprConfirmedWithTy<'db> {
         let s = self.session();
 
         let lhs = self.check_expr(lhs_expr, None).and_do(divergence);
@@ -474,12 +475,12 @@ impl BodyCtxt<'_, '_> {
 
     fn create_primitive_assign_op(
         &mut self,
-        span: Span,
+        span: Span<'db>,
         op: AstBinOpKind,
-        lhs_ty: Ty,
-        lhs_expr: Obj<HirExpr>,
-        rhs_expr: Obj<HirExpr>,
-    ) -> ThirExprKind {
+        lhs_ty: Ty<'db>,
+        lhs_expr: Obj<'db, HirExpr<'db>>,
+        rhs_expr: Obj<'db, HirExpr<'db>>,
+    ) -> ThirExprKind<'db> {
         let s = self.session();
 
         let unit_ty = TyKind::Tuple(ListIntern::new_empty(s)).intern(s);
@@ -545,11 +546,11 @@ impl BodyCtxt<'_, '_> {
 
     pub fn check_expr_inner_index(
         &mut self,
-        expr: Obj<HirExpr>,
-        target: Obj<HirExpr>,
-        index: Obj<HirExpr>,
+        expr: Obj<'db, HirExpr<'db>>,
+        target: Obj<'db, HirExpr<'db>>,
+        index: Obj<'db, HirExpr<'db>>,
         divergence: &mut Divergence,
-    ) -> ThirExprConfirmedWithTy {
+    ) -> ThirExprConfirmedWithTy<'db> {
         let s = self.session();
         let lang_items = self.lang_items();
 
@@ -621,26 +622,26 @@ impl BodyCtxt<'_, '_> {
 
 // === Helpers === //
 
-#[derive(Debug, Copy, Clone)]
-pub struct UnaryOperation {
+#[derive(Debug, Copy, Clone, SalsaValue)]
+pub struct UnaryOperation<'db> {
     pub lhs: SimpleTySet,
-    pub overload: Option<Obj<TraitItem>>,
+    pub overload: Option<Obj<'db, TraitItem<'db>>>,
 }
 
-#[derive(Debug, Copy, Clone)]
-pub struct BinaryOperation {
+#[derive(Debug, Copy, Clone, SalsaValue)]
+pub struct BinaryOperation<'db> {
     pub lhs: SimpleTySet,
     pub rhs: EquateOrSet,
-    pub out: EquateOrTy,
-    pub overload: Option<Obj<TraitItem>>,
+    pub out: EquateOrTy<'db>,
+    pub overload: Option<Obj<'db, TraitItem<'db>>>,
 }
 
-#[derive(Debug, Copy, Clone)]
-pub struct AssignOperation {
+#[derive(Debug, Copy, Clone, SalsaValue)]
+pub struct AssignOperation<'db> {
     pub lhs: SimpleTySet,
     pub rhs: EquateOrSet,
     pub pair_op: AstBinOpKind,
-    pub overload: Option<Obj<TraitItem>>,
+    pub overload: Option<Obj<'db, TraitItem<'db>>>,
 }
 
 #[derive(Debug, Copy, Clone)]
@@ -649,13 +650,13 @@ pub enum EquateOrSet {
     Unrelated(SimpleTySet),
 }
 
-#[derive(Debug, Copy, Clone)]
-pub enum EquateOrTy {
+#[derive(Debug, Copy, Clone, SalsaValue)]
+pub enum EquateOrTy<'db> {
     EqualsLhs,
-    Unrelated(Ty),
+    Unrelated(Ty<'db>),
 }
 
-pub fn peel_ref_for_prim_op(ccx: &mut ClauseCx<'_>, ty: Ty) -> Ty {
+pub fn peel_ref_for_prim_op(ccx: &mut ClauseCx<'_>, ty: Ty<'db>) -> Ty<'db> {
     let s = ccx.session();
 
     let ty = ccx.peel_ty_infer_var_after_poll(ty);
@@ -668,7 +669,7 @@ pub fn peel_ref_for_prim_op(ccx: &mut ClauseCx<'_>, ty: Ty) -> Ty {
 
 // Inspired by `enforce_builtin_binop_types` in `rustc`.
 impl BodyCtxt<'_, '_> {
-    pub fn decode_un_op_kind(&self, op: AstUnOpKind) -> UnaryOperation {
+    pub fn decode_un_op_kind(&self, op: AstUnOpKind) -> UnaryOperation<'db> {
         let lang_items = self.lang_items();
 
         match op {
@@ -687,7 +688,7 @@ impl BodyCtxt<'_, '_> {
         }
     }
 
-    pub fn decode_bin_op_kind(&self, op: AstBinOpKind) -> BinaryOperation {
+    pub fn decode_bin_op_kind(&self, op: AstBinOpKind) -> BinaryOperation<'db> {
         let s = self.session();
         let lang_items = self.lang_items();
 
@@ -777,7 +778,7 @@ impl BodyCtxt<'_, '_> {
         }
     }
 
-    pub fn decode_assign_op_kind(&self, op: AstAssignOpKind) -> AssignOperation {
+    pub fn decode_assign_op_kind(&self, op: AstAssignOpKind) -> AssignOperation<'db> {
         let lang_items = self.lang_items();
 
         match op {

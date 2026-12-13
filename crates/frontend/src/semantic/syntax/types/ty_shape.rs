@@ -9,20 +9,20 @@ list_intern! {
     pub TyShapeList<'db> = TyShape<'db>;
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum TyShape {
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
+pub enum TyShape<'db> {
     Hole,
-    Solid(SolidTyShape),
+    Solid(SolidTyShape<'db>),
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct SolidTyShape {
-    pub kind: SolidTyShapeKind,
-    pub children: TyShapeList,
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
+pub struct SolidTyShape<'db> {
+    pub kind: SolidTyShapeKind<'db>,
+    pub children: TyShapeList<'db>,
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum SolidTyShapeKind {
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
+pub enum SolidTyShapeKind<'db> {
     /// A top-level impl-cache type indicating the implementation of a trait.
     ///
     /// The type's children are organized into two parts:
@@ -31,20 +31,20 @@ pub enum SolidTyShapeKind {
     /// - The remaining `trait_def.regular_generic_count` child types (minus the number of region
     ///   generics) represent the trait arguments.
     ///
-    TraitImpl(Obj<TraitItem>),
+    TraitImpl(Obj<'db, TraitItem<'db>>),
 
     /// A top-level impl-cache type indicating the implementation of a specific method in an inherent
     /// `impl` block. This type has exactly one child type indicating the *receiver target*.
-    InherentMethodImpl(Symbol),
+    InherentMethodImpl(Symbol<'db>),
 
     /// A top-level impl-cache type indicating the implementation of a specific associated function
     /// in an inherent `impl` block. This type has exactly one child type indicating the *self
     /// type*.
-    InherentFunctionImpl(Symbol),
+    InherentFunctionImpl(Symbol<'db>),
 
     Simple(SimpleTyKind),
     Reference(Mutability),
-    Adt(Obj<AdtItem>),
+    Adt(Obj<'db, AdtItem<'db>>),
     Trait,
     Tuple(u32),
 

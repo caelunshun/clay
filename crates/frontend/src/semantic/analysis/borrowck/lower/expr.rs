@@ -11,11 +11,16 @@ use crate::{
             ThirBlockTrailing, ThirExpr, ThirExprKind, ThirStmt,
         },
     },
+    utils::salsa::ListIntern,
 };
 use balsa::{Obj, ObjPtrList};
 
 impl<'db> MirFromThirCtx<'db> {
-    pub fn lower_expr_rvalue(&mut self, scope: MirScopeIdx, expr: Obj<ThirExpr>) -> MirRvalue {
+    pub fn lower_expr_rvalue(
+        &mut self,
+        scope: MirScopeIdx,
+        expr: Obj<'db, ThirExpr<'db>>,
+    ) -> MirRvalue<'db> {
         let s = self.session();
 
         let rv = match self.lower_expr_preferred(scope, expr, None) {
@@ -37,9 +42,9 @@ impl<'db> MirFromThirCtx<'db> {
     pub fn lower_expr_place(
         &mut self,
         scope: MirScopeIdx,
-        expr: Obj<ThirExpr>,
-        mut assign_into: Option<MirPlace>,
-    ) -> MirPlace {
+        expr: Obj<'db, ThirExpr<'db>>,
+        mut assign_into: Option<MirPlace<'db>>,
+    ) -> MirPlace<'db> {
         let s = self.session();
 
         let rv = match self.lower_expr_preferred(scope, expr, assign_into) {
@@ -80,7 +85,11 @@ impl<'db> MirFromThirCtx<'db> {
         rv
     }
 
-    pub fn lower_expr_operand(&mut self, scope: MirScopeIdx, expr: Obj<ThirExpr>) -> MirOperand {
+    pub fn lower_expr_operand(
+        &mut self,
+        scope: MirScopeIdx,
+        expr: Obj<'db, ThirExpr<'db>>,
+    ) -> MirOperand<'db> {
         let s = self.session();
         let place = self.lower_expr_place(scope, expr, None);
 
@@ -92,8 +101,8 @@ impl<'db> MirFromThirCtx<'db> {
     pub fn lower_expr_operand_list(
         &mut self,
         scope: MirScopeIdx,
-        expr: ObjPtrList<ThirExpr>,
-    ) -> Box<[MirOperand]> {
+        expr: ObjPtrList<'db, ThirExpr<'db>>,
+    ) -> Box<[MirOperand<'db>]> {
         let s = self.session();
 
         expr.r(s)
@@ -106,9 +115,9 @@ impl<'db> MirFromThirCtx<'db> {
     pub fn lower_expr_preferred(
         &mut self,
         scope: MirScopeIdx,
-        expr: Obj<ThirExpr>,
-        mut assign_into: Option<MirPlace>,
-    ) -> MirRvalueOrPlace {
+        expr: Obj<'db, ThirExpr<'db>>,
+        mut assign_into: Option<MirPlace<'db>>,
+    ) -> MirRvalueOrPlace<'db> {
         let s = self.session();
 
         match *expr.r(s).kind {
@@ -363,8 +372,8 @@ impl<'db> MirFromThirCtx<'db> {
     pub fn lower_block_flat(
         &mut self,
         scope: MirScopeIdx,
-        block: Obj<ThirBlock>,
-        assign_into: Option<MirPlace>,
+        block: Obj<'db, ThirBlock<'db>>,
+        assign_into: Option<MirPlace<'db>>,
     ) {
         let s = self.session();
 
@@ -418,7 +427,7 @@ impl<'db> MirFromThirCtx<'db> {
     pub fn lower_if_expr(
         &mut self,
         scope: MirScopeIdx,
-        cond: Obj<ThirExpr>,
+        cond: Obj<'db, ThirExpr<'db>>,
         if_truthy: impl FnOnce(&mut Self, MirScopeIdx),
         if_falsy: Option<impl FnOnce(&mut Self, MirScopeIdx)>,
     ) {
@@ -466,24 +475,25 @@ impl<'db> MirFromThirCtx<'db> {
                     MirSourceInfo::Todo,
                     CanHoistLocals::Yes,
                     |this, break_if_falsy| {
-                        let lower_cond = |this: &mut MirFromThirCtx<'db>, cond: Obj<ThirExpr>| {
-                            let cond = this.lower_expr_operand(break_if_falsy, cond);
+                        let lower_cond =
+                            |this: &mut MirFromThirCtx<'db>, cond: Obj<'db, ThirExpr<'db>>| {
+                                let cond = this.lower_expr_operand(break_if_falsy, cond);
 
-                            this.push_if(
-                                break_if_falsy,
-                                MirSourceInfo::Todo,
-                                cond,
-                                TakenIfEq::IfFalse,
-                                CanHoistLocals::Yes,
-                                |this, cond_falsy| {
-                                    this.push_break(
-                                        cond_falsy,
-                                        MirSourceInfo::Todo,
-                                        break_if_falsy,
-                                    );
-                                },
-                            );
-                        };
+                                this.push_if(
+                                    break_if_falsy,
+                                    MirSourceInfo::Todo,
+                                    cond,
+                                    TakenIfEq::IfFalse,
+                                    CanHoistLocals::Yes,
+                                    |this, cond_falsy| {
+                                        this.push_break(
+                                            cond_falsy,
+                                            MirSourceInfo::Todo,
+                                            break_if_falsy,
+                                        );
+                                    },
+                                );
+                            };
 
                         loop {
                             if let ThirExprKind::PrimitiveBinOp(AstBinOpKind::And, lhs, rhs) =
@@ -520,9 +530,9 @@ impl<'db> MirFromThirCtx<'db> {
     pub fn create_assign_into_place_if_needed(
         &mut self,
         scope: MirScopeIdx,
-        place: &mut Option<MirPlace>,
-        ty: SigTy,
-    ) -> MirPlace {
+        place: &mut Option<MirPlace<'db>>,
+        ty: SigTy<'db>,
+    ) -> MirPlace<'db> {
         let s = self.session();
 
         *place.get_or_insert_with(|| MirPlace {

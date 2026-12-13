@@ -243,14 +243,14 @@ pub enum AnyPunct {
 }
 
 impl AnyPunct {
-    pub fn bare_name(self) -> Symbol {
+    pub fn bare_name(self) -> Symbol<'db> {
         match self {
             AnyPunct::Single(v) => v.bare_name(),
             AnyPunct::Seq(v) => v.bare_name(),
         }
     }
 
-    pub fn expectation_name(self) -> Symbol {
+    pub fn expectation_name(self) -> Symbol<'db> {
         match self {
             AnyPunct::Single(v) => v.expectation_name(),
             AnyPunct::Seq(v) => v.expectation_name(),

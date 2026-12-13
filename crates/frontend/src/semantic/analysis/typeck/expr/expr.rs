@@ -15,15 +15,16 @@ use crate::{
             UniversalTy, UniversalTyRootSourceInfo,
         },
     },
+    utils::salsa::ListIntern,
 };
 use balsa::{LateInit, Obj};
 
 impl BodyCtxt<'_, '_> {
     pub fn check_expr_inner(
         &mut self,
-        expr: Obj<HirExpr>,
-        demand_hint: Option<Ty>,
-    ) -> TyAndDivergence {
+        expr: Obj<'db, HirExpr<'db>>,
+        demand_hint: Option<Ty<'db>>,
+    ) -> TyAndDivergence<'db> {
         let s = self.session();
         let lang_items = self.lang_items();
         let import_env = self.import_env;

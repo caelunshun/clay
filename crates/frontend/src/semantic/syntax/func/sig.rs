@@ -15,36 +15,40 @@ use std::{
 
 // === FnItem === //
 
-#[derive(Debug, Clone)]
-pub struct FnItem {
-    pub item: Obj<Item>,
-    pub def: LateInit<Obj<FnDef>>,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct FnItem<'db> {
+    pub item: Obj<'db, Item<'db>>,
+    pub def: LateInit<Obj<'db, FnDef<'db>>>,
 }
 
-#[derive(Debug, Clone)]
-pub struct FnDef {
-    pub span: Span,
-    pub owner: LateInit<FnDefOwner>,
-    pub name: Ident,
-    pub impl_vis: Option<Visibility>,
-    pub generics: Obj<GenericBinder>,
+balsa::obj_pointee!(FnItem<'db> => [no_eq]);
+
+#[derive(Debug, Clone, SalsaValue)]
+pub struct FnDef<'db> {
+    pub span: Span<'db>,
+    pub owner: LateInit<FnDefOwner<'db>>,
+    pub name: Ident<'db>,
+    pub impl_vis: Option<Visibility<'db>>,
+    pub generics: Obj<'db, GenericBinder<'db>>,
     pub has_self_param: LateInit<bool>,
-    pub args: LateInit<ObjList<FnArg>>,
-    pub ret_ty: LateInit<SigTy>,
-    pub hir_body: LateInit<Option<Obj<HirExpr>>>,
-    pub thir_body: LateInit<Option<ThirBody>>,
-    pub mir_body: LateInit<Option<MirBody>>,
+    pub args: LateInit<ObjList<'db, FnArg<'db>>>,
+    pub ret_ty: LateInit<SigTy<'db>>,
+    pub hir_body: LateInit<Option<Obj<'db, HirExpr<'db>>>>,
+    pub thir_body: LateInit<Option<ThirBody<'db>>>,
+    pub mir_body: LateInit<Option<MirBody<'db>>>,
 }
 
-#[derive(Debug, Copy, Clone)]
-pub enum FnDefOwner {
-    Item(Obj<FnItem>),
-    TraitMethod(Obj<TraitItem>, u32),
-    ImplMethod(Obj<ImplItem>, u32),
+balsa::obj_pointee!(FnDef<'db> => [no_eq]);
+
+#[derive(Debug, Copy, Clone, SalsaValue)]
+pub enum FnDefOwner<'db> {
+    Item(Obj<'db, FnItem<'db>>),
+    TraitMethod(Obj<'db, TraitItem<'db>>, u32),
+    ImplMethod(Obj<'db, ImplItem<'db>>, u32),
 }
 
-impl FnDefOwner {
-    pub fn as_item(self, s: &Session) -> Obj<Item> {
+impl<'db> FnDefOwner<'db> {
+    pub fn as_item(self, s: &Session) -> Obj<'db, Item<'db>> {
         match self {
             FnDefOwner::Item(def) => def.r(s).item,
             FnDefOwner::TraitMethod(def, _) => def.r(s).item,
@@ -53,12 +57,14 @@ impl FnDefOwner {
     }
 }
 
-#[derive(Debug, Clone)]
-pub struct FnArg {
-    pub span: Span,
-    pub pat: Obj<HirPat>,
-    pub ty: SigTy,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct FnArg<'db> {
+    pub span: Span<'db>,
+    pub pat: Obj<'db, HirPat<'db>>,
+    pub ty: SigTy<'db>,
 }
+
+balsa::obj_pointee!(FnArg<'db> => [no_eq]);
 
 // === Divergence === //
 
@@ -137,7 +143,7 @@ impl Divergence {
     }
 }
 
-pub type TyAndDivergence = DivergenceAnd<Ty>;
+pub type TyAndDivergence<'db> = DivergenceAnd<Ty<'db>>;
 
 #[derive(Debug, Copy, Clone)]
 #[must_use]
@@ -175,12 +181,13 @@ impl<T> DivergenceAnd<T> {
 
 #[derive(Debug)]
 #[derive_where(Copy, Clone)]
-pub struct PatListFrontAndTail<T: 'static> {
-    pub front: ObjPtrList<T>,
-    pub tail: Option<ObjPtrList<T>>,
+#[derive(SalsaValue)]
+pub struct PatListFrontAndTail<'db, T: 'static> {
+    pub front: ObjPtrList<'db, T>,
+    pub tail: Option<ObjPtrList<'db, T>>,
 }
 
-impl<T: 'static> PatListFrontAndTail<T> {
+impl<'db, T: 'static> PatListFrontAndTail<'db, T> {
     pub fn len<'db>(self, s: &'db Session) -> PatListFrontAndTailLen {
         if let Some(tail) = self.tail {
             PatListFrontAndTailLen::AtLeast(self.front.r(s).len() as u32 + tail.r(s).len() as u32)
@@ -189,7 +196,7 @@ impl<T: 'static> PatListFrontAndTail<T> {
         }
     }
 
-    pub fn all_elems<'db>(self, s: &'db Session) -> impl 'db + Iterator<Item = Obj<T>> {
+    pub fn all_elems<'db>(self, s: &'db Session) -> impl 'db + Iterator<Item = Obj<'db, T>> {
         self.front
             .r(s)
             .iter()
@@ -222,13 +229,14 @@ pub enum PatListFrontAndTailLen {
     AtLeast(u32),
 }
 
+#[derive(SalsaValue)]
 pub struct PatListFrontAndTailIter<'db, T, V>
 where
     T: 'static,
     V: DoubleEndedIterator,
 {
-    front: slice::Iter<'db, Obj<T>>,
-    back: slice::Iter<'db, Obj<T>>,
+    front: slice::Iter<'db, Obj<'db, T>>,
+    back: slice::Iter<'db, Obj<'db, T>>,
     iter: V,
 }
 
@@ -244,7 +252,7 @@ where
     T: 'static,
     V: DoubleEndedIterator,
 {
-    type Item = (Obj<T>, V::Item);
+    type Item = (Obj<'db, T>, V::Item);
 
     fn next(&mut self) -> Option<Self::Item> {
         if let Some(&front) = self.front.next() {
@@ -267,8 +275,8 @@ where
 
 // === FieldIdx === //
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum ResolvedFieldIdx {
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
+pub enum ResolvedFieldIdx<'db> {
     Tuple { field_idx: u32, max_elems: u32 },
-    Adt(Obj<AdtCtor>, AdtCtorFieldIdx),
+    Adt(Obj<'db, AdtCtor<'db>>, AdtCtorFieldIdx),
 }

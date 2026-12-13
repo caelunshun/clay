@@ -23,6 +23,7 @@ use crate::{
         },
     },
     typed_joiner,
+    utils::salsa::ListIntern,
 };
 use balsa::{LateInit, Obj, Session};
 use clay_core::FastHashMap;
@@ -32,18 +33,21 @@ use std::{convert::Infallible, mem};
 
 // === Environment === //
 
-#[derive(Debug, Clone)]
-pub struct ClauseImportEnv {
+#[derive(Debug, Clone, SalsaValue)]
+pub struct ClauseImportEnv<'db> {
     _private: (),
-    pub self_ty: Option<Ty>,
-    pub generics: SmallVec<[GenericSubst; Self::SMALL_CAP]>,
+    pub self_ty: Option<Ty<'db>>,
+    pub generics: SmallVec<[GenericSubst<'db>; Self::SMALL_CAP]>,
     pub dyn_sites: SmallVec<[UniversalTyRoot; Self::SMALL_CAP]>,
 }
 
-impl ClauseImportEnv {
+impl<'db> ClauseImportEnv<'db> {
     pub const SMALL_CAP: usize = 2;
 
-    pub fn new(self_ty: Option<Ty>, substs: impl IntoIterator<Item = GenericSubst>) -> Self {
+    pub fn new(
+        self_ty: Option<Ty<'db>>,
+        substs: impl IntoIterator<Item = GenericSubst<'db>>,
+    ) -> Self {
         Self {
             _private: (),
             self_ty,
@@ -52,11 +56,11 @@ impl ClauseImportEnv {
         }
     }
 
-    pub fn push_generics(&mut self, subst: GenericSubst) {
+    pub fn push_generics(&mut self, subst: GenericSubst<'db>) {
         self.generics.push(subst);
     }
 
-    pub fn with_generics(mut self, subst: GenericSubst) -> Self {
+    pub fn with_generics(mut self, subst: GenericSubst<'db>) -> Self {
         self.push_generics(subst);
         self
     }
@@ -70,11 +74,11 @@ impl ClauseImportEnv {
         self
     }
 
-    pub fn unwrap_self_ty(&self) -> Ty {
+    pub fn unwrap_self_ty(&self) -> Ty<'db> {
         self.self_ty.expect("no self type specified")
     }
 
-    pub fn lookup_generic(&self, s: &Session, generic: AnyGeneric) -> TyOrRe {
+    pub fn lookup_generic(&self, s: &Session, generic: AnyGeneric<'db>) -> TyOrRe<'db> {
         let pos = generic.binder(s);
 
         let binder = self
@@ -88,11 +92,11 @@ impl ClauseImportEnv {
         binder.substs.r(s)[pos.idx as usize]
     }
 
-    pub fn lookup_re(&self, s: &Session, generic: Obj<RegionGeneric>) -> Re {
+    pub fn lookup_re(&self, s: &Session, generic: Obj<'db, RegionGeneric<'db>>) -> Re {
         self.lookup_generic(s, AnyGeneric::Re(generic)).unwrap_re()
     }
 
-    pub fn lookup_ty(&self, s: &Session, generic: Obj<TypeGeneric>) -> Ty {
+    pub fn lookup_ty(&self, s: &Session, generic: Obj<'db, TypeGeneric<'db>>) -> Ty<'db> {
         self.lookup_generic(s, AnyGeneric::Ty(generic)).unwrap_ty()
     }
 
@@ -101,15 +105,15 @@ impl ClauseImportEnv {
     }
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct GenericSubst {
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
+pub struct GenericSubst<'db> {
     _private: (),
-    pub binder: Obj<GenericBinder>,
-    pub substs: TyOrReList,
+    pub binder: Obj<'db, GenericBinder<'db>>,
+    pub substs: TyOrReList<'db>,
 }
 
-impl GenericSubst {
-    pub fn new(binder: Obj<GenericBinder>, substs: TyOrReList) -> Self {
+impl<'db> GenericSubst<'db> {
+    pub fn new(binder: Obj<'db, GenericBinder<'db>>, substs: TyOrReList<'db>) -> Self {
         Self {
             _private: (),
             binder,
@@ -120,7 +124,7 @@ impl GenericSubst {
 
 // === SigImporter === //
 
-pub type ImportPromise<'db, T> = MultiPromiseValue<'db, T, ImportError>;
+pub type ImportPromise<'db, T> = MultiPromiseValue<'db, T, ImportError<'db>>;
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum ImportWfMode {
@@ -139,7 +143,7 @@ impl<'db> ClauseCx<'db> {
         &mut self,
         fuel: ClauseFuel,
         universe: HrtbUniverse,
-        env: ClauseImportEnv,
+        env: ClauseImportEnv<'db>,
         wf_mode: ImportWfMode,
     ) -> SigImporter<'db, '_> {
         SigImporter {
@@ -157,7 +161,7 @@ impl<'db> ClauseCx<'db> {
         }
     }
 
-    pub fn importer_here(&mut self, env: &ClauseImportEnv) -> SigImporter<'db, '_> {
+    pub fn importer_here(&mut self, env: &ClauseImportEnv<'db>) -> SigImporter<'db, '_> {
         self.importer(
             ClauseFuel::new(),
             HrtbUniverse::ROOT,
@@ -166,7 +170,7 @@ impl<'db> ClauseCx<'db> {
         )
     }
 
-    pub fn importer_elsewhere(&mut self, env: &ClauseImportEnv) -> SigImporter<'db, '_> {
+    pub fn importer_elsewhere(&mut self, env: &ClauseImportEnv<'db>) -> SigImporter<'db, '_> {
         self.importer(
             ClauseFuel::new(),
             HrtbUniverse::ROOT,
@@ -177,7 +181,7 @@ impl<'db> ClauseCx<'db> {
 
     pub fn import_here<I: SigImportable<'db>>(
         &mut self,
-        env: &ClauseImportEnv,
+        env: &ClauseImportEnv<'db>,
         target: I,
     ) -> I::Output {
         self.importer_here(env).import(target).report_loud()
@@ -185,7 +189,7 @@ impl<'db> ClauseCx<'db> {
 
     pub fn import_elsewhere<I: SigImportable<'db>>(
         &mut self,
-        env: &ClauseImportEnv,
+        env: &ClauseImportEnv<'db>,
         target: I,
     ) -> I::Output {
         self.importer_elsewhere(env)
@@ -202,7 +206,7 @@ pub trait SigImportable<'db>: Sized {
     fn import(
         me: Self,
         importer: &mut SigImporter<'db, '_>,
-    ) -> MultiPromiseValue<'db, Self::Output, ImportError>;
+    ) -> MultiPromiseValue<'db, Self::Output, ImportError<'db>>;
 }
 
 macro_rules! impl_sig_importable {
@@ -236,22 +240,23 @@ impl_sig_importable! {
 pub struct SigImporter<'db, 'a> {
     ccx: &'a mut ClauseCx<'db>,
     fuel: ClauseFuel,
-    opts: SigImporterOpts,
-    reentrant_aliases: FastHashMap<Obj<TypeAliasItem>, ReentrantAliasState>,
-    hrtb_substs: DebruijnMap<Option<TyOrRe>>,
+    opts: SigImporterOpts<'db>,
+    reentrant_aliases: FastHashMap<Obj<'db, TypeAliasItem<'db>>, ReentrantAliasState<'db>>,
+    hrtb_substs: DebruijnMap<Option<TyOrRe<'db>>>,
 }
 
-struct SigImporterOpts {
+#[derive(SalsaValue)]
+struct SigImporterOpts<'db> {
     universe: HrtbUniverse,
-    env: ClauseImportEnv,
+    env: ClauseImportEnv<'db>,
     wf_mode: ImportWfMode,
     defer_project_in_binder: bool,
 }
 
-#[derive(Debug, Copy, Clone)]
-enum ReentrantAliasState {
+#[derive(Debug, Copy, Clone, SalsaValue)]
+enum ReentrantAliasState<'db> {
     WaitingForViolation,
-    Violated(Span),
+    Violated(Span<'db>),
 }
 
 #[derive(Debug, Copy, Clone)]
@@ -276,7 +281,7 @@ impl<'db, 'a> SigImporter<'db, 'a> {
         I::import(item, self)
     }
 
-    pub fn import_ty_list(&mut self, tys: SigTyList) -> ImportPromise<'db, TyList> {
+    pub fn import_ty_list(&mut self, tys: SigTyList<'db>) -> ImportPromise<'db, TyList<'db>> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
@@ -292,8 +297,8 @@ impl<'db, 'a> SigImporter<'db, 'a> {
 
     pub fn import_ty_or_re_list(
         &mut self,
-        ty_or_res: SigTyOrReList,
-    ) -> ImportPromise<'db, TyOrReList> {
+        ty_or_res: SigTyOrReList<'db>,
+    ) -> ImportPromise<'db, TyOrReList<'db>> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
@@ -307,14 +312,14 @@ impl<'db, 'a> SigImporter<'db, 'a> {
         collector.finish().and_value(output)
     }
 
-    pub fn import_ty_or_re(&mut self, ty_or_re: SigTyOrRe) -> ImportPromise<'db, TyOrRe> {
+    pub fn import_ty_or_re(&mut self, ty_or_re: SigTyOrRe<'db>) -> ImportPromise<'db, TyOrRe<'db>> {
         match ty_or_re {
             SigTyOrRe::Re(re) => self.import_re(re).map_value(TyOrRe::Re),
             SigTyOrRe::Ty(ty) => self.import_ty(ty).map_value(TyOrRe::Ty),
         }
     }
 
-    pub fn import_ty(&mut self, ty: SigTy) -> ImportPromise<'db, Ty> {
+    pub fn import_ty(&mut self, ty: SigTy<'db>) -> ImportPromise<'db, Ty<'db>> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
@@ -496,7 +501,7 @@ impl<'db, 'a> SigImporter<'db, 'a> {
         collector.finish().and_value(output)
     }
 
-    pub fn import_re(&mut self, re: SigRe) -> ImportPromise<'db, Re> {
+    pub fn import_re(&mut self, re: SigRe<'db>) -> ImportPromise<'db, Re> {
         let s = self.session();
 
         let output = match re.kind {
@@ -513,7 +518,7 @@ impl<'db, 'a> SigImporter<'db, 'a> {
         PromiseValue::trivial(output)
     }
 
-    pub fn import_adt(&mut self, adt: SigAdtInstance) -> ImportPromise<'db, AdtInstance> {
+    pub fn import_adt(&mut self, adt: SigAdtInstance<'db>) -> ImportPromise<'db, AdtInstance<'db>> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
@@ -534,8 +539,8 @@ impl<'db, 'a> SigImporter<'db, 'a> {
 
     pub fn import_fn_instance(
         &mut self,
-        instance: SigFnInstance,
-    ) -> ImportPromise<'db, FnInstance> {
+        instance: SigFnInstance<'db>,
+    ) -> ImportPromise<'db, FnInstance<'db>> {
         let SigFnInstance {
             span: _,
             owner,
@@ -553,7 +558,7 @@ impl<'db, 'a> SigImporter<'db, 'a> {
         collector.finish().and_value(instance)
     }
 
-    pub fn import_fn_owner(&mut self, owner: SigFnOwner) -> ImportPromise<'db, FnOwner> {
+    pub fn import_fn_owner(&mut self, owner: SigFnOwner<'db>) -> ImportPromise<'db, FnOwner<'db>> {
         let mut collector = MultiPromiseBuilder::new();
 
         let owner = match owner {
@@ -628,10 +633,10 @@ impl<'db, 'a> SigImporter<'db, 'a> {
 
     pub fn import_fn_instance_from_owner(
         &mut self,
-        owner: FnOwner,
-        args: Option<SigGenericList>,
+        owner: FnOwner<'db>,
+        args: Option<SigGenericList<'db>>,
         fix_arity: FixArity,
-    ) -> ImportPromise<'db, FnInstance> {
+    ) -> ImportPromise<'db, FnInstance<'db>> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
@@ -722,10 +727,10 @@ impl<'db, 'a> SigImporter<'db, 'a> {
 
     fn import_simple_generic_args(
         &mut self,
-        binder: Obj<GenericBinder>,
-        args: SigGenericList,
+        binder: Obj<'db, GenericBinder<'db>>,
+        args: SigGenericList<'db>,
         fix_arity: FixArity,
-    ) -> ImportPromise<'db, TyOrReList> {
+    ) -> ImportPromise<'db, TyOrReList<'db>> {
         self.import_generic_args(binder, args, fix_arity, |args_imported| {
             ClauseImportEnv::new(None, [GenericSubst::new(binder, args_imported)])
         })
@@ -733,11 +738,11 @@ impl<'db, 'a> SigImporter<'db, 'a> {
 
     fn import_generic_args(
         &mut self,
-        binder: Obj<GenericBinder>,
-        args: SigGenericList,
+        binder: Obj<'db, GenericBinder<'db>>,
+        args: SigGenericList<'db>,
         fix_arity: FixArity,
-        make_env: impl FnOnce(TyOrReList) -> ClauseImportEnv,
-    ) -> ImportPromise<'db, TyOrReList> {
+        make_env: impl FnOnce(TyOrReList<'db>) -> ClauseImportEnv<'db>,
+    ) -> ImportPromise<'db, TyOrReList<'db>> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
@@ -785,9 +790,9 @@ impl<'db, 'a> SigImporter<'db, 'a> {
 
     pub fn import_trait_instance(
         &mut self,
-        instance_applies_to: Ty,
-        instance: SigTraitInstance,
-    ) -> ImportPromise<'db, TraitInstance> {
+        instance_applies_to: Ty<'db>,
+        instance: SigTraitInstance<'db>,
+    ) -> ImportPromise<'db, TraitInstance<'db>> {
         let s = self.session();
 
         let binder = *instance.def.r(s).generics;
@@ -805,8 +810,8 @@ impl<'db, 'a> SigImporter<'db, 'a> {
 
     pub fn import_trait_clause_list(
         &mut self,
-        clauses: SigTraitClauseList,
-    ) -> ImportPromise<'db, TraitClauseList> {
+        clauses: SigTraitClauseList<'db>,
+    ) -> ImportPromise<'db, TraitClauseList<'db>> {
         let s = self.session();
 
         self.import_trait_clause_list_inner(clauses.elems.r(s))
@@ -814,15 +819,18 @@ impl<'db, 'a> SigImporter<'db, 'a> {
 
     pub fn import_trait_clause(
         &mut self,
-        clause: SigTraitClause,
-    ) -> ImportPromise<'db, TraitClause> {
+        clause: SigTraitClause<'db>,
+    ) -> ImportPromise<'db, TraitClause<'db>> {
         let s = self.session();
 
         self.import_trait_clause_list_inner(&[clause])
             .map_value(|v| v.r(s)[0])
     }
 
-    pub fn import_hrtb_binder(&mut self, clause: SigHrtbBinder) -> ImportPromise<'db, HrtbBinder> {
+    pub fn import_hrtb_binder(
+        &mut self,
+        clause: SigHrtbBinder<'db>,
+    ) -> ImportPromise<'db, HrtbBinder<'db>> {
         self.import_trait_clause(SigTraitClause {
             span: clause.defs_span,
             kind: SigTraitClauseKind::Trait(clause),
@@ -836,7 +844,10 @@ impl<'db, 'a> SigImporter<'db, 'a> {
         })
     }
 
-    pub fn import_trait_spec(&mut self, clause: SigTraitSpec) -> ImportPromise<'db, TraitSpec> {
+    pub fn import_trait_spec(
+        &mut self,
+        clause: SigTraitSpec<'db>,
+    ) -> ImportPromise<'db, TraitSpec<'db>> {
         let s = self.session();
 
         self.import_hrtb_binder(SigHrtbBinder {
@@ -851,8 +862,8 @@ impl<'db, 'a> SigImporter<'db, 'a> {
 
     fn import_trait_clause_list_inner(
         &mut self,
-        clauses: &[SigTraitClause],
-    ) -> ImportPromise<'db, TraitClauseList> {
+        clauses: &[SigTraitClause<'db>],
+    ) -> ImportPromise<'db, TraitClauseList<'db>> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
@@ -882,9 +893,9 @@ impl<'db, 'a> SigImporter<'db, 'a> {
 
     fn import_trait_clause_list_with_self_ty(
         &mut self,
-        wf_self_ty: Option<Ty>,
-        clauses: &[SigTraitClause],
-    ) -> ImportPromise<'db, TraitClauseList> {
+        wf_self_ty: Option<Ty<'db>>,
+        clauses: &[SigTraitClause<'db>],
+    ) -> ImportPromise<'db, TraitClauseList<'db>> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
@@ -902,9 +913,9 @@ impl<'db, 'a> SigImporter<'db, 'a> {
 
     fn import_trait_clause_with_self_ty(
         &mut self,
-        wf_self_ty: Option<Ty>,
-        clause: SigTraitClause,
-    ) -> ImportPromise<'db, TraitClause> {
+        wf_self_ty: Option<Ty<'db>>,
+        clause: SigTraitClause<'db>,
+    ) -> ImportPromise<'db, TraitClause<'db>> {
         match clause.kind {
             SigTraitClauseKind::Outlives(dir, rhs) => self
                 .import_ty_or_re(rhs)
@@ -917,9 +928,9 @@ impl<'db, 'a> SigImporter<'db, 'a> {
 
     fn import_hrtb_binder_with_self_ty(
         &mut self,
-        wf_self_ty: Option<Ty>,
-        binder: SigHrtbBinder,
-    ) -> ImportPromise<'db, HrtbBinder> {
+        wf_self_ty: Option<Ty<'db>>,
+        binder: SigHrtbBinder<'db>,
+    ) -> ImportPromise<'db, HrtbBinder<'db>> {
         let s = self.session();
 
         if binder.defs.r(s).is_empty() {
@@ -987,9 +998,9 @@ impl<'db, 'a> SigImporter<'db, 'a> {
 
     fn check_hrtb_binder_wf(
         &mut self,
-        wf_self_ty: Ty,
-        binder: SigHrtbBinder,
-    ) -> MultiPromise<'db, ImportError> {
+        wf_self_ty: Ty<'db>,
+        binder: SigHrtbBinder<'db>,
+    ) -> MultiPromise<'db, ImportError<'db>> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
@@ -1088,9 +1099,9 @@ impl<'db, 'a> SigImporter<'db, 'a> {
 
     fn import_trait_spec_with_self_ty(
         &mut self,
-        wf_self_ty: Option<Ty>,
-        spec: SigTraitSpec,
-    ) -> ImportPromise<'db, TraitSpec> {
+        wf_self_ty: Option<Ty<'db>>,
+        spec: SigTraitSpec<'db>,
+    ) -> ImportPromise<'db, TraitSpec<'db>> {
         let s = self.session();
 
         let span = spec.span;
@@ -1214,11 +1225,11 @@ impl<'db, 'a> SigImporter<'db, 'a> {
 
 // === HrtbInstantiator === //
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct InstantiatedTraitSpec {
-    pub spec: TraitSpec,
-    pub params: TyOrReList,
-    pub mapped_binder_defs: HrtbDebruijnDefList,
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
+pub struct InstantiatedTraitSpec<'db> {
+    pub spec: TraitSpec<'db>,
+    pub params: TyOrReList<'db>,
+    pub mapped_binder_defs: HrtbDebruijnDefList<'db>,
 }
 
 impl<'db> ClauseCx<'db> {
@@ -1226,8 +1237,8 @@ impl<'db> ClauseCx<'db> {
         &mut self,
         fuel: ClauseFuel,
         universe: HrtbUniverse,
-        value: HrtbBinder,
-    ) -> PromiseValue<'db, InstantiatedTraitSpec, InstantiateHrtbUniversalError> {
+        value: HrtbBinder<'db>,
+    ) -> PromiseValue<'db, InstantiatedTraitSpec<'db>, InstantiateHrtbUniversalError<'db>> {
         let s = self.session();
 
         let HrtbBinder { defs, inner } = value;
@@ -1293,8 +1304,8 @@ impl<'db> ClauseCx<'db> {
         &mut self,
         fuel: ClauseFuel,
         universe: HrtbUniverse,
-        value: HrtbBinder,
-    ) -> PromiseValue<'db, TraitSpec, InstantiateHrtbInferError> {
+        value: HrtbBinder<'db>,
+    ) -> PromiseValue<'db, TraitSpec<'db>, InstantiateHrtbInferError<'db>> {
         let s = self.session();
 
         let HrtbBinder { defs, inner } = value;
@@ -1390,20 +1401,20 @@ impl<'db> ClauseCx<'db> {
 
 struct HrtbInstantiator<'db, 'a> {
     ccx: &'a mut ClauseCx<'db>,
-    normalize_errors: &'a mut MultiPromiseBuilder<'db, TraitSpecResolutionError>,
+    normalize_errors: &'a mut MultiPromiseBuilder<'db, TraitSpecResolutionError<'db>>,
     universe: HrtbUniverse,
     fuel: ClauseFuel,
-    replace_with: TyOrReList,
+    replace_with: TyOrReList<'db>,
     top: DebruijnTop,
 }
 
 impl<'db, 'a> HrtbInstantiator<'db, 'a> {
     fn new(
         ccx: &'a mut ClauseCx<'db>,
-        normalize_errors: &'a mut MultiPromiseBuilder<'db, TraitSpecResolutionError>,
+        normalize_errors: &'a mut MultiPromiseBuilder<'db, TraitSpecResolutionError<'db>>,
         universe: HrtbUniverse,
         fuel: ClauseFuel,
-        replace_with: TyOrReList,
+        replace_with: TyOrReList<'db>,
     ) -> Self {
         let s = ccx.session();
 
@@ -1425,7 +1436,10 @@ impl<'db> TyFolder<'db> for HrtbInstantiator<'db, '_> {
         self.ccx.session()
     }
 
-    fn fold_hrtb_binder(&mut self, binder: HrtbBinder) -> Result<HrtbBinder, Self::Error> {
+    fn fold_hrtb_binder(
+        &mut self,
+        binder: HrtbBinder<'db>,
+    ) -> Result<HrtbBinder<'db>, Self::Error> {
         let s = self.session();
 
         let bind_count = binder.defs.r(s).len();
@@ -1440,7 +1454,7 @@ impl<'db> TyFolder<'db> for HrtbInstantiator<'db, '_> {
         })
     }
 
-    fn fold_ty(&mut self, ty: Ty) -> Result<Ty, Self::Error> {
+    fn fold_ty(&mut self, ty: Ty<'db>) -> Result<Ty<'db>, Self::Error> {
         let s = self.session();
 
         let ty = self.super_(ty);
@@ -1494,8 +1508,8 @@ impl<'db> TyFolder<'db> for HrtbInstantiator<'db, '_> {
 
     fn fold_universal_proj(
         &mut self,
-        _projection: UniversalTyProj,
-    ) -> Result<UniversalTyProj, Self::Error> {
+        _projection: UniversalTyProj<'db>,
+    ) -> Result<UniversalTyProj<'db>, Self::Error> {
         // HRTBs only ever contain `HrtbProjection` types which get normalized as needed.
         unreachable!()
     }

@@ -53,10 +53,10 @@ bitflags::bitflags! {
 /// This property is not true for more complex `Ty: Clause` and `Ty: 're` obligations. To perform
 /// those obligations, you'll need an [`ClauseCx`](super::super::ClauseCx), which uses
 /// deferred-solving to solve these obligations.
-#[derive(Clone)]
+#[derive(Clone, SalsaValue)]
 pub struct UnifyCx<'db> {
     session: &'db Session,
-    types: TyUnifyTracker,
+    types: TyUnifyTracker<'db>,
     regions: ReUnifyTracker<'db>,
 }
 
@@ -99,7 +99,7 @@ impl<'db> UnifyCx<'db> {
     pub fn fresh_ty_infer_var(
         &mut self,
         max_universe: HrtbUniverse,
-        source_info: InferTyVarSourceInfo,
+        source_info: InferTyVarSourceInfo<'db>,
         perm_set: SimpleTySet,
     ) -> InferTyVar {
         self.types.fresh_infer(max_universe, source_info, perm_set)
@@ -112,32 +112,32 @@ impl<'db> UnifyCx<'db> {
     pub fn fresh_ty_universal_root(
         &mut self,
         in_universe: HrtbUniverse,
-        src_info: UniversalTyRootSourceInfo,
+        src_info: UniversalTyRootSourceInfo<'db>,
     ) -> UniversalTyRoot {
         self.types.fresh_universal(in_universe, src_info)
     }
 
-    pub fn lookup_ty_infer_var(&self, var: InferTyVar) -> Result<Ty, FloatingInferVar<'_>> {
+    pub fn lookup_ty_infer_var(&self, var: InferTyVar) -> Result<Ty<'db>, FloatingInferVar<'_>> {
         self.types.lookup_infer(var)
     }
 
     pub fn lookup_universal_ty_root_src_info(
         &self,
         idx: UniversalTyRoot,
-    ) -> UniversalTyRootSourceInfo {
+    ) -> UniversalTyRootSourceInfo<'db> {
         self.types.lookup_universal_root_src_info(idx)
     }
 
-    pub fn lookup_infer_ty_src_info(&self, var: InferTyVar) -> InferTyVarSourceInfo {
+    pub fn lookup_infer_ty_src_info(&self, var: InferTyVar) -> InferTyVarSourceInfo<'db> {
         self.types.lookup_infer_src_info(var)
     }
 
-    pub fn lookup_universal_ty_hrtb_universe(&self, ty: UniversalTy) -> &HrtbUniverse {
+    pub fn lookup_universal_ty_hrtb_universe(&self, ty: UniversalTy<'db>) -> &HrtbUniverse {
         self.types
             .lookup_universal_hrtb_universe(self.session(), ty)
     }
 
-    pub fn peel_ty_infer_var(&self, ty: Ty) -> Ty {
+    pub fn peel_ty_infer_var(&self, ty: Ty<'db>) -> Ty<'db> {
         let s = self.session();
 
         match *ty.r(s) {
@@ -156,11 +156,14 @@ impl<'db> UnifyCx<'db> {
         self.regions.graphviz(ccx)
     }
 
-    pub fn fresh_re_universal(&mut self, src_info: UniversalReVarSourceInfo) -> Re {
+    pub fn fresh_re_universal(&mut self, src_info: UniversalReVarSourceInfo<'db>) -> Re {
         Re::UniversalVar(self.regions.fresh_universal(src_info))
     }
 
-    pub fn lookup_universal_re_src_info(&self, var: UniversalReVar) -> UniversalReVarSourceInfo {
+    pub fn lookup_universal_re_src_info(
+        &self,
+        var: UniversalReVar,
+    ) -> UniversalReVarSourceInfo<'db> {
         self.regions.lookup_universal_src_info(var)
     }
 
@@ -195,9 +198,10 @@ impl<'db> UnifyCx<'db> {
         &mut self,
         order: ReConstraintOrder,
         mode: RelationMode,
-        lhs: Ty,
-        rhs: Ty,
-    ) -> Result<Promise<'db, TyAndTyRegionUnifyError>, Box<TyAndTyStructuralUnifyError>> {
+        lhs: Ty<'db>,
+        rhs: Ty<'db>,
+    ) -> Result<Promise<'db, TyAndTyRegionUnifyError<'db>>, Box<TyAndTyStructuralUnifyError<'db>>>
+    {
         let mut re_collector = MultiPromiseBuilder::new();
 
         let mut fork = self.clone();
@@ -229,9 +233,9 @@ impl<'db> UnifyCx<'db> {
         &mut self,
         order: ReConstraintOrder,
         mode: RelationMode,
-        lhs: Ty,
-        rhs: Ty,
-        ty_culprits: &mut Vec<TyAndTyUnifyCulprit>,
+        lhs: Ty<'db>,
+        rhs: Ty<'db>,
+        ty_culprits: &mut Vec<TyAndTyUnifyCulprit<'db>>,
         re_collector: &mut MultiPromiseBuilder<'db, ReAndReUnifyError>,
     ) {
         let s = self.session();
@@ -571,9 +575,9 @@ impl<'db> UnifyCx<'db> {
     fn unify_universal_and_universal_inner(
         &mut self,
         order: ReConstraintOrder,
-        lhs: UniversalTy,
-        rhs: UniversalTy,
-        ty_culprits: &mut Vec<TyAndTyUnifyCulprit>,
+        lhs: UniversalTy<'db>,
+        rhs: UniversalTy<'db>,
+        ty_culprits: &mut Vec<TyAndTyUnifyCulprit<'db>>,
         re_collector: &mut MultiPromiseBuilder<'db, ReAndReUnifyError>,
     ) {
         let s = self.session();
@@ -675,8 +679,8 @@ impl<'db> UnifyCx<'db> {
     fn unify_var_and_non_var_ty(
         &mut self,
         lhs_var_root: InferTyVar,
-        rhs_ty: Ty,
-    ) -> Result<(), TyAndTyUnifyCulprit> {
+        rhs_ty: Ty<'db>,
+    ) -> Result<(), TyAndTyUnifyCulprit<'db>> {
         let s = self.session();
 
         let Err(FloatingInferVar {
@@ -710,7 +714,7 @@ impl<'db> UnifyCx<'db> {
                 self.ucx.session()
             }
 
-            fn visit_ty(&mut self, ty: Ty) -> ControlFlow<Self::Break> {
+            fn visit_ty(&mut self, ty: Ty<'db>) -> ControlFlow<Self::Break> {
                 if let TyKind::InferVar(var) = *ty.r(self.session()) {
                     match self.ucx.types.lookup_infer(var) {
                         Ok(resolved) => self.visit_fallible(resolved),
@@ -754,13 +758,13 @@ impl<'db> UnifyCx<'db> {
         }
 
         impl<'db> TyVisitor<'db> for HrtbLeakUniversalVisitor<'db, '_> {
-            type Break = UniversalTy;
+            type Break = UniversalTy<'db>;
 
             fn session(&self) -> &'db Session {
                 self.ucx.session()
             }
 
-            fn visit_ty(&mut self, ty: Ty) -> ControlFlow<Self::Break> {
+            fn visit_ty(&mut self, ty: Ty<'db>) -> ControlFlow<Self::Break> {
                 match *ty.r(self.session()) {
                     TyKind::InferVar(var) => match self.ucx.types.lookup_infer(var) {
                         Ok(resolved) => self.visit_fallible(resolved)?,
@@ -817,7 +821,7 @@ impl<'db> UnifyCx<'db> {
                 self.ucx.session()
             }
 
-            fn visit_hrtb_binder(&mut self, binder: HrtbBinder) -> ControlFlow<Self::Break> {
+            fn visit_hrtb_binder(&mut self, binder: HrtbBinder<'db>) -> ControlFlow<Self::Break> {
                 let s = self.session();
 
                 self.debruijn.move_inwards_by(binder.defs.r(s).len());
@@ -826,7 +830,7 @@ impl<'db> UnifyCx<'db> {
                 ControlFlow::Continue(())
             }
 
-            fn visit_ty(&mut self, ty: Ty) -> ControlFlow<Self::Break> {
+            fn visit_ty(&mut self, ty: Ty<'db>) -> ControlFlow<Self::Break> {
                 match *ty.r(self.session()) {
                     TyKind::InferVar(_) => {
                         // We can skip this because, by invariant, inference variables will never
@@ -875,7 +879,7 @@ impl<'db> UnifyCx<'db> {
                 self.ucx.session()
             }
 
-            fn visit_ty(&mut self, ty: Ty) -> ControlFlow<Self::Break> {
+            fn visit_ty(&mut self, ty: Ty<'db>) -> ControlFlow<Self::Break> {
                 match *ty.r(self.session()) {
                     TyKind::InferVar(var) => match self.ucx.types.lookup_infer(var) {
                         Ok(resolved) => self.visit_fallible(resolved)?,
@@ -905,9 +909,9 @@ impl<'db> UnifyCx<'db> {
         &mut self,
         order: ReConstraintOrder,
         mode: RelationMode,
-        lhs_root: TraitClauseList,
-        rhs_root: TraitClauseList,
-        ty_culprits: &mut Vec<TyAndTyUnifyCulprit>,
+        lhs_root: TraitClauseList<'db>,
+        rhs_root: TraitClauseList<'db>,
+        ty_culprits: &mut Vec<TyAndTyUnifyCulprit<'db>>,
         re_collector: &mut MultiPromiseBuilder<'db, ReAndReUnifyError>,
     ) {
         let s = self.session();
@@ -985,9 +989,9 @@ impl<'db> UnifyCx<'db> {
     fn unify_trait_spec_params_inner(
         &mut self,
         order: ReConstraintOrder,
-        lhs: TraitParamList,
-        rhs: TraitParamList,
-        ty_culprits: &mut Vec<TyAndTyUnifyCulprit>,
+        lhs: TraitParamList<'db>,
+        rhs: TraitParamList<'db>,
+        ty_culprits: &mut Vec<TyAndTyUnifyCulprit<'db>>,
         re_collector: &mut MultiPromiseBuilder<'db, ReAndReUnifyError>,
     ) {
         let s = self.session();
@@ -1030,9 +1034,9 @@ impl<'db> UnifyCx<'db> {
 
     pub fn unify_ty_and_simple_set(
         &mut self,
-        lhs: Ty,
+        lhs: Ty<'db>,
         rhs: SimpleTySet,
-    ) -> Result<(), TyAndSimpleTySetUnifyError> {
+    ) -> Result<(), TyAndSimpleTySetUnifyError<'db>> {
         let s = self.session();
 
         let success = match *lhs.r(s) {
@@ -1086,7 +1090,7 @@ impl<'db> TyFolder<'db> for InferTySubstitutor<'db, '_> {
         self.ucx.session()
     }
 
-    fn fold_ty(&mut self, ty: Ty) -> Result<Ty, Self::Error> {
+    fn fold_ty(&mut self, ty: Ty<'db>) -> Result<Ty<'db>, Self::Error> {
         let s = self.session();
 
         let TyKind::InferVar(var) = *ty.r(self.session()) else {
@@ -1109,8 +1113,8 @@ impl<'db> TyFolder<'db> for InferTySubstitutor<'db, '_> {
 
     fn fold_universal_proj(
         &mut self,
-        projection: UniversalTyProj,
-    ) -> Result<UniversalTyProj, Self::Error> {
+        projection: UniversalTyProj<'db>,
+    ) -> Result<UniversalTyProj<'db>, Self::Error> {
         // Preserves identity :)
         self.super_fallible(projection)
     }
@@ -1128,7 +1132,7 @@ impl<'db> TyFolder<'db> for FallibleInferTySubstitutor<'db, '_> {
         self.ucx.session()
     }
 
-    fn fold_ty(&mut self, ty: Ty) -> Result<Ty, Self::Error> {
+    fn fold_ty(&mut self, ty: Ty<'db>) -> Result<Ty<'db>, Self::Error> {
         let TyKind::InferVar(var) = *ty.r(self.session()) else {
             return self.super_fallible(ty);
         };
@@ -1141,8 +1145,8 @@ impl<'db> TyFolder<'db> for FallibleInferTySubstitutor<'db, '_> {
 
     fn fold_universal_proj(
         &mut self,
-        projection: UniversalTyProj,
-    ) -> Result<UniversalTyProj, Self::Error> {
+        projection: UniversalTyProj<'db>,
+    ) -> Result<UniversalTyProj<'db>, Self::Error> {
         // Preserves identity :)
         self.super_fallible(projection)
     }

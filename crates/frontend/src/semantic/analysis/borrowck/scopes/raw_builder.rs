@@ -21,9 +21,10 @@ bool_enum! {
     }
 }
 
+#[derive(SalsaValue)]
 pub struct RawMirScopedBuilder<'db> {
     session: &'db Session,
-    body: MirBody,
+    body: MirBody<'db>,
     drop_scheduler: DropScheduler,
     scope_id_gen: MirScopeIdx,
     scope_stack: Vec<BuilderScope>,
@@ -89,15 +90,15 @@ impl<'db> RawMirScopedBuilder<'db> {
         this
     }
 
-    pub fn body(&self) -> &MirBody {
+    pub fn body(&self) -> &MirBody<'db> {
         &self.body
     }
 
-    pub fn body_mut(&mut self) -> &mut MirBody {
+    pub fn body_mut(&mut self) -> &mut MirBody<'db> {
         &mut self.body
     }
 
-    pub fn finish(mut self, can_omit_return_drop: CanOmitDrop) -> MirBody {
+    pub fn finish(mut self, can_omit_return_drop: CanOmitDrop) -> MirBody<'db> {
         self.end_scope(MirScopeIdx::ENTRY);
 
         self.drop_scheduler
@@ -244,7 +245,7 @@ impl RawMirScopedBuilder<'_> {
     pub fn end_branch(
         &mut self,
         expected_top: MirScopeIdx,
-        terminator: impl FnOnce() -> MirTerminator,
+        terminator: impl FnOnce() -> MirTerminator<'db>,
     ) {
         let Some(top) = Self::expect_top_mut(&mut self.scope_stack, expected_top) else {
             return;
@@ -281,7 +282,7 @@ impl RawMirScopedBuilder<'_> {
 
 // Code pushing
 impl RawMirScopedBuilder<'_> {
-    pub fn push_unreachable(&mut self, expected_top: MirScopeIdx, source_info: MirSourceInfo) {
+    pub fn push_unreachable(&mut self, expected_top: MirScopeIdx, source_info: MirSourceInfo<'db>) {
         let Some(top) = Self::expect_top_ref(&mut self.scope_stack, expected_top) else {
             return;
         };
@@ -303,7 +304,7 @@ impl RawMirScopedBuilder<'_> {
     pub fn push_break(
         &mut self,
         expected_top: MirScopeIdx,
-        source_info: MirSourceInfo,
+        source_info: MirSourceInfo<'db>,
         target: MirScopeIdx,
     ) {
         self.push_break_common(expected_top, source_info, target, false);
@@ -312,7 +313,7 @@ impl RawMirScopedBuilder<'_> {
     pub fn push_continue(
         &mut self,
         expected_top: MirScopeIdx,
-        source_info: MirSourceInfo,
+        source_info: MirSourceInfo<'db>,
         target: MirScopeIdx,
     ) {
         self.push_break_common(expected_top, source_info, target, true);
@@ -321,7 +322,7 @@ impl RawMirScopedBuilder<'_> {
     fn push_break_common(
         &mut self,
         expected_top: MirScopeIdx,
-        source_info: MirSourceInfo,
+        source_info: MirSourceInfo<'db>,
         target: MirScopeIdx,
         is_continue: bool,
     ) {
@@ -387,7 +388,7 @@ impl RawMirScopedBuilder<'_> {
     pub fn push_local(
         &mut self,
         in_scope: MirScopeIdx,
-        local: MirLocal,
+        local: MirLocal<'db>,
         can_omit_drop: CanOmitDrop,
     ) -> MirLocalIdx {
         let (top, parents) = self.scope_stack.split_last_mut().unwrap();
@@ -467,7 +468,7 @@ impl RawMirScopedBuilder<'_> {
             .expect("in_scope is not an ancestor of the top scope")
     }
 
-    pub fn push_stmt(&mut self, expected_top: MirScopeIdx, stmt: impl FnOnce() -> MirStmt) {
+    pub fn push_stmt(&mut self, expected_top: MirScopeIdx, stmt: impl FnOnce() -> MirStmt<'db>) {
         let Some(top) = Self::expect_top_ref(&mut self.scope_stack, expected_top) else {
             return;
         };
@@ -481,7 +482,7 @@ impl RawMirScopedBuilder<'_> {
     pub fn push_unwind_terminator(
         &mut self,
         expected_top: MirScopeIdx,
-        f: impl FnOnce(MirBlockIdx, MirUnwindBehavior) -> MirTerminator,
+        f: impl FnOnce(MirBlockIdx, MirUnwindBehavior) -> MirTerminator<'db>,
     ) {
         let Some(top) = Self::expect_top_mut(&mut self.scope_stack, expected_top) else {
             return;

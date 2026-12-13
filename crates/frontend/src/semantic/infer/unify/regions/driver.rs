@@ -9,9 +9,9 @@ use index_vec::IndexVec;
 
 // === ReUnifyTracker === //
 
-#[derive(Clone)]
+#[derive(Clone, SalsaValue)]
 pub struct ReUnifyTracker<'db> {
-    universals: IndexVec<UniversalReVar, UniversalReVarSourceInfo>,
+    universals: IndexVec<UniversalReVar, UniversalReVarSourceInfo<'db>>,
     relations: Option<RegionRelationGraph<'db>>,
 }
 
@@ -33,11 +33,11 @@ impl<'db> ReUnifyTracker<'db> {
         }
     }
 
-    pub fn fresh_universal(&mut self, src_info: UniversalReVarSourceInfo) -> UniversalReVar {
+    pub fn fresh_universal(&mut self, src_info: UniversalReVarSourceInfo<'db>) -> UniversalReVar {
         self.universals.push(src_info)
     }
 
-    pub fn lookup_universal_src_info(&self, var: UniversalReVar) -> UniversalReVarSourceInfo {
+    pub fn lookup_universal_src_info(&self, var: UniversalReVar) -> UniversalReVarSourceInfo<'db> {
         self.universals[var]
     }
 

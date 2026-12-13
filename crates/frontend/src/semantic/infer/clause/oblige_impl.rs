@@ -33,9 +33,9 @@ impl<'db> ClauseCx<'db> {
         &mut self,
         fuel: ClauseFuel,
         universe: &HrtbUniverse,
-        lhs: Ty,
-        rhs: TraitClauseList,
-    ) -> MultiPromise<'db, TraitClauseError> {
+        lhs: Ty<'db>,
+        rhs: TraitClauseList<'db>,
+    ) -> MultiPromise<'db, TraitClauseError<'db>> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
@@ -52,9 +52,9 @@ impl<'db> ClauseCx<'db> {
         &mut self,
         fuel: ClauseFuel,
         universe: &HrtbUniverse,
-        lhs: Ty,
-        rhs: TraitClause,
-    ) -> Promise<'db, TraitClauseError> {
+        lhs: Ty<'db>,
+        rhs: TraitClause<'db>,
+    ) -> Promise<'db, TraitClauseError<'db>> {
         match rhs {
             TraitClause::Outlives(rhs_dir, rhs) => self
                 .oblige_outlives(rhs_dir.to_mode(), lhs, rhs)
@@ -69,9 +69,9 @@ impl<'db> ClauseCx<'db> {
         &mut self,
         fuel: ClauseFuel,
         universe: HrtbUniverse,
-        lhs: Ty,
-        rhs: HrtbBinder,
-    ) -> Promise<'db, UninstantiatedTraitImplError> {
+        lhs: Ty<'db>,
+        rhs: HrtbBinder<'db>,
+    ) -> Promise<'db, UninstantiatedTraitImplError<'db>> {
         let s = self.session();
 
         let universe = {
@@ -115,9 +115,9 @@ impl<'db> ClauseCx<'db> {
         &mut self,
         fuel: ClauseFuel,
         universe: HrtbUniverse,
-        lhs: Ty,
-        rhs: TraitSpec,
-    ) -> Promise<'db, InstantiatedTraitImplError> {
+        lhs: Ty<'db>,
+        rhs: TraitSpec<'db>,
+    ) -> Promise<'db, InstantiatedTraitImplError<'db>> {
         let (promise, handle) = Promise::new();
 
         self.push_obligation(ClauseObligation::TyMeetsTrait {
@@ -133,12 +133,12 @@ impl<'db> ClauseCx<'db> {
 
     pub(super) fn run_oblige_ty_meets_trait_instantiated(
         &mut self,
-        handle: PromiseHandle<'db, InstantiatedTraitImplError>,
+        handle: PromiseHandle<'db, InstantiatedTraitImplError<'db>>,
         fuel: ClauseFuel,
         universe: HrtbUniverse,
-        lhs: Ty,
-        rhs: TraitSpec,
-    ) -> ObligationResult {
+        lhs: Ty<'db>,
+        rhs: TraitSpec<'db>,
+    ) -> ObligationResult<'db> {
         let s = self.session();
 
         let lhs_elab = match *lhs.r(s) {
@@ -288,10 +288,11 @@ impl<'db> ClauseCx<'db> {
         mut self,
         fuel: ClauseFuel,
         universe: &HrtbUniverse,
-        universal: UniversalTy,
-        rhs: TraitSpec,
+        universal: UniversalTy<'db>,
+        rhs: TraitSpec<'db>,
     ) -> ObligationResult<
-        Result<PromiseValue<'db, Self, InherentImplUnsatisfiedError>, SelectionRejected>,
+        'db,
+        Result<PromiseValue<'db, Self, InherentImplUnsatisfiedError<'db>>, SelectionRejected>,
     > {
         for lhs in self
             .elaborate_universal_or_request(universal)?
@@ -355,10 +356,10 @@ impl<'db> ClauseCx<'db> {
         mut self,
         fuel: ClauseFuel,
         universe: &HrtbUniverse,
-        universal: UniversalTy,
-        lhs: HrtbBinder,
-        rhs: TraitSpec,
-    ) -> Result<PromiseValue<'db, Self, InherentImplUnsatisfiedError>, SelectionRejected> {
+        universal: UniversalTy<'db>,
+        lhs: HrtbBinder<'db>,
+        rhs: TraitSpec<'db>,
+    ) -> Result<PromiseValue<'db, Self, InherentImplUnsatisfiedError<'db>>, SelectionRejected> {
         let s = self.session();
 
         assert_eq!(lhs.inner.def, rhs.def);
@@ -470,10 +471,11 @@ impl<'db> ClauseCx<'db> {
         mut self,
         fuel: ClauseFuel,
         universe: &HrtbUniverse,
-        lhs: Ty,
-        rhs: Obj<ImplItem>,
-        spec: TraitSpec,
-    ) -> Result<PromiseValue<'db, Self, InstantiatedTraitImplErrorKind>, SelectionRejected> {
+        lhs: Ty<'db>,
+        rhs: Obj<'db, ImplItem<'db>>,
+        spec: TraitSpec<'db>,
+    ) -> Result<PromiseValue<'db, Self, InstantiatedTraitImplErrorKind<'db>>, SelectionRejected>
+    {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
@@ -605,9 +607,10 @@ impl<'db> ClauseCx<'db> {
         mut self,
         fuel: ClauseFuel,
         universe: &HrtbUniverse,
-        lhs: Ty,
-        rhs: TraitSpec,
-    ) -> Result<PromiseValue<'db, Self, InstantiatedTraitImplErrorKind>, SelectionRejected> {
+        lhs: Ty<'db>,
+        rhs: TraitSpec<'db>,
+    ) -> Result<PromiseValue<'db, Self, InstantiatedTraitImplErrorKind<'db>>, SelectionRejected>
+    {
         let s = self.session();
         let lhs = self.ucx().peel_ty_infer_var(lhs);
 
@@ -669,10 +672,10 @@ impl<'db> ClauseCx<'db> {
 impl<'db> ClauseCx<'db> {
     pub fn oblige_covered(
         &mut self,
-        must_mention: impl IntoIterator<Item = UniversalTy>,
-        in_type: Option<Ty>,
-        in_trait: Option<TraitSpec>,
-    ) -> Promise<'db, NotCoveredError> {
+        must_mention: impl IntoIterator<Item = UniversalTy<'db>>,
+        in_type: Option<Ty<'db>>,
+        in_trait: Option<TraitSpec<'db>>,
+    ) -> Promise<'db, NotCoveredError<'db>> {
         let (promise, handle) = Promise::new();
 
         let mut counter = 0u32;
@@ -699,14 +702,14 @@ impl<'db> ClauseCx<'db> {
 
     pub(super) fn run_oblige_covered(
         &mut self,
-        handle: PromiseHandle<'db, NotCoveredError>,
-        must_mention: Rc<FastHashMap<UniversalTy, u32>>,
-        in_type: Option<Ty>,
-        in_trait: Option<TraitSpec>,
-    ) -> ObligationResult {
+        handle: PromiseHandle<'db, NotCoveredError<'db>>,
+        must_mention: Rc<FastHashMap<UniversalTy<'db>, u32>>,
+        in_type: Option<Ty<'db>>,
+        in_trait: Option<TraitSpec<'db>>,
+    ) -> ObligationResult<'db> {
         struct CoverVisitor<'db, 'a> {
             ccx: &'a ClauseCx<'db>,
-            must_mention: Rc<FastHashMap<UniversalTy, u32>>,
+            must_mention: Rc<FastHashMap<UniversalTy<'db>, u32>>,
             cover_set: Vec<bool>,
             had_holes: bool,
         }
@@ -718,7 +721,7 @@ impl<'db> ClauseCx<'db> {
                 self.ccx.session()
             }
 
-            fn visit_ty(&mut self, ty: Ty) -> ControlFlow<Self::Break> {
+            fn visit_ty(&mut self, ty: Ty<'db>) -> ControlFlow<Self::Break> {
                 let s = self.session();
 
                 match *ty.r(s) {

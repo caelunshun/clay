@@ -15,13 +15,14 @@ bool_enum! {
     }
 }
 
+#[derive(SalsaValue)]
 pub struct TraitCache<'db> {
     ccx: ClauseCx<'db>,
-    env: ClauseImportEnv,
+    env: ClauseImportEnv<'db>,
 }
 
 impl<'db> TraitCache<'db> {
-    pub fn new(tcx: &'db TyCtxt<'db>, def: Obj<FnDef>) -> Self {
+    pub fn new(tcx: &'db TyCtxt<'db>, def: Obj<'db, FnDef<'db>>) -> Self {
         let mut ccx = ClauseCx::new(tcx, UnifyCxMode::RegionBlind);
 
         let env = ccx.universal_env_for_fn_def(def);
@@ -33,12 +34,12 @@ impl<'db> TraitCache<'db> {
         self.ccx.session()
     }
 
-    pub fn operand_mode(&mut self, ty: SigTy) -> MirOperandMode {
+    pub fn operand_mode(&mut self, ty: SigTy<'db>) -> MirOperandMode {
         // TODO
         MirOperandMode::Move
     }
 
-    pub fn can_omit_drop(&mut self, ty: SigTy) -> CanOmitDrop {
+    pub fn can_omit_drop(&mut self, ty: SigTy<'db>) -> CanOmitDrop {
         let s = self.session();
 
         match &ty.r(s).kind {

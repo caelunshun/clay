@@ -15,7 +15,7 @@ use std::{collections::VecDeque, marker::PhantomData, mem};
 pub trait ForwardsDataflowAnalysis<'g> {
     type Lattice;
 
-    fn body(&self) -> &'g MirBody;
+    fn body(&self) -> &'g MirBody<'db>;
 
     fn init_effect(&mut self, is_entry: bool) -> Self::Lattice;
 
@@ -23,14 +23,14 @@ pub trait ForwardsDataflowAnalysis<'g> {
 
     fn trans_stmt(
         &mut self,
-        stmt: MirStmtRef<'g>,
+        stmt: MirStmtRef<'db, 'g>,
         input: &Self::Lattice,
         output: &mut Self::Lattice,
     );
 
     fn trans_terminator(
         &mut self,
-        block: MirBlockRef<'g>,
+        block: MirBlockRef<'db, 'g>,
         input: &Self::Lattice,
         outputs: &mut [&mut DataflowOutput<Self::Lattice>],
     );
@@ -214,20 +214,20 @@ pub trait ForwardsDataflowAnalysis<'g> {
 pub trait BackwardsDataflowAnalysis<'g> {
     type Lattice;
 
-    fn body(&self) -> &'g MirBody;
+    fn body(&self) -> &'g MirBody<'db>;
 
     fn init_effect(&mut self) -> Self::Lattice;
 
     fn trans_stmt(
         &mut self,
-        stmt: MirStmtRef<'g>,
+        stmt: MirStmtRef<'db, 'g>,
         input: &Self::Lattice,
         output: &mut DataflowOutput<Self::Lattice>,
     );
 
     fn trans_terminator(
         &mut self,
-        block: MirBlockRef<'g>,
+        block: MirBlockRef<'db, 'g>,
         inputs: &[&Self::Lattice],
         output: &mut DataflowOutput<Self::Lattice>,
     );
@@ -394,10 +394,10 @@ pub trait BackwardsDataflowAnalysis<'g> {
 
 // === DataflowView === //
 
-pub struct DataflowView<'a, T> {
+pub struct DataflowView<'db, 'a, T> {
     direction: MirBodyDirection,
     analysis: &'a mut dyn AnyDataflowAnalysis<Lattice = T>,
-    body: &'a MirBody,
+    body: &'a MirBody<'db>,
     scratch: &'a mut DataflowScratch<T>,
     seek_state: Option<DataflowViewSeekState>,
 }
@@ -472,7 +472,7 @@ where
     }
 }
 
-impl<'a, T> DataflowView<'a, T> {
+impl<'db, 'a, T> DataflowView<'db, 'a, T> {
     pub fn new_forwards<'g: 'a>(
         analysis: &'a mut impl ForwardsDataflowAnalysis<'g, Lattice = T>,
         scratch: &'a mut DataflowScratch<T>,
@@ -503,7 +503,7 @@ impl<'a, T> DataflowView<'a, T> {
         }
     }
 
-    pub fn body(&self) -> &'a MirBody {
+    pub fn body(&self) -> &'a MirBody<'db> {
         self.body
     }
 

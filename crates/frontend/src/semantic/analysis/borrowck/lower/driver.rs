@@ -14,8 +14,8 @@ use crate::{
 use balsa::{LateInit, Obj, Session};
 use clay_core::FastHashMap;
 
-impl TyCtxt<'_> {
-    pub fn build_function_mir(&self, def: Obj<FnDef>) {
+impl<'db> TyCtxt<'db, '_> {
+    pub fn build_function_mir(&self, def: Obj<'db, FnDef<'db>>) {
         let s = self.session();
 
         let Some(body) = &*def.r(s).thir_body else {
@@ -35,13 +35,14 @@ impl TyCtxt<'_> {
     }
 }
 
+#[derive(SalsaValue)]
 pub struct MirFromThirCtx<'db> {
     pub tcx: &'db TyCtxt<'db>,
-    pub def: Obj<FnDef>,
+    pub def: Obj<'db, FnDef<'db>>,
     pub raw_builder: RawMirScopedBuilder<'db>,
     pub trait_cache: TraitCache<'db>,
-    pub labelled_scopes: FastHashMap<Obj<ThirExpr>, LabelledScope>,
-    pub thir_locals: FastHashMap<Obj<ThirLocal>, MirLocalIdx>,
+    pub labelled_scopes: FastHashMap<Obj<'db, ThirExpr<'db>>, LabelledScope<'db>>,
+    pub thir_locals: FastHashMap<Obj<'db, ThirLocal<'db>>, MirLocalIdx>,
 }
 
 impl<'db> MirScopedBuilder<'db> for MirFromThirCtx<'db> {
@@ -54,20 +55,20 @@ impl<'db> MirScopedBuilder<'db> for MirFromThirCtx<'db> {
     }
 }
 
-#[derive(Debug, Clone)]
-pub enum MirRvalueOrPlace {
-    Rvalue(MirRvalue),
-    Place(MirPlace),
+#[derive(Debug, Clone, SalsaValue)]
+pub enum MirRvalueOrPlace<'db> {
+    Rvalue(MirRvalue<'db>),
+    Place(MirPlace<'db>),
 }
 
-#[derive(Copy, Clone)]
-pub struct LabelledScope {
+#[derive(Copy, Clone, SalsaValue)]
+pub struct LabelledScope<'db> {
     pub scope: MirScopeIdx,
-    pub out_place: MirPlace,
+    pub out_place: MirPlace<'db>,
 }
 
 impl<'db> MirFromThirCtx<'db> {
-    pub fn new(tcx: &'db TyCtxt<'db>, def: Obj<FnDef>) -> Self {
+    pub fn new(tcx: &'db TyCtxt<'db>, def: Obj<'db, FnDef<'db>>) -> Self {
         let s = tcx.session();
 
         let mut this = Self {
@@ -97,7 +98,7 @@ impl<'db> MirFromThirCtx<'db> {
         self.tcx.session()
     }
 
-    pub fn lower_fn(&mut self, body: &ThirBody) {
+    pub fn lower_fn(&mut self, body: &ThirBody<'db>) {
         let s = self.session();
 
         let scope = MirScopeIdx::ENTRY;
@@ -128,7 +129,7 @@ impl<'db> MirFromThirCtx<'db> {
         self.push_return(scope, MirSourceInfo::BlockFallthrough);
     }
 
-    pub fn finish(mut self) -> MirBody {
+    pub fn finish(mut self) -> MirBody<'db> {
         let s = self.session();
 
         self.raw_builder

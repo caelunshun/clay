@@ -16,16 +16,17 @@ use crate::{
         },
     },
     symbol,
+    utils::salsa::ListIntern,
 };
 use balsa::{LateInit, Obj};
 
-#[derive(Debug)]
-pub struct PatLvalueState {
+#[derive(Debug, SalsaValue)]
+pub struct PatLvalueState<'db> {
     pub divergence: Divergence,
-    pub temporaries: Vec<PatLvalueTemp>,
+    pub temporaries: Vec<PatLvalueTemp<'db>>,
 }
 
-impl Default for PatLvalueState {
+impl<'db> Default for PatLvalueState<'db> {
     fn default() -> Self {
         Self {
             divergence: Divergence::MayDiverge,
@@ -34,20 +35,20 @@ impl Default for PatLvalueState {
     }
 }
 
-#[derive(Debug, Copy, Clone)]
-pub struct PatLvalueTemp {
-    pub stash: Obj<HirLocal>,
-    pub place: Obj<HirExpr>,
+#[derive(Debug, Copy, Clone, SalsaValue)]
+pub struct PatLvalueTemp<'db> {
+    pub stash: Obj<'db, HirLocal<'db>>,
+    pub place: Obj<'db, HirExpr<'db>>,
 }
 
 impl<'db, 'a> BodyCtxt<'db, 'a> {
     pub fn check_expr_inner_assign(
         &mut self,
-        expr: Obj<HirExpr>,
-        lhs: Obj<HirPat>,
-        rhs: Obj<HirExpr>,
+        expr: Obj<'db, HirExpr<'db>>,
+        lhs: Obj<'db, HirPat<'db>>,
+        rhs: Obj<'db, HirExpr<'db>>,
         divergence: &mut Divergence,
-    ) -> ThirExprConfirmedWithTy {
+    ) -> ThirExprConfirmedWithTy<'db> {
         let s = self.session();
 
         let mut pat_lvalue_state = PatLvalueState::default();
@@ -68,11 +69,11 @@ impl<'db, 'a> BodyCtxt<'db, 'a> {
 
     fn create_assign_expr(
         &mut self,
-        span: Span,
-        lhs: Obj<HirPat>,
-        rhs: Obj<HirExpr>,
-        pat_lvalue_state: PatLvalueState,
-    ) -> ThirExprKind {
+        span: Span<'db>,
+        lhs: Obj<'db, HirPat<'db>>,
+        rhs: Obj<'db, HirExpr<'db>>,
+        pat_lvalue_state: PatLvalueState<'db>,
+    ) -> ThirExprKind<'db> {
         let s = self.session();
 
         let unit_ty = TyKind::Tuple(ListIntern::new_empty(s)).intern(s);
@@ -118,7 +119,11 @@ impl<'db, 'a> BodyCtxt<'db, 'a> {
         )
     }
 
-    pub fn check_pat_infer(&mut self, pat: Obj<HirPat>, lvalue: Option<&mut PatLvalueState>) -> Ty {
+    pub fn check_pat_infer(
+        &mut self,
+        pat: Obj<'db, HirPat<'db>>,
+        lvalue: Option<&mut PatLvalueState<'db>>,
+    ) -> Ty<'db> {
         let s = self.session();
         let infer = self.ccx_mut().fresh_ty_infer(
             HrtbUniverse::ROOT,
@@ -133,19 +138,19 @@ impl<'db, 'a> BodyCtxt<'db, 'a> {
 
     pub fn check_pat_demand(
         &mut self,
-        pat: Obj<HirPat>,
-        demand: Ty,
-        lvalue: Option<&mut PatLvalueState>,
+        pat: Obj<'db, HirPat<'db>>,
+        demand: Ty<'db>,
+        lvalue: Option<&mut PatLvalueState<'db>>,
     ) {
         self.check_pat_inner(pat, demand, None, lvalue)
     }
 
     fn check_pat_inner(
         &mut self,
-        pat: Obj<HirPat>,
-        mut demand: Ty,
+        pat: Obj<'db, HirPat<'db>>,
+        mut demand: Ty<'db>,
         mut default_by_ref: Option<Mutability>,
-        mut lvalues: Option<&mut PatLvalueState>,
+        mut lvalues: Option<&mut PatLvalueState<'db>>,
     ) {
         let s = self.session();
 
@@ -597,13 +602,13 @@ impl<'db, 'a> BodyCtxt<'db, 'a> {
 
     fn check_pat_ctor(
         &mut self,
-        pat: Obj<HirPat>,
-        instance_span: Span,
-        instance: AdtCtorUnresolved,
+        pat: Obj<'db, HirPat<'db>>,
+        instance_span: Span<'db>,
+        instance: AdtCtorUnresolved<'db>,
         expected_syntax: AdtCtorSyntaxStyle,
-        demand: &mut Ty,
+        demand: &mut Ty<'db>,
         default_by_ref: &mut Option<Mutability>,
-    ) -> Result<AdtCtorInstance, ErrorGuaranteed> {
+    ) -> Result<AdtCtorInstance<'db>, ErrorGuaranteed> {
         let s = self.session();
 
         let ctor = self.resolve_adt_ctor(instance_span, instance)?;
@@ -641,8 +646,8 @@ impl<'db, 'a> BodyCtxt<'db, 'a> {
 
     fn peel_references_from_demand_and_normalize(
         &mut self,
-        pat: Obj<HirPat>,
-        demand: &mut Ty,
+        pat: Obj<'db, HirPat<'db>>,
+        demand: &mut Ty<'db>,
         default_by_ref: &mut Option<Mutability>,
     ) {
         let s = self.session();

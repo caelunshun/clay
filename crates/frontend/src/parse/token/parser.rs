@@ -14,10 +14,10 @@ use crate::{
 use balsa::Session;
 use unicode_xid::UnicodeXID;
 
-type P<'a, 'ch> = &'a mut CharParser<'ch>;
-type C<'a, 'ch> = &'a mut CharCursor<'ch>;
+type P<'db, 'a, 'ch> = &'a mut CharParser<'db, 'ch>;
+type C<'db, 'a, 'ch> = &'a mut CharCursor<'db, 'ch>;
 
-pub fn tokenize(span: Span) -> TokenGroup {
+pub fn tokenize(span: Span<'db>) -> TokenGroup<'db> {
     let text = Session::fetch().source_map.file(span.lo).text(span);
     let mut parser = Parser::new(RawCharCursor::new(span, &text));
     let p = &mut parser;
@@ -29,14 +29,14 @@ pub fn tokenize(span: Span) -> TokenGroup {
     parse_group(p, p.next_span(), GroupDelimiter::File)
 }
 
-#[derive(Default)]
-struct GroupBuilder {
-    stream: TokenStream,
+#[derive(Default, SalsaValue)]
+struct GroupBuilder<'db> {
+    stream: TokenStream<'db>,
     glued: bool,
 }
 
-impl GroupBuilder {
-    fn push(&mut self, token: impl Into<TokenTree>) {
+impl<'db> GroupBuilder<'db> {
+    fn push(&mut self, token: impl Into<TokenTree<'db>>) {
         self.glued = true;
         self.stream.push(token);
     }
@@ -45,14 +45,14 @@ impl GroupBuilder {
         self.glued = false;
     }
 
-    pub fn glued_punct(&self) -> Option<&TokenPunct> {
+    pub fn glued_punct(&self) -> Option<&TokenPunct<'db>> {
         self.stream
             .last()
             .and_then(|v| v.punct())
             .filter(|_| self.glued)
     }
 
-    pub fn glued_num(&self) -> Option<&TokenNumLit> {
+    pub fn glued_num(&self) -> Option<&TokenNumLit<'db>> {
         self.stream
             .last()
             .and_then(|v| v.num_lit())
@@ -60,7 +60,7 @@ impl GroupBuilder {
     }
 }
 
-fn parse_group(p: P, group_start: Span, delimiter: GroupDelimiter) -> TokenGroup {
+fn parse_group(p: P<'db>, group_start: Span<'db>, delimiter: GroupDelimiter) -> TokenGroup<'db> {
     let mut builder = GroupBuilder::default();
 
     'parse: loop {
@@ -238,7 +238,7 @@ fn parse_group(p: P, group_start: Span, delimiter: GroupDelimiter) -> TokenGroup
     }
 }
 
-fn parse_ident(p: P, visible: bool) -> Option<Ident> {
+fn parse_ident(p: P<'db>, visible: bool) -> Option<Ident<'db>> {
     let start = p.next_span();
 
     let first_ch = p.expect_covert(visible, symbol!(s, "identifier"), match_ident_first_char)?;
@@ -278,7 +278,7 @@ fn parse_ident(p: P, visible: bool) -> Option<Ident> {
     )
 }
 
-fn match_ident_first_char(c: C) -> Option<char> {
+fn match_ident_first_char(c: C<'db>) -> Option<char> {
     c.lookahead(|c| {
         c.eat()
             .filter(|&c| c.is_xid_start() || c == '_' || c == '\\')
@@ -286,11 +286,11 @@ fn match_ident_first_char(c: C) -> Option<char> {
 }
 
 fn parse_string_lit(
-    p: P,
-    prefix: Option<Ident>,
+    p: P<'db>,
+    prefix: Option<Ident<'db>>,
     mut pounds: u32,
-    prefix_start: Span,
-) -> Option<TokenStrLit> {
+    prefix_start: Span<'db>,
+) -> Option<TokenStrLit<'db>> {
     let quote_start = p.next_span();
 
     // Match the opening quote
@@ -409,7 +409,7 @@ fn parse_string_lit(
     })
 }
 
-fn parse_char_lit_or_lifetime(p: P) -> Option<TokenTree> {
+fn parse_char_lit_or_lifetime(p: P<'db>) -> Option<TokenTree<'db>> {
     let start = p.next_span();
 
     if !p.expect(symbol!(s, "`'`"), |c| match_ch(c, '\'')) {
@@ -492,7 +492,7 @@ fn parse_char_lit_or_lifetime(p: P) -> Option<TokenTree> {
     }
 }
 
-fn parse_char_escape(p: P) -> Option<char> {
+fn parse_char_escape(p: P<'db>) -> Option<char> {
     let start = p.next_span();
 
     if !p.expect(symbol!(s, "`\\`"), |c| match_ch(c, '\\')) {
@@ -556,19 +556,19 @@ fn parse_char_escape(p: P) -> Option<char> {
     None
 }
 
-fn parse_regular_char(p: P) -> Option<char> {
+fn parse_regular_char(p: P<'db>) -> Option<char> {
     p.expect(symbol!(s, "character"), |c| c.eat())
 }
 
 #[must_use]
-fn parse_num_lit(p: P, builder: &mut GroupBuilder) -> bool {
-    fn expect_digit(p: P, base: NumLitBase) -> Option<char> {
+fn parse_num_lit(p: P<'db>, builder: &mut GroupBuilder<'db>) -> bool {
+    fn expect_digit(p: P<'db>, base: NumLitBase) -> Option<char> {
         p.expect(base.digit_name(), |c| {
             c.eat().filter(|&v| v.is_digit(base.radix()))
         })
     }
 
-    fn match_integral_part(p: P, base: NumLitBase, accum: &mut String) {
+    fn match_integral_part(p: P<'db>, base: NumLitBase, accum: &mut String) {
         loop {
             if p.expect(symbol!(s, "`_`"), |c| match_ch(c, '_')) {
                 continue;
@@ -775,7 +775,7 @@ fn parse_num_lit(p: P, builder: &mut GroupBuilder) -> bool {
     true
 }
 
-fn parse_num_lit_suffix(p: P) -> Option<(Span, IntegralKind)> {
+fn parse_num_lit_suffix(p: P<'db>) -> Option<(Span<'db>, IntegralKind)> {
     let s = &Session::fetch();
 
     let ident = parse_ident(p, true)?;
@@ -807,14 +807,14 @@ fn parse_num_lit_suffix(p: P) -> Option<(Span, IntegralKind)> {
     .map(|v| (ident.span, v.1))
 }
 
-fn match_ch(c: C, ch: char) -> bool {
+fn match_ch(c: C<'db>, ch: char) -> bool {
     match_ch_or_eof(c, Some(ch))
 }
 
-fn match_ch_or_eof(c: C, ch: Option<char>) -> bool {
+fn match_ch_or_eof(c: C<'db>, ch: Option<char>) -> bool {
     c.lookahead(|c| c.eat() == ch)
 }
 
-fn match_chs(c: C, set: &str) -> Option<char> {
+fn match_chs(c: C<'db>, set: &str) -> Option<char> {
     c.lookahead(|c| c.eat().filter(|&v| set.contains(v)))
 }

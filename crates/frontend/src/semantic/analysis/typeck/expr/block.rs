@@ -9,11 +9,12 @@ use crate::{
             ThirExprKind, ThirLetStmt, ThirStmt, Ty, TyKind,
         },
     },
+    utils::salsa::ListIntern,
 };
 use balsa::Obj;
 
 impl BodyCtxt<'_, '_> {
-    pub fn check_block_no_trailing(&mut self, block: Obj<HirBlock>) -> Divergence {
+    pub fn check_block_no_trailing(&mut self, block: Obj<'db, HirBlock<'db>>) -> Divergence {
         let s = self.session();
 
         let mut divergence = Divergence::MayDiverge;
@@ -30,7 +31,10 @@ impl BodyCtxt<'_, '_> {
         divergence
     }
 
-    pub fn create_thir_block_no_trailing(&mut self, block: Obj<HirBlock>) -> Obj<ThirBlock> {
+    pub fn create_thir_block_no_trailing(
+        &mut self,
+        block: Obj<'db, HirBlock<'db>>,
+    ) -> Obj<'db, ThirBlock<'db>> {
         let s = self.session();
 
         ThirBlock {
@@ -43,11 +47,11 @@ impl BodyCtxt<'_, '_> {
 
     pub fn check_block_expr(
         &mut self,
-        expr: Obj<HirExpr>,
-        block: Obj<HirBlock>,
-        demand_hint: Option<Ty>,
+        expr: Obj<'db, HirExpr<'db>>,
+        block: Obj<'db, HirBlock<'db>>,
+        demand_hint: Option<Ty<'db>>,
         divergence: &mut Divergence,
-    ) -> ThirExprConfirmedWithTy {
+    ) -> ThirExprConfirmedWithTy<'db> {
         let s = self.session();
 
         let label = HirLabelledBlock {
@@ -115,7 +119,7 @@ impl BodyCtxt<'_, '_> {
         })
     }
 
-    fn check_block_stmts(&mut self, stmts: &[HirStmt], divergence: &mut Divergence) {
+    fn check_block_stmts(&mut self, stmts: &[HirStmt<'db>], divergence: &mut Divergence) {
         let s = self.session();
 
         for stmt in stmts {
@@ -160,7 +164,7 @@ impl BodyCtxt<'_, '_> {
         }
     }
 
-    pub fn create_thir_block_stmts(&mut self, hir: Obj<HirBlock>) -> Vec<ThirStmt> {
+    pub fn create_thir_block_stmts(&mut self, hir: Obj<'db, HirBlock<'db>>) -> Vec<ThirStmt<'db>> {
         let s = self.session();
 
         hir.r(s)

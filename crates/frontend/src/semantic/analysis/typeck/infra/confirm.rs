@@ -10,7 +10,7 @@ use crate::{
             ThirPatKind, ThirPatListFrontAndTail, Ty, TyKind,
         },
     },
-    utils::bump::RcBumpPtr,
+    utils::{bump::RcBumpPtr, salsa::ListIntern},
 };
 use balsa::{LateInit, Obj, ObjPtrList};
 use bumpalo::Bump;
@@ -24,44 +24,44 @@ use std::{cell::Cell, mem, rc::Rc};
 pub struct BodyCtxtConfirmState<'db, 'a> {
     arena: Rc<Bump>,
     started_confirmation: bool,
-    expressions: ConfirmMap<'db, 'a, HirExpr, ThirExpr>,
-    patterns: ConfirmMap<'db, 'a, HirPat, ThirPat>,
-    locals: FastHashMap<Obj<HirLocal>, Obj<ThirLocal>>,
+    expressions: ConfirmMap<'db, 'a, HirExpr<'db>, ThirExpr<'db>>,
+    patterns: ConfirmMap<'db, 'a, HirPat<'db>, ThirPat<'db>>,
+    locals: FastHashMap<Obj<'db, HirLocal<'db>>, Obj<'db, ThirLocal<'db>>>,
     fallback_infers: Vec<InferTyVar>,
 }
 
-#[derive(Debug, Copy, Clone)]
-pub struct ThirExprResolution {
-    pub pre_coerce: Obj<ThirExpr>,
-    pub post_coerce: Obj<ThirExpr>,
+#[derive(Debug, Copy, Clone, SalsaValue)]
+pub struct ThirExprResolution<'db> {
+    pub pre_coerce: Obj<'db, ThirExpr<'db>>,
+    pub post_coerce: Obj<'db, ThirExpr<'db>>,
 }
 
-#[derive(Debug, Copy, Clone)]
-pub struct ThirPatResolution {
+#[derive(Debug, Copy, Clone, SalsaValue)]
+pub struct ThirPatResolution<'db> {
     #[expect(unused)]
-    pub inner: Obj<ThirPat>,
-    pub outer: Obj<ThirPat>,
+    pub inner: Obj<'db, ThirPat<'db>>,
+    pub outer: Obj<'db, ThirPat<'db>>,
 }
 
-#[derive(Debug, Copy, Clone)]
-pub struct ThirExprConfirmedWithTy {
-    pub expr: Obj<HirExpr>,
-    pub ty: Ty,
+#[derive(Debug, Copy, Clone, SalsaValue)]
+pub struct ThirExprConfirmedWithTy<'db> {
+    pub expr: Obj<'db, HirExpr<'db>>,
+    pub ty: Ty<'db>,
 }
 
-#[derive(Debug, Copy, Clone)]
-pub struct ThirPatConfirmed {
-    pub pat: Obj<HirPat>,
+#[derive(Debug, Copy, Clone, SalsaValue)]
+pub struct ThirPatConfirmed<'db> {
+    pub pat: Obj<'db, HirPat<'db>>,
 }
 
 /// Checking
 impl<'db, 'a> BodyCtxt<'db, 'a> {
     pub fn put_thir_expr(
         &mut self,
-        hir: Obj<HirExpr>,
-        ty: Ty,
-        f: impl 'a + FnOnce(&mut Self) -> ThirExprKind,
-    ) -> ThirExprConfirmedWithTy {
+        hir: Obj<'db, HirExpr<'db>>,
+        ty: Ty<'db>,
+        f: impl 'a + FnOnce(&mut Self) -> ThirExprKind<'db>,
+    ) -> ThirExprConfirmedWithTy<'db> {
         assert!(!self.confirm_state.started_confirmation);
 
         self.confirm_state
@@ -73,9 +73,9 @@ impl<'db, 'a> BodyCtxt<'db, 'a> {
 
     pub fn put_thir_expr_err(
         &mut self,
-        hir: Obj<HirExpr>,
+        hir: Obj<'db, HirExpr<'db>>,
         err: ErrorGuaranteed,
-    ) -> ThirExprConfirmedWithTy {
+    ) -> ThirExprConfirmedWithTy<'db> {
         let s = self.session();
 
         self.put_thir_expr(hir, TyKind::Error(err).intern(s), move |_bcx| {
@@ -85,9 +85,9 @@ impl<'db, 'a> BodyCtxt<'db, 'a> {
 
     pub fn refine_thir_expr(
         &mut self,
-        hir: Obj<HirExpr>,
-        ty: Ty,
-        f: impl 'a + FnOnce(&mut Self, Obj<ThirExpr>) -> ThirExprKind,
+        hir: Obj<'db, HirExpr<'db>>,
+        ty: Ty<'db>,
+        f: impl 'a + FnOnce(&mut Self, Obj<'db, ThirExpr<'db>>) -> ThirExprKind<'db>,
     ) {
         assert!(!self.confirm_state.started_confirmation);
 
@@ -98,10 +98,10 @@ impl<'db, 'a> BodyCtxt<'db, 'a> {
 
     pub fn put_thir_pat(
         &mut self,
-        hir: Obj<HirPat>,
-        ty: Ty,
-        f: impl 'a + FnOnce(&mut Self) -> ThirPatKind,
-    ) -> ThirPatConfirmed {
+        hir: Obj<'db, HirPat<'db>>,
+        ty: Ty<'db>,
+        f: impl 'a + FnOnce(&mut Self) -> ThirPatKind<'db>,
+    ) -> ThirPatConfirmed<'db> {
         assert!(!self.confirm_state.started_confirmation);
 
         self.confirm_state
@@ -111,7 +111,11 @@ impl<'db, 'a> BodyCtxt<'db, 'a> {
         ThirPatConfirmed { pat: hir }
     }
 
-    pub fn put_thir_pat_err(&mut self, hir: Obj<HirPat>, err: ErrorGuaranteed) -> ThirPatConfirmed {
+    pub fn put_thir_pat_err(
+        &mut self,
+        hir: Obj<'db, HirPat<'db>>,
+        err: ErrorGuaranteed,
+    ) -> ThirPatConfirmed<'db> {
         let s = self.session();
 
         self.put_thir_pat(hir, TyKind::Error(err).intern(s), move |_bcx| {
@@ -121,9 +125,9 @@ impl<'db, 'a> BodyCtxt<'db, 'a> {
 
     pub fn refine_thir_pat(
         &mut self,
-        hir: Obj<HirPat>,
-        ty: Ty,
-        f: impl 'a + FnOnce(&mut Self, Obj<ThirPat>) -> ThirPatKind,
+        hir: Obj<'db, HirPat<'db>>,
+        ty: Ty<'db>,
+        f: impl 'a + FnOnce(&mut Self, Obj<'db, ThirPat<'db>>) -> ThirPatKind<'db>,
     ) {
         assert!(!self.confirm_state.started_confirmation);
 
@@ -172,7 +176,7 @@ impl BodyCtxt<'_, '_> {
         }
     }
 
-    pub fn confirm_thir_expr(&mut self, hir: Obj<HirExpr>) -> ThirExprResolution {
+    pub fn confirm_thir_expr(&mut self, hir: Obj<'db, HirExpr<'db>>) -> ThirExprResolution<'db> {
         let s = self.session();
 
         assert!(self.confirm_state.started_confirmation);
@@ -191,14 +195,17 @@ impl BodyCtxt<'_, '_> {
         }
     }
 
-    pub fn confirm_thir_expr_post(&mut self, hir: Obj<HirExpr>) -> Obj<ThirExpr> {
+    pub fn confirm_thir_expr_post(
+        &mut self,
+        hir: Obj<'db, HirExpr<'db>>,
+    ) -> Obj<'db, ThirExpr<'db>> {
         self.confirm_thir_expr(hir).post_coerce
     }
 
     pub fn confirm_thir_expr_list_post(
         &mut self,
-        hir: ObjPtrList<HirExpr>,
-    ) -> ObjPtrList<ThirExpr> {
+        hir: ObjPtrList<'db, HirExpr<'db>>,
+    ) -> ObjPtrList<'db, ThirExpr<'db>> {
         let s = self.session();
 
         self.confirm_thir_expr_iter_post(hir.r(s).iter().copied())
@@ -206,8 +213,8 @@ impl BodyCtxt<'_, '_> {
 
     pub fn confirm_thir_expr_iter_post(
         &mut self,
-        hir: impl IntoIterator<Item = Obj<HirExpr>, IntoIter: ExactSizeIterator>,
-    ) -> ObjPtrList<ThirExpr> {
+        hir: impl IntoIterator<Item = Obj<'db, HirExpr<'db>>, IntoIter: ExactSizeIterator>,
+    ) -> ObjPtrList<'db, ThirExpr<'db>> {
         let s = self.session();
 
         hir.into_iter()
@@ -215,7 +222,7 @@ impl BodyCtxt<'_, '_> {
             .alloc_obj_list(s)
     }
 
-    pub fn confirm_thir_pat(&mut self, hir: Obj<HirPat>) -> ThirPatResolution {
+    pub fn confirm_thir_pat(&mut self, hir: Obj<'db, HirPat<'db>>) -> ThirPatResolution<'db> {
         let s = self.session();
 
         assert!(self.confirm_state.started_confirmation);
@@ -236,20 +243,26 @@ impl BodyCtxt<'_, '_> {
 
     pub fn confirm_opt_thir_expr_post(
         &mut self,
-        hir: Option<Obj<HirExpr>>,
-    ) -> Option<Obj<ThirExpr>> {
+        hir: Option<Obj<'db, HirExpr<'db>>>,
+    ) -> Option<Obj<'db, ThirExpr<'db>>> {
         hir.map(|expr| self.confirm_thir_expr_post(expr))
     }
 
-    pub fn confirm_thir_pat_outer(&mut self, hir: Obj<HirPat>) -> Obj<ThirPat> {
+    pub fn confirm_thir_pat_outer(&mut self, hir: Obj<'db, HirPat<'db>>) -> Obj<'db, ThirPat<'db>> {
         self.confirm_thir_pat(hir).outer
     }
 
-    pub fn confirm_opt_thir_pat_outer(&mut self, hir: Option<Obj<HirPat>>) -> Option<Obj<ThirPat>> {
+    pub fn confirm_opt_thir_pat_outer(
+        &mut self,
+        hir: Option<Obj<'db, HirPat<'db>>>,
+    ) -> Option<Obj<'db, ThirPat<'db>>> {
         hir.map(|pat| self.confirm_thir_pat_outer(pat))
     }
 
-    pub fn confirm_thir_pat_list_outer(&mut self, hir: ObjPtrList<HirPat>) -> ObjPtrList<HirPat> {
+    pub fn confirm_thir_pat_list_outer(
+        &mut self,
+        hir: ObjPtrList<'db, HirPat<'db>>,
+    ) -> ObjPtrList<'db, HirPat<'db>> {
         let s = self.session();
 
         hir.r(s)
@@ -260,22 +273,22 @@ impl BodyCtxt<'_, '_> {
 
     pub fn confirm_thir_opt_pat_list_outer(
         &mut self,
-        hir: Option<ObjPtrList<HirPat>>,
-    ) -> Option<ObjPtrList<ThirPat>> {
+        hir: Option<ObjPtrList<'db, HirPat<'db>>>,
+    ) -> Option<ObjPtrList<'db, ThirPat<'db>>> {
         hir.map(|v| self.confirm_thir_pat_list_outer(v))
     }
 
     pub fn confirm_thir_pat_list_front_and_tail_outer(
         &mut self,
-        hir: HirPatListFrontAndTail,
-    ) -> ThirPatListFrontAndTail {
+        hir: HirPatListFrontAndTail<'db>,
+    ) -> ThirPatListFrontAndTail<'db> {
         ThirPatListFrontAndTail {
             front: self.confirm_thir_pat_list_outer(hir.front),
             tail: self.confirm_thir_opt_pat_list_outer(hir.tail),
         }
     }
 
-    pub fn confirm_thir_local(&mut self, hir: Obj<HirLocal>) -> Obj<ThirLocal> {
+    pub fn confirm_thir_local(&mut self, hir: Obj<'db, HirLocal<'db>>) -> Obj<'db, ThirLocal<'db>> {
         let s = self.session();
 
         let ty = self.type_of_local(hir);
@@ -296,13 +309,17 @@ impl BodyCtxt<'_, '_> {
 // === Synthesis === //
 
 impl BodyCtxt<'_, '_> {
-    pub fn confirm_thir_label(&mut self, hir: HirLabelledBlock) -> Obj<ThirExpr> {
+    pub fn confirm_thir_label(&mut self, hir: HirLabelledBlock<'db>) -> Obj<'db, ThirExpr<'db>> {
         let HirLabelledBlock { target, kind: _ } = hir;
 
         self.confirm_thir_expr(target).pre_coerce
     }
 
-    pub fn create_thir_local_expr(&mut self, span: Span, local: Obj<ThirLocal>) -> Obj<ThirExpr> {
+    pub fn create_thir_local_expr(
+        &mut self,
+        span: Span<'db>,
+        local: Obj<'db, ThirLocal<'db>>,
+    ) -> Obj<'db, ThirExpr<'db>> {
         let s = self.session();
 
         ThirExpr {
@@ -313,7 +330,11 @@ impl BodyCtxt<'_, '_> {
         .alloc_obj(s)
     }
 
-    pub fn create_thir_local_pat(&mut self, span: Span, local: Obj<ThirLocal>) -> Obj<ThirPat> {
+    pub fn create_thir_local_pat(
+        &mut self,
+        span: Span<'db>,
+        local: Obj<'db, ThirLocal<'db>>,
+    ) -> Obj<'db, ThirPat<'db>> {
         let s = self.session();
 
         ThirPat {
@@ -330,9 +351,9 @@ impl BodyCtxt<'_, '_> {
 
     pub fn create_thir_local_deref_expr(
         &mut self,
-        span: Span,
-        local: Obj<ThirLocal>,
-    ) -> Obj<ThirExpr> {
+        span: Span<'db>,
+        local: Obj<'db, ThirLocal<'db>>,
+    ) -> Obj<'db, ThirExpr<'db>> {
         let s = self.session();
 
         let SigTyKind::Reference(_re, _muta, pointee) = local.r(s).ty.r(s).kind else {
@@ -352,10 +373,10 @@ impl BodyCtxt<'_, '_> {
 
     pub fn create_thir_instance_call(
         &mut self,
-        span: Span,
-        instance: FnInstance,
-        args: ObjPtrList<ThirExpr>,
-    ) -> ThirExprKind {
+        span: Span<'db>,
+        instance: FnInstance<'db>,
+        args: ObjPtrList<'db, ThirExpr<'db>>,
+    ) -> ThirExprKind<'db> {
         let s = self.session();
 
         ThirExprKind::Call(
@@ -371,7 +392,7 @@ impl BodyCtxt<'_, '_> {
         )
     }
 
-    pub fn create_thir_unit_ctor(&mut self, span: Span) -> Obj<ThirExpr> {
+    pub fn create_thir_unit_ctor(&mut self, span: Span<'db>) -> Obj<'db, ThirExpr<'db>> {
         let s = self.session();
 
         ThirExpr {
@@ -391,18 +412,30 @@ trait Confirmable<'db, 'a>: Sized + 'static {
     type Meta;
     type Body;
 
-    fn create_placeholder(bcx: &mut BodyCtxt<'db, 'a>, span: Span, meta: &Self::Meta) -> Obj<Self>;
+    fn create_placeholder(
+        bcx: &mut BodyCtxt<'db, 'a>,
+        span: Span<'db>,
+        meta: &Self::Meta,
+    ) -> Obj<'db, Self>;
 
-    fn init_placeholder(bcx: &mut BodyCtxt<'db, 'a>, target: Obj<Self>, body: Self::Body);
+    fn init_placeholder(bcx: &mut BodyCtxt<'db, 'a>, target: Obj<'db, Self>, body: Self::Body);
 
-    fn create_err(bcx: &mut BodyCtxt<'db, 'a>, span: Span, err: ErrorGuaranteed) -> Obj<Self>;
+    fn create_err(
+        bcx: &mut BodyCtxt<'db, 'a>,
+        span: Span<'db>,
+        err: ErrorGuaranteed,
+    ) -> Obj<'db, Self>;
 }
 
-impl<'db, 'a> Confirmable<'db, 'a> for ThirExpr {
-    type Meta = Ty;
-    type Body = ThirExprKind;
+impl<'db, 'a> Confirmable<'db, 'a> for ThirExpr<'db> {
+    type Meta = Ty<'db>;
+    type Body = ThirExprKind<'db>;
 
-    fn create_placeholder(bcx: &mut BodyCtxt<'db, 'a>, span: Span, meta: &Self::Meta) -> Obj<Self> {
+    fn create_placeholder(
+        bcx: &mut BodyCtxt<'db, 'a>,
+        span: Span<'db>,
+        meta: &Self::Meta,
+    ) -> Obj<'db, Self> {
         let s = bcx.session();
 
         ThirExpr {
@@ -413,12 +446,16 @@ impl<'db, 'a> Confirmable<'db, 'a> for ThirExpr {
         .alloc_obj(s)
     }
 
-    fn init_placeholder(bcx: &mut BodyCtxt<'db, 'a>, target: Obj<Self>, body: Self::Body) {
+    fn init_placeholder(bcx: &mut BodyCtxt<'db, 'a>, target: Obj<'db, Self>, body: Self::Body) {
         let s = bcx.session();
         LateInit::init(&target.r(s).kind, body);
     }
 
-    fn create_err(bcx: &mut BodyCtxt<'db, 'a>, span: Span, err: ErrorGuaranteed) -> Obj<Self> {
+    fn create_err(
+        bcx: &mut BodyCtxt<'db, 'a>,
+        span: Span<'db>,
+        err: ErrorGuaranteed,
+    ) -> Obj<'db, Self> {
         let s = bcx.session();
 
         ThirExpr {
@@ -430,11 +467,15 @@ impl<'db, 'a> Confirmable<'db, 'a> for ThirExpr {
     }
 }
 
-impl<'db, 'a> Confirmable<'db, 'a> for ThirPat {
-    type Meta = Ty;
-    type Body = ThirPatKind;
+impl<'db, 'a> Confirmable<'db, 'a> for ThirPat<'db> {
+    type Meta = Ty<'db>;
+    type Body = ThirPatKind<'db>;
 
-    fn create_placeholder(bcx: &mut BodyCtxt<'db, 'a>, span: Span, meta: &Self::Meta) -> Obj<Self> {
+    fn create_placeholder(
+        bcx: &mut BodyCtxt<'db, 'a>,
+        span: Span<'db>,
+        meta: &Self::Meta,
+    ) -> Obj<'db, Self> {
         let s = bcx.session();
 
         ThirPat {
@@ -445,12 +486,16 @@ impl<'db, 'a> Confirmable<'db, 'a> for ThirPat {
         .alloc_obj(s)
     }
 
-    fn init_placeholder(bcx: &mut BodyCtxt<'db, 'a>, target: Obj<Self>, body: Self::Body) {
+    fn init_placeholder(bcx: &mut BodyCtxt<'db, 'a>, target: Obj<'db, Self>, body: Self::Body) {
         let s = bcx.session();
         LateInit::init(&target.r(s).kind, body);
     }
 
-    fn create_err(bcx: &mut BodyCtxt<'db, 'a>, span: Span, err: ErrorGuaranteed) -> Obj<Self> {
+    fn create_err(
+        bcx: &mut BodyCtxt<'db, 'a>,
+        span: Span<'db>,
+        err: ErrorGuaranteed,
+    ) -> Obj<'db, Self> {
         let s = bcx.session();
 
         ThirPat {
@@ -474,7 +519,7 @@ where
     K: 'static,
     V: Confirmable<'db, 'a>,
 {
-    entries: FastHashMap<Obj<K>, ConfirmEntry<'db, 'a, V>>,
+    entries: FastHashMap<Obj<'db, K>, ConfirmEntry<'db, 'a, V>>,
 }
 
 #[derive_where(Default)]
@@ -484,7 +529,7 @@ where
 {
     base: Option<ConfirmationBase<'db, 'a, V>>,
     refinements: Vec<ConfirmRefinement<'db, 'a, V>>,
-    resolution: Option<ConfirmResolution<V>>,
+    resolution: Option<ConfirmResolution<'db, V>>,
 }
 
 struct ConfirmationBase<'db, 'a, V>
@@ -500,13 +545,14 @@ where
     V: Confirmable<'db, 'a>,
 {
     meta: V::Meta,
-    func: RcBumpPtr<dyn 'a + Fn(&mut BodyCtxt<'db, 'a>, Obj<V>) -> V::Body>,
+    func: RcBumpPtr<dyn 'a + Fn(&mut BodyCtxt<'db, 'a>, Obj<'db, V>) -> V::Body>,
 }
 
 #[derive_where(Copy, Clone)]
-struct ConfirmResolution<V: 'static> {
-    start: Obj<V>,
-    end: Obj<V>,
+#[derive(SalsaValue)]
+struct ConfirmResolution<'db, V: 'static> {
+    start: Obj<'db, V>,
+    end: Obj<'db, V>,
 }
 
 impl<'db, 'a, K, V> ConfirmMap<'db, 'a, K, V>
@@ -518,9 +564,9 @@ where
         bcx: &mut BodyCtxt<'db, 'a>,
         mut project: FP,
         order: ConfirmOrder,
-        hir_span: Span,
-        hir: Obj<K>,
-    ) -> ConfirmResolution<V>
+        hir_span: Span<'db>,
+        hir: Obj<'db, K>,
+    ) -> ConfirmResolution<'db, V>
     where
         FP: for<'r> FnMut(&'r mut BodyCtxt<'db, 'a>) -> &'r mut Self,
     {
@@ -589,7 +635,7 @@ where
     fn put(
         &mut self,
         arena: Rc<Bump>,
-        hir: Obj<K>,
+        hir: Obj<'db, K>,
         meta: V::Meta,
         f: impl 'a + FnOnce(&mut BodyCtxt<'db, 'a>) -> V::Body,
     ) {
@@ -615,9 +661,9 @@ where
     fn refine(
         &mut self,
         arena: Rc<Bump>,
-        hir: Obj<K>,
+        hir: Obj<'db, K>,
         meta: V::Meta,
-        f: impl 'a + FnOnce(&mut BodyCtxt<'db, 'a>, Obj<V>) -> V::Body,
+        f: impl 'a + FnOnce(&mut BodyCtxt<'db, 'a>, Obj<'db, V>) -> V::Body,
     ) {
         let state = self.entries.entry(hir).or_default();
 
@@ -626,10 +672,10 @@ where
             func: {
                 let f = Cell::new(Some(f));
 
-                RcBumpPtr::map::<dyn 'a + Fn(&mut BodyCtxt<'db, 'a>, Obj<V>) -> V::Body>(
+                RcBumpPtr::map::<dyn 'a + Fn(&mut BodyCtxt<'db, 'a>, Obj<'db, V>) -> V::Body>(
                     RcBumpPtr::new(
                         arena,
-                        move |bcx: &mut BodyCtxt<'db, 'a>, base: Obj<V>| -> V::Body {
+                        move |bcx: &mut BodyCtxt<'db, 'a>, base: Obj<'db, V>| -> V::Body {
                             f.take().unwrap()(bcx, base)
                         },
                     ),

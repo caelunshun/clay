@@ -21,24 +21,24 @@ define_index_type! {
     pub struct AtomicPlaceIdx = u32;
 }
 
-#[derive(Debug, Clone)]
-pub struct PlaceNumbering {
-    pub place_to_range: FastIndexMap<MirPlace, Range<AtomicPlaceIdx>>,
-    pub bit_to_atomic_place: IndexVec<AtomicPlaceIdx, MirPlace>,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct PlaceNumbering<'db> {
+    pub place_to_range: FastIndexMap<MirPlace<'db>, Range<AtomicPlaceIdx>>,
+    pub bit_to_atomic_place: IndexVec<AtomicPlaceIdx, MirPlace<'db>>,
 }
 
-impl PlaceNumbering {
+impl<'db> PlaceNumbering<'db> {
     #[track_caller]
-    pub fn lookup_range(&self, s: &Session, place: MirPlace) -> Range<AtomicPlaceIdx> {
+    pub fn lookup_range(&self, s: &Session, place: MirPlace<'db>) -> Range<AtomicPlaceIdx> {
         assert!(is_place_direct(s, place));
 
         self.place_to_range[&place]
     }
 }
 
-#[derive(Clone)]
-pub struct PlaceNumberingBuilder {
-    nodes: IndexVec<TrieNodeIdx, TrieNode>,
+#[derive(Clone, SalsaValue)]
+pub struct PlaceNumberingBuilder<'db> {
+    nodes: IndexVec<TrieNodeIdx, TrieNode<'db>>,
     local_count: usize,
 }
 
@@ -46,14 +46,14 @@ define_index_type! {
     struct TrieNodeIdx = u32;
 }
 
-#[derive(Clone)]
-struct TrieNode {
+#[derive(Clone, SalsaValue)]
+struct TrieNode<'db> {
     first_child: TrieNodeIdx,
     child_count: u32,
-    mention: Option<MirPlace>,
+    mention: Option<MirPlace<'db>>,
 }
 
-impl PlaceNumberingBuilder {
+impl<'db> PlaceNumberingBuilder<'db> {
     pub fn new(local_count: usize) -> Self {
         Self {
             nodes: (0..local_count)
@@ -99,7 +99,7 @@ impl PlaceNumberingBuilder {
         return TrieNodeIdx::from_usize(first_child.index() + child_idx);
     }
 
-    pub fn mention(&mut self, s: &Session, place: MirPlace) {
+    pub fn mention(&mut self, s: &Session, place: MirPlace<'db>) {
         assert!(place.local < self.local_count);
 
         let mut curr = TrieNodeIdx::from_usize(place.local.index());
@@ -139,7 +139,7 @@ impl PlaceNumberingBuilder {
         *mention = Some(place);
     }
 
-    pub fn finish(&self) -> PlaceNumbering {
+    pub fn finish(&self) -> PlaceNumbering<'db> {
         // Reserves bits for all child places of the specified `node`, returning `true` if the
         // node's liveness can be determined by looking at its allocated bit range.
         //
@@ -161,8 +161,8 @@ impl PlaceNumberingBuilder {
         //   sub-components
         //
         fn populate(
-            numbering: &mut PlaceNumbering,
-            nodes: &IndexSlice<TrieNodeIdx, [TrieNode]>,
+            numbering: &mut PlaceNumbering<'db>,
+            nodes: &IndexSlice<TrieNodeIdx, [TrieNode<'db>]>,
             node: TrieNodeIdx,
         ) -> bool {
             let node = &nodes[node];
@@ -221,7 +221,7 @@ impl PlaceNumberingBuilder {
     }
 }
 
-pub fn number_places_in_body(s: &Session, body: &MirBody) -> PlaceNumbering {
+pub fn number_places_in_body(s: &Session, body: &MirBody<'db>) -> PlaceNumbering<'db> {
     let mut builder = PlaceNumberingBuilder::new(body.locals.len());
 
     for local in body.locals.indices() {
@@ -247,7 +247,7 @@ pub fn number_places_in_body(s: &Session, body: &MirBody) -> PlaceNumbering {
     builder.finish()
 }
 
-pub fn truncate_place_to_direct(s: &Session, place: MirPlace) -> MirPlace {
+pub fn truncate_place_to_direct(s: &Session, place: MirPlace<'db>) -> MirPlace<'db> {
     MirPlace {
         local: place.local,
         projections: place
@@ -260,11 +260,11 @@ pub fn truncate_place_to_direct(s: &Session, place: MirPlace) -> MirPlace {
     }
 }
 
-pub fn is_place_direct(s: &Session, place: MirPlace) -> bool {
+pub fn is_place_direct(s: &Session, place: MirPlace<'db>) -> bool {
     place.projections.r(s).iter().copied().all(is_part_direct)
 }
 
-fn is_part_direct(elem: MirPlaceElem) -> bool {
+fn is_part_direct(elem: MirPlaceElem<'db>) -> bool {
     match elem {
         MirPlaceElem::DerefPtr => false,
         MirPlaceElem::Field(_) => true,
@@ -281,9 +281,9 @@ pub struct PlaceSet {
 impl PlaceSet {
     pub fn pretty<'a>(
         &'a self,
-        mir_fmt: &'a MirPrettyFmt,
-        numbering: &'a PlaceNumbering,
-    ) -> PlaceSetPrettyFmt<'a> {
+        mir_fmt: &'a MirPrettyFmt<'db>,
+        numbering: &'a PlaceNumbering<'db>,
+    ) -> PlaceSetPrettyFmt<'db, 'a> {
         PlaceSetPrettyFmt {
             mir_fmt,
             set: self,
@@ -295,7 +295,7 @@ impl PlaceSet {
         self.bits.clear();
     }
 
-    pub fn fill(&mut self, numbering: &PlaceNumbering) {
+    pub fn fill(&mut self, numbering: &PlaceNumbering<'db>) {
         self.clear();
         self.add_range(
             Range::from(0..numbering.bit_to_atomic_place.len()).map(AtomicPlaceIdx::from_usize),
@@ -320,7 +320,12 @@ impl PlaceSet {
         }
     }
 
-    pub fn add_place(&mut self, s: &Session, numbering: &PlaceNumbering, place: MirPlace) {
+    pub fn add_place(
+        &mut self,
+        s: &Session,
+        numbering: &PlaceNumbering<'db>,
+        place: MirPlace<'db>,
+    ) {
         self.add_range(numbering.lookup_range(s, place));
     }
 
@@ -342,7 +347,12 @@ impl PlaceSet {
         }
     }
 
-    pub fn remove_place(&mut self, s: &Session, numbering: &PlaceNumbering, place: MirPlace) {
+    pub fn remove_place(
+        &mut self,
+        s: &Session,
+        numbering: &PlaceNumbering<'db>,
+        place: MirPlace<'db>,
+    ) {
         self.remove_range(numbering.lookup_range(s, place));
     }
 
@@ -363,7 +373,12 @@ impl PlaceSet {
         })
     }
 
-    pub fn has_place(&self, s: &Session, numbering: &PlaceNumbering, place: MirPlace) -> bool {
+    pub fn has_place(
+        &self,
+        s: &Session,
+        numbering: &PlaceNumbering<'db>,
+        place: MirPlace<'db>,
+    ) -> bool {
         self.has_range(numbering.lookup_range(s, place))
     }
 
@@ -403,13 +418,13 @@ impl PlaceSet {
 }
 
 #[derive(Copy, Clone)]
-pub struct PlaceSetPrettyFmt<'a> {
-    pub mir_fmt: &'a MirPrettyFmt<'a>,
+pub struct PlaceSetPrettyFmt<'db, 'a> {
+    pub mir_fmt: &'a MirPrettyFmt<'db, 'a>,
     pub set: &'a PlaceSet,
-    pub numbering: &'a PlaceNumbering,
+    pub numbering: &'a PlaceNumbering<'db>,
 }
 
-impl fmt::Display for PlaceSetPrettyFmt<'_> {
+impl<'db> fmt::Display for PlaceSetPrettyFmt<'db, '_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let s = self.mir_fmt.session();
         let mut f = f.debug_list();

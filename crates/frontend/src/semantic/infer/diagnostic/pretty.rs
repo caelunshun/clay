@@ -30,7 +30,7 @@ impl<'db> ClauseCx<'db> {
 pub struct ClausePrettyFmtCx<'db, 'a> {
     ccx: &'a ClauseCx<'db>,
     opts: ClausePrettyFmtOpts,
-    fmt_state: RefCell<FmtState>,
+    fmt_state: RefCell<FmtState<'db>>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -38,9 +38,9 @@ pub struct ClausePrettyFmtOpts {
     pub verbose: bool,
 }
 
-#[derive(Default)]
-struct FmtState {
-    hrtb_defs: DebruijnMap<Symbol>,
+#[derive(Default, SalsaValue)]
+struct FmtState<'db> {
+    hrtb_defs: DebruijnMap<Symbol<'db>>,
 }
 
 impl<'db, 'a> ClausePrettyFmtCx<'db, 'a> {
@@ -81,7 +81,7 @@ where
     }
 }
 
-impl fmt::Display for ClausePrettyFmt<'_, '_, TyOrRe> {
+impl<'db> fmt::Display for ClausePrettyFmt<'_, '_, TyOrRe<'db>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.value {
             TyOrRe::Re(re) => self.cx.wrap(re).fmt(f),
@@ -135,7 +135,7 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, UniversalReVar> {
     }
 }
 
-impl fmt::Display for ClausePrettyFmt<'_, '_, Ty> {
+impl<'db> fmt::Display for ClausePrettyFmt<'_, '_, Ty<'db>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let s = self.cx.session();
 
@@ -219,7 +219,7 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, SimpleTyKind> {
     }
 }
 
-impl fmt::Display for ClausePrettyFmt<'_, '_, AdtInstance> {
+impl<'db> fmt::Display for ClausePrettyFmt<'_, '_, AdtInstance<'db>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let s = self.cx.session();
         let AdtInstance { def, params } = self.value;
@@ -227,7 +227,7 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, AdtInstance> {
     }
 }
 
-impl fmt::Display for ClausePrettyFmt<'_, '_, TraitClauseList> {
+impl<'db> fmt::Display for ClausePrettyFmt<'_, '_, TraitClauseList<'db>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let s = self.cx.session();
         format_list_into(
@@ -237,7 +237,7 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, TraitClauseList> {
         )
     }
 }
-impl fmt::Display for ClausePrettyFmt<'_, '_, TraitClause> {
+impl<'db> fmt::Display for ClausePrettyFmt<'_, '_, TraitClause<'db>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.value {
             TraitClause::Outlives(dir, other) => {
@@ -248,7 +248,7 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, TraitClause> {
     }
 }
 
-impl fmt::Display for ClausePrettyFmt<'_, '_, HrtbBinder> {
+impl<'db> fmt::Display for ClausePrettyFmt<'_, '_, HrtbBinder<'db>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let s = self.cx.session();
         let HrtbBinder { defs, inner } = self.value;
@@ -277,7 +277,7 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, HrtbBinder> {
     }
 }
 
-impl fmt::Display for ClausePrettyFmt<'_, '_, HrtbDebruijnDef> {
+impl<'db> fmt::Display for ClausePrettyFmt<'_, '_, HrtbDebruijnDef<'db>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let s = self.cx.session();
         let HrtbDebruijnDef {
@@ -313,7 +313,7 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, HrtbDebruijn> {
     }
 }
 
-impl fmt::Display for ClausePrettyFmt<'_, '_, TraitSpec> {
+impl<'db> fmt::Display for ClausePrettyFmt<'_, '_, TraitSpec<'db>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let s = self.cx.session();
         let TraitSpec { def, params } = self.value;
@@ -353,14 +353,14 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, TraitSpec> {
     }
 }
 
-impl fmt::Display for ClausePrettyFmt<'_, '_, Obj<Item>> {
+impl<'db> fmt::Display for ClausePrettyFmt<'_, '_, Obj<'db, Item<'db>>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let s = self.cx.session();
         f.write_str(self.value.r(s).path.as_str(s))
     }
 }
 
-impl fmt::Display for ClausePrettyFmt<'_, '_, Obj<AdtCtor>> {
+impl<'db> fmt::Display for ClausePrettyFmt<'_, '_, Obj<'db, AdtCtor<'db>>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let s = self.cx.session();
         f.write_str(&self.value.r(s).owner.bare_identified_what(s))
@@ -425,7 +425,7 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, SimpleTySet> {
     }
 }
 
-impl fmt::Display for ClausePrettyFmt<'_, '_, UniversalTy> {
+impl<'db> fmt::Display for ClausePrettyFmt<'_, '_, UniversalTy<'db>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.value {
             UniversalTy::Root(var) => self.cx.wrap(var).fmt(f),
@@ -463,7 +463,7 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, UniversalTyRoot> {
     }
 }
 
-impl fmt::Display for ClausePrettyFmt<'_, '_, UniversalTyProj> {
+impl<'db> fmt::Display for ClausePrettyFmt<'_, '_, UniversalTyProj<'db>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let s = self.cx.session();
         let UniversalTyProjInner {
@@ -487,7 +487,7 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, UniversalTyProj> {
     }
 }
 
-impl fmt::Display for ClausePrettyFmt<'_, '_, FnInstance> {
+impl<'db> fmt::Display for ClausePrettyFmt<'_, '_, FnInstance<'db>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let s = self.cx.session();
         f.write_str("fn @ ")?;
@@ -556,7 +556,11 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, FnInstance> {
     }
 }
 
-fn fmt_simple_ctor(cx: &ClausePrettyFmtCx, def: Obj<Item>, args: TyOrReList) -> String {
+fn fmt_simple_ctor(
+    cx: &ClausePrettyFmtCx<'db>,
+    def: Obj<'db, Item<'db>>,
+    args: TyOrReList<'db>,
+) -> String {
     let s = cx.session();
 
     if args.r(s).is_empty() {

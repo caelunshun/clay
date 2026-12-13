@@ -21,11 +21,11 @@ use balsa::{LateInit, Obj, ObjPtrList};
 impl BodyCtxt<'_, '_> {
     pub fn check_expr_inner_call(
         &mut self,
-        expr: Obj<HirExpr>,
-        callee_expr: Obj<HirExpr>,
-        actual_args: ObjPtrList<HirExpr>,
+        expr: Obj<'db, HirExpr<'db>>,
+        callee_expr: Obj<'db, HirExpr<'db>>,
+        actual_args: ObjPtrList<'db, HirExpr<'db>>,
         divergence: &mut Divergence,
-    ) -> ThirExprConfirmedWithTy {
+    ) -> ThirExprConfirmedWithTy<'db> {
         let s = self.session();
         let lang_items = self.lang_items();
 
@@ -99,13 +99,13 @@ impl BodyCtxt<'_, '_> {
 
     pub fn check_expr_inner_method_call(
         &mut self,
-        expr: Obj<HirExpr>,
-        receiver_expr: Obj<HirExpr>,
-        name: Ident,
-        generics: Option<SigGenericList>,
-        args: ObjPtrList<HirExpr>,
+        expr: Obj<'db, HirExpr<'db>>,
+        receiver_expr: Obj<'db, HirExpr<'db>>,
+        name: Ident<'db>,
+        generics: Option<SigGenericList<'db>>,
+        args: ObjPtrList<'db, HirExpr<'db>>,
         divergence: &mut Divergence,
-    ) -> ThirExprConfirmedWithTy {
+    ) -> ThirExprConfirmedWithTy<'db> {
         let s = self.session();
 
         let receiver_span = receiver_expr.r(s).span;
@@ -217,11 +217,11 @@ impl BodyCtxt<'_, '_> {
 
     pub fn check_expr_inner_field(
         &mut self,
-        expr: Obj<HirExpr>,
-        receiver_expr: Obj<HirExpr>,
-        name: Ident,
+        expr: Obj<'db, HirExpr<'db>>,
+        receiver_expr: Obj<'db, HirExpr<'db>>,
+        name: Ident<'db>,
         divergence: &mut Divergence,
-    ) -> ThirExprConfirmedWithTy {
+    ) -> ThirExprConfirmedWithTy<'db> {
         let receiver = self.check_expr(receiver_expr, None).and_do(divergence);
 
         match self.lookup_field(receiver_expr, receiver, name) {

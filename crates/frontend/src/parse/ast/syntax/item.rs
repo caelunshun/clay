@@ -11,21 +11,21 @@ use crate::{
 
 // === Item === //
 
-#[derive(Debug, Clone)]
-pub enum AstItem {
-    Mod(AstItemModule),
-    Use(AstItemUse),
-    Trait(AstItemTrait),
-    Impl(AstItemImpl),
-    Fn(AstItemFn),
-    Struct(AstItemStruct),
-    Enum(AstItemEnum),
-    TypeAlias(AstItemTypeAlias),
-    Error(AstItemBase, ErrorGuaranteed),
+#[derive(Debug, Clone, SalsaValue)]
+pub enum AstItem<'db> {
+    Mod(AstItemModule<'db>),
+    Use(AstItemUse<'db>),
+    Trait(AstItemTrait<'db>),
+    Impl(AstItemImpl<'db>),
+    Fn(AstItemFn<'db>),
+    Struct(AstItemStruct<'db>),
+    Enum(AstItemEnum<'db>),
+    TypeAlias(AstItemTypeAlias<'db>),
+    Error(AstItemBase<'db>, ErrorGuaranteed),
 }
 
-impl AstItem {
-    pub fn base(&self) -> &AstItemBase {
+impl<'db> AstItem<'db> {
+    pub fn base(&self) -> &AstItemBase<'db> {
         let (AstItem::Mod(AstItemModule { base, .. })
         | AstItem::Use(AstItemUse { base, .. })
         | AstItem::Trait(AstItemTrait { base, .. })
@@ -40,80 +40,80 @@ impl AstItem {
     }
 }
 
-#[derive(Debug, Clone)]
-pub struct AstItemBase {
-    pub span: Span,
-    pub outer_attrs: Vec<AstAttribute>,
-    pub vis: AstVisibility,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct AstItemBase<'db> {
+    pub span: Span<'db>,
+    pub outer_attrs: Vec<AstAttribute<'db>>,
+    pub vis: AstVisibility<'db>,
 }
 
-#[derive(Debug, Clone)]
-pub struct AstItemModule {
-    pub base: AstItemBase,
-    pub name: Ident,
-    pub contents: Option<AstItemModuleContents>,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct AstItemModule<'db> {
+    pub base: AstItemBase<'db>,
+    pub name: Ident<'db>,
+    pub contents: Option<AstItemModuleContents<'db>>,
 }
 
-#[derive(Debug, Clone)]
-pub struct AstItemModuleContents {
-    pub inner_attrs: Vec<AstAttribute>,
-    pub items: Vec<AstItem>,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct AstItemModuleContents<'db> {
+    pub inner_attrs: Vec<AstAttribute<'db>>,
+    pub items: Vec<AstItem<'db>>,
 }
 
-#[derive(Debug, Clone)]
-pub struct AstItemUse {
-    pub base: AstItemBase,
-    pub path: AstTreePath,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct AstItemUse<'db> {
+    pub base: AstItemBase<'db>,
+    pub path: AstTreePath<'db>,
 }
 
-#[derive(Debug, Clone)]
-pub struct AstItemTypeAlias {
-    pub base: AstItemBase,
-    pub name: Ident,
-    pub generics: Option<AstGenericParamList>,
-    pub body: Box<AstTy>,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct AstItemTypeAlias<'db> {
+    pub base: AstItemBase<'db>,
+    pub name: Ident<'db>,
+    pub generics: Option<AstGenericParamList<'db>>,
+    pub body: Box<AstTy<'db>>,
 }
 
-#[derive(Debug, Clone)]
-pub struct AstItemTrait {
-    pub base: AstItemBase,
-    pub name: Ident,
-    pub generics: Option<AstGenericParamList>,
-    pub inherits: Option<AstTraitClauseList>,
-    pub body: AstImplLikeBody,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct AstItemTrait<'db> {
+    pub base: AstItemBase<'db>,
+    pub name: Ident<'db>,
+    pub generics: Option<AstGenericParamList<'db>>,
+    pub inherits: Option<AstTraitClauseList<'db>>,
+    pub body: AstImplLikeBody<'db>,
 }
 
-#[derive(Debug, Clone)]
-pub struct AstItemImpl {
-    pub base: AstItemBase,
-    pub generics: Option<AstGenericParamList>,
-    pub first_ty: AstTy,
-    pub second_ty: Option<AstTy>,
-    pub body: AstImplLikeBody,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct AstItemImpl<'db> {
+    pub base: AstItemBase<'db>,
+    pub generics: Option<AstGenericParamList<'db>>,
+    pub first_ty: AstTy<'db>,
+    pub second_ty: Option<AstTy<'db>>,
+    pub body: AstImplLikeBody<'db>,
 }
 
-#[derive(Debug, Clone)]
-pub struct AstItemFn {
-    pub base: AstItemBase,
-    pub def: AstFnDef,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct AstItemFn<'db> {
+    pub base: AstItemBase<'db>,
+    pub def: AstFnDef<'db>,
 }
 
-#[derive(Debug, Clone)]
-pub struct AstItemStruct {
-    pub base: AstItemBase,
-    pub name: Ident,
-    pub generics: Option<AstGenericParamList>,
-    pub kind: AstStructKind,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct AstItemStruct<'db> {
+    pub base: AstItemBase<'db>,
+    pub name: Ident<'db>,
+    pub generics: Option<AstGenericParamList<'db>>,
+    pub kind: AstStructKind<'db>,
 }
 
-#[derive(Debug, Clone)]
-pub enum AstStructKind {
+#[derive(Debug, Clone, SalsaValue)]
+pub enum AstStructKind<'db> {
     Unit,
-    Tuple(Vec<AstStructAnonField>),
-    Struct(Vec<AstStructNamedField>),
+    Tuple(Vec<AstStructAnonField<'db>>),
+    Struct(Vec<AstStructNamedField<'db>>),
 }
 
-impl AstStructKind {
+impl<'db> AstStructKind<'db> {
     pub fn needs_semi(&self) -> bool {
         match self {
             AstStructKind::Unit => true,
@@ -123,56 +123,56 @@ impl AstStructKind {
     }
 }
 
-#[derive(Debug, Clone)]
-pub struct AstStructAnonField {
-    pub span: Span,
-    pub vis: AstVisibility,
-    pub ty: AstTy,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct AstStructAnonField<'db> {
+    pub span: Span<'db>,
+    pub vis: AstVisibility<'db>,
+    pub ty: AstTy<'db>,
 }
 
-#[derive(Debug, Clone)]
-pub struct AstStructNamedField {
-    pub span: Span,
-    pub vis: AstVisibility,
-    pub name: Ident,
-    pub ty: AstTy,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct AstStructNamedField<'db> {
+    pub span: Span<'db>,
+    pub vis: AstVisibility<'db>,
+    pub name: Ident<'db>,
+    pub ty: AstTy<'db>,
 }
 
-#[derive(Debug, Clone)]
-pub struct AstItemEnum {
-    pub base: AstItemBase,
-    pub name: Ident,
-    pub generics: Option<AstGenericParamList>,
-    pub variants: Vec<AstEnumVariant>,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct AstItemEnum<'db> {
+    pub base: AstItemBase<'db>,
+    pub name: Ident<'db>,
+    pub generics: Option<AstGenericParamList<'db>>,
+    pub variants: Vec<AstEnumVariant<'db>>,
 }
 
-#[derive(Debug, Clone)]
-pub struct AstEnumVariant {
-    pub span: Span,
-    pub name: Ident,
-    pub kind: AstStructKind,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct AstEnumVariant<'db> {
+    pub span: Span<'db>,
+    pub name: Ident<'db>,
+    pub kind: AstStructKind<'db>,
 }
 
 // === Impl-like Bodies === //
 
-#[derive(Debug, Clone)]
-pub struct AstImplLikeBody {
-    pub span: Span,
-    pub members: Vec<AstImplLikeMember>,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct AstImplLikeBody<'db> {
+    pub span: Span<'db>,
+    pub members: Vec<AstImplLikeMember<'db>>,
 }
 
-#[derive(Debug, Clone)]
-pub struct AstImplLikeMember {
-    pub span: Span,
-    pub attrs: Vec<AstAttribute>,
-    pub vis: AstVisibility,
-    pub kind: AstImplLikeMemberKind,
+#[derive(Debug, Clone, SalsaValue)]
+pub struct AstImplLikeMember<'db> {
+    pub span: Span<'db>,
+    pub attrs: Vec<AstAttribute<'db>>,
+    pub vis: AstVisibility<'db>,
+    pub kind: AstImplLikeMemberKind<'db>,
 }
 
-#[derive(Debug, Clone)]
-pub enum AstImplLikeMemberKind {
-    TypeEquals(Ident, AstTy),
-    TypeInherits(Ident, AstTraitClauseList),
-    Fn(AstFnDef),
+#[derive(Debug, Clone, SalsaValue)]
+pub enum AstImplLikeMemberKind<'db> {
+    TypeEquals(Ident<'db>, AstTy<'db>),
+    TypeInherits(Ident<'db>, AstTraitClauseList<'db>),
+    Fn(AstFnDef<'db>),
     Error(ErrorGuaranteed),
 }
