@@ -174,7 +174,7 @@ impl<'db, 'a> TyCtxt<'db, 'a> {
 
     fn visit_adt_ctor(
         &self,
-        ccx: &mut ClauseCx<'db>,
+        ccx: &mut ClauseCx<'db, '_>,
         env: &ClauseImportEnv<'db>,
         ctor: Obj<'db, AdtCtor<'db>>,
     ) {
@@ -209,7 +209,7 @@ impl<'db, 'a> TyCtxt<'db, 'a> {
 
     pub fn visit_generic_binder(
         &self,
-        ccx: &mut ClauseCx<'db>,
+        ccx: &mut ClauseCx<'db, '_>,
         env: &ClauseImportEnv<'db>,
         generics: Obj<'db, GenericBinder<'db>>,
     ) {

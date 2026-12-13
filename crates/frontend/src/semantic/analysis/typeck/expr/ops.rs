@@ -20,10 +20,11 @@ use crate::{
     utils::salsa::ListIntern,
 };
 use balsa::{LateInit, Obj};
+use salsa::SalsaValue;
 
 // === BodyCtxt === //
 
-impl BodyCtxt<'_, '_> {
+impl<'db> BodyCtxt<'db, '_, '_> {
     pub fn check_expr_inner_lit(
         &mut self,
         expr: Obj<'db, HirExpr<'db>>,
@@ -656,7 +657,7 @@ pub enum EquateOrTy<'db> {
     Unrelated(Ty<'db>),
 }
 
-pub fn peel_ref_for_prim_op(ccx: &mut ClauseCx<'_>, ty: Ty<'db>) -> Ty<'db> {
+pub fn peel_ref_for_prim_op<'db>(ccx: &mut ClauseCx<'db, '_>, ty: Ty<'db>) -> Ty<'db> {
     let s = ccx.session();
 
     let ty = ccx.peel_ty_infer_var_after_poll(ty);
@@ -668,7 +669,7 @@ pub fn peel_ref_for_prim_op(ccx: &mut ClauseCx<'_>, ty: Ty<'db>) -> Ty<'db> {
 }
 
 // Inspired by `enforce_builtin_binop_types` in `rustc`.
-impl BodyCtxt<'_, '_> {
+impl<'db> BodyCtxt<'db, '_, '_> {
     pub fn decode_un_op_kind(&self, op: AstUnOpKind) -> UnaryOperation<'db> {
         let lang_items = self.lang_items();
 

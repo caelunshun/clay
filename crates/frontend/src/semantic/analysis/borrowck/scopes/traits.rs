@@ -15,14 +15,13 @@ bool_enum! {
     }
 }
 
-#[derive(SalsaValue)]
-pub struct TraitCache<'db> {
-    ccx: ClauseCx<'db>,
+pub struct TraitCache<'db, 'a> {
+    ccx: ClauseCx<'db, 'a>,
     env: ClauseImportEnv<'db>,
 }
 
-impl<'db> TraitCache<'db> {
-    pub fn new(tcx: &'db TyCtxt<'db>, def: Obj<'db, FnDef<'db>>) -> Self {
+impl<'db, 'a> TraitCache<'db, 'a> {
+    pub fn new(tcx: &'a TyCtxt<'db, 'a>, def: Obj<'db, FnDef<'db>>) -> Self {
         let mut ccx = ClauseCx::new(tcx, UnifyCxMode::RegionBlind);
 
         let env = ccx.universal_env_for_fn_def(def);

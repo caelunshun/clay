@@ -143,7 +143,7 @@ impl DropScheduler {
         next
     }
 
-    pub fn request_unwind(
+    pub fn request_unwind<'db>(
         &mut self,
         mut all_after: DropNodeIdx,
         body: &mut MirBody<'db>,
@@ -197,7 +197,7 @@ impl DropScheduler {
             .or_insert_with(|| body.cfg.create_block())
     }
 
-    pub fn request_jump(
+    pub fn request_jump<'db>(
         &mut self,
         to_block: JumpTarget,
         all_after: DropNodeIdx,
@@ -215,9 +215,9 @@ impl DropScheduler {
             .or_insert_with(|| body.cfg.create_block())
     }
 
-    pub fn finish(
+    pub fn finish<'db>(
         mut self,
-        s: &Session,
+        s: &'db Session,
         body: &mut MirBody<'db>,
         can_omit_return_drop: CanOmitDrop,
     ) {

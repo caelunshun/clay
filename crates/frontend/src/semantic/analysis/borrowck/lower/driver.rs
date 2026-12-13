@@ -13,13 +13,14 @@ use crate::{
 };
 use balsa::{LateInit, Obj, Session};
 use clay_core::FastHashMap;
+use salsa::SalsaValue;
 
 impl<'db> TyCtxt<'db, '_> {
     pub fn build_function_mir(&self, def: Obj<'db, FnDef<'db>>) {
         let s = self.session();
 
         let Some(body) = &*def.r(s).thir_body else {
-            LateInit::init(&def.r(s).mir_body, None);
+            LateInit::init(s, &def.r(s).mir_body, None);
             return;
         };
 
@@ -31,7 +32,7 @@ impl<'db> TyCtxt<'db, '_> {
             println!("{}", MirPrettyFmt::new(s, &body).flat_body());
         }
 
-        LateInit::init(&def.r(s).mir_body, Some(body));
+        LateInit::init(s, &def.r(s).mir_body, Some(body));
     }
 }
 
@@ -39,17 +40,17 @@ pub struct MirFromThirCtx<'db, 'a> {
     pub tcx: &'a TyCtxt<'db, 'a>,
     pub def: Obj<'db, FnDef<'db>>,
     pub raw_builder: RawMirScopedBuilder<'db>,
-    pub trait_cache: TraitCache<'db>,
+    pub trait_cache: TraitCache<'db, 'a>,
     pub labelled_scopes: FastHashMap<Obj<'db, ThirExpr<'db>>, LabelledScope<'db>>,
     pub thir_locals: FastHashMap<Obj<'db, ThirLocal<'db>>, MirLocalIdx>,
 }
 
-impl<'db> MirScopedBuilder<'db> for MirFromThirCtx<'db> {
+impl<'db, 'a> MirScopedBuilder<'db, 'a> for MirFromThirCtx<'db, 'a> {
     fn raw_builder(&mut self) -> &mut RawMirScopedBuilder<'db> {
         &mut self.raw_builder
     }
 
-    fn trait_cache(&mut self) -> &mut TraitCache<'db> {
+    fn trait_cache(&mut self) -> &mut TraitCache<'db, 'a> {
         &mut self.trait_cache
     }
 }
@@ -66,8 +67,8 @@ pub struct LabelledScope<'db> {
     pub out_place: MirPlace<'db>,
 }
 
-impl<'db> MirFromThirCtx<'db> {
-    pub fn new(tcx: &'db TyCtxt<'db>, def: Obj<'db, FnDef<'db>>) -> Self {
+impl<'db, 'a> MirFromThirCtx<'db, 'a> {
+    pub fn new(tcx: &'a TyCtxt<'db, 'a>, def: Obj<'db, FnDef<'db>>) -> Self {
         let s = tcx.session();
 
         let mut this = Self {

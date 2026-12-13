@@ -36,7 +36,7 @@ impl<'db> TyCtxt<'db, '_> {
         let env_sig = ccx.universal_env_for_fn_def(def);
 
         let Some(body) = *def.r(s).hir_body else {
-            LateInit::init(&def.r(s).thir_body, None);
+            LateInit::init(s, &def.r(s).thir_body, None);
             return;
         };
 
@@ -65,6 +65,7 @@ impl<'db> TyCtxt<'db, '_> {
         let body = bcx.confirm_thir_expr_post(body);
 
         LateInit::init(
+            s,
             &def.r(s).thir_body,
             Some(ThirBody {
                 arg_pats,
@@ -80,8 +81,8 @@ impl<'db> TyCtxt<'db, '_> {
 
 // === BodyCtxt === //
 
-pub(super) struct BodyCtxt<'db, 'a> {
-    pub ccx: &'a mut ClauseCx<'db>,
+pub(super) struct BodyCtxt<'db, 'a, 'b> {
+    pub ccx: &'a mut ClauseCx<'db, 'b>,
     pub def: Obj<'db, FnDef<'db>>,
     pub import_env: &'a ClauseImportEnv<'db>,
     pub local_types: FastHashMap<Obj<'db, HirLocal<'db>>, Ty<'db>>,
@@ -90,9 +91,9 @@ pub(super) struct BodyCtxt<'db, 'a> {
     pub return_ty: Ty<'db>,
 }
 
-impl<'db, 'a> BodyCtxt<'db, 'a> {
+impl<'db, 'a, 'b> BodyCtxt<'db, 'a, 'b> {
     pub fn new(
-        ccx: &'a mut ClauseCx<'db>,
+        ccx: &'a mut ClauseCx<'db, 'b>,
         def: Obj<'db, FnDef<'db>>,
         import_env: &'a ClauseImportEnv<'db>,
     ) -> Self {
@@ -124,11 +125,11 @@ impl<'db, 'a> BodyCtxt<'db, 'a> {
         self.def.r(s).owner.as_item(s)
     }
 
-    pub fn ccx(&self) -> &ClauseCx<'db> {
+    pub fn ccx(&self) -> &ClauseCx<'db, 'b> {
         self.ccx
     }
 
-    pub fn ccx_mut(&mut self) -> &mut ClauseCx<'db> {
+    pub fn ccx_mut(&mut self) -> &mut ClauseCx<'db, 'b> {
         self.ccx
     }
 

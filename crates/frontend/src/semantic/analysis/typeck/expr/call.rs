@@ -18,7 +18,7 @@ use crate::{
 };
 use balsa::{LateInit, Obj, ObjPtrList};
 
-impl BodyCtxt<'_, '_> {
+impl<'db> BodyCtxt<'db, '_, '_> {
     pub fn check_expr_inner_call(
         &mut self,
         expr: Obj<'db, HirExpr<'db>>,

@@ -14,6 +14,7 @@ use crate::{
 };
 use balsa::{Obj, ObjList};
 use clay_core::FastHashMap;
+use salsa::SalsaValue;
 
 #[derive(Debug, Copy, Clone)]
 struct PatLowerScopes {
@@ -31,7 +32,7 @@ struct LateUseProxyEntry<'db> {
     can_move_from: Option<Vec<MirPlace<'db>>>,
 }
 
-impl<'db> MirFromThirCtx<'db> {
+impl<'db> MirFromThirCtx<'db, '_> {
     pub fn lower_fn_arg(
         &mut self,
         span: Span<'db>,

@@ -21,7 +21,6 @@ bool_enum! {
     }
 }
 
-#[derive(SalsaValue)]
 pub struct RawMirScopedBuilder<'db> {
     session: &'db Session,
     body: MirBody<'db>,
@@ -109,7 +108,7 @@ impl<'db> RawMirScopedBuilder<'db> {
 }
 
 // Branch management
-impl RawMirScopedBuilder<'_> {
+impl<'db> RawMirScopedBuilder<'db> {
     fn expect_top_ref(
         scope_stack: &[BuilderScope],
         expected_top: MirScopeIdx,
@@ -281,7 +280,7 @@ impl RawMirScopedBuilder<'_> {
 }
 
 // Code pushing
-impl RawMirScopedBuilder<'_> {
+impl<'db> RawMirScopedBuilder<'db> {
     pub fn push_unreachable(&mut self, expected_top: MirScopeIdx, source_info: MirSourceInfo<'db>) {
         let Some(top) = Self::expect_top_ref(&mut self.scope_stack, expected_top) else {
             return;

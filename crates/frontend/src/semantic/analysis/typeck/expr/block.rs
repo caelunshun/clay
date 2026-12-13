@@ -13,7 +13,7 @@ use crate::{
 };
 use balsa::Obj;
 
-impl BodyCtxt<'_, '_> {
+impl<'db> BodyCtxt<'db, '_, '_> {
     pub fn check_block_no_trailing(&mut self, block: Obj<'db, HirBlock<'db>>) -> Divergence {
         let s = self.session();
 

@@ -15,7 +15,7 @@ use crate::{
 };
 use balsa::{Obj, ObjPtrList};
 
-impl<'db> MirFromThirCtx<'db> {
+impl<'db> MirFromThirCtx<'db, '_> {
     pub fn lower_expr_rvalue(
         &mut self,
         scope: MirScopeIdx,

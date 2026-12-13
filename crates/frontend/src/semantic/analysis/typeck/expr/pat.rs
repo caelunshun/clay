@@ -19,6 +19,7 @@ use crate::{
     utils::salsa::ListIntern,
 };
 use balsa::{LateInit, Obj};
+use salsa::SalsaValue;
 
 #[derive(Debug, SalsaValue)]
 pub struct PatLvalueState<'db> {
@@ -41,7 +42,7 @@ pub struct PatLvalueTemp<'db> {
     pub place: Obj<'db, HirExpr<'db>>,
 }
 
-impl<'db, 'a> BodyCtxt<'db, 'a> {
+impl<'db> BodyCtxt<'db, '_, '_> {
     pub fn check_expr_inner_assign(
         &mut self,
         expr: Obj<'db, HirExpr<'db>>,
@@ -100,7 +101,7 @@ impl<'db, 'a> BodyCtxt<'db, 'a> {
                             ty: unit_ty_exp,
                             kind: LateInit::new(ThirExprKind::Assign(
                                 self.confirm_thir_expr_post(place),
-                                self.create_thir_local_expr(stash.r(s).name.span(), stash),
+                                self.create_thir_local_expr(stash.r(s).name.span(s), stash),
                             )),
                         }
                         .alloc_obj(s),
@@ -631,11 +632,11 @@ impl<'db, 'a> BodyCtxt<'db, 'a> {
                 instance_span,
                 format_args!(
                     "expected {} constructor but {} has a {} constructor",
-                    expected_syntax.style_name(),
+                    expected_syntax.style_name(s),
                     self.ccx()
                         .pretty(ClausePrettyFmtOpts::default())
                         .wrap(ctor.def),
-                    actual_syntax.style_name(),
+                    actual_syntax.style_name(s),
                 ),
             )
             .emit());

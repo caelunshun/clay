@@ -10,6 +10,7 @@ use crate::{
     utils::salsa::ListIntern,
 };
 use balsa::Obj;
+use salsa::SalsaValue;
 
 #[derive(Debug, Copy, Clone, SalsaValue)]
 pub enum CheckedRangeExpr<'db> {
@@ -44,7 +45,7 @@ impl<'db> CheckedRangeExpr<'db> {
         }
     }
 
-    pub fn range_ty(self, bcx: &mut BodyCtxt<'_, '_>) -> Ty<'db> {
+    pub fn range_ty(self, bcx: &mut BodyCtxt<'db, '_, '_>) -> Ty<'db> {
         let s = bcx.session();
         let lang_items = bcx.lang_items();
 
@@ -59,7 +60,7 @@ impl<'db> CheckedRangeExpr<'db> {
     }
 }
 
-impl<'db> BodyCtxt<'db, '_> {
+impl<'db> BodyCtxt<'db, '_, '_> {
     pub fn check_range_expr(
         &mut self,
         expr: HirRangeExpr<'db>,
