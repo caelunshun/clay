@@ -131,7 +131,7 @@ impl<'sess> MirFromThirCtx<'sess> {
         &mut self,
         scope: MirScopeIdx,
         scrutinee: Obj<ThirExpr>,
-        arms: Obj<[ThirMatchArm]>,
+        arms: ObjList<ThirMatchArm>,
         out_place: MirPlace,
     ) {
         let s = self.session();

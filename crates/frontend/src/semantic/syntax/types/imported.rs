@@ -205,7 +205,7 @@ pub enum UniversalTyRootSourceInfo {
 
     /// An instantiation of a universal reflexively implementing all the traits in a
     /// `SigTraitClause` list for the purposes of WF-checking such a list.
-    WfReflexive { clauses: Obj<[SigTraitClause]> },
+    WfReflexive { clauses: ObjList<SigTraitClause> },
 
     /// A universal instantiation of an HRTB parameter for the purposes of WF-checking an HRTB
     /// binder.

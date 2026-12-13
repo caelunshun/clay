@@ -33,10 +33,10 @@ pub enum ThirPatKind {
         and_bind: Option<Obj<ThirPat>>,
     },
     Deref(Obj<ThirPat>),
-    Or(Obj<[Obj<ThirPat>]>),
+    Or(ObjPtrList<ThirPat>),
     Slice(ThirPatListFrontAndTail),
     Tuple(ThirPatListFrontAndTail),
-    Adt(Obj<AdtCtor>, Obj<[ThirPatField]>),
+    Adt(Obj<AdtCtor>, ObjList<ThirPatField>),
     Error(ErrorGuaranteed),
 }
 
@@ -73,7 +73,7 @@ impl ThirExpr {
 pub enum ThirExprKind {
     CreateZst,
     CreateLiteral(AstLit),
-    CreateTuple(Obj<[Obj<ThirExpr>]>),
+    CreateTuple(ObjPtrList<ThirExpr>),
     PrimitiveBinOp(AstBinOpKind, Obj<ThirExpr>, Obj<ThirExpr>),
     PrimitiveUnOp(AstUnOpKind, Obj<ThirExpr>),
     NoOp(Obj<ThirExpr>),
@@ -84,11 +84,11 @@ pub enum ThirExprKind {
     Block(Obj<ThirBlock>),
     Loop(Obj<ThirBlock>),
     AddrOf(Mutability, Obj<ThirExpr>),
-    Call(Obj<ThirExpr>, Obj<[Obj<ThirExpr>]>),
+    Call(Obj<ThirExpr>, ObjPtrList<ThirExpr>),
     Field(Obj<ThirExpr>, ResolvedFieldIdx),
     CreateBracedAdt {
         ctor: Obj<AdtCtor>,
-        fields: Obj<[ThirStructField]>,
+        fields: ObjList<ThirStructField>,
         rest: Option<Obj<ThirExpr>>,
     },
     Local(Obj<ThirLocal>),
@@ -98,7 +98,7 @@ pub enum ThirExprKind {
         falsy: Option<Obj<ThirExpr>>,
     },
     DynUse(DynSiteIdx, Obj<ThirExpr>),
-    Match(Obj<ThirExpr>, Obj<[ThirMatchArm]>),
+    Match(Obj<ThirExpr>, ObjList<ThirMatchArm>),
     Let(Obj<ThirPat>, Obj<ThirExpr>),
     Error(ErrorGuaranteed),
 }

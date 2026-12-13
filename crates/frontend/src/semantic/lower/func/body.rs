@@ -151,7 +151,7 @@ impl IntraItemLowerCtxt<'_> {
         }
     }
 
-    pub fn lower_exprs(&mut self, exprs: &[AstExpr]) -> Obj<[Obj<HirExpr>]> {
+    pub fn lower_exprs(&mut self, exprs: &[AstExpr]) -> ObjPtrList<HirExpr> {
         let s = self.session;
 
         exprs
@@ -835,7 +835,7 @@ impl IntraItemLowerCtxt<'_> {
     pub fn lower_lvalue_list<'a>(
         &mut self,
         exprs: impl IntoIterator<Item = &'a AstExpr, IntoIter: ExactSizeIterator>,
-    ) -> Obj<[Obj<HirPat>]> {
+    ) -> ObjPtrList<HirPat> {
         let s = self.session;
 
         exprs

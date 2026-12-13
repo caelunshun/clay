@@ -23,7 +23,7 @@ impl BodyCtxt<'_, '_> {
         &mut self,
         expr: Obj<HirExpr>,
         callee_expr: Obj<HirExpr>,
-        actual_args: Obj<[Obj<HirExpr>]>,
+        actual_args: ObjPtrList<HirExpr>,
         divergence: &mut Divergence,
     ) -> ThirExprConfirmedWithTy {
         let s = self.session();
@@ -103,7 +103,7 @@ impl BodyCtxt<'_, '_> {
         receiver_expr: Obj<HirExpr>,
         name: Ident,
         generics: Option<SigGenericList>,
-        args: Obj<[Obj<HirExpr>]>,
+        args: ObjPtrList<HirExpr>,
         divergence: &mut Divergence,
     ) -> ThirExprConfirmedWithTy {
         let s = self.session();

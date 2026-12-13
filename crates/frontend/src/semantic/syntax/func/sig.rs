@@ -29,7 +29,7 @@ pub struct FnDef {
     pub impl_vis: Option<Visibility>,
     pub generics: Obj<GenericBinder>,
     pub has_self_param: LateInit<bool>,
-    pub args: LateInit<Obj<[FnArg]>>,
+    pub args: LateInit<ObjList<FnArg>>,
     pub ret_ty: LateInit<SigTy>,
     pub hir_body: LateInit<Option<Obj<HirExpr>>>,
     pub thir_body: LateInit<Option<ThirBody>>,
@@ -176,8 +176,8 @@ impl<T> DivergenceAnd<T> {
 #[derive(Debug)]
 #[derive_where(Copy, Clone)]
 pub struct PatListFrontAndTail<T: 'static> {
-    pub front: Obj<[Obj<T>]>,
-    pub tail: Option<Obj<[Obj<T>]>>,
+    pub front: ObjPtrList<T>,
+    pub tail: Option<ObjPtrList<T>>,
 }
 
 impl<T: 'static> PatListFrontAndTail<T> {

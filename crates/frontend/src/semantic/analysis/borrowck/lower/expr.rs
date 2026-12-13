@@ -92,7 +92,7 @@ impl<'sess> MirFromThirCtx<'sess> {
     pub fn lower_expr_operand_list(
         &mut self,
         scope: MirScopeIdx,
-        expr: Obj<[Obj<ThirExpr>]>,
+        expr: ObjPtrList<ThirExpr>,
     ) -> Box<[MirOperand]> {
         let s = self.session();
 

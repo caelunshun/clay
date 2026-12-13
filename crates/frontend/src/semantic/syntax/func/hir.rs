@@ -100,7 +100,7 @@ pub enum HirPatKind {
     Lit(Obj<HirExpr>),
 
     /// Match a variety of options.
-    Or(Obj<[Obj<HirPat>]>),
+    Or(ObjPtrList<HirPat>),
 
     /// Match the dereference of something.
     Deref(Mutability, Obj<HirPat>),
@@ -112,7 +112,11 @@ pub enum HirPatKind {
     AdtTuple(AdtCtorUnresolved, HirPatListFrontAndTail),
 
     /// Match a named struct or enum variant.
-    AdtNamed(AdtCtorUnresolved, Obj<[HirPatNamedField]>, AstPatStructRest),
+    AdtNamed(
+        AdtCtorUnresolved,
+        ObjList<HirPatNamedField>,
+        AstPatStructRest,
+    ),
 
     /// Bind to a target place expression. Only available in destructuring patterns.
     PlaceExpr(Obj<HirExpr>),
@@ -171,9 +175,9 @@ pub struct HirExpr {
 
 #[derive(Debug, Clone)]
 pub enum HirExprKind {
-    Array(Obj<[Obj<HirExpr>]>),
-    Call(Obj<HirExpr>, Obj<[Obj<HirExpr>]>),
-    Tuple(Obj<[Obj<HirExpr>]>),
+    Array(ObjPtrList<HirExpr>),
+    Call(Obj<HirExpr>, ObjPtrList<HirExpr>),
+    Tuple(ObjPtrList<HirExpr>),
     Binary(AstBinOpSpanned, Obj<HirExpr>, Obj<HirExpr>),
     Unary(AstUnOpKind, Obj<HirExpr>),
     Literal(AstLit),
@@ -201,7 +205,7 @@ pub enum HirExprKind {
         body: Obj<HirBlock>,
     },
     Loop(Obj<HirBlock>),
-    Match(Obj<HirExpr>, Obj<[Obj<HirMatchArm>]>),
+    Match(Obj<HirExpr>, ObjPtrList<HirMatchArm>),
     Block(Obj<HirBlock>),
     Assign(Obj<HirPat>, Obj<HirExpr>),
     AssignOp(AstAssignOpKind, Obj<HirExpr>, Obj<HirExpr>),
@@ -210,7 +214,7 @@ pub enum HirExprKind {
         receiver: Obj<HirExpr>,
         name: Ident,
         generics: Option<SigGenericList>,
-        args: Obj<[Obj<HirExpr>]>,
+        args: ObjPtrList<HirExpr>,
     },
     Index(Obj<HirExpr>, Obj<HirExpr>),
     Range(HirRangeExpr),
@@ -237,7 +241,7 @@ pub struct HirRangeExpr {
 pub struct HirStructExpr {
     pub ctor_span: Span,
     pub ctor: AdtCtorUnresolved,
-    pub fields: Obj<[HirStructNamedField]>,
+    pub fields: ObjList<HirStructNamedField>,
     pub rest: Option<Obj<HirExpr>>,
 }
 

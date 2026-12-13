@@ -199,8 +199,8 @@ impl BodyCtxt<'_, '_> {
 
     pub fn confirm_thir_expr_list_post(
         &mut self,
-        hir: Obj<[Obj<HirExpr>]>,
-    ) -> Obj<[Obj<ThirExpr>]> {
+        hir: ObjPtrList<HirExpr>,
+    ) -> ObjPtrList<ThirExpr> {
         let s = self.session();
 
         self.confirm_thir_expr_iter_post(hir.r(s).iter().copied())
@@ -209,7 +209,7 @@ impl BodyCtxt<'_, '_> {
     pub fn confirm_thir_expr_iter_post(
         &mut self,
         hir: impl IntoIterator<Item = Obj<HirExpr>, IntoIter: ExactSizeIterator>,
-    ) -> Obj<[Obj<ThirExpr>]> {
+    ) -> ObjPtrList<ThirExpr> {
         let s = self.session();
 
         hir.into_iter()
@@ -251,7 +251,7 @@ impl BodyCtxt<'_, '_> {
         hir.map(|pat| self.confirm_thir_pat_outer(pat))
     }
 
-    pub fn confirm_thir_pat_list_outer(&mut self, hir: Obj<[Obj<HirPat>]>) -> Obj<[Obj<ThirPat>]> {
+    pub fn confirm_thir_pat_list_outer(&mut self, hir: ObjPtrList<HirPat>) -> ObjPtrList<HirPat> {
         let s = self.session();
 
         hir.r(s)
@@ -262,8 +262,8 @@ impl BodyCtxt<'_, '_> {
 
     pub fn confirm_thir_opt_pat_list_outer(
         &mut self,
-        hir: Option<Obj<[Obj<HirPat>]>>,
-    ) -> Option<Obj<[Obj<ThirPat>]>> {
+        hir: Option<ObjPtrList<HirPat>>,
+    ) -> Option<ObjPtrList<ThirPat>> {
         hir.map(|v| self.confirm_thir_pat_list_outer(v))
     }
 
@@ -356,7 +356,7 @@ impl BodyCtxt<'_, '_> {
         &mut self,
         span: Span,
         instance: FnInstance,
-        args: Obj<[Obj<ThirExpr>]>,
+        args: ObjPtrList<ThirExpr>,
     ) -> ThirExprKind {
         let s = self.session();
 

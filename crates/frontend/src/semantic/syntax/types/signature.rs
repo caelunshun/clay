@@ -15,7 +15,7 @@ pub struct SigGenericList {
     pub elems: SigTyOrReList,
 }
 
-pub type SigTyOrReList = Obj<[SigTyOrRe]>;
+pub type SigTyOrReList = ObjList<SigTyOrRe>;
 
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
 pub enum SigTyOrRe {
@@ -104,7 +104,7 @@ impl SigReKind {
 }
 
 pub type SigTy = Obj<SigTyInner>;
-pub type SigTyList = Obj<[SigTy]>;
+pub type SigTyList = ObjList<SigTy>;
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct SigTyInner {
@@ -210,7 +210,7 @@ pub struct SigProjectType {
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct SigTraitClauseList {
     pub span: Span,
-    pub elems: Obj<[SigTraitClause]>,
+    pub elems: ObjList<SigTraitClause>,
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
@@ -233,7 +233,7 @@ pub struct SigHrtbBinder {
     pub inner: SigTraitSpec,
 }
 
-pub type SigHrtbDebruijnDefList = Obj<[SigHrtbDebruijnDef]>;
+pub type SigHrtbDebruijnDefList = ObjList<SigHrtbDebruijnDef>;
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct SigHrtbDebruijnDef {
@@ -243,7 +243,7 @@ pub struct SigHrtbDebruijnDef {
     pub clauses: SigTraitClauseList,
 }
 
-pub type SigTraitParamList = Obj<[SigTraitParam]>;
+pub type SigTraitParamList = ObjList<SigTraitParam>;
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct SigTraitParam {
