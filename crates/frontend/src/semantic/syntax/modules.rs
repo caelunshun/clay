@@ -12,6 +12,7 @@ use crate::{
 use balsa::{LateInit, Obj, Session};
 use clay_core::{FastHashSet, FastIndexMap};
 use derive_where::derive_where;
+use salsa::SalsaValue;
 
 #[derive(Debug, Clone, SalsaValue)]
 pub struct Crate<'db> {

@@ -76,8 +76,8 @@ impl<'db> TyCtxt<'db, '_> {
             DataflowView::new_forwards(&mut occupancy_analysis, &mut occupancy_scratch);
 
         // Check ownership
-        fn process_mentions(
-            s: &Session,
+        fn process_mentions<'db>(
+            s: &'db Session,
             mut state: PlaceSet,
             place_numbering: &PlaceNumbering<'db>,
             mentions: &[MirPlaceMention<'db>],

@@ -8,8 +8,9 @@ use crate::{
     },
     symbol, value_intern,
 };
-use balsa::{Obj, ObjList, Session};
+use balsa::{LateInit, Obj, ObjList, Session};
 use index_vec::define_index_type;
+use salsa::SalsaValue;
 use std::fmt;
 
 // === Type === //
@@ -574,7 +575,7 @@ bitflags::bitflags! {
 }
 
 impl SimpleTySet {
-    pub fn names(self) -> Vec<Symbol<'db>> {
+    pub fn names<'db>(self, s: &'db Session) -> Vec<Symbol<'db>> {
         let mut names = Vec::new();
         let mut bits = self.bits();
 
@@ -606,7 +607,7 @@ impl SimpleTySet {
         names
     }
 
-    pub fn can_accept_type(self, ty: Ty<'db>, s: &Session) -> bool {
+    pub fn can_accept_type<'db>(self, s: &'db Session, ty: Ty<'db>) -> bool {
         match *ty.r(s) {
             TyKind::Simple(SimpleTyKind::Uint(IntKind::S8)) => self.contains(SimpleTySet::U8),
             TyKind::Simple(SimpleTyKind::Uint(IntKind::S16)) => self.contains(SimpleTySet::U16),
@@ -636,7 +637,7 @@ impl SimpleTySet {
         }
     }
 
-    pub fn to_unique_type(self, s: &Session) -> Option<Ty<'db>> {
+    pub fn to_unique_type<'db>(self, s: &'db Session) -> Option<Ty<'db>> {
         if self.bits().count_ones() != 1 {
             return None;
         }
@@ -662,7 +663,7 @@ impl SimpleTySet {
         Some(TyKind::Simple(kind).intern(s))
     }
 
-    pub fn to_infer_fallback(self, s: &Session) -> Option<Ty<'db>> {
+    pub fn to_infer_fallback<'db>(self, s: &'db Session) -> Option<Ty<'db>> {
         if self.intersects(SimpleTySet::I32) {
             return Some(TyKind::Simple(SimpleTyKind::Int(IntKind::S32)).intern(s));
         }

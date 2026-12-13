@@ -6,8 +6,9 @@ use crate::{
         ThirBody, TraitItem, Ty, Visibility,
     },
 };
-use balsa::{LateInit, Obj, ObjList, ObjPtrList, Session};
+use balsa::{LateInit, Obj, ObjList, ObjPointee, ObjPtrList, Session};
 use derive_where::derive_where;
+use salsa::SalsaValue;
 use std::{
     ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign},
     slice,
@@ -179,16 +180,15 @@ impl<T> DivergenceAnd<T> {
 
 // === PatListFrontAndTail === //
 
-#[derive(Debug)]
+#[derive(Debug, SalsaValue)]
 #[derive_where(Copy, Clone)]
-#[derive(SalsaValue)]
-pub struct PatListFrontAndTail<'db, T: 'static> {
+pub struct PatListFrontAndTail<'db, T: ObjPointee<'db>> {
     pub front: ObjPtrList<'db, T>,
     pub tail: Option<ObjPtrList<'db, T>>,
 }
 
-impl<'db, T: 'static> PatListFrontAndTail<'db, T> {
-    pub fn len<'db>(self, s: &'db Session) -> PatListFrontAndTailLen {
+impl<'db, T: ObjPointee<'db>> PatListFrontAndTail<'db, T> {
+    pub fn len(self, s: &'db Session) -> PatListFrontAndTailLen {
         if let Some(tail) = self.tail {
             PatListFrontAndTailLen::AtLeast(self.front.r(s).len() as u32 + tail.r(s).len() as u32)
         } else {
@@ -196,7 +196,7 @@ impl<'db, T: 'static> PatListFrontAndTail<'db, T> {
         }
     }
 
-    pub fn all_elems<'db>(self, s: &'db Session) -> impl 'db + Iterator<Item = Obj<'db, T>> {
+    pub fn all_elems(self, s: &'db Session) -> impl 'db + Iterator<Item = Obj<'db, T>> {
         self.front
             .r(s)
             .iter()
@@ -204,11 +204,7 @@ impl<'db, T: 'static> PatListFrontAndTail<'db, T> {
             .copied()
     }
 
-    pub fn zip<'db, I>(
-        self,
-        iter: I,
-        s: &'db Session,
-    ) -> PatListFrontAndTailIter<'db, T, I::IntoIter>
+    pub fn zip<I>(self, iter: I, s: &'db Session) -> PatListFrontAndTailIter<'db, T, I::IntoIter>
     where
         I: IntoIterator<IntoIter: DoubleEndedIterator>,
     {
@@ -232,7 +228,7 @@ pub enum PatListFrontAndTailLen {
 #[derive(SalsaValue)]
 pub struct PatListFrontAndTailIter<'db, T, V>
 where
-    T: 'static,
+    T: ObjPointee<'db>,
     V: DoubleEndedIterator,
 {
     front: slice::Iter<'db, Obj<'db, T>>,
@@ -240,16 +236,16 @@ where
     iter: V,
 }
 
-impl<T, V> ExactSizeIterator for PatListFrontAndTailIter<'_, T, V>
+impl<'db, T, V> ExactSizeIterator for PatListFrontAndTailIter<'db, T, V>
 where
-    T: 'static,
+    T: ObjPointee<'db>,
     V: DoubleEndedIterator,
 {
 }
 
-impl<T, V> Iterator for PatListFrontAndTailIter<'_, T, V>
+impl<'db, T, V> Iterator for PatListFrontAndTailIter<'db, T, V>
 where
-    T: 'static,
+    T: ObjPointee<'db>,
     V: DoubleEndedIterator,
 {
     type Item = (Obj<'db, T>, V::Item);

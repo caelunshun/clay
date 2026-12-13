@@ -13,7 +13,8 @@ use crate::{
     },
     symbol,
 };
-use balsa::{LateInit, Obj, ObjList, ObjPtrList};
+use balsa::{LateInit, Obj, ObjList, ObjPtrList, Session};
+use salsa::SalsaValue;
 use std::fmt;
 
 // === Pattern === //
@@ -325,7 +326,7 @@ impl LabelTargetKind {
         }
     }
 
-    pub fn what(self) -> Symbol<'db> {
+    pub fn what<'db>(self, s: &'db Session) -> Symbol<'db> {
         match self {
             LabelTargetKind::Loop => symbol!(s, "`loop`"),
             LabelTargetKind::While => symbol!(s, "`while` loop"),
@@ -334,7 +335,7 @@ impl LabelTargetKind {
         }
     }
 
-    pub fn a_what(self) -> Symbol<'db> {
+    pub fn a_what<'db>(self, s: &'db Session) -> Symbol<'db> {
         match self {
             LabelTargetKind::Loop => symbol!(s, "a `loop`"),
             LabelTargetKind::While => symbol!(s, "a `while` loop"),

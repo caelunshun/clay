@@ -17,6 +17,7 @@ use balsa::{Obj, Session};
 use clay_core::FastHashMap;
 use derive_where::derive_where;
 use index_vec::{IndexVec, define_index_type};
+use salsa::SalsaValue;
 use std::slice;
 
 // === ImplCache === //
@@ -94,7 +95,7 @@ impl<'db> ImplCache<'db> {
         }
     }
 
-    pub fn gather_inherent_impl_method_candidates<'db, 'a>(
+    pub fn gather_inherent_impl_method_candidates<'a>(
         &'a self,
         ccx: &'a ClauseCx<'db>,
         receiver: Ty<'db>,
@@ -116,10 +117,10 @@ impl<'db> ImplCache<'db> {
 
     pub fn gather_inherent_impl_function_candidates<'a>(
         &'a self,
-        ccx: &'_ ClauseCx<'a>,
+        ccx: &'_ ClauseCx<'db>,
         self_ty: Ty<'db>,
         name: Symbol<'db>,
-    ) -> impl Iterator<Item = Obj<'db, FnDef<'db>>> + use<'a> {
+    ) -> impl Iterator<Item = Obj<'db, FnDef<'db>>> + use<'db, 'a> {
         let s = ccx.session();
         let eraser = ImportedShapeEraser { ccx };
 
@@ -134,7 +135,7 @@ impl<'db> ImplCache<'db> {
             })
     }
 
-    pub fn gather_trait_impl_candidates<'db, 'a>(
+    pub fn gather_trait_impl_candidates<'a>(
         &'a self,
         ccx: &'a ClauseCx<'db>,
         lhs: Ty<'db>,
@@ -272,7 +273,7 @@ pub struct ImportedShapeEraser<'db, 'a> {
     pub ccx: &'a ClauseCx<'db>,
 }
 
-impl ImportedShapeEraser<'_, '_> {
+impl<'db> ImportedShapeEraser<'db, '_> {
     pub fn shape_of_trait_impl(
         &self,
         def: Obj<'db, TraitItem<'db>>,
@@ -367,12 +368,12 @@ pub struct TyShapeMap<'db, T> {
 }
 
 impl<'db, T> TyShapeMap<'db, T> {
-    pub fn insert(&mut self, s: &Session, ty: TyShape<'db>, entry: T) {
+    pub fn insert(&mut self, s: &'db Session, ty: TyShape<'db>, entry: T) {
         let index = self.entries.push(entry);
         self.root_layer.insert(ty, index, s);
     }
 
-    pub fn lookup(&self, s: &Session, ty: TyShape<'db>) -> TyShapeMapIter<'_, T> {
+    pub fn lookup(&self, s: &'db Session, ty: TyShape<'db>) -> TyShapeMapIter<'_, T> {
         let mut set = UnionIsectBuilder::default();
 
         self.root_layer.lookup(s, ty, &mut set);
@@ -400,7 +401,7 @@ impl<'a, T> Iterator for TyShapeMapIter<'a, T> {
 #[derive(Debug, Clone, Default, SalsaValue)]
 struct MapLayer<'db> {
     universally_matched_by: Vec<EntryIdx>,
-    conditionally_matched_by: FastHashMap<SolidTyShapeKind<'db>, ConditionalMatcher>,
+    conditionally_matched_by: FastHashMap<SolidTyShapeKind<'db>, ConditionalMatcher<'db>>,
 }
 
 define_index_type! {
@@ -408,7 +409,7 @@ define_index_type! {
 }
 
 #[derive(Debug, Clone)]
-enum ConditionalMatcher {
+enum ConditionalMatcher<'db> {
     Terminal(Vec<EntryIdx>),
     RequiresChildren(Box<[MapLayer<'db>]>),
 }

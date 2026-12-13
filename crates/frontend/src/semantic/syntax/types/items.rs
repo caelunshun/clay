@@ -14,6 +14,7 @@ use balsa::{LateInit, Obj, Session};
 use clay_core::FastHashMap;
 use derive_where::derive_where;
 use index_vec::{IndexVec, define_index_type};
+use salsa::SalsaValue;
 use std::fmt;
 
 // === Adt Items === //
@@ -98,7 +99,7 @@ pub enum AdtCtorOwner<'db> {
 }
 
 impl<'db> AdtCtorOwner<'db> {
-    pub fn bare_identified_what(self, s: &Session) -> String {
+    pub fn bare_identified_what(self, s: &'db Session) -> String {
         match self {
             AdtCtorOwner::Struct(struct_) => {
                 format!(
@@ -114,18 +115,18 @@ impl<'db> AdtCtorOwner<'db> {
         }
     }
 
-    pub fn bare_whats(self) -> Symbol<'db> {
+    pub fn bare_whats(self, s: &'db Session) -> Symbol<'db> {
         match self {
             AdtCtorOwner::Struct(..) => symbol!(s, "`struct`s"),
             AdtCtorOwner::EnumVariant(..) => symbol!(s, "`enum` variants"),
         }
     }
 
-    pub fn path(&self, s: &Session) -> ItemPathFmt<'db> {
+    pub fn path(&self, s: &'db Session) -> ItemPathFmt<'db> {
         self.item(s).r(s).item.r(s).display_path(s)
     }
 
-    pub fn item(self, s: &Session) -> Obj<'db, AdtItem<'db>> {
+    pub fn item(self, s: &'db Session) -> Obj<'db, AdtItem<'db>> {
         match self {
             AdtCtorOwner::Struct(def) => def.r(s).adt,
             AdtCtorOwner::EnumVariant(def) => def.r(s).owner.r(s).adt,
@@ -190,7 +191,7 @@ impl AdtCtorSyntaxStyle {
         matches!(self, AdtCtorSyntaxStyle::Named)
     }
 
-    pub fn style_name(self) -> Symbol<'db> {
+    pub fn style_name<'db>(self, s: &'db Session) -> Symbol<'db> {
         match self {
             AdtCtorSyntaxStyle::Unit => symbol!(s, "unit-style"),
             AdtCtorSyntaxStyle::Tuple => symbol!(s, "tuple-style"),
@@ -294,11 +295,12 @@ pub struct GenericBinder<'db> {
 balsa::obj_pointee!(GenericBinder<'db> => [no_eq]);
 
 impl<'db> GenericBinder<'db> {
-    pub fn seal(self, s: &Session) -> Obj<'db, GenericBinder<'db>> {
+    pub fn seal(self, s: &'db Session) -> Obj<'db, GenericBinder<'db>> {
         let binder = self.alloc_obj(s);
 
         for (i, generic) in binder.r(s).defs.iter().enumerate() {
             LateInit::init(
+                s,
                 match generic {
                     AnyGeneric::Re(generic) => &generic.r(s).binder,
                     AnyGeneric::Ty(generic) => &generic.r(s).binder,

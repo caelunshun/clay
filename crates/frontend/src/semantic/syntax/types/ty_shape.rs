@@ -4,6 +4,7 @@ use crate::{
     semantic::syntax::{AdtItem, Mutability, SimpleTyKind, TraitItem},
 };
 use balsa::Obj;
+use salsa::SalsaValue;
 
 list_intern! {
     pub TyShapeList<'db> = TyShape<'db>;

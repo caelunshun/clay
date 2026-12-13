@@ -7,6 +7,7 @@ use crate::{
     },
 };
 use balsa::{LateInit, Obj, ObjList, ObjPtrList, Session};
+use salsa::SalsaValue;
 
 // === Pattern === //
 

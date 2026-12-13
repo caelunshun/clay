@@ -12,6 +12,7 @@ use crate::{
 use balsa::Session;
 use clay_core::FastIndexMap;
 use index_vec::{IndexSlice, IndexVec, define_index_type};
+use salsa::SalsaValue;
 use smallvec::SmallVec;
 use std::{fmt, range::Range};
 

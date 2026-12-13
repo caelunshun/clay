@@ -12,7 +12,7 @@ use std::{collections::VecDeque, marker::PhantomData, mem};
 
 // === DataflowAnalysis === //
 
-pub trait ForwardsDataflowAnalysis<'g> {
+pub trait ForwardsDataflowAnalysis<'db, 'g> {
     type Lattice;
 
     fn body(&self) -> &'g MirBody<'db>;
@@ -211,7 +211,7 @@ pub trait ForwardsDataflowAnalysis<'g> {
     }
 }
 
-pub trait BackwardsDataflowAnalysis<'g> {
+pub trait BackwardsDataflowAnalysis<'db, 'g> {
     type Lattice;
 
     fn body(&self) -> &'g MirBody<'db>;
@@ -396,7 +396,7 @@ pub trait BackwardsDataflowAnalysis<'g> {
 
 pub struct DataflowView<'db, 'a, T> {
     direction: MirBodyDirection,
-    analysis: &'a mut dyn AnyDataflowAnalysis<Lattice = T>,
+    analysis: &'a mut dyn AnyDataflowAnalysis<'db, Lattice = T>,
     body: &'a MirBody<'db>,
     scratch: &'a mut DataflowScratch<T>,
     seek_state: Option<DataflowViewSeekState>,
@@ -408,7 +408,7 @@ struct DataflowViewSeekState {
     out_in_b: bool,
 }
 
-trait AnyDataflowAnalysis {
+trait AnyDataflowAnalysis<'db> {
     type Lattice;
 
     fn trans_stmt(
@@ -422,14 +422,14 @@ trait AnyDataflowAnalysis {
 #[derive(TransparentWrapper)]
 #[repr(transparent)]
 #[transparent(T)]
-struct ForwardsDataflowAnalysisWrapper<'g, T: ?Sized> {
-    _ty: PhantomData<fn(&'g ()) -> &'g ()>,
+struct ForwardsDataflowAnalysisWrapper<'db, 'g, T: ?Sized> {
+    _ty: PhantomData<fn(&'db (), &'g ()) -> (&'db (), &'g ())>,
     inner: T,
 }
 
-impl<'g, T> AnyDataflowAnalysis for ForwardsDataflowAnalysisWrapper<'g, T>
+impl<'db, 'g, T> AnyDataflowAnalysis<'db> for ForwardsDataflowAnalysisWrapper<'db, 'g, T>
 where
-    T: ?Sized + ForwardsDataflowAnalysis<'g>,
+    T: ?Sized + ForwardsDataflowAnalysis<'db, 'g>,
 {
     type Lattice = T::Lattice;
 
@@ -450,14 +450,14 @@ where
 #[derive(TransparentWrapper)]
 #[repr(transparent)]
 #[transparent(T)]
-struct BackwardsDataflowAnalysisWrapper<'g, T: ?Sized> {
-    _ty: PhantomData<fn(&'g ()) -> &'g ()>,
+struct BackwardsDataflowAnalysisWrapper<'db, 'g, T: ?Sized> {
+    _ty: PhantomData<fn(&'db (), &'g ()) -> (&'db (), &'g ())>,
     inner: T,
 }
 
-impl<'g, T> AnyDataflowAnalysis for BackwardsDataflowAnalysisWrapper<'g, T>
+impl<'db, 'g, T> AnyDataflowAnalysis<'db> for BackwardsDataflowAnalysisWrapper<'db, 'g, T>
 where
-    T: ?Sized + BackwardsDataflowAnalysis<'g>,
+    T: ?Sized + BackwardsDataflowAnalysis<'db, 'g>,
 {
     type Lattice = T::Lattice;
 
@@ -474,7 +474,7 @@ where
 
 impl<'db, 'a, T> DataflowView<'db, 'a, T> {
     pub fn new_forwards<'g: 'a>(
-        analysis: &'a mut impl ForwardsDataflowAnalysis<'g, Lattice = T>,
+        analysis: &'a mut impl ForwardsDataflowAnalysis<'db, 'g, Lattice = T>,
         scratch: &'a mut DataflowScratch<T>,
     ) -> Self {
         let body = analysis.body();
@@ -489,7 +489,7 @@ impl<'db, 'a, T> DataflowView<'db, 'a, T> {
     }
 
     pub fn new_backwards<'g: 'a>(
-        analysis: &'a mut impl BackwardsDataflowAnalysis<'g, Lattice = T>,
+        analysis: &'a mut impl BackwardsDataflowAnalysis<'db, 'g, Lattice = T>,
         scratch: &'a mut DataflowScratch<T>,
     ) -> Self {
         let body = analysis.body();

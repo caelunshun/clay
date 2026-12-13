@@ -18,7 +18,7 @@ pub struct LivenessAnalysis<'db, 'g> {
     pub place_numbering: &'g PlaceNumbering<'db>,
 }
 
-impl<'db, 'g> BackwardsDataflowAnalysis<'g> for LivenessAnalysis<'db, 'g> {
+impl<'db, 'g> BackwardsDataflowAnalysis<'db, 'g> for LivenessAnalysis<'db, 'g> {
     type Lattice = PlaceSet;
 
     fn body(&self) -> &'g MirBody<'db> {
@@ -111,7 +111,7 @@ pub enum OccupancyAnalysisMode {
     May,
 }
 
-impl<'db, 'g> ForwardsDataflowAnalysis<'g> for OccupancyAnalysis<'db, 'g> {
+impl<'db, 'g> ForwardsDataflowAnalysis<'db, 'g> for OccupancyAnalysis<'db, 'g> {
     type Lattice = PlaceSet;
 
     fn body(&self) -> &'g MirBody<'db> {

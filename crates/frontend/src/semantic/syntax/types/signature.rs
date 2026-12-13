@@ -6,6 +6,7 @@ use crate::{
     },
 };
 use balsa::{Obj, ObjList, Session};
+use salsa::SalsaValue;
 use std::fmt;
 
 // === Type === //
