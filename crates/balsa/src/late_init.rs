@@ -134,7 +134,7 @@ impl<T> LateInit<T> {
     }
 
     #[track_caller]
-    pub fn init<'me>(db: &Session, me: &'me Self, value: T) -> &'me T {
+    pub fn init<'me>(s: &Session, me: &'me Self, value: T) -> &'me T {
         let init_ticket_or_status = me.init_ticket_or_status.load(Relaxed);
 
         match init_ticket_or_status {
@@ -170,7 +170,7 @@ impl<T> LateInit<T> {
                 // (nothing to do)
             }
             ticket => {
-                db.pending_late_init.borrow_mut().remove(&ticket);
+                s.pending_late_init.borrow_mut().remove(&ticket);
             }
         }
 

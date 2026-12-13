@@ -54,15 +54,15 @@ pub trait ObjPointee<'db>: 'db + Sized + Send + Sync {
 pub trait ObjKey<'db>: 'static + Sized + ObjKeyInternal<'db, Value_ = Self::Value> {
     type Value: 'db + Sized + Send + Sync;
 
-    fn lookup(db: &'db Session, obj: KeyedObj<'db, Self::Value, Self>) -> &'db Self::Value {
+    fn lookup(s: &'db Session, obj: KeyedObj<'db, Self::Value, Self>) -> &'db Self::Value {
         #[cold]
         #[inline(never)]
-        fn slow_fetch<'db, K>(db: &'db Session, ptr: KeyedObj<'db, K::Value, K>) -> &'db K::Value
+        fn slow_fetch<'db, K>(s: &'db Session, ptr: KeyedObj<'db, K::Value, K>) -> &'db K::Value
         where
             K: ObjKey<'db>,
         {
             // Attempt to resolve the pointer locally.
-            if let Some(builder) = db.builders.borrow_mut().get(&ptr.owner().raw_id()) {
+            if let Some(builder) = s.builders.borrow_mut().get(&ptr.owner().raw_id()) {
                 let ptr =
                     builder.entries.borrow()[&K::KEY].values[ptr.slot().index()].cast::<K::Value>();
 
@@ -70,11 +70,11 @@ pub trait ObjKey<'db>: 'static + Sized + ObjKeyInternal<'db, Value_ = Self::Valu
             }
 
             // Otherwise, resolve it using a query.
-            let resolved = K::resolve(db.db(), ptr.owner());
+            let resolved = K::resolve(s.db(), ptr.owner());
 
             K::TLS_CACHE.with(|cache| {
                 cache.value.set(ObjTlsCacheInner {
-                    tag: Some(db.cache_tag),
+                    tag: Some(s.cache_tag),
                     owner: Some(ptr.owner().raw_id()),
                     slice_base: resolved.as_ptr().cast(),
                     slice_len: resolved.len(),
@@ -86,8 +86,8 @@ pub trait ObjKey<'db>: 'static + Sized + ObjKeyInternal<'db, Value_ = Self::Valu
 
         let entry = Self::TLS_CACHE.with(|cache| cache.value.get());
 
-        if entry.tag != Some(db.cache_tag) || entry.owner != Some(obj.owner().raw_id()) {
-            return slow_fetch(db, obj);
+        if entry.tag != Some(s.cache_tag) || entry.owner != Some(obj.owner().raw_id()) {
+            return slow_fetch(s, obj);
         }
 
         let slice = unsafe {

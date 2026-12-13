@@ -4,7 +4,7 @@ use salsa::Database;
 use std::{any::TypeId, cell::RefCell, collections::HashMap, fmt, rc::Rc};
 
 pub struct ObjBuilder<'db> {
-    db: &'db Session,
+    session: &'db Session,
     inner: Rc<BuilderInner>,
 }
 
@@ -27,8 +27,8 @@ impl fmt::Debug for ObjBuilder<'_> {
 }
 
 impl<'db> ObjBuilder<'db> {
-    pub fn new(db: &'db Session, friendly_name: impl fmt::Display, namespace: u64) -> Self {
-        let owner = ObjOwner::new(db, namespace, friendly_name.to_string());
+    pub fn new(session: &'db Session, friendly_name: impl fmt::Display, namespace: u64) -> Self {
+        let owner = ObjOwner::new(session, namespace, friendly_name.to_string());
 
         let inner = Rc::new(BuilderInner {
             owner: owner.raw_id(),
@@ -36,15 +36,16 @@ impl<'db> ObjBuilder<'db> {
             entries: RefCell::new(HashMap::default()),
         });
 
-        db.builders
+        session
+            .builders
             .borrow_mut()
             .insert(owner.raw_id(), inner.clone());
 
-        Self { db, inner }
+        Self { session, inner }
     }
 
-    pub fn db(&self) -> &'db Session {
-        self.db
+    pub fn session(&self) -> &'db Session {
+        self.session
     }
 
     pub fn owner(&self) -> ObjOwner<'db> {

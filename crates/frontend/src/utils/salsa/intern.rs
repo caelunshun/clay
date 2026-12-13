@@ -5,21 +5,21 @@ use std::hash;
 pub trait InternList<'db>: 'db + Copy + hash::Hash + Eq {
     type Value: SalsaValue + Copy + hash::Hash + Eq;
 
-    fn new<T>(db: &'db Session, values: T) -> Self
+    fn new<T>(s: &'db Session, values: T) -> Self
     where
         T: hash::Hash + Lookup<Vec<Self::Value>>,
         Vec<Self::Value>: HashEqLike<T>;
 
-    fn elems(self, db: &'db Session) -> &'db [Self::Value];
+    fn elems(self, s: &'db Session) -> &'db [Self::Value];
 
-    fn new_iter(db: &'db Session, values: impl IntoIterator<Item = Self::Value>) -> Self {
-        Self::new(db, values.into_iter().collect::<Vec<_>>())
+    fn new_iter(s: &'db Session, values: impl IntoIterator<Item = Self::Value>) -> Self {
+        Self::new(s, values.into_iter().collect::<Vec<_>>())
     }
 
-    fn extend(self, db: &'db Session, extra: impl IntoIterator<Item = Self::Value>) -> Self {
+    fn extend(self, s: &'db Session, extra: impl IntoIterator<Item = Self::Value>) -> Self {
         Self::new_iter(
-            db,
-            self.elems(db)
+            s,
+            self.elems(s)
                 .iter()
                 .copied()
                 .chain(extra)
@@ -27,16 +27,12 @@ pub trait InternList<'db>: 'db + Copy + hash::Hash + Eq {
         )
     }
 
-    fn truncate_to_len(self, db: &'db Session, len: usize) -> Self {
-        Self::new_iter(db, self.elems(db).iter().copied().take(len))
+    fn truncate_to_len(self, s: &'db Session, len: usize) -> Self {
+        Self::new_iter(s, self.elems(s).iter().copied().take(len))
     }
 
-    fn map<O: InternList<'db>>(
-        self,
-        db: &'db Session,
-        f: impl FnMut(Self::Value) -> O::Value,
-    ) -> O {
-        O::new_iter(db, self.elems(db).iter().copied().map(f))
+    fn map<O: InternList<'db>>(self, s: &'db Session, f: impl FnMut(Self::Value) -> O::Value) -> O {
+        O::new_iter(s, self.elems(s).iter().copied().map(f))
     }
 }
 

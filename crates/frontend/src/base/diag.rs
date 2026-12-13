@@ -41,7 +41,7 @@ impl EmissionGuarantee for ErrorGuaranteed {
 #[salsa::accumulator]
 struct DiagAccum(Diag<'static, Option<ErrorGuaranteed>>);
 
-pub fn flush_diagnostics<'db>(db: &'db Session) {
+pub fn flush_diagnostics<'db>(s: &'db Session) {
     todo!();
 }
 

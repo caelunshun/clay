@@ -105,11 +105,11 @@ impl<'db, T, K> KeyedObj<'db, T, K> {
         Self::new(builder, iter.into_iter().collect())
     }
 
-    pub fn r(self, db: &'db Session) -> &'db T
+    pub fn r(self, s: &'db Session) -> &'db T
     where
         K: ObjKey<'db, Value = T>,
     {
-        K::lookup(db, self)
+        K::lookup(s, self)
     }
 }
 

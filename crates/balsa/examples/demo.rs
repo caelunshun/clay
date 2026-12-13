@@ -14,8 +14,8 @@ obj_pointee!(Foo<'db> => [no_eq]);
 
 #[salsa::tracked]
 fn make_obj<'db>(db: &'db dyn Database) -> Obj<'db, Foo<'db>> {
-    Session::acquire(db, salsa_value_type!(obj<'db> Foo<'db>), |db| {
-        let builder = ObjBuilder::new(db, "my values", 0);
+    Session::acquire(db, salsa_value_type!(obj<'db> Foo<'db>), |s| {
+        let builder = ObjBuilder::new(s, "my values", 0);
 
         let obj = Foo {
             bar: None,
@@ -30,11 +30,11 @@ fn make_obj<'db>(db: &'db dyn Database) -> Obj<'db, Foo<'db>> {
         }]
         .alloc_objs(&builder);
 
-        dbg!(meow.r(db));
-        dbg!(mew.r(db));
+        dbg!(meow.r(s));
+        dbg!(mew.r(s));
 
-        LateInit::init(db, &obj.r(db).baz, 1);
-        dbg!(*obj.r(db).baz);
+        LateInit::init(s, &obj.r(s).baz, 1);
+        dbg!(*obj.r(s).baz);
 
         obj
     })
@@ -47,8 +47,8 @@ pub struct UseObj<'db> {
 
 #[salsa::tracked]
 fn use_obj<'db>(db: &'db dyn Database, input: UseObj<'db>) {
-    Session::acquire(db, salsa_value_type!(()), |db| {
-        dbg!(&input.ptr(db).r(db).bar);
+    Session::acquire(db, salsa_value_type!(()), |s| {
+        dbg!(&input.ptr(s).r(s).bar);
     })
 }
 
