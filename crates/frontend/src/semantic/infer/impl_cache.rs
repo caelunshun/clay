@@ -171,12 +171,12 @@ impl<'db> ImplCache<'db> {
 
 // === Type Erasure === //
 
-pub struct SigShapeEraser<'db, 'a> {
+pub struct SigShapeEraser<'db> {
     pub session: &'db Session,
     pub self_ty: Option<TyShape<'db>>,
 }
 
-impl<'db> SigShapeEraser<'db, '_> {
+impl<'db> SigShapeEraser<'db> {
     pub fn shape_of_trait_impl(
         &self,
         def: Obj<'db, TraitItem<'db>>,

@@ -17,6 +17,7 @@ use crate::{
     utils::lang::IterEither,
 };
 use balsa::{Obj, Session};
+use salsa::SalsaValue;
 use smallvec::SmallVec;
 
 #[derive(Debug, Copy, Clone, SalsaValue)]
@@ -31,7 +32,7 @@ pub struct LookupFieldResult<'db> {
     pub index: ResolvedFieldIdx<'db>,
 }
 
-impl BodyCtxt<'_, '_> {
+impl<'db> BodyCtxt<'db, '_, '_> {
     pub fn lookup_field(
         &mut self,
         receiver: Obj<'db, HirExpr<'db>>,
@@ -258,7 +259,7 @@ pub enum MethodQuery<'db> {
     AssocFn(Ty<'db>),
 }
 
-impl<'db> BodyCtxt<'db, '_> {
+impl<'db> BodyCtxt<'db, '_, '_> {
     fn collect_inherent_candidates(
         &mut self,
         query: MethodQuery<'db>,
@@ -267,7 +268,7 @@ impl<'db> BodyCtxt<'db, '_> {
         let s = self.session();
         let item = self.item();
 
-        fn is_too_general(ty: Ty<'db>, s: &Session) -> bool {
+        fn is_too_general<'db>(s: &'db Session, ty: Ty<'db>) -> bool {
             match ty.r(s) {
                 TyKind::HrtbVar(_) | TyKind::HrtbProjection(_) => unreachable!(),
 
@@ -286,7 +287,7 @@ impl<'db> BodyCtxt<'db, '_> {
             MethodQuery::Method(receiver) => {
                 let receiver = self.ccx_mut().peel_ty_infer_var_after_poll(receiver);
 
-                if is_too_general(receiver, s) {
+                if is_too_general(s, receiver) {
                     return SmallVec::new();
                 }
 
@@ -299,7 +300,7 @@ impl<'db> BodyCtxt<'db, '_> {
             MethodQuery::AssocFn(self_ty) => {
                 let self_ty = self.ccx_mut().peel_ty_infer_var_after_poll(self_ty);
 
-                if is_too_general(self_ty, s) {
+                if is_too_general(s, self_ty) {
                     return SmallVec::new();
                 }
 

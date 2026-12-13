@@ -14,6 +14,7 @@ use crate::{
     utils::format::{SimpleListFormatGlue, format_list, format_list_into},
 };
 use balsa::{Obj, Session};
+use salsa::SalsaValue;
 use std::{
     cell::RefCell,
     fmt::{self, Write},
@@ -21,14 +22,14 @@ use std::{
 
 // === PrettyFmtCx === //
 
-impl<'db> ClauseCx<'db> {
+impl<'db> ClauseCx<'db, '_> {
     pub fn pretty(&self, opts: ClausePrettyFmtOpts) -> ClausePrettyFmtCx<'db, '_> {
         ClausePrettyFmtCx::new(self, opts)
     }
 }
 
 pub struct ClausePrettyFmtCx<'db, 'a> {
-    ccx: &'a ClauseCx<'db>,
+    ccx: &'a ClauseCx<'db, 'a>,
     opts: ClausePrettyFmtOpts,
     fmt_state: RefCell<FmtState<'db>>,
 }
@@ -44,7 +45,7 @@ struct FmtState<'db> {
 }
 
 impl<'db, 'a> ClausePrettyFmtCx<'db, 'a> {
-    pub fn new(ccx: &'a ClauseCx<'db>, opts: ClausePrettyFmtOpts) -> Self {
+    pub fn new(ccx: &'a ClauseCx<'db, 'a>, opts: ClausePrettyFmtOpts) -> Self {
         Self {
             ccx,
             opts,
@@ -52,7 +53,7 @@ impl<'db, 'a> ClausePrettyFmtCx<'db, 'a> {
         }
     }
 
-    pub fn ccx(&self) -> &'a ClauseCx<'db> {
+    pub fn ccx(&self) -> &'a ClauseCx<'db, 'a> {
         self.ccx
     }
 
@@ -146,7 +147,7 @@ impl<'db> fmt::Display for ClausePrettyFmt<'_, '_, Ty<'db>> {
                     f,
                     "&{} {}{}",
                     self.cx.wrap(lt),
-                    muta.opt_space_qual(),
+                    muta.opt_space_qual(s),
                     self.cx.wrap(pointee)
                 )
             }
@@ -156,7 +157,7 @@ impl<'db> fmt::Display for ClausePrettyFmt<'_, '_, Ty<'db>> {
                     f,
                     "&{} {}dyn {}",
                     self.cx.wrap(lt),
-                    muta.opt_space_qual(),
+                    muta.opt_space_qual(s),
                     self.cx.wrap(clauses)
                 )
             }
@@ -239,9 +240,11 @@ impl<'db> fmt::Display for ClausePrettyFmt<'_, '_, TraitClauseList<'db>> {
 }
 impl<'db> fmt::Display for ClausePrettyFmt<'_, '_, TraitClause<'db>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let s = self.cx.session();
+
         match self.value {
             TraitClause::Outlives(dir, other) => {
-                write!(f, "{} {}", dir.kw(), self.cx.wrap(other))
+                write!(f, "{} {}", dir.kw(s), self.cx.wrap(other))
             }
             TraitClause::Trait(binder) => self.cx.wrap(binder).fmt(f),
         }
@@ -421,7 +424,9 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, InferTyVar> {
 
 impl fmt::Display for ClausePrettyFmt<'_, '_, SimpleTySet> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        format_list_into(f, self.value.names(), SimpleListFormatGlue::PIPE_LIST)
+        let s = self.cx.session();
+
+        format_list_into(f, self.value.names(s), SimpleListFormatGlue::PIPE_LIST)
     }
 }
 
@@ -556,8 +561,8 @@ impl<'db> fmt::Display for ClausePrettyFmt<'_, '_, FnInstance<'db>> {
     }
 }
 
-fn fmt_simple_ctor(
-    cx: &ClausePrettyFmtCx<'db>,
+fn fmt_simple_ctor<'db>(
+    cx: &ClausePrettyFmtCx<'db, '_>,
     def: Obj<'db, Item<'db>>,
     args: TyOrReList<'db>,
 ) -> String {

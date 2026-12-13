@@ -1,20 +1,24 @@
-use crate::semantic::{
-    infer::{
-        ClauseCx, ClauseFuel, ClauseImportEnv, ClauseObligation, GenericSubst, HrtbUniverse,
-        ImportWfMode, InstantiatedTraitSpec, ObligationNotReady, ObligationResult,
-        ObligationTermination, RePermissionFlags,
+use crate::{
+    semantic::{
+        infer::{
+            ClauseCx, ClauseFuel, ClauseImportEnv, ClauseObligation, GenericSubst, HrtbUniverse,
+            ImportWfMode, InstantiatedTraitSpec, ObligationNotReady, ObligationResult,
+            ObligationTermination, RePermissionFlags,
+        },
+        syntax::{
+            AnyGeneric, DebruijnRelative, DebruijnTop, HrtbBinder, HrtbDebruijn, HrtbDebruijnDef,
+            HrtbProjection, InferTyVar, InferTyVarSourceInfo, Re, RelationMode, TraitClause,
+            TraitInstance, TraitParam, TraitSpec, Ty, TyFolder, TyFolderExt, TyFolderInfallibleExt,
+            TyKind, TyOrRe, TyVisitor, TyVisitorInfallibleExt, UniversalReVarSourceInfo,
+            UniversalTy, UniversalTyOrReRoot, UniversalTyProj, UniversalTyProjInner,
+        },
     },
-    syntax::{
-        AnyGeneric, DebruijnRelative, DebruijnTop, HrtbBinder, HrtbDebruijn, HrtbDebruijnDef,
-        HrtbProjection, InferTyVar, InferTyVarSourceInfo, Re, RelationMode, TraitClause,
-        TraitInstance, TraitParam, TraitSpec, Ty, TyFolder, TyFolderExt, TyFolderInfallibleExt,
-        TyKind, TyOrRe, TyVisitor, TyVisitorInfallibleExt, UniversalReVarSourceInfo, UniversalTy,
-        UniversalTyOrReRoot, UniversalTyProj, UniversalTyProjInner,
-    },
+    utils::salsa::ListIntern,
 };
 use balsa::Session;
 use clay_core::FastHashMap;
 use hashbrown::hash_map;
+use salsa::SalsaValue;
 use std::{collections::VecDeque, convert::Infallible, num::NonZeroU32, ops::ControlFlow, rc::Rc};
 
 // === Driver === //
@@ -58,7 +62,7 @@ pub enum ElaboratedClause<'db> {
     Ready(HrtbBinder<'db>),
 }
 
-impl<'db> ClauseCx<'db> {
+impl<'db> ClauseCx<'db, '_> {
     pub fn elaborate_universal_or_request(
         &mut self,
         universal: UniversalTy<'db>,
@@ -252,8 +256,8 @@ impl<'db> ClauseCx<'db> {
         &mut self,
         universal: UniversalTy<'db>,
     ) -> ObligationResult<'db> {
-        fn elaborated_clauses<'a>(
-            ccx: &'a mut ClauseCx<'_>,
+        fn elaborated_clauses<'db, 'a>(
+            ccx: &'a mut ClauseCx<'db, '_>,
             universal: UniversalTy<'db>,
         ) -> &'a mut Vec<ElaboratedClause<'db>> {
             let Some(UniversalElaboration {
@@ -406,7 +410,7 @@ impl<'db> ClauseCx<'db> {
 
                 TraitSpec {
                     def: instantiated.def,
-                    params: Intern::new_slice_copy(s, &instantiated_merge_params),
+                    params: ListIntern::new_slice(s, &instantiated_merge_params),
                 }
             };
 
@@ -482,7 +486,7 @@ impl<'db> ClauseCx<'db> {
 
 // === HRTB universals to binder === //
 
-impl<'db> ClauseCx<'db> {
+impl<'db> ClauseCx<'db, '_> {
     pub fn hrtb_binder_from_elaboration_universals(
         &mut self,
         universe: HrtbUniverse,
@@ -505,7 +509,7 @@ impl<'db> ClauseCx<'db> {
         folder.debruijn_defs_backward.reverse();
 
         HrtbBinder {
-            defs: Intern::new_slice_copy(s, &folder.debruijn_defs_backward),
+            defs: ListIntern::new_slice(s, &folder.debruijn_defs_backward),
             inner,
         }
     }
@@ -597,8 +601,8 @@ impl<'db> ClauseCx<'db> {
     }
 }
 
-struct HrtbReverseTranscriptase<'db, 'a> {
-    ccx: &'a mut ClauseCx<'db>,
+struct HrtbReverseTranscriptase<'db, 'a, 'b> {
+    ccx: &'a mut ClauseCx<'db, 'b>,
     universe: HrtbUniverse,
     universal: UniversalTy<'db>,
     infer_remapping: FastHashMap<InferTyVar, InferTyVar>,
@@ -606,7 +610,7 @@ struct HrtbReverseTranscriptase<'db, 'a> {
     debruijn_defs_backward: Vec<HrtbDebruijnDef<'db>>,
 }
 
-impl HrtbReverseTranscriptase<'_, '_> {
+impl<'db> HrtbReverseTranscriptase<'db, '_, '_> {
     fn universal_to_hrtb_if_was_instantiated(
         &mut self,
         var: UniversalTyOrReRoot,
@@ -645,7 +649,7 @@ impl HrtbReverseTranscriptase<'_, '_> {
     }
 }
 
-impl<'db> TyFolder<'db> for HrtbReverseTranscriptase<'db, '_> {
+impl<'db> TyFolder<'db> for HrtbReverseTranscriptase<'db, '_, '_> {
     type Error = Infallible;
 
     fn session(&self) -> &'db Session {
@@ -736,7 +740,7 @@ impl<'db> TyFolder<'db> for HrtbReverseTranscriptase<'db, '_> {
 }
 
 struct HrtbCoverChecker<'db, 'a> {
-    ccx: &'a ClauseCx<'db>,
+    ccx: &'a ClauseCx<'db, 'a>,
     was_covered: Vec<bool>,
     top: DebruijnTop,
 }

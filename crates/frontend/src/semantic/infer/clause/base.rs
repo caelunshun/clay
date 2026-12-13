@@ -235,7 +235,7 @@ impl<'db, 'a> ClauseCx<'db, 'a> {
 
 // === Obligation Runner === //
 
-impl<'db> ClauseCx<'db> {
+impl<'db> ClauseCx<'db, '_> {
     pub(super) fn push_obligation(&mut self, kind: ClauseObligation<'db>) {
         self.pending_obligations.push(ClauseObligationState {
             kind,
@@ -472,7 +472,7 @@ impl<'db> ClauseCx<'db> {
 
 // === Basic operations === //
 
-impl<'db> ClauseCx<'db> {
+impl<'db> ClauseCx<'db, '_> {
     pub fn fresh_ty_infer_var_restricted(
         &mut self,
         max_universe: HrtbUniverse,
@@ -673,7 +673,7 @@ impl<'db> ClauseCx<'db> {
 
 // === Universal Management === //
 
-impl<'db> ClauseCx<'db> {
+impl<'db> ClauseCx<'db, '_> {
     pub fn fresh_ty_universal_root_idx(
         &mut self,
         in_universe: HrtbUniverse,

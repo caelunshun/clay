@@ -3,7 +3,7 @@ use crate::semantic::{
     syntax::{InferTyVarSourceInfo, TraitParam, TraitSpec, Ty, TyKind, TyOrRe},
 };
 
-pub fn attempt_deref(ccx: &mut ClauseCx<'_>, curr: Ty<'db>) -> Option<Ty<'db>> {
+pub fn attempt_deref<'db>(ccx: &mut ClauseCx<'db, '_>, curr: Ty<'db>) -> Option<Ty<'db>> {
     let mut fork = ccx.clone().with_probe_mode();
 
     let res = attempt_deref_clobber_obligations(&mut fork, curr);
@@ -15,7 +15,10 @@ pub fn attempt_deref(ccx: &mut ClauseCx<'_>, curr: Ty<'db>) -> Option<Ty<'db>> {
     res
 }
 
-pub fn attempt_deref_clobber_obligations(ccx: &mut ClauseCx<'_>, curr: Ty<'db>) -> Option<Ty<'db>> {
+pub fn attempt_deref_clobber_obligations<'db>(
+    ccx: &mut ClauseCx<'db, '_>,
+    curr: Ty<'db>,
+) -> Option<Ty<'db>> {
     let s = ccx.session();
     let lang_items = ccx.lang_items();
 

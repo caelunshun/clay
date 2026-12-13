@@ -7,12 +7,13 @@ use crate::semantic::{
     },
 };
 use balsa::Obj;
+use salsa::SalsaValue;
 use smallvec::{SmallVec, smallvec};
 use std::cmp::Ordering;
 
 // === BodyCtxt === //
 
-impl BodyCtxt<'_, '_> {
+impl<'db> BodyCtxt<'db, '_, '_> {
     pub fn check_expr(
         &mut self,
         expr: Obj<'db, HirExpr<'db>>,
@@ -234,7 +235,7 @@ enum CoercionPossibility<'db> {
 }
 
 impl<'db> CoercionPossibility<'db> {
-    fn new(bcx: &mut BodyCtxt<'_, '_>, ty: Ty<'db>) -> Self {
+    fn new(bcx: &mut BodyCtxt<'db, '_, '_>, ty: Ty<'db>) -> Self {
         let s = bcx.session();
 
         let ty = bcx.ccx_mut().peel_ty_infer_var_after_poll(ty);
@@ -289,7 +290,7 @@ impl<'db> CoercionPossibility<'db> {
         }
     }
 
-    fn resolve(self, bcx: &BodyCtxt<'_, '_>) -> CoercionResolution<'db> {
+    fn resolve(self, bcx: &BodyCtxt<'db, '_, '_>) -> CoercionResolution<'db> {
         let s = bcx.session();
 
         match self {
@@ -331,11 +332,14 @@ impl<'db> CoercionPossibility<'db> {
 
 // === Deref Chains === //
 
-fn compute_deref_glb(ccx: &ClauseCx<'_>, pointees: &[Ty<'db>]) -> Vec<u32> {
+fn compute_deref_glb<'db>(ccx: &ClauseCx<'db, '_>, pointees: &[Ty<'db>]) -> Vec<u32> {
     compute_deref_glb_clobber_obligations(&mut ccx.clone(), pointees)
 }
 
-fn compute_deref_glb_clobber_obligations(ccx: &mut ClauseCx<'_>, pointees: &[Ty<'db>]) -> Vec<u32> {
+fn compute_deref_glb_clobber_obligations<'db>(
+    ccx: &mut ClauseCx<'db, '_>,
+    pointees: &[Ty<'db>],
+) -> Vec<u32> {
     let chains = pointees
         .iter()
         .map(|&origin| compute_deref_chain_clobber_obligations(ccx, origin))
@@ -382,8 +386,8 @@ fn compute_deref_glb_clobber_obligations(ccx: &mut ClauseCx<'_>, pointees: &[Ty<
         .collect::<Vec<_>>()
 }
 
-fn compute_deref_chain_clobber_obligations(
-    ccx: &mut ClauseCx<'_>,
+fn compute_deref_chain_clobber_obligations<'db>(
+    ccx: &mut ClauseCx<'db, '_>,
     mut curr: Ty<'db>,
 ) -> SmallVec<[Ty<'db>; 2]> {
     let mut accum = smallvec![curr];

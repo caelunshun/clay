@@ -33,7 +33,6 @@ impl PromiseProbe {
 pub type MultiPromise<'db, E> = Promise<'db, Vec<E>>;
 
 #[must_use]
-#[derive(SalsaValue)]
 pub struct Promise<'db, E: 'db> {
     builder: Rc<dyn 'db + PromiseNodeBuilder<'db, Error = E>>,
 }
@@ -59,7 +58,7 @@ impl<'db, E: 'db> Promise<'db, E> {
     pub fn filter_map<E2, F>(self, f: F) -> Promise<'db, E2>
     where
         E2: 'db,
-        F: 'db + FnOnce(&mut ClauseCx<'db>, E) -> Result<E2, ErrorGuaranteed>,
+        F: 'db + FnOnce(&mut ClauseCx<'db, '_>, E) -> Result<E2, ErrorGuaranteed>,
     {
         let node = Rc::new(PromiseNodeFilterMapper::<E, E2, F> {
             _ty: PhantomData,
@@ -79,7 +78,7 @@ impl<'db, E: 'db> Promise<'db, E> {
     where
         E: fmt::Debug,
         E2: 'db,
-        F: 'db + FnOnce(&mut ClauseCx<'db>, E) -> Result<E2, E>,
+        F: 'db + FnOnce(&mut ClauseCx<'db, '_>, E) -> Result<E2, E>,
     {
         self.filter_map(move |ccx, err| match f(ccx, err) {
             Ok(mapped) => Ok(mapped),
@@ -92,14 +91,14 @@ impl<'db, E: 'db> Promise<'db, E> {
     pub fn map<E2, F>(self, f: F) -> Promise<'db, E2>
     where
         E2: 'db,
-        F: 'db + FnOnce(&mut ClauseCx<'db>, E) -> E2,
+        F: 'db + FnOnce(&mut ClauseCx<'db, '_>, E) -> E2,
     {
         self.filter_map(move |ccx, err| Ok(f(ccx, err)))
     }
 
     pub fn remediate<F>(self, f: F) -> Self
     where
-        F: 'db + FnOnce(&mut ClauseCx<'db>, &mut E),
+        F: 'db + FnOnce(&mut ClauseCx<'db, '_>, &mut E),
     {
         self.map(move |ccx, mut error| {
             f(ccx, &mut error);
@@ -113,7 +112,7 @@ impl<'db, E: 'db> Promise<'db, E> {
 
     pub fn report_with<F>(self, f: F)
     where
-        F: 'db + FnOnce(&mut ClauseCx<'db>, E) -> ErrorGuaranteed,
+        F: 'db + FnOnce(&mut ClauseCx<'db, '_>, E) -> ErrorGuaranteed,
     {
         self.builder.set_target(BoundPromiseNodeTarget::new(
             Rc::new(PromiseNodeReportSink::<E, F> {
@@ -183,7 +182,7 @@ impl<'db, E: 'db> Promise<'db, E> {
         ));
     }
 
-    pub fn forward(self, ccx: &mut ClauseCx<'db>, handle: PromiseHandle<'db, E>) {
+    pub fn forward(self, ccx: &mut ClauseCx<'db, '_>, handle: PromiseHandle<'db, E>) {
         if self.builder.already_accepted_during_build() {
             handle.accept_now(ccx);
             return;
@@ -209,7 +208,6 @@ impl<'db, E: 'db> MultiPromise<'db, E> {
 pub type MultiPromiseValue<'db, T, E> = PromiseValue<'db, T, Vec<E>>;
 
 #[must_use]
-#[derive(SalsaValue)]
 pub struct PromiseValue<'db, T, E: 'db> {
     pub value: T,
     pub promise: Promise<'db, E>,
@@ -253,7 +251,7 @@ impl<'db, T, E: 'db> PromiseValue<'db, T, E> {
     pub fn filter_map<E2, F>(self, f: F) -> PromiseValue<'db, T, E2>
     where
         E2: 'db,
-        F: 'db + FnOnce(&mut ClauseCx<'db>, E) -> Result<E2, ErrorGuaranteed>,
+        F: 'db + FnOnce(&mut ClauseCx<'db, '_>, E) -> Result<E2, ErrorGuaranteed>,
     {
         self.map_promise(|p| p.filter_map(f))
     }
@@ -262,7 +260,7 @@ impl<'db, T, E: 'db> PromiseValue<'db, T, E> {
     where
         E: fmt::Debug,
         E2: 'db,
-        F: 'db + FnOnce(&mut ClauseCx<'db>, E) -> Result<E2, E>,
+        F: 'db + FnOnce(&mut ClauseCx<'db, '_>, E) -> Result<E2, E>,
     {
         self.map_promise(|p| p.filter_delay_bug(f))
     }
@@ -270,14 +268,14 @@ impl<'db, T, E: 'db> PromiseValue<'db, T, E> {
     pub fn map<E2, F>(self, f: F) -> PromiseValue<'db, T, E2>
     where
         E2: 'db,
-        F: 'db + FnOnce(&mut ClauseCx<'db>, E) -> E2,
+        F: 'db + FnOnce(&mut ClauseCx<'db, '_>, E) -> E2,
     {
         self.map_promise(|p| p.map(f))
     }
 
     pub fn remediate<F>(self, f: F) -> Self
     where
-        F: 'db + FnOnce(&mut ClauseCx<'db>, &mut E),
+        F: 'db + FnOnce(&mut ClauseCx<'db, '_>, &mut E),
     {
         self.map_promise(|p| p.remediate(f))
     }
@@ -288,7 +286,7 @@ impl<'db, T, E: 'db> PromiseValue<'db, T, E> {
 
     pub fn report_with<F>(self, f: F) -> T
     where
-        F: 'db + FnOnce(&mut ClauseCx<'db>, E) -> ErrorGuaranteed,
+        F: 'db + FnOnce(&mut ClauseCx<'db, '_>, E) -> ErrorGuaranteed,
     {
         self.finish_promise(|p| p.report_with(f))
     }
@@ -326,7 +324,7 @@ impl<'db, T, E: 'db> PromiseValue<'db, T, E> {
         self.finish_promise(|p| p.probe(probe))
     }
 
-    pub fn forward(self, ccx: &mut ClauseCx<'db>, handle: PromiseHandle<'db, E>) -> T {
+    pub fn forward(self, ccx: &mut ClauseCx<'db, '_>, handle: PromiseHandle<'db, E>) -> T {
         self.finish_promise(|p| p.forward(ccx, handle))
     }
 }
@@ -358,7 +356,6 @@ impl PromiseMode {
 }
 
 #[derive_where(Clone)]
-#[derive(SalsaValue)]
 pub struct PromiseHandle<'db, E: 'db> {
     promise: Rc<PromiseNodeOrigin<'db, E>>,
 }
@@ -370,7 +367,7 @@ impl<'db, E: 'db> fmt::Debug for PromiseHandle<'db, E> {
 }
 
 impl<'db, E: 'db> PromiseHandle<'db, E> {
-    pub fn accept_now(&self, ccx: &mut ClauseCx<'db>) {
+    pub fn accept_now(&self, ccx: &mut ClauseCx<'db, '_>) {
         match ccx.promise_mode() {
             PromiseMode::RootContext => self.promise.accept_on_root(ccx),
             PromiseMode::ProbeContext => {
@@ -379,14 +376,14 @@ impl<'db, E: 'db> PromiseHandle<'db, E> {
         }
     }
 
-    pub fn reject_now(&self, ccx: &mut ClauseCx<'db>, error: E) {
+    pub fn reject_now(&self, ccx: &mut ClauseCx<'db, '_>, error: E) {
         match ccx.promise_mode() {
             PromiseMode::RootContext => self.promise.reject_on_root(ccx, error),
             PromiseMode::ProbeContext => self.promise.reject_on_fork(),
         }
     }
 
-    pub fn accept_now_if_not_rejected(&self, ccx: &mut ClauseCx<'db>) {
+    pub fn accept_now_if_not_rejected(&self, ccx: &mut ClauseCx<'db, '_>) {
         match ccx.promise_mode() {
             PromiseMode::RootContext => {
                 if !self.promise.already_report_resolved.get() {
@@ -412,11 +409,11 @@ impl<'db, E: 'db> PromiseHandle<'db, E> {
 }
 
 pub trait AnyPromiseHandle<'db> {
-    fn accept(&self, ccx: &mut ClauseCx<'db>);
+    fn accept(&self, ccx: &mut ClauseCx<'db, '_>);
 }
 
 impl<'db, E: 'db> AnyPromiseHandle<'db> for PromiseHandle<'db, E> {
-    fn accept(&self, ccx: &mut ClauseCx<'db>) {
+    fn accept(&self, ccx: &mut ClauseCx<'db, '_>) {
         self.accept_now(ccx);
     }
 }
@@ -449,7 +446,6 @@ pub trait JoinablePromise<'db, E: 'db>: Sized {
     }
 }
 
-#[derive(SalsaValue)]
 pub struct RawMultiPromiseBuilder<'db, A: 'db> {
     node: Rc<PromiseNodeJoiner<'db, A>>,
 }
@@ -505,7 +501,6 @@ impl<'db, A: 'db> RawMultiPromiseBuilder<'db, A> {
 }
 
 #[derive_where(Default)]
-#[derive(SalsaValue)]
 pub struct MultiPromiseBuilder<'db, E: 'db> {
     builder: RawMultiPromiseBuilder<'db, Vec<E>>,
 }
@@ -535,7 +530,6 @@ impl<'db, E: 'db> JoinablePromise<'db, E> for MultiPromiseBuilder<'db, E> {
 }
 
 #[derive_where(Default)]
-#[derive(SalsaValue)]
 pub struct FixedMultiPromiseBuilder<'db, E: 'db> {
     builder: RawMultiPromiseBuilder<'db, Vec<Option<E>>>,
     len: u32,
@@ -617,12 +611,12 @@ trait PromiseNodeTarget<'db> {
     /// Resolves the promise and its downstream promises as accepted, potentially producing a
     /// report. This method assumes the promise has been connected to a sink. This method can only
     /// be called once.
-    fn accept_on_root(&self, ccx: &mut ClauseCx<'db>, userdata: u32);
+    fn accept_on_root(&self, ccx: &mut ClauseCx<'db, '_>, userdata: u32);
 
     /// Resolves the promise and its downstream promises as rejected, potentially producing a
     /// report. This method assumes the promise has been connected to a sink. This method can only
     /// be called once.
-    fn reject_on_root(&self, ccx: &mut ClauseCx<'db>, error: Self::Error, userdata: u32);
+    fn reject_on_root(&self, ccx: &mut ClauseCx<'db, '_>, error: Self::Error, userdata: u32);
 
     /// Resolves the promise and its downstream promises as rejected if the sink is sink is a probe.
     /// This method can (well, technically, should) only be called once.
@@ -630,7 +624,6 @@ trait PromiseNodeTarget<'db> {
 }
 
 #[derive_where(Default)]
-#[derive(SalsaValue)]
 struct LateBoundPromiseNodeTarget<'db, E> {
     target: OnceCell<BoundPromiseNodeTarget<'db, E>>,
 }
@@ -645,7 +638,6 @@ impl<'db, E> LateBoundPromiseNodeTarget<'db, E> {
     }
 }
 
-#[derive(SalsaValue)]
 struct BoundPromiseNodeTarget<'db, E> {
     receiver: Rc<dyn 'db + PromiseNodeTarget<'db, Error = E>>,
     userdata: u32,
@@ -656,11 +648,11 @@ impl<'db, E> BoundPromiseNodeTarget<'db, E> {
         Self { receiver, userdata }
     }
 
-    pub fn accept_on_root(&self, ccx: &mut ClauseCx<'db>) {
+    pub fn accept_on_root(&self, ccx: &mut ClauseCx<'db, '_>) {
         self.receiver.accept_on_root(ccx, self.userdata);
     }
 
-    pub fn reject_on_root(&self, ccx: &mut ClauseCx<'db>, error: E) {
+    pub fn reject_on_root(&self, ccx: &mut ClauseCx<'db, '_>, error: E) {
         self.receiver.reject_on_root(ccx, error, self.userdata);
     }
 
@@ -670,7 +662,6 @@ impl<'db, E> BoundPromiseNodeTarget<'db, E> {
 }
 
 #[derive_where(Default)]
-#[derive(SalsaValue)]
 struct PromiseNodeOrigin<'db, E> {
     target: LateBoundPromiseNodeTarget<'db, E>,
     already_report_resolved: Cell<bool>,
@@ -690,7 +681,7 @@ impl<'db, E> PromiseNodeBuilder<'db> for PromiseNodeOrigin<'db, E> {
 }
 
 impl<'db, E> PromiseNodeOrigin<'db, E> {
-    fn accept_on_root(&self, ccx: &mut ClauseCx<'db>) {
+    fn accept_on_root(&self, ccx: &mut ClauseCx<'db, '_>) {
         assert!(
             !self.already_report_resolved.replace(true),
             "cannot report-resolve promise more than once"
@@ -699,7 +690,7 @@ impl<'db, E> PromiseNodeOrigin<'db, E> {
         self.target.get().accept_on_root(ccx)
     }
 
-    fn reject_on_root(&self, ccx: &mut ClauseCx<'db>, error: E) {
+    fn reject_on_root(&self, ccx: &mut ClauseCx<'db, '_>, error: E) {
         assert!(
             !self.already_report_resolved.replace(true),
             "cannot report-resolve promise more than once"
@@ -718,7 +709,6 @@ impl<'db, E> PromiseNodeOrigin<'db, E> {
 }
 
 #[derive_where(Default)]
-#[derive(SalsaValue)]
 struct PromiseNodeTrivial<'db, E> {
     _ty: PhantomData<fn(&'db (), E) -> (&'db (), E)>,
 }
@@ -735,7 +725,6 @@ impl<'db, E> PromiseNodeBuilder<'db> for PromiseNodeTrivial<'db, E> {
     }
 }
 
-#[derive(SalsaValue)]
 struct PromiseNodeJoiner<'db, A> {
     target: LateBoundPromiseNodeTarget<'db, A>,
     err_resolutions: Cell<Option<A>>,
@@ -768,7 +757,6 @@ impl<'db, A> PromiseNodeJoiner<'db, A> {
         #[derive(TransparentWrapper)]
         #[repr(transparent)]
         #[transparent(PromiseNodeJoiner<'db, A>)]
-        #[derive(SalsaValue)]
         struct NodeTarget<'db, A, E, F> {
             _ty: PhantomData<fn(E, F) -> (E, F)>,
             inner: PromiseNodeJoiner<'db, A>,
@@ -780,11 +768,16 @@ impl<'db, A> PromiseNodeJoiner<'db, A> {
         {
             type Error = E;
 
-            fn accept_on_root(&self, ccx: &mut ClauseCx<'db>, userdata: u32) {
+            fn accept_on_root(&self, ccx: &mut ClauseCx<'db, '_>, userdata: u32) {
                 self.resolve_child(ccx, userdata, None);
             }
 
-            fn reject_on_root(&self, ccx: &mut ClauseCx<'db>, error: Self::Error, userdata: u32) {
+            fn reject_on_root(
+                &self,
+                ccx: &mut ClauseCx<'db, '_>,
+                error: Self::Error,
+                userdata: u32,
+            ) {
                 self.resolve_child(ccx, userdata, Some(error));
             }
 
@@ -797,7 +790,7 @@ impl<'db, A> PromiseNodeJoiner<'db, A> {
         where
             F: 'static + Copy + Fn(&mut A, E, u32),
         {
-            fn resolve_child(&self, ccx: &mut ClauseCx<'db>, idx: u32, resolution: Option<E>) {
+            fn resolve_child(&self, ccx: &mut ClauseCx<'db, '_>, idx: u32, resolution: Option<E>) {
                 if resolution.is_some() {
                     self.inner.poisoned_with_err.set(true);
                 }
@@ -840,10 +833,9 @@ impl<'db, A> PromiseNodeJoiner<'db, A> {
     }
 }
 
-#[derive(SalsaValue)]
 struct PromiseNodeFilterMapper<'db, E1, E2, F>
 where
-    F: FnOnce(&mut ClauseCx<'db>, E1) -> Result<E2, ErrorGuaranteed>,
+    F: FnOnce(&mut ClauseCx<'db, '_>, E1) -> Result<E2, ErrorGuaranteed>,
 {
     _ty: PhantomData<fn(E1) -> E1>,
     target: LateBoundPromiseNodeTarget<'db, E2>,
@@ -853,7 +845,7 @@ where
 
 impl<'db, E1, E2, F> PromiseNodeBuilder<'db> for PromiseNodeFilterMapper<'db, E1, E2, F>
 where
-    F: FnOnce(&mut ClauseCx<'db>, E1) -> Result<E2, ErrorGuaranteed>,
+    F: FnOnce(&mut ClauseCx<'db, '_>, E1) -> Result<E2, ErrorGuaranteed>,
 {
     type Error = E2;
 
@@ -868,15 +860,15 @@ where
 
 impl<'db, E1, E2, F> PromiseNodeTarget<'db> for PromiseNodeFilterMapper<'db, E1, E2, F>
 where
-    F: FnOnce(&mut ClauseCx<'db>, E1) -> Result<E2, ErrorGuaranteed>,
+    F: FnOnce(&mut ClauseCx<'db, '_>, E1) -> Result<E2, ErrorGuaranteed>,
 {
     type Error = E1;
 
-    fn accept_on_root(&self, ccx: &mut ClauseCx<'db>, _userdata: u32) {
+    fn accept_on_root(&self, ccx: &mut ClauseCx<'db, '_>, _userdata: u32) {
         self.target.get().accept_on_root(ccx);
     }
 
-    fn reject_on_root(&self, ccx: &mut ClauseCx<'db>, error: Self::Error, _userdata: u32) {
+    fn reject_on_root(&self, ccx: &mut ClauseCx<'db, '_>, error: Self::Error, _userdata: u32) {
         match self.mapper.take().unwrap()(ccx, error) {
             Ok(error) => self.target.get().reject_on_root(ccx, error),
             Err(ErrorGuaranteed) => self.target.get().accept_on_root(ccx),
@@ -888,10 +880,9 @@ where
     }
 }
 
-#[derive(SalsaValue)]
 struct PromiseNodeReportSink<'db, E, F>
 where
-    F: FnOnce(&mut ClauseCx<'db>, E) -> ErrorGuaranteed,
+    F: FnOnce(&mut ClauseCx<'db, '_>, E) -> ErrorGuaranteed,
 {
     _ty: PhantomData<fn(&'db (), E) -> (&'db (), E)>,
     reporter: Cell<Option<F>>,
@@ -899,15 +890,15 @@ where
 
 impl<'db, E, F> PromiseNodeTarget<'db> for PromiseNodeReportSink<'db, E, F>
 where
-    F: FnOnce(&mut ClauseCx<'db>, E) -> ErrorGuaranteed,
+    F: FnOnce(&mut ClauseCx<'db, '_>, E) -> ErrorGuaranteed,
 {
     type Error = E;
 
-    fn accept_on_root(&self, _ccx: &mut ClauseCx<'db>, _userdata: u32) {
+    fn accept_on_root(&self, _ccx: &mut ClauseCx<'db, '_>, _userdata: u32) {
         // (no-op)
     }
 
-    fn reject_on_root(&self, ccx: &mut ClauseCx<'db>, error: Self::Error, _userdata: u32) {
+    fn reject_on_root(&self, ccx: &mut ClauseCx<'db, '_>, error: Self::Error, _userdata: u32) {
         self.reporter.take().expect("already rejected")(ccx, error);
     }
 
@@ -924,11 +915,11 @@ struct PromiseNodeProbeSink<E> {
 impl<'db, E> PromiseNodeTarget<'db> for PromiseNodeProbeSink<E> {
     type Error = E;
 
-    fn accept_on_root(&self, _ccx: &mut ClauseCx<'db>, _userdata: u32) {
+    fn accept_on_root(&self, _ccx: &mut ClauseCx<'db, '_>, _userdata: u32) {
         // (no-op)
     }
 
-    fn reject_on_root(&self, _ccx: &mut ClauseCx<'db>, _error: Self::Error, _userdata: u32) {
+    fn reject_on_root(&self, _ccx: &mut ClauseCx<'db, '_>, _error: Self::Error, _userdata: u32) {
         // (no-op)
     }
 
@@ -937,7 +928,6 @@ impl<'db, E> PromiseNodeTarget<'db> for PromiseNodeProbeSink<E> {
     }
 }
 
-#[derive(SalsaValue)]
 struct PromiseNodeForwardSink<'db, E> {
     handle: PromiseHandle<'db, E>,
 }
@@ -945,11 +935,11 @@ struct PromiseNodeForwardSink<'db, E> {
 impl<'db, E> PromiseNodeTarget<'db> for PromiseNodeForwardSink<'db, E> {
     type Error = E;
 
-    fn accept_on_root(&self, ccx: &mut ClauseCx<'db>, _userdata: u32) {
+    fn accept_on_root(&self, ccx: &mut ClauseCx<'db, '_>, _userdata: u32) {
         self.handle.promise.accept_on_root(ccx);
     }
 
-    fn reject_on_root(&self, ccx: &mut ClauseCx<'db>, error: Self::Error, _userdata: u32) {
+    fn reject_on_root(&self, ccx: &mut ClauseCx<'db, '_>, error: Self::Error, _userdata: u32) {
         self.handle.promise.reject_on_root(ccx, error);
     }
 
@@ -962,7 +952,6 @@ impl<'db, E> PromiseNodeTarget<'db> for PromiseNodeForwardSink<'db, E> {
 
 #[derive(Default)]
 #[must_use]
-#[derive(SalsaValue)]
 pub struct PromiseResolutionQueue<'db> {
     resolutions: Vec<Box<dyn 'db + AnyPromiseResolution<'db>>>,
 }
@@ -970,7 +959,7 @@ pub struct PromiseResolutionQueue<'db> {
 trait AnyPromiseResolution<'db> {
     fn clone_boxed(&self) -> Box<dyn 'db + AnyPromiseResolution<'db>>;
 
-    fn resolve(self: Box<Self>, ccx: &mut ClauseCx<'db>);
+    fn resolve(self: Box<Self>, ccx: &mut ClauseCx<'db, '_>);
 }
 
 impl Clone for PromiseResolutionQueue<'_> {
@@ -984,7 +973,6 @@ impl Clone for PromiseResolutionQueue<'_> {
 impl<'db> PromiseResolutionQueue<'db> {
     pub fn queue_accept<E: 'db>(&mut self, handle: PromiseHandle<'db, E>) {
         #[derive_where(Clone)]
-        #[derive(SalsaValue)]
         struct Resolution<'db, E> {
             handle: PromiseHandle<'db, E>,
         }
@@ -994,7 +982,7 @@ impl<'db> PromiseResolutionQueue<'db> {
                 Box::new((*self).clone())
             }
 
-            fn resolve(self: Box<Self>, ccx: &mut ClauseCx<'db>) {
+            fn resolve(self: Box<Self>, ccx: &mut ClauseCx<'db, '_>) {
                 self.handle.accept_now(ccx);
             }
         }
@@ -1003,7 +991,7 @@ impl<'db> PromiseResolutionQueue<'db> {
     }
 
     pub fn queue_reject<E: 'db + Clone>(&mut self, handle: PromiseHandle<'db, E>, error: E) {
-        #[derive(Clone, SalsaValue)]
+        #[derive(Clone)]
         struct Resolution<'db, E: 'db> {
             handle: PromiseHandle<'db, E>,
             error: E,
@@ -1014,7 +1002,7 @@ impl<'db> PromiseResolutionQueue<'db> {
                 Box::new((*self).clone())
             }
 
-            fn resolve(self: Box<Self>, ccx: &mut ClauseCx<'db>) {
+            fn resolve(self: Box<Self>, ccx: &mut ClauseCx<'db, '_>) {
                 self.handle.reject_now(ccx, self.error);
             }
         }
@@ -1023,7 +1011,7 @@ impl<'db> PromiseResolutionQueue<'db> {
             .push(Box::new(Resolution { handle, error }));
     }
 
-    pub fn flush(self, ccx: &mut ClauseCx<'db>) {
+    pub fn flush(self, ccx: &mut ClauseCx<'db, '_>) {
         for resolution in self.resolutions {
             resolution.resolve(ccx);
         }

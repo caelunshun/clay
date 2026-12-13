@@ -17,7 +17,7 @@ use hashbrown::hash_map;
 
 // TODO: Can we support late-bound ctors too?
 
-impl BodyCtxt<'_, '_> {
+impl<'db> BodyCtxt<'db, '_, '_> {
     pub fn resolve_adt_ctor(
         &mut self,
         span: Span<'db>,

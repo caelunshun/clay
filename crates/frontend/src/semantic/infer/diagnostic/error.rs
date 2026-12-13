@@ -15,6 +15,7 @@ use crate::{
     utils::format::{DebugTree, SimpleListFormatGlue, format_list},
 };
 use balsa::Obj;
+use salsa::SalsaValue;
 use smallvec::SmallVec;
 
 // === ToDebugTree === //
