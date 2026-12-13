@@ -118,7 +118,7 @@ impl rustc_driver::Callbacks for MyCallbacks {
     }
 
     fn after_expansion<'tcx>(&mut self, _compiler: &Compiler, tcx: TyCtxt<'tcx>) -> Compilation {
-        if tcx.crate_name(LOCAL_CRATE).as_str() != "clay_frontend2" {
+        if tcx.crate_name(LOCAL_CRATE).as_str() != "clay_frontend" {
             return Compilation::Continue;
         }
 
@@ -234,7 +234,7 @@ impl<'tcx> Patcher<'tcx> {
                 tcx,
                 item.span.shrink_to_hi(),
                 &format!(
-                    "\n\nobj_pointee!({name}{});",
+                    "\n\nbalsa::obj_pointee!({name}{} => [no_eq]);",
                     if self.ty_ctor_requires_db_param(target.to_def_id()) {
                         "<'db>"
                     } else {
