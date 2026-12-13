@@ -1,5 +1,5 @@
 use crate::{
-    base::{Obj, Session, Symbol},
+    base::Symbol,
     semantic::{
         infer::ClauseCx,
         syntax::{
@@ -13,6 +13,7 @@ use crate::{
     },
     utils::format::{SimpleListFormatGlue, format_list, format_list_into},
 };
+use balsa::{Obj, Session};
 use std::{
     cell::RefCell,
     fmt::{self, Write},

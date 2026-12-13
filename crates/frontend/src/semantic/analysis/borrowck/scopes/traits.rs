@@ -1,5 +1,4 @@
 use crate::{
-    base::{Obj, Session},
     bool_enum,
     semantic::{
         analysis::TyCtxt,
@@ -7,6 +6,7 @@ use crate::{
         syntax::{FnDef, MirOperandMode, SigTy, SigTyKind},
     },
 };
+use balsa::{Obj, Session};
 
 bool_enum! {
     pub enum CanOmitDrop {

@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, LeafDiag, Obj, ObjAllocExt, Session, Span, Symbol},
+    base::{Diag, LeafDiag, ObjAllocExt, Span, Symbol},
     parse::{
         ast::{AstBarePath, AstVisibility, AstVisibilityKind},
         token::Ident,
@@ -12,8 +12,8 @@ use crate::{
         syntax::{Crate, DirectUse, GlobUse, Item, Visibility},
     },
     symbol,
-    utils::mem::LateInit,
 };
+use balsa::{LateInit, Obj, Session};
 use clay_core::FastIndexMap;
 use index_vec::{IndexVec, define_index_type};
 use std::mem;

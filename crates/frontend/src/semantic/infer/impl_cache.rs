@@ -1,5 +1,5 @@
 use crate::{
-    base::{Intern, IterInternExt, ListInternable, Obj, Session, Symbol},
+    base::{Intern, IterInternExt, ListInternable, Symbol},
     semantic::{
         infer::ClauseCx,
         syntax::{
@@ -10,6 +10,7 @@ use crate::{
     },
     utils::lang::{UnionIsectBuilder, UnionIsectIter, UnionIsectOp},
 };
+use balsa::{Obj, Session};
 use clay_core::FastHashMap;
 use derive_where::derive_where;
 use index_vec::{IndexVec, define_index_type};

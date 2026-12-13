@@ -1,5 +1,5 @@
 use crate::{
-    base::{HasSpan, Session, Span, Symbol},
+    base::{HasSpan, Span, Symbol},
     parse::{
         ast::Keyword,
         utils::{
@@ -11,6 +11,7 @@ use crate::{
     symbol,
     utils::lang::ConstFmt,
 };
+use balsa::Session;
 use smallvec::SmallVec;
 use std::{
     fmt::{self, Display, Write},

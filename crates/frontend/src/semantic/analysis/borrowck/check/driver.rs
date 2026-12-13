@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, IterInternExt, Obj, Session, ValueInternable, anon_delay_bug},
+    base::{Diag, IterInternExt, ValueInternable, anon_delay_bug},
     flags,
     semantic::{
         analysis::{
@@ -31,6 +31,7 @@ use crate::{
     },
     utils::lang::NewtypedRangeExt as _,
 };
+use balsa::{Obj, Session};
 use index_vec::IndexVec;
 use std::{cell::RefCell, fmt};
 

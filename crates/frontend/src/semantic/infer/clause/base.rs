@@ -1,5 +1,5 @@
 use crate::{
-    base::{Intern, IterInternExt, Session, ValueInternable},
+    base::{Intern, IterInternExt, ValueInternable},
     flags,
     semantic::{
         analysis::TyCtxt,
@@ -20,6 +20,7 @@ use crate::{
         },
     },
 };
+use balsa::Session;
 use clay_core::FastHashMap;
 use index_vec::IndexVec;
 use std::{

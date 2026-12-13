@@ -1,10 +1,11 @@
 use crate::{
-    base::{ErrorGuaranteed, Obj, ObjAllocExt, Session, Span, Symbol},
+    base::{ErrorGuaranteed, ObjAllocExt, Span, Symbol},
     semantic::syntax::{
         AdtCtor, AdtItem, DynSiteIdx, FnItem, HrtbDebruijn, ImplItem, Mutability, RegionGeneric,
         RelationDirection, SimpleTyKind, TraitItem, TyOrReKind, TypeAliasItem, TypeGeneric,
     },
 };
+use balsa::{Obj, ObjList, Session};
 use std::fmt;
 
 // === Type === //

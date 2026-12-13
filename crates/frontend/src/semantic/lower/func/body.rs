@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, ErrorGuaranteed, LeafDiag, Obj, ObjAllocExt, ObjIterAllocExt, Span},
+    base::{Diag, ErrorGuaranteed, LeafDiag, ObjAllocExt, ObjIterAllocExt, Span},
     parse::{
         ast::{
             AstBinOpKind, AstBinOpSpanned, AstBlock, AstExpr, AstExprKind, AstMatchArm,
@@ -20,8 +20,8 @@ use crate::{
             SigTyOrReList,
         },
     },
-    utils::mem::LateInit,
 };
+use balsa::{LateInit, Obj, ObjPtrList};
 use std::{fmt, mem};
 
 // === Body lowering === //

@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, IterInternExt, Obj, ObjAllocExt, ValueInternable},
+    base::{Diag, IterInternExt, ObjAllocExt, ValueInternable},
     parse::token::Ident,
     semantic::{
         analysis::typeck::{
@@ -15,8 +15,8 @@ use crate::{
             SigGenericList, ThirExpr, ThirExprKind, TraitParam, TraitSpec, TyKind, TyOrRe,
         },
     },
-    utils::mem::LateInit,
 };
+use balsa::{LateInit, Obj, ObjPtrList};
 
 impl BodyCtxt<'_, '_> {
     pub fn check_expr_inner_call(

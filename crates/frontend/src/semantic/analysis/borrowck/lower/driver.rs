@@ -1,5 +1,4 @@
 use crate::{
-    base::{Obj, Session},
     flags,
     semantic::{
         analysis::{
@@ -13,6 +12,7 @@ use crate::{
     },
     utils::mem::LateInit,
 };
+use balsa::{Obj, Session};
 use clay_core::FastHashMap;
 
 impl TyCtxt<'_> {

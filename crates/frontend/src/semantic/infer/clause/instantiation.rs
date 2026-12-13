@@ -1,12 +1,12 @@
 use crate::{
-    base::{Intern, IterInternExt, ListInternable as _, Obj, ValueInternable},
+    base::{Intern, IterInternExt, ListInternable as _, ValueInternable},
     semantic::{
         infer::{
             BinderParamWfBinderError, BinderParamWfParamError, BinderParamWfParamErrorKind,
             ClauseCx, ClauseFuel, ClauseImportEnv, FnInstanceResolutionError,
             FnInstanceResolutionErrorKind, GenericSubst, HrtbUniverse, ImplBlockSatisfyError,
             ImplBlockSatisfyErrorCulprit, ImportError, ImportWfMode, InherentImplBlockSatisfyError,
-            MultiPromiseBuilder, MultiPromiseValue, RePermissionFlags, Promise, PromiseValue,
+            MultiPromiseBuilder, MultiPromiseValue, Promise, PromiseValue, RePermissionFlags,
             TraitSpecResolutionError, TraitSpecResolutionErrorCulprit,
             TypeRelativeFnDefToOwnerError,
         },
@@ -20,6 +20,7 @@ use crate::{
     },
     typed_joiner,
 };
+use balsa::Obj;
 
 // === Universal === //
 

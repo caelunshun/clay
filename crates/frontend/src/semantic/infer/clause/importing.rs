@@ -1,7 +1,5 @@
 use crate::{
-    base::{
-        Diag, ErrorGuaranteed, Intern, IterInternExt, LeafDiag, Obj, Session, Span, ValueInternable,
-    },
+    base::{Diag, ErrorGuaranteed, Intern, IterInternExt, LeafDiag, Span, ValueInternable},
     semantic::{
         infer::{
             ClauseCx, ClauseFuel, HrtbInferParamNotValid, HrtbInferParamNotValidKind, HrtbUniverse,
@@ -25,8 +23,8 @@ use crate::{
         },
     },
     typed_joiner,
-    utils::mem::LateInit,
 };
+use balsa::{LateInit, Obj, Session};
 use clay_core::FastHashMap;
 use hashbrown::hash_map;
 use smallvec::SmallVec;

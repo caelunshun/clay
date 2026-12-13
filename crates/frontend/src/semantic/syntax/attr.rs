@@ -1,9 +1,9 @@
 use crate::{
-    base::{Diag, ErrorGuaranteed, LeafDiag, Obj, Session, Span, Symbol},
+    base::{Diag, ErrorGuaranteed, LeafDiag, Span, Symbol},
     semantic::syntax::{AdtItem, Crate, HirExpr, Item, ModuleItem, TraitItem},
     symbol,
-    utils::mem::LateInit,
 };
+use balsa::{LateInit, Obj, Session};
 use std::fmt;
 
 // === Attributes === //

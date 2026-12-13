@@ -1,13 +1,13 @@
 use crate::{
-    base::{Obj, Session, Span, Symbol},
+    base::{Span, Symbol},
     semantic::{
         lower::modules::{
             ItemCategory, ItemPathFmt, PathResolver, StepLookupError, VisibilityResolver,
         },
         syntax::{Item, TraitItem},
     },
-    utils::mem::LateInit,
 };
+use balsa::{LateInit, Obj, Session};
 use clay_core::FastHashSet;
 
 // === Visibility Resolver === //

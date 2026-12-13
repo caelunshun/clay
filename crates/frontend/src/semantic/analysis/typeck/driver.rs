@@ -1,14 +1,11 @@
-use crate::{
-    base::{Obj, Session},
-    semantic::{
-        analysis::{TyCtxt, typeck::infra::confirm::BodyCtxtConfirmState},
-        infer::{ClauseCx, ClauseImportEnv, HrtbUniverse, UnifyCxMode},
-        syntax::{
-            FnDef, HirLabelledBlock, HirLocal, InferTyVarSourceInfo, Item, LangItems, ThirBody, Ty,
-        },
+use crate::semantic::{
+    analysis::{TyCtxt, typeck::infra::confirm::BodyCtxtConfirmState},
+    infer::{ClauseCx, ClauseImportEnv, HrtbUniverse, UnifyCxMode},
+    syntax::{
+        FnDef, HirLabelledBlock, HirLocal, InferTyVarSourceInfo, Item, LangItems, ThirBody, Ty,
     },
-    utils::mem::LateInit,
 };
+use balsa::{LateInit, Obj, Session};
 use clay_core::FastHashMap;
 
 // === Driver === //

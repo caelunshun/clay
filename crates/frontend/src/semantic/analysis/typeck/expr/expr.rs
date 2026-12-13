@@ -1,7 +1,6 @@
 use crate::{
     base::{
-        Diag, Intern, IterInternExt, ListInternable, Obj, ObjAllocExt, ObjIterAllocExt,
-        ValueInternable,
+        Diag, Intern, IterInternExt, ListInternable, ObjAllocExt, ObjIterAllocExt, ValueInternable,
     },
     semantic::{
         analysis::typeck::driver::BodyCtxt,
@@ -18,8 +17,8 @@ use crate::{
             UniversalTy, UniversalTyRootSourceInfo,
         },
     },
-    utils::mem::LateInit,
 };
+use balsa::{LateInit, Obj};
 
 impl BodyCtxt<'_, '_> {
     pub fn check_expr_inner(

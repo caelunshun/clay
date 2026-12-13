@@ -1,6 +1,6 @@
 use crate::{
     base::{
-        Diag, Intern, IterInternExt, ListInternable, Obj, ObjAllocExt, ObjIterAllocExt, Span,
+        Diag, Intern, IterInternExt, ListInternable, ObjAllocExt, ObjIterAllocExt, Span,
         ValueInternable,
     },
     parse::{
@@ -20,8 +20,8 @@ use crate::{
         },
     },
     symbol,
-    utils::mem::LateInit,
 };
+use balsa::{LateInit, Obj};
 
 // === BodyCtxt === //
 

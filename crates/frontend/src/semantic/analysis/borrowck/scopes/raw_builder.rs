@@ -1,5 +1,4 @@
 use crate::{
-    base::Session,
     bool_enum,
     semantic::{
         analysis::borrowck::scopes::{
@@ -12,6 +11,7 @@ use crate::{
         },
     },
 };
+use balsa::Session;
 use slotmap::Key as _;
 
 bool_enum! {

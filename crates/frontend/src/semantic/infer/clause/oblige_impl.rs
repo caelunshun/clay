@@ -1,7 +1,7 @@
 //! Logic to implement the type-implements-trait obligation.
 
 use crate::{
-    base::{Obj, Session, ValueInternable},
+    base::ValueInternable,
     semantic::{
         infer::{
             BlockImplUnsatisfiedError, BlockImplUnsatisfiedErrorCulprit, ClauseCx, ClauseFuel,
@@ -20,6 +20,7 @@ use crate::{
     },
     typed_joiner,
 };
+use balsa::{Obj, Session};
 use clay_core::FastHashMap;
 use std::{convert::Infallible, ops::ControlFlow, rc::Rc};
 

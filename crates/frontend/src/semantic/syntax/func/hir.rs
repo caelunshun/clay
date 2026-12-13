@@ -1,5 +1,5 @@
 use crate::{
-    base::{ErrorGuaranteed, HasSpan, Obj, Span, Symbol},
+    base::{ErrorGuaranteed, HasSpan, Span, Symbol},
     parse::{
         ast::{
             AstAssignOpKind, AstBinOpSpanned, AstLit, AstOptMutability, AstPatStructRest,
@@ -12,8 +12,8 @@ use crate::{
         SigTy,
     },
     symbol,
-    utils::mem::LateInit,
 };
+use balsa::{LateInit, Obj, ObjList, ObjPtrList};
 use std::fmt;
 
 // === Pattern === //

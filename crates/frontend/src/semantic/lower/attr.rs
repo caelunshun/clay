@@ -1,5 +1,5 @@
 use crate::{
-    base::{ErrorGuaranteed, Obj, ObjAllocExt},
+    base::{ErrorGuaranteed, ObjAllocExt},
     parse::{
         ast::{
             AstAttribute,
@@ -16,8 +16,8 @@ use crate::{
         syntax::{Attribute, AttributeKind, EarlyAttrLang, Item},
     },
     symbol,
-    utils::mem::LateInit,
 };
+use balsa::{LateInit, Obj};
 
 impl IntraItemLowerCtxt<'_> {
     pub fn lower_item_attributes<'ast>(

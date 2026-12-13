@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, ErrorGuaranteed, HasSpan as _, LeafDiag, Level, Obj, ObjIterAllocExt, Span},
+    base::{Diag, ErrorGuaranteed, HasSpan as _, LeafDiag, Level, ObjIterAllocExt, Span},
     parse::{
         ast::{
             AstBarePath, AstNamedSpec, AstTraitClause, AstTraitClauseList, AstTraitOutlivesClause,
@@ -21,6 +21,7 @@ use crate::{
     },
     symbol,
 };
+use balsa::Obj;
 
 // === Name Resolution === //
 

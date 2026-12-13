@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, ErrorGuaranteed, Obj, Span, ValueInternable},
+    base::{Diag, ErrorGuaranteed, Span, ValueInternable},
     parse::token::Ident,
     semantic::{
         analysis::typeck::driver::BodyCtxt,
@@ -11,6 +11,7 @@ use crate::{
     },
     utils::format::{SimpleListFormatGlue, format_list},
 };
+use balsa::Obj;
 use clay_core::FastHashMap;
 use hashbrown::hash_map;
 

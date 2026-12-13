@@ -1,16 +1,14 @@
-use crate::{
-    base::{Obj, Session},
-    semantic::{
-        infer::{
-            ClauseCx, ClauseFuel, ClauseImportEnv, GenericSubst, HrtbUniverse, ImplCache,
-            SpannedError, UnifyCxMode,
-        },
-        syntax::{
-            AdtCtor, AdtItem, AdtKind, AnyGeneric, Crate, FnDef, FnItem, GenericBinder, ImplItem,
-            ItemKind, LangItems, TraitItem, TypeAliasItem,
-        },
+use crate::semantic::{
+    infer::{
+        ClauseCx, ClauseFuel, ClauseImportEnv, GenericSubst, HrtbUniverse, ImplCache, SpannedError,
+        UnifyCxMode,
+    },
+    syntax::{
+        AdtCtor, AdtItem, AdtKind, AnyGeneric, Crate, FnDef, FnItem, GenericBinder, ImplItem,
+        ItemKind, LangItems, TraitItem, TypeAliasItem,
     },
 };
+use balsa::{Obj, Session};
 
 pub struct TyCtxt<'a> {
     pub session: &'a Session,

@@ -1,12 +1,12 @@
 use crate::{
-    base::{Obj, Session, Span},
+    base::Span,
     parse::token::Ident,
     semantic::syntax::{
         AdtCtor, AdtCtorFieldIdx, GenericBinder, HirExpr, HirPat, ImplItem, Item, MirBody, SigTy,
         ThirBody, TraitItem, Ty, Visibility,
     },
-    utils::mem::LateInit,
 };
+use balsa::{LateInit, Obj, ObjList, ObjPtrList, Session};
 use derive_where::derive_where;
 use std::{
     ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign},

@@ -1,15 +1,14 @@
 use crate::{
-    base::{ErrorGuaranteed, Intern, Obj, Session, Span, Symbol, ValueInternable},
+    base::{ErrorGuaranteed, Intern, Span, Symbol, ValueInternable},
     list_internable,
     semantic::syntax::{
         AdtCtor, AdtItem, FloatKind, FnItem, HrtbDebruijn, ImplItem, IntKind, LocalNameIdent,
         MirPlace, Mutability, RegionGeneric, RelationDirection, SigHrtbBinder, SigTraitClause,
         SimpleTyKind, TraitItem, TyOrReKind, TypeGeneric,
     },
-    symbol,
-    utils::mem::LateInit,
-    value_internable,
+    symbol, value_internable,
 };
+use balsa::{Obj, ObjList, Session};
 use index_vec::define_index_type;
 use std::fmt;
 

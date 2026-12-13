@@ -1,12 +1,12 @@
 use crate::{
-    base::{ErrorGuaranteed, Obj, Session, Span},
+    base::{ErrorGuaranteed, Span},
     parse::ast::{AstBinOpKind, AstLit, AstUnOpKind},
     semantic::syntax::{
         AdtCtor, AdtCtorFieldIdx, DynSiteIdx, LocalNameIdent, Mutability, PatListFrontAndTail,
         ResolvedFieldIdx, SigTy, SigTyKind, SimpleTyKind,
     },
-    utils::mem::LateInit,
 };
+use balsa::{LateInit, Obj, ObjList, ObjPtrList, Session};
 
 // === Pattern === //
 

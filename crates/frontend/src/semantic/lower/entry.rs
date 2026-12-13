@@ -1,7 +1,5 @@
 use crate::{
-    base::{
-        Diag, HasSpan as _, LeafDiag, Obj, ObjAllocExt, ObjIterAllocExt, Session, Span, Symbol,
-    },
+    base::{Diag, HasSpan as _, LeafDiag, ObjAllocExt, ObjIterAllocExt, Span, Symbol},
     parse::{
         ast::{
             AstAttribute, AstBarePath, AstBlock, AstExpr, AstExprField, AstExprKind, AstFnDef,
@@ -32,11 +30,9 @@ use crate::{
             Visibility,
         },
     },
-    utils::{
-        format::{SimpleListFormatGlue, format_list},
-        mem::LateInit,
-    },
+    utils::format::{SimpleListFormatGlue, format_list},
 };
+use balsa::{LateInit, Obj, Session};
 use clay_core::FastHashMap;
 use hashbrown::hash_map;
 use index_vec::{IndexSlice, IndexVec};

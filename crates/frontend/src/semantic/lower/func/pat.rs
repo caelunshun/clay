@@ -1,7 +1,6 @@
 use crate::{
     base::{
-        Diag, ErrorGuaranteed, HasSpan as _, LeafDiag, Level, Obj, ObjAllocExt, ObjIterAllocExt,
-        Session, Span,
+        Diag, ErrorGuaranteed, HasSpan as _, LeafDiag, Level, ObjAllocExt, ObjIterAllocExt, Span,
     },
     parse::ast::{AstOptMutability, AstPat, AstPatFieldKind, AstPatKind},
     semantic::{
@@ -12,6 +11,7 @@ use crate::{
         },
     },
 };
+use balsa::{Obj, Session};
 use clay_core::FastHashMap;
 use std::{cell::Cell, fmt, mem};
 

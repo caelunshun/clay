@@ -1,5 +1,5 @@
 use crate::{
-    base::{LeafDiag, Level, Session, Span},
+    base::{LeafDiag, Level, Span},
     parse::{
         ast::{
             AnyPunct, Keyword, PunctSeq, WeakKeyword,
@@ -13,6 +13,7 @@ use crate::{
     },
     punct, symbol,
 };
+use balsa::Session;
 
 pub fn match_any_ident(c: C) -> Option<Ident> {
     c.lookahead(|c| Some(*c.eat()?.ident()?))

@@ -1,5 +1,4 @@
 use crate::{
-    base::Session,
     bool_enum,
     semantic::{
         analysis::borrowck::scopes::CanOmitDrop,
@@ -9,6 +8,7 @@ use crate::{
         },
     },
 };
+use balsa::Session;
 use clay_core::FastHashMap;
 use index_vec::{IndexVec, define_index_type};
 

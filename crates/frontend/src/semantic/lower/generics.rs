@@ -1,8 +1,5 @@
 use crate::{
-    base::{
-        Diag, ErrorGuaranteed, LeafDiag, Level, Obj, ObjAllocExt, ObjIterAllocExt, Session, Span,
-        Symbol,
-    },
+    base::{Diag, ErrorGuaranteed, LeafDiag, Level, ObjAllocExt, ObjIterAllocExt, Span, Symbol},
     parse::{
         ast::{
             AstGenericDef, AstGenericParam, AstGenericParamKind, AstGenericParamList,
@@ -22,11 +19,9 @@ use crate::{
         },
     },
     symbol,
-    utils::{
-        format::{SimpleListFormatGlue, format_list},
-        mem::LateInit,
-    },
+    utils::format::{SimpleListFormatGlue, format_list},
 };
+use balsa::{LateInit, Obj, Session};
 use clay_core::FastHashMap;
 use hashbrown::hash_map;
 use std::iter;

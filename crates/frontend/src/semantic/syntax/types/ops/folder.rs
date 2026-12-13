@@ -1,5 +1,5 @@
 use crate::{
-    base::{Intern, ListInternable, Session, ValueInternable},
+    base::{Intern, ListInternable, ValueInternable},
     semantic::syntax::{
         AdtInstance, FnInstance, FnInstanceInner, FnOwner, HrtbBinder, HrtbDebruijnDef,
         HrtbDebruijnDefList, HrtbProjection, Re, TraitClause, TraitClauseList, TraitInstance,
@@ -7,6 +7,7 @@ use crate::{
         UniversalTyProj, UniversalTyProjInner,
     },
 };
+use balsa::Session;
 use bumpalo::collections::Vec as BumpVec;
 use std::{convert::Infallible, hash};
 

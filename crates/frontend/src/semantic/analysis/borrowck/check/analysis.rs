@@ -1,16 +1,14 @@
-use crate::{
-    base::Session,
-    semantic::{
-        analysis::borrowck::check::{
-            dataflow::{BackwardsDataflowAnalysis, DataflowOutput, ForwardsDataflowAnalysis},
-            places::{PlaceNumbering, PlaceSet, is_place_direct, truncate_place_to_direct},
-        },
-        syntax::{
-            MirBlockRef, MirBody, MirPlace, MirPlaceMentionKind, MirStmtRef,
-            MirTerminatorSuccessor, TraverseMentions,
-        },
+use crate::semantic::{
+    analysis::borrowck::check::{
+        dataflow::{BackwardsDataflowAnalysis, DataflowOutput, ForwardsDataflowAnalysis},
+        places::{PlaceNumbering, PlaceSet, is_place_direct, truncate_place_to_direct},
+    },
+    syntax::{
+        MirBlockRef, MirBody, MirPlace, MirPlaceMentionKind, MirStmtRef, MirTerminatorSuccessor,
+        TraverseMentions,
     },
 };
+use balsa::Session;
 
 // === LivenessAnalysis === //
 

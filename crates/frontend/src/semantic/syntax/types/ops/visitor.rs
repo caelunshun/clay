@@ -1,12 +1,10 @@
-use crate::{
-    base::Session,
-    semantic::syntax::{
-        AdtInstance, FnInstance, FnInstanceInner, FnOwner, HrtbBinder, HrtbDebruijnDef,
-        HrtbDebruijnDefList, HrtbProjection, Re, TraitClause, TraitClauseList, TraitInstance,
-        TraitParam, TraitParamList, TraitSpec, Ty, TyKind, TyList, TyOrRe, TyOrReList, UniversalTy,
-        UniversalTyProj, UniversalTyProjInner,
-    },
+use crate::semantic::syntax::{
+    AdtInstance, FnInstance, FnInstanceInner, FnOwner, HrtbBinder, HrtbDebruijnDef,
+    HrtbDebruijnDefList, HrtbProjection, Re, TraitClause, TraitClauseList, TraitInstance,
+    TraitParam, TraitParamList, TraitSpec, Ty, TyKind, TyList, TyOrRe, TyOrReList, UniversalTy,
+    UniversalTyProj, UniversalTyProjInner,
 };
+use balsa::Session;
 use std::{convert::Infallible, ops::ControlFlow};
 
 // === Core traits === //

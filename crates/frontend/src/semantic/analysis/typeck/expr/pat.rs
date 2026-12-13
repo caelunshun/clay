@@ -1,7 +1,7 @@
 use crate::{
     base::{
-        Diag, ErrorGuaranteed, HasSpan as _, Intern, IterInternExt, ListInternable, Obj,
-        ObjAllocExt, ObjIterAllocExt, Span, ValueInternable,
+        Diag, ErrorGuaranteed, HasSpan as _, Intern, IterInternExt, ListInternable, ObjAllocExt,
+        ObjIterAllocExt, Span, ValueInternable,
     },
     parse::{
         ast::{AstMutability, AstPatStructRest},
@@ -19,8 +19,8 @@ use crate::{
         },
     },
     symbol,
-    utils::mem::LateInit,
 };
+use balsa::{LateInit, Obj};
 
 #[derive(Debug)]
 pub struct PatLvalueState {

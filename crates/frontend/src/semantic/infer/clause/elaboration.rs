@@ -1,5 +1,5 @@
 use crate::{
-    base::{Intern, IterInternExt, ListInternable, Session, ValueInternable},
+    base::{Intern, IterInternExt, ListInternable, ValueInternable},
     semantic::{
         infer::{
             ClauseCx, ClauseFuel, ClauseImportEnv, ClauseObligation, GenericSubst, HrtbUniverse,
@@ -15,6 +15,7 @@ use crate::{
         },
     },
 };
+use balsa::Session;
 use clay_core::FastHashMap;
 use hashbrown::hash_map;
 use std::{collections::VecDeque, convert::Infallible, num::NonZeroU32, ops::ControlFlow, rc::Rc};

@@ -1,5 +1,5 @@
 use crate::{
-    base::{Obj, ObjAllocExt, Span},
+    base::{ObjAllocExt, Span},
     semantic::{
         analysis::borrowck::{
             lower::driver::MirFromThirCtx,
@@ -12,6 +12,7 @@ use crate::{
         },
     },
 };
+use balsa::{Obj, ObjList};
 use clay_core::FastHashMap;
 
 #[derive(Debug, Copy, Clone)]

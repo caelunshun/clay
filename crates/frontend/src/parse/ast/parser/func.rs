@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, ErrorGuaranteed, HasSpan as _, LeafDiag, Session, Span, Symbol},
+    base::{Diag, ErrorGuaranteed, HasSpan as _, LeafDiag, Span, Symbol},
     kw,
     parse::{
         ast::{
@@ -28,6 +28,7 @@ use crate::{
     },
     punct, puncts, symbol,
 };
+use balsa::Session;
 use bitflags::bitflags;
 
 // === Functions === //

@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, Intern, Obj, ObjAllocExt, ValueInternable},
+    base::{Diag, Intern, ObjAllocExt, ValueInternable},
     semantic::{
         analysis::typeck::{driver::BodyCtxt, infra::confirm::ThirExprConfirmedWithTy},
         infer::{HrtbUniverse, SpannedError},
@@ -10,6 +10,7 @@ use crate::{
         },
     },
 };
+use balsa::Obj;
 
 impl BodyCtxt<'_, '_> {
     pub fn check_block_no_trailing(&mut self, block: Obj<HirBlock>) -> Divergence {

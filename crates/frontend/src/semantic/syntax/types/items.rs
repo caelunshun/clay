@@ -1,5 +1,5 @@
 use crate::{
-    base::{HasSession, HasSpan, Obj, ObjAllocExt, Session, Span, Symbol, ValueInternable},
+    base::{HasSpan, ObjAllocExt, Span, Symbol, ValueInternable},
     parse::token::{Ident, Lifetime},
     semantic::{
         lower::modules::ItemPathFmt,
@@ -9,8 +9,8 @@ use crate::{
         },
     },
     symbol,
-    utils::mem::LateInit,
 };
+use balsa::{LateInit, Obj, Session};
 use clay_core::FastHashMap;
 use derive_where::derive_where;
 use index_vec::{IndexVec, define_index_type};

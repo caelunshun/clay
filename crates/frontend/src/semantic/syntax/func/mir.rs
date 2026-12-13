@@ -1,5 +1,5 @@
 use crate::{
-    base::{ErrorGuaranteed, Intern, Obj, Session, Span},
+    base::{ErrorGuaranteed, Intern, Span},
     list_internable,
     parse::ast::{AstBinOpKind, AstLit, AstUnOpKind},
     semantic::syntax::{
@@ -7,6 +7,7 @@ use crate::{
     },
     utils::format::{IndentedFmt, SimpleListFormatGlue, fmt_write, format_list},
 };
+use balsa::{Obj, Session};
 use index_vec::{IndexVec, define_index_type};
 use slotmap::{SecondaryMap, SlotMap, new_key_type};
 use smallvec::SmallVec;

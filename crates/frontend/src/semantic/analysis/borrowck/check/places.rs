@@ -1,5 +1,5 @@
 use crate::{
-    base::{IterInternExt, Session},
+    base::IterInternExt,
     semantic::syntax::{
         AdtCtorOwner, MirBody, MirBodyDirection, MirPlace, MirPlaceElem, MirPrettyFmt,
         ResolvedFieldIdx, TraverseMentions,
@@ -10,6 +10,7 @@ use crate::{
         mem::{BitRange, bit_iter, bit_mask},
     },
 };
+use balsa::Session;
 use clay_core::FastIndexMap;
 use index_vec::{IndexSlice, IndexVec, define_index_type};
 use smallvec::SmallVec;

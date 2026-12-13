@@ -1,6 +1,6 @@
 use crate::{
     base::{
-        Diag, ErrorGuaranteed, HasSpan as _, Intern, Obj, ObjAllocExt, ObjIterAllocExt, Span,
+        Diag, ErrorGuaranteed, HasSpan as _, Intern, ObjAllocExt, ObjIterAllocExt, Span,
         ValueInternable,
     },
     parse::ast::AstUnOpKind,
@@ -13,8 +13,9 @@ use crate::{
             ThirPatKind, ThirPatListFrontAndTail, Ty, TyKind,
         },
     },
-    utils::{bump::RcBumpPtr, mem::LateInit},
+    utils::bump::RcBumpPtr,
 };
+use balsa::{LateInit, Obj, ObjPtrList};
 use bumpalo::Bump;
 use clay_core::FastHashMap;
 use derive_where::derive_where;

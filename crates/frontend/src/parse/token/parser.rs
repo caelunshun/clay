@@ -3,7 +3,7 @@ use super::{
     TokenStream, TokenTree,
 };
 use crate::{
-    base::{Diag, LeafDiag, Session, Span, Symbol},
+    base::{Diag, LeafDiag, Span, Symbol},
     parse::{
         token::{IntegralKind, Lifetime, NumLitBase, TokenNumLit, TokenNumLitKind, punct},
         utils::{CharCursor, CharParser, Parser, RawCharCursor},
@@ -11,6 +11,7 @@ use crate::{
     semantic::syntax::{FloatKind, IntKind},
     symbol,
 };
+use balsa::Session;
 use unicode_xid::UnicodeXID;
 
 type P<'a, 'ch> = &'a mut CharParser<'ch>;

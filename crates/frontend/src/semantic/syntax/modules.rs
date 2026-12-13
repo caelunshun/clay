@@ -1,5 +1,5 @@
 use crate::{
-    base::{Obj, Session, Span, Symbol},
+    base::{Span, Symbol},
     parse::token::Ident,
     semantic::{
         lower::modules::{FrozenModuleResolver, ItemCategory, ItemPathFmt, PathResolver as _},
@@ -8,8 +8,8 @@ use crate::{
             TypeAliasItem,
         },
     },
-    utils::mem::LateInit,
 };
+use balsa::{LateInit, Obj, Session};
 use clay_core::{FastHashSet, FastIndexMap};
 use derive_where::derive_where;
 

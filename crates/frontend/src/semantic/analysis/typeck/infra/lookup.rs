@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, ErrorGuaranteed, LeafDiag, Obj, Session, ValueInternable},
+    base::{Diag, ErrorGuaranteed, LeafDiag, ValueInternable},
     parse::token::Ident,
     semantic::{
         analysis::typeck::{driver::BodyCtxt, infra::deref::attempt_deref},
@@ -16,6 +16,7 @@ use crate::{
     },
     utils::lang::IterEither,
 };
+use balsa::{Obj, Session};
 use smallvec::SmallVec;
 
 #[derive(Debug, Copy, Clone)]

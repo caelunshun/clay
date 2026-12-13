@@ -1,13 +1,11 @@
-use crate::{
-    base::Session,
-    semantic::{
-        infer::{FloatingInferVar, HrtbUniverse},
-        syntax::{
-            InferTyVar, InferTyVarSourceInfo, SimpleTySet, Ty, UniversalTy, UniversalTyRoot,
-            UniversalTyRootSourceInfo,
-        },
+use crate::semantic::{
+    infer::{FloatingInferVar, HrtbUniverse},
+    syntax::{
+        InferTyVar, InferTyVarSourceInfo, SimpleTySet, Ty, UniversalTy, UniversalTyRoot,
+        UniversalTyRootSourceInfo,
     },
 };
+use balsa::Session;
 use disjoint::DisjointSetVec;
 use index_vec::IndexVec;
 

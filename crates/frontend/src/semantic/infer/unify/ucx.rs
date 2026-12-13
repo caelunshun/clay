@@ -1,6 +1,6 @@
 use super::{regions::ReUnifyTracker, types::TyUnifyTracker};
 use crate::{
-    base::{ErrorGuaranteed, Session, ValueInternable},
+    base::{ErrorGuaranteed, ValueInternable},
     semantic::{
         infer::{
             ClauseCx, HrtbUniverse, InferTyLeaksHrtbVarError, InferTyLeaksUniversalError,
@@ -18,6 +18,7 @@ use crate::{
         },
     },
 };
+use balsa::Session;
 use std::{convert::Infallible, num::NonZeroU32, ops::ControlFlow};
 
 // === UnifyCx === //

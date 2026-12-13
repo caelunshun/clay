@@ -1,5 +1,5 @@
 use crate::{
-    base::{Intern, Obj},
+    base::Intern,
     parse::ast::{AstBinOpKind, AstBoolLit, AstLit},
     semantic::{
         analysis::borrowck::{
@@ -13,6 +13,7 @@ use crate::{
         },
     },
 };
+use balsa::{Obj, ObjPtrList};
 
 impl<'sess> MirFromThirCtx<'sess> {
     pub fn lower_expr_rvalue(&mut self, scope: MirScopeIdx, expr: Obj<ThirExpr>) -> MirRvalue {

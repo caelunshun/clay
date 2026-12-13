@@ -1,5 +1,5 @@
 use crate::{
-    base::{Obj, ObjAllocExt, Session, Span},
+    base::{ObjAllocExt, Span},
     parse::{
         ast::{AstVisibility, AstVisibilityKind},
         token::Ident,
@@ -12,8 +12,8 @@ use crate::{
         },
     },
     symbol,
-    utils::mem::LateInit,
 };
+use balsa::{LateInit, Obj, Session};
 
 pub fn synthesize_bootstrap_crate(s: &Session) -> Obj<Crate> {
     // Prepare crate data

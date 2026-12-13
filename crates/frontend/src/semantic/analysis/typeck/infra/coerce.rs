@@ -1,5 +1,5 @@
 use crate::{
-    base::{ListInternable, Obj, ValueInternable},
+    base::{ListInternable, ValueInternable},
     semantic::{
         analysis::typeck::{driver::BodyCtxt, infra::deref::attempt_deref_clobber_obligations},
         infer::{ClauseCx, ClauseFuel, HrtbUniverse, SpannedError},
@@ -10,6 +10,7 @@ use crate::{
         },
     },
 };
+use balsa::Obj;
 use smallvec::{SmallVec, smallvec};
 use std::cmp::Ordering;
 

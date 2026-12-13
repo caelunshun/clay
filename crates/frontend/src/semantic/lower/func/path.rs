@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, ErrorGuaranteed, HasSpan as _, LeafDiag, Obj, ObjAllocExt, Session},
+    base::{Diag, ErrorGuaranteed, HasSpan as _, LeafDiag, ObjAllocExt},
     parse::{
         ast::{
             AstExprPath, AstExprPathKind, AstParamedPath, AstParamedPathSegment, AstPathPartKind,
@@ -19,6 +19,7 @@ use crate::{
         },
     },
 };
+use balsa::{Obj, Session};
 
 // === Result Definition === //
 

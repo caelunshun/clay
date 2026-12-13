@@ -1,5 +1,5 @@
 use crate::{
-    base::{Obj, Span},
+    base::Span,
     semantic::{
         infer::{
             ClauseFuelKillId, ClauseImportEnv, ClausePrettyFmtCx, ElaboratedClause, HrtbUniverse,
@@ -14,6 +14,7 @@ use crate::{
     },
     utils::format::{DebugTree, SimpleListFormatGlue, format_list},
 };
+use balsa::Obj;
 use smallvec::SmallVec;
 
 // === ToDebugTree === //

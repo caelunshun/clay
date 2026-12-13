@@ -1,5 +1,5 @@
 use crate::{
-    base::{Intern, ListInternable, Obj, ValueInternable},
+    base::{Intern, ListInternable, ValueInternable},
     parse::ast::AstRangeLimits,
     semantic::{
         analysis::typeck::driver::BodyCtxt,
@@ -9,6 +9,7 @@ use crate::{
         },
     },
 };
+use balsa::Obj;
 
 #[derive(Debug, Copy, Clone)]
 pub enum CheckedRangeExpr {
