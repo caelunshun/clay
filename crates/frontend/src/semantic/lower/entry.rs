@@ -597,7 +597,7 @@ impl<'db, 'ast> UseLowerCtxt<'db, 'ast> {
 // === Second Phase === //
 
 pub struct InterItemLowerCtxt<'db, 'a, 'ast> {
-    pub session: &'a Session,
+    pub session: &'db Session,
     pub root: Obj<'db, Item<'db>>,
     pub scope: Obj<'db, Item<'db>>,
     pub target: Obj<'db, Item<'db>>,

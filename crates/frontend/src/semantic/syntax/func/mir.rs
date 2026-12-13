@@ -1352,7 +1352,7 @@ pub enum MirPlaceElem<'db> {
 
 #[derive(Copy, Clone)]
 pub struct MirPrettyFmt<'db, 'a> {
-    pub session: &'a Session,
+    pub session: &'db Session,
     pub body: &'a MirBody<'db>,
     pub hooks: &'a (dyn 'a + MirPrettyFmtHooks<'db>),
 }
@@ -1388,7 +1388,7 @@ impl<'db, 'a> MirPrettyFmt<'db, 'a> {
         &Impl
     };
 
-    pub fn new(session: &'a Session, body: &'a MirBody<'db>) -> Self {
+    pub fn new(session: &'db Session, body: &'a MirBody<'db>) -> Self {
         Self {
             session,
             body,
@@ -1396,7 +1396,7 @@ impl<'db, 'a> MirPrettyFmt<'db, 'a> {
         }
     }
 
-    pub fn session(&self) -> &'a Session {
+    pub fn session(&self) -> &'db Session {
         self.session
     }
 

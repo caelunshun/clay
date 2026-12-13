@@ -6,6 +6,7 @@ use crate::semantic::{
     syntax::{InferReVar, Re, RelationMode, UniversalReVar, UniversalReVarSourceInfo},
 };
 use index_vec::IndexVec;
+use salsa::SalsaValue;
 
 // === ReUnifyTracker === //
 
@@ -89,7 +90,7 @@ impl<'db> ReUnifyTracker<'db> {
         queue
     }
 
-    pub fn graphviz(&self, ccx: &ClauseCx<'_>) -> String {
+    pub fn graphviz(&self, ccx: &ClauseCx<'db, '_>) -> String {
         if let Some(relations) = &self.relations {
             relations.graphviz(ccx, self.universals.len())
         } else {
@@ -102,14 +103,12 @@ impl<'db> ReUnifyTracker<'db> {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        base::Session,
-        semantic::{
-            analysis::TyCtxt,
-            infer::{ClauseCx, ImplCache, RePermissionFlags, UnifyCxMode},
-            syntax::{LangItems, RelationMode, UniversalReVarSourceInfo},
-        },
+    use crate::semantic::{
+        analysis::TyCtxt,
+        infer::{ClauseCx, ImplCache, RePermissionFlags, UnifyCxMode},
+        syntax::{LangItems, RelationMode, UniversalReVarSourceInfo},
     };
+    use balsa::Session;
 
     #[test]
     fn perm_idealization() {

@@ -23,6 +23,7 @@ use crate::{
 use balsa::Session;
 use clay_core::FastHashMap;
 use index_vec::IndexVec;
+use salsa::SalsaValue;
 use std::{
     mem,
     num::NonZeroU32,
@@ -140,9 +141,9 @@ impl ClauseFuel {
 ///
 /// Note that, if there are no type inference variables involved in your seed queries (e.g. when
 /// WF-checking traits), you can immediately skip to region aware checking.
-#[derive(Clone, SalsaValue)]
-pub struct ClauseCx<'db> {
-    tcx: &'db TyCtxt<'db>,
+#[derive(Clone)]
+pub struct ClauseCx<'db, 'a> {
+    tcx: &'a TyCtxt<'db, 'a>,
     ucx: UnifyCx<'db>,
     pending_obligations: Vec<ClauseObligationState<'db>>,
     promise_resolutions: PromiseResolutionQueue<'db>,
@@ -170,8 +171,8 @@ struct UniversalTyProjDescriptor<'db> {
     elaboration: Option<UniversalElaboration<'db>>,
 }
 
-impl<'db> ClauseCx<'db> {
-    pub fn new(tcx: &'db TyCtxt<'db>, mode: UnifyCxMode) -> Self {
+impl<'db, 'a> ClauseCx<'db, 'a> {
+    pub fn new(tcx: &'a TyCtxt<'db, 'a>, mode: UnifyCxMode) -> Self {
         Self {
             tcx,
             ucx: UnifyCx::new(tcx.session(), mode),
@@ -184,7 +185,7 @@ impl<'db> ClauseCx<'db> {
         }
     }
 
-    pub fn tcx(&self) -> &'db TyCtxt<'db> {
+    pub fn tcx(&self) -> &'a TyCtxt<'db, 'a> {
         self.tcx
     }
 
@@ -192,11 +193,11 @@ impl<'db> ClauseCx<'db> {
         self.ucx.session()
     }
 
-    pub fn impl_cache(&self) -> &'db ImplCache<'db> {
+    pub fn impl_cache(&self) -> &'a ImplCache<'db> {
         self.tcx.impl_cache
     }
 
-    pub fn lang_items(&self) -> &'db LangItems {
+    pub fn lang_items(&self) -> &'a LangItems<'db> {
         self.tcx.lang_items
     }
 

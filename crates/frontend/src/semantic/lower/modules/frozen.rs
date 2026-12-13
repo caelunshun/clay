@@ -13,7 +13,7 @@ use clay_core::FastHashSet;
 // === Visibility Resolver === //
 
 #[derive(Debug, Clone)]
-pub struct FrozenVisibilityResolver<'a>(pub &'a Session);
+pub struct FrozenVisibilityResolver<'db>(pub &'db Session);
 
 impl VisibilityResolver for FrozenVisibilityResolver<'_> {}
 
@@ -71,7 +71,7 @@ impl PathResolver for FrozenVisibilityResolver<'_> {
 // === Module Resolver === //
 
 #[derive(Debug, Clone)]
-pub struct FrozenModuleResolver<'a>(pub &'a Session);
+pub struct FrozenModuleResolver<'db>(pub &'db Session);
 
 impl PathResolver for FrozenModuleResolver<'_> {
     type Item = Obj<'db, Item<'db>>;

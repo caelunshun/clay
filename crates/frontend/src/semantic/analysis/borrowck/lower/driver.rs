@@ -35,9 +35,8 @@ impl<'db> TyCtxt<'db, '_> {
     }
 }
 
-#[derive(SalsaValue)]
-pub struct MirFromThirCtx<'db> {
-    pub tcx: &'db TyCtxt<'db>,
+pub struct MirFromThirCtx<'db, 'a> {
+    pub tcx: &'a TyCtxt<'db, 'a>,
     pub def: Obj<'db, FnDef<'db>>,
     pub raw_builder: RawMirScopedBuilder<'db>,
     pub trait_cache: TraitCache<'db>,

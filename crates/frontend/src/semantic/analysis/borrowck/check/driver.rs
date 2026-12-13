@@ -137,7 +137,7 @@ impl<'db> TyCtxt<'db, '_> {
                 }
             }
 
-            impl<'db, 'r, 'a> MirPrettyFmtHooks for FmtHooks<'db, 'r, 'a> {
+            impl<'db, 'r, 'a> MirPrettyFmtHooks<'db> for FmtHooks<'db, 'r, 'a> {
                 fn start_of_block(
                     &self,
                     cx: &MirPrettyFmt<'db, '_>,
@@ -379,8 +379,8 @@ impl<'db> TyCtxt<'db, '_> {
     }
 }
 
-struct RegionTyCheckCx<'db, 'a> {
-    ccx: &'a mut ClauseCx<'db>,
+struct RegionTyCheckCx<'db, 'a, 'b> {
+    ccx: &'a mut ClauseCx<'db, 'b>,
     place_numbering: &'a PlaceNumbering<'db>,
     env: ClauseImportEnv<'db>,
     atomic_place_universals: &'a IndexVec<AtomicPlaceIdx, Re>,
@@ -388,7 +388,7 @@ struct RegionTyCheckCx<'db, 'a> {
     body: &'a MirBody<'db>,
 }
 
-impl<'db, 'a> RegionTyCheckCx<'db, 'a> {
+impl<'db, 'a, 'b> RegionTyCheckCx<'db, 'a, 'b> {
     fn session(&self) -> &'db Session {
         self.ccx.session()
     }

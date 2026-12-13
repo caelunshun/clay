@@ -12,6 +12,7 @@ use crate::{
 use clay_core::{FastHashSet, FastIndexSet};
 use index_vec::{IndexVec, define_index_type};
 use petgraph::{Direction, Graph, dot::Dot, graph::NodeIndex, visit::EdgeRef};
+use salsa::SalsaValue;
 use std::{
     fmt::{self, Display},
     range::Range,
@@ -225,7 +226,7 @@ impl<'db> RegionRelationGraph<'db> {
         }
     }
 
-    pub fn graphviz(&self, ccx: &ClauseCx<'_>, universal_count: usize) -> String {
+    pub fn graphviz(&self, ccx: &ClauseCx<'db, '_>, universal_count: usize) -> String {
         #[derive(Copy, Clone)]
         enum VizNode {
             Gc,

@@ -161,7 +161,7 @@ impl<'db> PlaceNumberingBuilder<'db> {
         // - but not accidentally have a place be initialized by initializing only its mentioned
         //   sub-components
         //
-        fn populate(
+        fn populate<'db>(
             numbering: &mut PlaceNumbering<'db>,
             nodes: &IndexSlice<TrieNodeIdx, [TrieNode<'db>]>,
             node: TrieNodeIdx,
@@ -222,7 +222,7 @@ impl<'db> PlaceNumberingBuilder<'db> {
     }
 }
 
-pub fn number_places_in_body(s: &Session, body: &MirBody<'db>) -> PlaceNumbering<'db> {
+pub fn number_places_in_body<'db>(s: &'db Session, body: &MirBody<'db>) -> PlaceNumbering<'db> {
     let mut builder = PlaceNumberingBuilder::new(body.locals.len());
 
     for local in body.locals.indices() {
@@ -248,7 +248,7 @@ pub fn number_places_in_body(s: &Session, body: &MirBody<'db>) -> PlaceNumbering
     builder.finish()
 }
 
-pub fn truncate_place_to_direct(s: &Session, place: MirPlace<'db>) -> MirPlace<'db> {
+pub fn truncate_place_to_direct<'db>(s: &'db Session, place: MirPlace<'db>) -> MirPlace<'db> {
     MirPlace {
         local: place.local,
         projections: place
@@ -261,11 +261,11 @@ pub fn truncate_place_to_direct(s: &Session, place: MirPlace<'db>) -> MirPlace<'
     }
 }
 
-pub fn is_place_direct(s: &Session, place: MirPlace<'db>) -> bool {
+pub fn is_place_direct<'db>(s: &'db Session, place: MirPlace<'db>) -> bool {
     place.projections.r(s).iter().copied().all(is_part_direct)
 }
 
-fn is_part_direct(elem: MirPlaceElem<'db>) -> bool {
+fn is_part_direct<'db>(elem: MirPlaceElem<'db>) -> bool {
     match elem {
         MirPlaceElem::DerefPtr => false,
         MirPlaceElem::Field(_) => true,
@@ -280,9 +280,9 @@ pub struct PlaceSet {
 }
 
 impl PlaceSet {
-    pub fn pretty<'a>(
+    pub fn pretty<'db, 'a>(
         &'a self,
-        mir_fmt: &'a MirPrettyFmt<'db>,
+        mir_fmt: &'a MirPrettyFmt<'db, 'a>,
         numbering: &'a PlaceNumbering<'db>,
     ) -> PlaceSetPrettyFmt<'db, 'a> {
         PlaceSetPrettyFmt {
@@ -296,7 +296,7 @@ impl PlaceSet {
         self.bits.clear();
     }
 
-    pub fn fill(&mut self, numbering: &PlaceNumbering<'db>) {
+    pub fn fill<'db>(&mut self, numbering: &PlaceNumbering<'db>) {
         self.clear();
         self.add_range(
             Range::from(0..numbering.bit_to_atomic_place.len()).map(AtomicPlaceIdx::from_usize),
@@ -321,9 +321,9 @@ impl PlaceSet {
         }
     }
 
-    pub fn add_place(
+    pub fn add_place<'db>(
         &mut self,
-        s: &Session,
+        s: &'db Session,
         numbering: &PlaceNumbering<'db>,
         place: MirPlace<'db>,
     ) {
@@ -348,9 +348,9 @@ impl PlaceSet {
         }
     }
 
-    pub fn remove_place(
+    pub fn remove_place<'db>(
         &mut self,
-        s: &Session,
+        s: &'db Session,
         numbering: &PlaceNumbering<'db>,
         place: MirPlace<'db>,
     ) {
@@ -374,9 +374,9 @@ impl PlaceSet {
         })
     }
 
-    pub fn has_place(
+    pub fn has_place<'db>(
         &self,
-        s: &Session,
+        s: &'db Session,
         numbering: &PlaceNumbering<'db>,
         place: MirPlace<'db>,
     ) -> bool {

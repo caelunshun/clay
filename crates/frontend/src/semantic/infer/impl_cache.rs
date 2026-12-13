@@ -97,7 +97,7 @@ impl<'db> ImplCache<'db> {
 
     pub fn gather_inherent_impl_method_candidates<'a>(
         &'a self,
-        ccx: &'a ClauseCx<'db>,
+        ccx: &'a ClauseCx<'db, 'a>,
         receiver: Ty<'db>,
         name: Symbol<'db>,
     ) -> impl Iterator<Item = Obj<'db, FnDef<'db>>> + 'a {
@@ -117,7 +117,7 @@ impl<'db> ImplCache<'db> {
 
     pub fn gather_inherent_impl_function_candidates<'a>(
         &'a self,
-        ccx: &'_ ClauseCx<'db>,
+        ccx: &'_ ClauseCx<'db, '_>,
         self_ty: Ty<'db>,
         name: Symbol<'db>,
     ) -> impl Iterator<Item = Obj<'db, FnDef<'db>>> + use<'db, 'a> {
@@ -137,7 +137,7 @@ impl<'db> ImplCache<'db> {
 
     pub fn gather_trait_impl_candidates<'a>(
         &'a self,
-        ccx: &'a ClauseCx<'db>,
+        ccx: &'a ClauseCx<'db, '_>,
         lhs: Ty<'db>,
         rhs: TraitSpec<'db>,
     ) -> impl Iterator<Item = Obj<'db, ImplItem<'db>>> + 'a {
@@ -172,7 +172,7 @@ impl<'db> ImplCache<'db> {
 // === Type Erasure === //
 
 pub struct SigShapeEraser<'db, 'a> {
-    pub session: &'a Session,
+    pub session: &'db Session,
     pub self_ty: Option<TyShape<'db>>,
 }
 
@@ -270,7 +270,7 @@ impl<'db> SigShapeEraser<'db, '_> {
 }
 
 pub struct ImportedShapeEraser<'db, 'a> {
-    pub ccx: &'a ClauseCx<'db>,
+    pub ccx: &'a ClauseCx<'db, 'a>,
 }
 
 impl<'db> ImportedShapeEraser<'db, '_> {

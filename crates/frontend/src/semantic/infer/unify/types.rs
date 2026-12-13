@@ -8,6 +8,7 @@ use crate::semantic::{
 use balsa::Session;
 use disjoint::DisjointSetVec;
 use index_vec::IndexVec;
+use salsa::SalsaValue;
 
 #[derive(Debug, Clone, SalsaValue)]
 pub struct TyUnifyTracker<'db> {

@@ -11,13 +11,13 @@ use crate::semantic::{
 use balsa::{Obj, Session};
 
 pub struct TyCtxt<'db, 'a> {
-    pub session: &'a Session,
+    pub session: &'db Session,
     pub impl_cache: &'a ImplCache<'db>,
-    pub lang_items: &'a LangItems,
+    pub lang_items: &'a LangItems<'db>,
 }
 
 impl<'db, 'a> TyCtxt<'db, 'a> {
-    pub fn session(&self) -> &'a Session {
+    pub fn session(&self) -> &'db Session {
         self.session
     }
 

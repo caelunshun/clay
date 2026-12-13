@@ -53,7 +53,7 @@ bitflags::bitflags! {
 /// This property is not true for more complex `Ty: Clause` and `Ty: 're` obligations. To perform
 /// those obligations, you'll need an [`ClauseCx`](super::super::ClauseCx), which uses
 /// deferred-solving to solve these obligations.
-#[derive(Clone, SalsaValue)]
+#[derive(Clone)]
 pub struct UnifyCx<'db> {
     session: &'db Session,
     types: TyUnifyTracker<'db>,
@@ -152,7 +152,7 @@ impl<'db> UnifyCx<'db> {
         }
     }
 
-    pub fn region_graphviz(&self, ccx: &ClauseCx<'_>) -> String {
+    pub fn region_graphviz(&self, ccx: &ClauseCx<'db, '_>) -> String {
         self.regions.graphviz(ccx)
     }
 
@@ -697,7 +697,7 @@ impl<'db> UnifyCx<'db> {
         let lhs_max_universe = lhs_max_universe.clone();
 
         // Check permissions
-        if !lhs_perm_set.can_accept_type(rhs_ty, s) {
+        if !lhs_perm_set.can_accept_type(s, rhs_ty) {
             return Err(TyAndTyUnifyCulprit::NotPermittedSolid(lhs_perm_set, rhs_ty));
         }
 
@@ -1041,7 +1041,7 @@ impl<'db> UnifyCx<'db> {
 
         let success = match *lhs.r(s) {
             TyKind::InferVar(var) => match self.lookup_ty_infer_var(var) {
-                Ok(ty) => rhs.can_accept_type(ty, s),
+                Ok(ty) => rhs.can_accept_type(s, ty),
                 Err(FloatingInferVar { perm_set, .. }) => {
                     if perm_set.intersects(rhs) {
                         self.types.restrict_perm_set_of_floating(s, var, rhs);
@@ -1052,7 +1052,7 @@ impl<'db> UnifyCx<'db> {
                 }
             },
             TyKind::Error(_err) => true,
-            _ => rhs.can_accept_type(lhs, s),
+            _ => rhs.can_accept_type(s, lhs),
         };
 
         if success {
