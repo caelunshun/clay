@@ -165,11 +165,7 @@ impl<T> DropBumpPtr<[T]> {
         unsafe { Self::new_list_raw(|bump| bump.alloc_slice_copy(values), drop_bump) }
     }
 
-    pub fn new_iter<'l>(
-        values: impl IntoIterator<Item = T>,
-        drop_bump: &DropBump<'l>,
-        scratch_bump: &ScratchBump,
-    ) -> Self
+    pub fn new_iter<'l>(values: impl IntoIterator<Item = T>, drop_bump: &DropBump<'l>) -> Self
     where
         T: 'l,
     {
@@ -182,10 +178,9 @@ impl<T> DropBumpPtr<[T]> {
             return Self::new_iter_assume_exact(low, values, drop_bump);
         }
 
-        scratch_bump.acquire(|scratch_bump| {
-            let values = BumpVec::from_iter_in(values, scratch_bump);
-            Self::new_iter_exact(values, drop_bump)
-        })
+        let scratch_bump = ScratchBump::default();
+        let values = BumpVec::from_iter_in(values, &scratch_bump);
+        Self::new_iter_exact(values, drop_bump)
     }
 
     pub fn new_iter_exact<'l>(

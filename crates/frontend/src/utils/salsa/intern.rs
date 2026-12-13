@@ -1,86 +1,157 @@
+use crate::utils::bump::ScratchBump;
 use balsa::Session;
+use bumpalo::collections::Vec as BumpVec;
 use salsa::{HashEqLike, Lookup, SalsaValue};
 use std::hash;
 
-pub trait InternList<'db>: 'db + Copy + hash::Hash + Eq {
-    type Value: SalsaValue + Copy + hash::Hash + Eq;
+// === Values === //
+
+pub trait ValueIntern<'db>: 'db + Copy + hash::Hash + Eq {
+    type Value: SalsaValue + Clone + hash::Hash + Eq;
+
+    fn new<T>(s: &'db Session, value: Self::Value) -> Self;
+
+    fn r(self, s: &'db Session) -> &'db Self::Value;
+}
+
+pub trait ValueInternExt: Sized {
+    fn intern<'db, O>(self, s: &'db Session) -> O
+    where
+        O: ValueIntern<'db, Value = Self>,
+    {
+        O::new(s, self)
+    }
+}
+
+impl<T> ValueInternExt for T {}
+
+#[doc(hidden)]
+pub mod value_intern_inner {
+    pub use super::ValueIntern;
+    pub use balsa::Session;
+    pub use salsa::interned;
+}
+
+#[macro_export]
+macro_rules! value_intern {
+    ($(
+        $(#[$($attr:tt)*])*
+        $vis:vis $name:ident = $ty:ty;
+    )*) => {$(
+        $(#[$($attr)*])*
+        #[$crate::utils::salsa::value_intern_inner::interned(debug)]
+        $vis struct $name<'db> {
+            $vis interned: $ty,
+        }
+
+        impl<'db> $crate::utils::salsa::value_intern_inner::ValueIntern<'db> for $name<'db> {
+            type Value = $ty;
+
+            fn new<T>(
+                s: &'db $crate::utils::salsa::value_intern_inner::Session,
+                value: Self::Value,
+            ) -> Self
+            {
+                Self::new(s, value)
+            }
+
+            fn r(self, s: &'db $crate::utils::salsa::intern_list_inner::Session) -> &'db Self::Value {
+                self.interned(s)
+            }
+        }
+    )*};
+}
+
+pub use value_intern;
+
+// === Lists === //
+
+pub trait ListIntern<'db>: 'db + Copy + hash::Hash + Eq {
+    type Value: SalsaValue + Clone + hash::Hash + Eq;
 
     fn new<T>(s: &'db Session, values: T) -> Self
     where
         T: hash::Hash + Lookup<Vec<Self::Value>>,
         Vec<Self::Value>: HashEqLike<T>;
 
-    fn elems(self, s: &'db Session) -> &'db [Self::Value];
+    fn r(self, s: &'db Session) -> &'db [Self::Value];
 
     fn new_iter(s: &'db Session, values: impl IntoIterator<Item = Self::Value>) -> Self {
-        Self::new(s, values.into_iter().collect::<Vec<_>>())
+        let scratch_bump = ScratchBump::default();
+        let values = BumpVec::from_iter_in(values, &scratch_bump);
+        Self::new(s, values)
     }
 
     fn extend(self, s: &'db Session, extra: impl IntoIterator<Item = Self::Value>) -> Self {
         Self::new_iter(
             s,
-            self.elems(s)
-                .iter()
-                .copied()
-                .chain(extra)
-                .collect::<Vec<_>>(),
+            self.r(s).iter().cloned().chain(extra).collect::<Vec<_>>(),
         )
     }
 
     fn truncate_to_len(self, s: &'db Session, len: usize) -> Self {
-        Self::new_iter(s, self.elems(s).iter().copied().take(len))
+        Self::new_iter(s, self.r(s).iter().cloned().take(len))
     }
 
-    fn map<O: InternList<'db>>(self, s: &'db Session, f: impl FnMut(Self::Value) -> O::Value) -> O {
-        O::new_iter(s, self.elems(s).iter().copied().map(f))
+    fn map<O: ListIntern<'db>>(self, s: &'db Session, f: impl FnMut(Self::Value) -> O::Value) -> O {
+        O::new_iter(s, self.r(s).iter().cloned().map(f))
     }
 }
 
+pub trait ListInternIterExt: IntoIterator {
+    fn intern_list<'db, O>(self, s: &'db Session) -> O
+    where
+        Self: IntoIterator<Item = O::Value>,
+        O: ListIntern<'db>,
+    {
+        O::new_iter(s, self)
+    }
+}
+
+impl<I: IntoIterator> ListInternIterExt for I {}
+
 #[doc(hidden)]
-pub mod intern_list_inner {
-    pub use super::InternList;
+pub mod list_intern_inner {
+    pub use super::ListIntern;
     pub use balsa::Session;
     pub use salsa::{HashEqLike, Lookup, interned};
     pub use std::{hash::Hash, vec::Vec};
 }
 
 #[macro_export]
-macro_rules! intern_list {
+macro_rules! list_intern {
     ($(
         $(#[$($attr:tt)*])*
         $vis:vis $name:ident = $ty:ty;
     )*) => {$(
         $(#[$($attr)*])*
-        #[$crate::utils::salsa::intern_list_inner::interned(debug)]
+        #[$crate::utils::salsa::list_intern_inner::interned(debug)]
         $vis struct $name<'db> {
             #[returns(deref)]
-            $vis elems: $crate::utils::salsa::intern_list_inner::Vec<$ty>,
+            $vis elems: $crate::utils::salsa::list_intern_inner::Vec<$ty>,
         }
 
-        impl<'db> $crate::utils::salsa::intern_list_inner::InternList<'db> for $name<'db> {
+        impl<'db> $crate::utils::salsa::list_intern_inner::InternList<'db> for $name<'db> {
             type Value = $ty;
 
             fn new<T>(
-                db: &'db $crate::utils::salsa::intern_list_inner::Session,
+                s: &'db $crate::utils::salsa::list_intern_inner::Session,
                 values: T,
             ) -> Self
             where
                 T:
-                    $crate::utils::salsa::intern_list_inner::Hash
-                    + $crate::utils::salsa::intern_list_inner::Lookup<$crate::utils::salsa::intern_list_inner::Vec<Self::Value>>,
-                $crate::utils::salsa::intern_list_inner::Vec<Self::Value>: $crate::utils::salsa::intern_list_inner::HashEqLike<T>,
+                    $crate::utils::salsa::list_intern_inner::Hash
+                    + $crate::utils::salsa::list_intern_inner::Lookup<$crate::utils::salsa::list_intern_inner::Vec<Self::Value>>,
+                $crate::utils::salsa::list_intern_inner::Vec<Self::Value>: $crate::utils::salsa::list_intern_inner::HashEqLike<T>,
             {
-                Self::new(db, values)
+                Self::new(s, values)
             }
 
-            fn elems(
-                self,
-                db: &'db $crate::utils::salsa::intern_list_inner::Session,
-            ) -> &'db [Self::Value] {
-                self.elems(db)
+            fn r(self, s: &'db $crate::utils::salsa::list_intern_inner::Session) -> &'db [Self::Value] {
+                self.elems(s)
             }
         }
     )*};
 }
 
-pub use intern_list;
+pub use list_intern;
