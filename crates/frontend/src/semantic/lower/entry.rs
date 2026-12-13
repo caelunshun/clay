@@ -36,12 +36,13 @@ use balsa::{LateInit, Obj, Session};
 use clay_core::FastHashMap;
 use hashbrown::hash_map;
 use index_vec::{IndexSlice, IndexVec};
+use salsa::SalsaValue;
 use std::{cell::Cell, rc::Rc};
 
 // === Driver === //
 
-pub fn lower_full_ast<'ast>(
-    s: &Session,
+pub fn lower_full_ast<'db, 'ast>(
+    s: &'db Session,
     krate_name: Symbol<'db>,
     ast: &'ast AstItemModuleContents<'db>,
     extend_prelude: impl FnOnce(&mut UseLowerCtxt<'db, 'ast>),
@@ -1185,7 +1186,6 @@ impl<'db, 'ast> InterItemLowerCtxt<'db, '_, 'ast> {
 
 // === Third Phase === //
 
-#[derive(SalsaValue)]
 pub struct IntraItemLowerCtxt<'db> {
     pub session: &'db Session,
     pub root: Obj<'db, Item<'db>>,

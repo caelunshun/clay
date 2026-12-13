@@ -9,7 +9,7 @@ use crate::semantic::{
     syntax::{InferTyVar, Re, RelationMode, SimpleTySet, Ty, TyKind, TyOrRe, TyOrReList},
 };
 
-impl<'db> ClauseCx<'db> {
+impl<'db> ClauseCx<'db, '_> {
     pub fn permit_outlives(
         &mut self,
         mode: RelationMode,

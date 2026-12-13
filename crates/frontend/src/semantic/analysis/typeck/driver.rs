@@ -87,7 +87,7 @@ pub(super) struct BodyCtxt<'db, 'a, 'b> {
     pub import_env: &'a ClauseImportEnv<'db>,
     pub local_types: FastHashMap<Obj<'db, HirLocal<'db>>, Ty<'db>>,
     pub block_break_demands: FastHashMap<HirLabelledBlock<'db>, Option<Ty<'db>>>,
-    pub confirm_state: BodyCtxtConfirmState<'db, 'a>,
+    pub confirm_state: BodyCtxtConfirmState<'db, 'a, 'b>,
     pub return_ty: Ty<'db>,
 }
 

@@ -21,11 +21,12 @@ use crate::{
     utils::salsa::ListIntern,
 };
 use balsa::Obj;
+use salsa::SalsaValue;
 
 // === Universal === //
 
 /// Machinery
-impl<'db> ClauseCx<'db> {
+impl<'db> ClauseCx<'db, '_> {
     fn universal_binder_to_init_vars(
         &mut self,
         binder_parent_env: &ClauseImportEnv<'db>,
@@ -106,7 +107,7 @@ impl<'db> ClauseCx<'db> {
 }
 
 /// Specialized
-impl<'db> ClauseCx<'db> {
+impl<'db> ClauseCx<'db, '_> {
     pub fn universal_env_for_trait_def(
         &mut self,
         def: Obj<'db, TraitItem<'db>>,
@@ -242,13 +243,13 @@ impl<'db> ClauseCx<'db> {
 // === Inference === //
 
 /// Machinery
-impl<'db> ClauseCx<'db> {
+impl<'db, 'a> ClauseCx<'db, 'a> {
     pub fn fresh_binder_to_unconstrained_infer_params(
         &mut self,
         universe: &HrtbUniverse,
         binder: Obj<'db, GenericBinder<'db>>,
         mut create_info: impl FnMut(
-            &mut ClauseCx<'db>,
+            &mut ClauseCx<'db, 'a>,
             usize,
             Obj<'db, TypeGeneric<'db>>,
         ) -> InferTyVarSourceInfo<'db>,
@@ -378,7 +379,7 @@ impl<'db> ClauseCx<'db> {
 }
 
 /// Full resolution
-impl<'db> ClauseCx<'db> {
+impl<'db> ClauseCx<'db, '_> {
     /// Resolves all the projected types of a `TraitSpec` applying to a specified `self_ty`,
     /// returning a complete `TraitInstance`.
     pub fn resolve_trait_spec(
@@ -790,7 +791,7 @@ pub struct InstantiatedImplBlock<'db> {
 pub struct SignatureMismatchError;
 
 /// Instantiation.
-impl<'db> ClauseCx<'db> {
+impl<'db> ClauseCx<'db, '_> {
     fn fresh_trait_item_to_unconstrained_trait_spec(
         &mut self,
         universe: &HrtbUniverse,

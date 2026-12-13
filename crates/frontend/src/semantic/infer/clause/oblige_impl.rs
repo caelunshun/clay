@@ -28,7 +28,7 @@ use std::{convert::Infallible, ops::ControlFlow, rc::Rc};
 #[derive(Debug, Clone)]
 struct SelectionRejected;
 
-impl<'db> ClauseCx<'db> {
+impl<'db> ClauseCx<'db, '_> {
     pub fn oblige_ty_meets_clauses(
         &mut self,
         fuel: ClauseFuel,
@@ -669,7 +669,7 @@ impl<'db> ClauseCx<'db> {
 
 // === Cover Obligation === //
 
-impl<'db> ClauseCx<'db> {
+impl<'db> ClauseCx<'db, '_> {
     pub fn oblige_covered(
         &mut self,
         must_mention: impl IntoIterator<Item = UniversalTy<'db>>,
@@ -708,7 +708,7 @@ impl<'db> ClauseCx<'db> {
         in_trait: Option<TraitSpec<'db>>,
     ) -> ObligationResult<'db> {
         struct CoverVisitor<'db, 'a> {
-            ccx: &'a ClauseCx<'db>,
+            ccx: &'a ClauseCx<'db, 'a>,
             must_mention: Rc<FastHashMap<UniversalTy<'db>, u32>>,
             cover_set: Vec<bool>,
             had_holes: bool,

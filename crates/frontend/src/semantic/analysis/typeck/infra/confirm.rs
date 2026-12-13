@@ -22,11 +22,11 @@ use std::{cell::Cell, mem, rc::Rc};
 // === Infrastructure === //
 
 #[derive(Default)]
-pub struct BodyCtxtConfirmState<'db, 'a> {
+pub struct BodyCtxtConfirmState<'db, 'a, 'b> {
     arena: Rc<Bump>,
     started_confirmation: bool,
-    expressions: ConfirmMap<'db, 'a, HirExpr<'db>, ThirExpr<'db>>,
-    patterns: ConfirmMap<'db, 'a, HirPat<'db>, ThirPat<'db>>,
+    expressions: ConfirmMap<'db, 'a, 'b, HirExpr<'db>, ThirExpr<'db>>,
+    patterns: ConfirmMap<'db, 'a, 'b, HirPat<'db>, ThirPat<'db>>,
     locals: FastHashMap<Obj<'db, HirLocal<'db>>, Obj<'db, ThirLocal<'db>>>,
     fallback_infers: Vec<InferTyVar>,
 }

@@ -16,30 +16,30 @@ use crate::{
     },
 };
 
-impl<'db> ClauseCx<'db> {
-    pub fn exporter(&mut self, span: Span<'db>) -> SigExporter<'db, '_> {
+impl<'db, 'a> ClauseCx<'db, 'a> {
+    pub fn exporter(&mut self, span: Span<'db>) -> SigExporter<'db, '_, 'a> {
         SigExporter { ccx: self, span }
     }
 
-    pub fn export<T: SigExportable<'db>>(&mut self, span: Span<'db>, val: T) -> T::Output {
+    pub fn export<T: SigExportable<'db, 'a>>(&mut self, span: Span<'db>, val: T) -> T::Output {
         self.exporter(span).export(val)
     }
 }
 
-pub trait SigExportable<'db>: Sized {
+pub trait SigExportable<'db, 'a>: Sized {
     type Output;
 
-    fn export(me: Self, exporter: &mut SigExporter<'db, '_>) -> Self::Output;
+    fn export(me: Self, exporter: &mut SigExporter<'db, '_, 'a>) -> Self::Output;
 }
 
 macro_rules! impl_sig_exportable {
     ( $( $method:ident: $src:ty => $dest:ty; )* ) => {$(
-        impl<'db> SigExportable<'db> for $src {
+        impl<'db, 'a> SigExportable<'db, 'a> for $src {
             type Output = $dest;
 
             fn export(
                 me: Self,
-                exporter: &mut SigExporter<'db, '_>,
+                exporter: &mut SigExporter<'db, '_, 'a>,
             ) -> Self::Output {
                 exporter.$method(me)
             }
@@ -48,33 +48,33 @@ macro_rules! impl_sig_exportable {
 }
 
 impl_sig_exportable! {
-    export_ty_list: TyList => SigTyList;
-    export_ty_or_re_list: TyOrReList => SigTyOrReList;
-    export_ty_or_re: TyOrRe => SigTyOrRe;
-    export_re: Re => SigRe;
-    export_ty: Ty => SigTy;
-    export_adt: AdtInstance => SigAdtInstance;
-    export_fn_instance: FnInstance => SigFnInstance;
-    export_fn_owner: FnOwner => SigFnOwner;
-    export_hrtb_projection: HrtbProjection => SigProjectType;
-    export_trait_clause_list: TraitClauseList => SigTraitClauseList;
-    export_trait_clause: TraitClause => SigTraitClause;
-    export_hrtb_binder: HrtbBinder => SigHrtbBinder;
-    export_hrtb_debruijn_def_list: HrtbDebruijnDefList => SigHrtbDebruijnDefList;
-    export_hrtb_debruijn_def: HrtbDebruijnDef => SigHrtbDebruijnDef;
-    export_trait_spec: TraitSpec => SigTraitSpec;
-    export_trait_param_list: TraitParamList => SigTraitParamList;
-    export_trait_param: TraitParam => SigTraitParam;
-    export_universal_ty: UniversalTy => SigTy;
+    export_ty_list: TyList<'db> => SigTyList<'db>;
+    export_ty_or_re_list: TyOrReList<'db> => SigTyOrReList<'db>;
+    export_ty_or_re: TyOrRe<'db> => SigTyOrRe<'db>;
+    export_re: Re => SigRe<'db>;
+    export_ty: Ty<'db> => SigTy<'db>;
+    export_adt: AdtInstance<'db> => SigAdtInstance<'db>;
+    export_fn_instance: FnInstance<'db> => SigFnInstance<'db>;
+    export_fn_owner: FnOwner<'db> => SigFnOwner<'db>;
+    export_hrtb_projection: HrtbProjection<'db> => SigProjectType<'db>;
+    export_trait_clause_list: TraitClauseList<'db> => SigTraitClauseList<'db>;
+    export_trait_clause: TraitClause<'db> => SigTraitClause<'db>;
+    export_hrtb_binder: HrtbBinder<'db> => SigHrtbBinder<'db>;
+    export_hrtb_debruijn_def_list: HrtbDebruijnDefList<'db> => SigHrtbDebruijnDefList<'db>;
+    export_hrtb_debruijn_def: HrtbDebruijnDef<'db> => SigHrtbDebruijnDef<'db>;
+    export_trait_spec: TraitSpec<'db> => SigTraitSpec<'db>;
+    export_trait_param_list: TraitParamList<'db> => SigTraitParamList<'db>;
+    export_trait_param: TraitParam<'db> => SigTraitParam<'db>;
+    export_universal_ty: UniversalTy<'db> => SigTy<'db>;
 }
 
-pub struct SigExporter<'db, 'a> {
-    pub ccx: &'a mut ClauseCx<'db>,
+pub struct SigExporter<'db, 'a, 'b> {
+    pub ccx: &'a mut ClauseCx<'db, 'b>,
     pub span: Span<'db>,
 }
 
-impl<'db, 'a> SigExporter<'db, 'a> {
-    pub fn export<T: SigExportable<'db>>(&mut self, val: T) -> T::Output {
+impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
+    pub fn export<T: SigExportable<'db, 'b>>(&mut self, val: T) -> T::Output {
         T::export(val, self)
     }
 

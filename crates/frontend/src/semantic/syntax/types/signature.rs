@@ -108,7 +108,7 @@ impl<'db> SigReKind<'db> {
 }
 
 pub type SigTy<'db> = Obj<'db, SigTyInner<'db>>;
-pub type SigTyList<'db> = ObjList<'db, SigTy<'db>>;
+pub type SigTyList<'db> = ObjList<'db, SigTyInner<'db>>;
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct SigTyInner<'db> {
