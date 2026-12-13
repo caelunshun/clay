@@ -35,21 +35,21 @@ impl TyCtxt<'_> {
     }
 }
 
-pub struct MirFromThirCtx<'sess> {
-    pub tcx: &'sess TyCtxt<'sess>,
+pub struct MirFromThirCtx<'db> {
+    pub tcx: &'db TyCtxt<'db>,
     pub def: Obj<FnDef>,
-    pub raw_builder: RawMirScopedBuilder<'sess>,
-    pub trait_cache: TraitCache<'sess>,
+    pub raw_builder: RawMirScopedBuilder<'db>,
+    pub trait_cache: TraitCache<'db>,
     pub labelled_scopes: FastHashMap<Obj<ThirExpr>, LabelledScope>,
     pub thir_locals: FastHashMap<Obj<ThirLocal>, MirLocalIdx>,
 }
 
-impl<'sess> MirScopedBuilder<'sess> for MirFromThirCtx<'sess> {
-    fn raw_builder(&mut self) -> &mut RawMirScopedBuilder<'sess> {
+impl<'db> MirScopedBuilder<'db> for MirFromThirCtx<'db> {
+    fn raw_builder(&mut self) -> &mut RawMirScopedBuilder<'db> {
         &mut self.raw_builder
     }
 
-    fn trait_cache(&mut self) -> &mut TraitCache<'sess> {
+    fn trait_cache(&mut self) -> &mut TraitCache<'db> {
         &mut self.trait_cache
     }
 }
@@ -66,8 +66,8 @@ pub struct LabelledScope {
     pub out_place: MirPlace,
 }
 
-impl<'sess> MirFromThirCtx<'sess> {
-    pub fn new(tcx: &'sess TyCtxt<'sess>, def: Obj<FnDef>) -> Self {
+impl<'db> MirFromThirCtx<'db> {
+    pub fn new(tcx: &'db TyCtxt<'db>, def: Obj<FnDef>) -> Self {
         let s = tcx.session();
 
         let mut this = Self {
@@ -93,7 +93,7 @@ impl<'sess> MirFromThirCtx<'sess> {
         this
     }
 
-    pub fn session(&self) -> &'sess Session {
+    pub fn session(&self) -> &'db Session {
         self.tcx.session()
     }
 

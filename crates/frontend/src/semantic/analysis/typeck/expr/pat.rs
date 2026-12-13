@@ -40,7 +40,7 @@ pub struct PatLvalueTemp {
     pub place: Obj<HirExpr>,
 }
 
-impl<'a, 'sess> BodyCtxt<'a, 'sess> {
+impl<'db, 'a> BodyCtxt<'db, 'a> {
     pub fn check_expr_inner_assign(
         &mut self,
         expr: Obj<HirExpr>,

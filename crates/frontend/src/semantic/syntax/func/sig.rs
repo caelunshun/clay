@@ -181,7 +181,7 @@ pub struct PatListFrontAndTail<T: 'static> {
 }
 
 impl<T: 'static> PatListFrontAndTail<T> {
-    pub fn len(self, s: &Session) -> PatListFrontAndTailLen {
+    pub fn len<'db>(self, s: &'db Session) -> PatListFrontAndTailLen {
         if let Some(tail) = self.tail {
             PatListFrontAndTailLen::AtLeast(self.front.r(s).len() as u32 + tail.r(s).len() as u32)
         } else {
@@ -189,7 +189,7 @@ impl<T: 'static> PatListFrontAndTail<T> {
         }
     }
 
-    pub fn all_elems<'s>(self, s: &'s Session) -> impl 's + Iterator<Item = Obj<T>> {
+    pub fn all_elems<'db>(self, s: &'db Session) -> impl 'db + Iterator<Item = Obj<T>> {
         self.front
             .r(s)
             .iter()
@@ -197,7 +197,11 @@ impl<T: 'static> PatListFrontAndTail<T> {
             .copied()
     }
 
-    pub fn zip<'s, I>(self, iter: I, s: &'s Session) -> PatListFrontAndTailIter<'s, T, I::IntoIter>
+    pub fn zip<'db, I>(
+        self,
+        iter: I,
+        s: &'db Session,
+    ) -> PatListFrontAndTailIter<'db, T, I::IntoIter>
     where
         I: IntoIterator<IntoIter: DoubleEndedIterator>,
     {
@@ -218,13 +222,13 @@ pub enum PatListFrontAndTailLen {
     AtLeast(u32),
 }
 
-pub struct PatListFrontAndTailIter<'s, T, V>
+pub struct PatListFrontAndTailIter<'db, T, V>
 where
     T: 'static,
     V: DoubleEndedIterator,
 {
-    front: slice::Iter<'s, Obj<T>>,
-    back: slice::Iter<'s, Obj<T>>,
+    front: slice::Iter<'db, Obj<T>>,
+    back: slice::Iter<'db, Obj<T>>,
     iter: V,
 }
 

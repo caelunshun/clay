@@ -29,10 +29,10 @@ impl TakenIfEq {
     }
 }
 
-pub trait MirScopedBuilder<'sess> {
-    fn raw_builder(&mut self) -> &mut RawMirScopedBuilder<'sess>;
+pub trait MirScopedBuilder<'db> {
+    fn raw_builder(&mut self) -> &mut RawMirScopedBuilder<'db>;
 
-    fn trait_cache(&mut self) -> &mut TraitCache<'sess>;
+    fn trait_cache(&mut self) -> &mut TraitCache<'db>;
 
     fn push_local(&mut self, in_scope: MirScopeIdx, local: MirLocal) -> MirLocalIdx {
         let can_omit_drop = self.trait_cache().can_omit_drop(local.ty);
@@ -265,17 +265,17 @@ pub trait MirScopedBuilder<'sess> {
     }
 }
 
-pub struct MirScopedBuilderRef<'a, 'sess> {
-    pub raw_builder: &'a mut RawMirScopedBuilder<'sess>,
-    pub trait_cache: &'a mut TraitCache<'sess>,
+pub struct MirScopedBuilderRef<'db, 'a> {
+    pub raw_builder: &'a mut RawMirScopedBuilder<'db>,
+    pub trait_cache: &'a mut TraitCache<'db>,
 }
 
-impl<'sess> MirScopedBuilder<'sess> for MirScopedBuilderRef<'_, 'sess> {
-    fn raw_builder(&mut self) -> &mut RawMirScopedBuilder<'sess> {
+impl<'db> MirScopedBuilder<'db> for MirScopedBuilderRef<'db, '_> {
+    fn raw_builder(&mut self) -> &mut RawMirScopedBuilder<'db> {
         self.raw_builder
     }
 
-    fn trait_cache(&mut self) -> &mut TraitCache<'sess> {
+    fn trait_cache(&mut self) -> &mut TraitCache<'db> {
         self.trait_cache
     }
 }

@@ -10,12 +10,12 @@ use std::{convert::Infallible, hash};
 
 // === Helpers === //
 
-fn super_interned_list<'sess, T, V>(
+fn super_interned_list<'db, T, V>(
     folder: &mut T,
     values: Intern<[V]>,
 ) -> Result<Intern<[V]>, T::Error>
 where
-    T: ?Sized + TyFolder<'sess>,
+    T: ?Sized + TyFolder<'db>,
     V: Copy + hash::Hash + Eq + TyFoldable + ListInternable,
 {
     let s = folder.session();
@@ -33,19 +33,19 @@ where
 // === Core traits === //
 
 pub trait TyFoldable: Sized {
-    fn fold_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn fold_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>;
+        F: ?Sized + TyFolder<'db>;
 
-    fn super_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn super_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>;
+        F: ?Sized + TyFolder<'db>;
 }
 
-pub trait TyFolder<'sess> {
+pub trait TyFolder<'db> {
     type Error;
 
-    fn session(&self) -> &'sess Session;
+    fn session(&self) -> &'db Session;
 
     // === Clauses === //
 
@@ -158,7 +158,7 @@ pub trait TyFolder<'sess> {
 
 // === Extensions === //
 
-pub trait TyFolderExt<'sess>: TyFolder<'sess> {
+pub trait TyFolderExt<'db>: TyFolder<'db> {
     fn fold_fallible<T: TyFoldable>(&mut self, value: T) -> Result<T, Self::Error> {
         T::fold_raw(value, self)
     }
@@ -168,9 +168,9 @@ pub trait TyFolderExt<'sess>: TyFolder<'sess> {
     }
 }
 
-impl<'sess, T: ?Sized + TyFolder<'sess>> TyFolderExt<'sess> for T {}
+impl<'db, T: ?Sized + TyFolder<'db>> TyFolderExt<'db> for T {}
 
-pub trait TyFolderInfallibleExt<'sess>: TyFolder<'sess, Error = Infallible> {
+pub trait TyFolderInfallibleExt<'db>: TyFolder<'db, Error = Infallible> {
     fn fold<T: TyFoldable>(&mut self, value: T) -> T {
         let Ok(v) = self.fold_fallible(value);
         v
@@ -182,37 +182,37 @@ pub trait TyFolderInfallibleExt<'sess>: TyFolder<'sess, Error = Infallible> {
     }
 }
 
-impl<'sess, T: ?Sized + TyFolder<'sess, Error = Infallible>> TyFolderInfallibleExt<'sess> for T {}
+impl<'db, T: ?Sized + TyFolder<'db, Error = Infallible>> TyFolderInfallibleExt<'db> for T {}
 
 // === Clauses === //
 
 impl TyFoldable for TraitClauseList {
-    fn fold_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn fold_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         folder.fold_clause_list(me)
     }
 
-    fn super_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn super_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         super_interned_list(folder, me)
     }
 }
 
 impl TyFoldable for TraitClause {
-    fn fold_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn fold_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         folder.fold_clause(me)
     }
 
-    fn super_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn super_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         Ok(match me {
             TraitClause::Outlives(dir, ty_or_re) => {
@@ -224,32 +224,32 @@ impl TyFoldable for TraitClause {
 }
 
 impl TyFoldable for TraitParamList {
-    fn fold_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn fold_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         folder.fold_param_list(me)
     }
 
-    fn super_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn super_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         super_interned_list(folder, me)
     }
 }
 
 impl TyFoldable for TraitParam {
-    fn fold_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn fold_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         folder.fold_param(me)
     }
 
-    fn super_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn super_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         Ok(match me {
             TraitParam::Equals(ty_or_re) => TraitParam::Equals(folder.fold_fallible(ty_or_re)?),
@@ -263,16 +263,16 @@ impl TyFoldable for TraitParam {
 // === Instances === //
 
 impl TyFoldable for TraitSpec {
-    fn fold_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn fold_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         folder.fold_trait_spec(me)
     }
 
-    fn super_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn super_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         let TraitSpec { def, params } = me;
 
@@ -284,16 +284,16 @@ impl TyFoldable for TraitSpec {
 }
 
 impl TyFoldable for TraitInstance {
-    fn fold_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn fold_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         folder.fold_trait_instance(me)
     }
 
-    fn super_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn super_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         let TraitInstance { def, params } = me;
 
@@ -305,16 +305,16 @@ impl TyFoldable for TraitInstance {
 }
 
 impl TyFoldable for AdtInstance {
-    fn fold_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn fold_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         folder.fold_adt_instance(me)
     }
 
-    fn super_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn super_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         let AdtInstance { def, params } = me;
 
@@ -326,16 +326,16 @@ impl TyFoldable for AdtInstance {
 }
 
 impl TyFoldable for HrtbProjection {
-    fn fold_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn fold_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         folder.fold_hrtb_projection(me)
     }
 
-    fn super_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn super_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         let HrtbProjection {
             target,
@@ -352,16 +352,16 @@ impl TyFoldable for HrtbProjection {
 }
 
 impl TyFoldable for FnInstance {
-    fn fold_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn fold_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         folder.fold_fn_instance(me)
     }
 
-    fn super_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn super_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         let s = folder.session();
 
@@ -379,16 +379,16 @@ impl TyFoldable for FnInstance {
 }
 
 impl TyFoldable for FnOwner {
-    fn fold_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn fold_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         folder.fold_fn_owner(me)
     }
 
-    fn super_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn super_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         match me {
             FnOwner::Item(def) => Ok(FnOwner::Item(def)),
@@ -418,16 +418,16 @@ impl TyFoldable for FnOwner {
 // === Types === //
 
 impl TyFoldable for TyOrRe {
-    fn fold_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn fold_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         folder.fold_ty_or_re(me)
     }
 
-    fn super_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn super_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         Ok(match me {
             TyOrRe::Re(re) => TyOrRe::Re(folder.fold_fallible(re)?),
@@ -437,48 +437,48 @@ impl TyFoldable for TyOrRe {
 }
 
 impl TyFoldable for TyOrReList {
-    fn fold_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn fold_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         folder.fold_ty_or_re_list(me)
     }
 
-    fn super_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn super_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         super_interned_list(folder, me)
     }
 }
 
 impl TyFoldable for TyList {
-    fn fold_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn fold_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         folder.fold_ty_list(me)
     }
 
-    fn super_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn super_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         super_interned_list(folder, me)
     }
 }
 
 impl TyFoldable for Re {
-    fn fold_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn fold_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         folder.fold_re(me)
     }
 
-    fn super_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn super_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         match me {
             Re::Gc | Re::Error(_) | Re::HrtbVar(_) | Re::InferVar(_) | Re::UniversalVar(_) => {
@@ -491,16 +491,16 @@ impl TyFoldable for Re {
 }
 
 impl TyFoldable for Ty {
-    fn fold_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn fold_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         folder.fold_ty(me)
     }
 
-    fn super_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn super_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         let s = folder.session();
 
@@ -535,16 +535,16 @@ impl TyFoldable for Ty {
 // === Universals === //
 
 impl TyFoldable for UniversalTy {
-    fn fold_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn fold_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         folder.fold_universal(me)
     }
 
-    fn super_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn super_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         match me {
             UniversalTy::Root(_var) => {
@@ -559,16 +559,16 @@ impl TyFoldable for UniversalTy {
 }
 
 impl TyFoldable for UniversalTyProj {
-    fn fold_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn fold_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         folder.fold_universal_proj(me)
     }
 
-    fn super_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn super_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         let s = folder.session();
 
@@ -592,16 +592,16 @@ impl TyFoldable for UniversalTyProj {
 // === Binders === //
 
 impl TyFoldable for HrtbBinder {
-    fn fold_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn fold_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         folder.fold_hrtb_binder(me)
     }
 
-    fn super_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn super_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         let HrtbBinder { defs, inner } = me;
 
@@ -613,32 +613,32 @@ impl TyFoldable for HrtbBinder {
 }
 
 impl TyFoldable for HrtbDebruijnDefList {
-    fn fold_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn fold_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         folder.fold_hrtb_debruijn_def_list(me)
     }
 
-    fn super_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn super_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         super_interned_list(folder, me)
     }
 }
 
 impl TyFoldable for HrtbDebruijnDef {
-    fn fold_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn fold_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         folder.fold_hrtb_debruijn_def(me)
     }
 
-    fn super_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
+    fn super_raw<'db, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
-        F: ?Sized + TyFolder<'sess>,
+        F: ?Sized + TyFolder<'db>,
     {
         let HrtbDebruijnDef {
             span,

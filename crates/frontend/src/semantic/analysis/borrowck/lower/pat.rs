@@ -30,7 +30,7 @@ struct LateUseProxyEntry {
     can_move_from: Option<Vec<MirPlace>>,
 }
 
-impl<'sess> MirFromThirCtx<'sess> {
+impl<'db> MirFromThirCtx<'db> {
     pub fn lower_fn_arg(
         &mut self,
         span: Span,
@@ -227,7 +227,7 @@ impl<'sess> MirFromThirCtx<'sess> {
                                                 );
                                             },
                                             Some(
-                                                |this: &mut MirFromThirCtx<'sess>, falsy_scope| {
+                                                |this: &mut MirFromThirCtx<'db>, falsy_scope| {
                                                     this.push_break(
                                                         falsy_scope,
                                                         MirSourceInfo::Todo,

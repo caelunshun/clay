@@ -29,17 +29,17 @@ define_index_type! {
 }
 
 #[derive(Clone)]
-pub struct RegionRelationGraph<'sess> {
+pub struct RegionRelationGraph<'db> {
     buffer: IndexVec<BufferIdx, RegionFormulaTerm>,
-    relations: IndexVec<RelationIdx, Relation<'sess>>,
+    relations: IndexVec<RelationIdx, Relation<'db>>,
     permission_count: RelationIdx,
     next_infer: InferReVar,
 }
 
 #[derive(Clone)]
-struct Relation<'sess> {
+struct Relation<'db> {
     /// A handle if this is a constraint or `None` if this is the assertion portion of a permission.
-    handle: Option<PromiseHandle<'sess, ReAndReUnifyError>>,
+    handle: Option<PromiseHandle<'db, ReAndReUnifyError>>,
 
     /// The flags used to create this permission, if applicable.
     flags: RePermissionFlags,
@@ -78,7 +78,7 @@ impl Default for RegionRelationGraph<'_> {
     }
 }
 
-impl<'sess> RegionRelationGraph<'sess> {
+impl<'db> RegionRelationGraph<'db> {
     pub fn fresh_infer(&mut self) -> InferReVar {
         let var = self.next_infer;
         self.next_infer += 1;
@@ -115,7 +115,7 @@ impl<'sess> RegionRelationGraph<'sess> {
         mode: RelationMode,
         lhs: impl IntoIterator<Item = Re>,
         rhs: impl IntoIterator<Item = Re>,
-    ) -> Promise<'sess, ReAndReUnifyError> {
+    ) -> Promise<'db, ReAndReUnifyError> {
         let Some((lhs, rhs)) = self.push_to_buffer(lhs, rhs) else {
             // (Vacuous)
             return Promise::trivial();
@@ -163,7 +163,7 @@ impl<'sess> RegionRelationGraph<'sess> {
         ))
     }
 
-    pub fn verify(&mut self, queue: &mut PromiseResolutionQueue<'sess>, universal_count: usize) {
+    pub fn verify(&mut self, queue: &mut PromiseResolutionQueue<'db>, universal_count: usize) {
         // Elaborate permissions according to their `RePermissionFlags`.
         PermissionElaborator::new(self, universal_count).elaborate(self);
 

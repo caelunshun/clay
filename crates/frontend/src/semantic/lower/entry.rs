@@ -1181,8 +1181,8 @@ impl<'ast> InterItemLowerCtxt<'_, 'ast> {
 
 // === Third Phase === //
 
-pub struct IntraItemLowerCtxt<'sess> {
-    pub session: &'sess Session,
+pub struct IntraItemLowerCtxt<'db> {
+    pub session: &'db Session,
     pub root: Obj<Item>,
     pub scope: Obj<Item>,
     pub target: Obj<Item>,

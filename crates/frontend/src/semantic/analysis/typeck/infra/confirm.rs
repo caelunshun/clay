@@ -21,11 +21,11 @@ use std::{cell::Cell, mem, rc::Rc};
 // === Infrastructure === //
 
 #[derive(Default)]
-pub struct BodyCtxtConfirmState<'a, 'sess> {
+pub struct BodyCtxtConfirmState<'db, 'a> {
     arena: Rc<Bump>,
     started_confirmation: bool,
-    expressions: ConfirmMap<'a, 'sess, HirExpr, ThirExpr>,
-    patterns: ConfirmMap<'a, 'sess, HirPat, ThirPat>,
+    expressions: ConfirmMap<'db, 'a, HirExpr, ThirExpr>,
+    patterns: ConfirmMap<'db, 'a, HirPat, ThirPat>,
     locals: FastHashMap<Obj<HirLocal>, Obj<ThirLocal>>,
     fallback_infers: Vec<InferTyVar>,
 }
@@ -55,7 +55,7 @@ pub struct ThirPatConfirmed {
 }
 
 /// Checking
-impl<'a, 'sess> BodyCtxt<'a, 'sess> {
+impl<'db, 'a> BodyCtxt<'db, 'a> {
     pub fn put_thir_expr(
         &mut self,
         hir: Obj<HirExpr>,
@@ -387,30 +387,22 @@ impl BodyCtxt<'_, '_> {
 
 // === Internals === //
 
-trait Confirmable<'a, 'sess>: Sized + 'static {
+trait Confirmable<'db, 'a>: Sized + 'static {
     type Meta;
     type Body;
 
-    fn create_placeholder(
-        bcx: &mut BodyCtxt<'a, 'sess>,
-        span: Span,
-        meta: &Self::Meta,
-    ) -> Obj<Self>;
+    fn create_placeholder(bcx: &mut BodyCtxt<'db, 'a>, span: Span, meta: &Self::Meta) -> Obj<Self>;
 
-    fn init_placeholder(bcx: &mut BodyCtxt<'a, 'sess>, target: Obj<Self>, body: Self::Body);
+    fn init_placeholder(bcx: &mut BodyCtxt<'db, 'a>, target: Obj<Self>, body: Self::Body);
 
-    fn create_err(bcx: &mut BodyCtxt<'a, 'sess>, span: Span, err: ErrorGuaranteed) -> Obj<Self>;
+    fn create_err(bcx: &mut BodyCtxt<'db, 'a>, span: Span, err: ErrorGuaranteed) -> Obj<Self>;
 }
 
-impl<'a, 'sess> Confirmable<'a, 'sess> for ThirExpr {
+impl<'db, 'a> Confirmable<'db, 'a> for ThirExpr {
     type Meta = Ty;
     type Body = ThirExprKind;
 
-    fn create_placeholder(
-        bcx: &mut BodyCtxt<'a, 'sess>,
-        span: Span,
-        meta: &Self::Meta,
-    ) -> Obj<Self> {
+    fn create_placeholder(bcx: &mut BodyCtxt<'db, 'a>, span: Span, meta: &Self::Meta) -> Obj<Self> {
         let s = bcx.session();
 
         ThirExpr {
@@ -421,12 +413,12 @@ impl<'a, 'sess> Confirmable<'a, 'sess> for ThirExpr {
         .alloc_obj(s)
     }
 
-    fn init_placeholder(bcx: &mut BodyCtxt<'a, 'sess>, target: Obj<Self>, body: Self::Body) {
+    fn init_placeholder(bcx: &mut BodyCtxt<'db, 'a>, target: Obj<Self>, body: Self::Body) {
         let s = bcx.session();
         LateInit::init(&target.r(s).kind, body);
     }
 
-    fn create_err(bcx: &mut BodyCtxt<'a, 'sess>, span: Span, err: ErrorGuaranteed) -> Obj<Self> {
+    fn create_err(bcx: &mut BodyCtxt<'db, 'a>, span: Span, err: ErrorGuaranteed) -> Obj<Self> {
         let s = bcx.session();
 
         ThirExpr {
@@ -438,15 +430,11 @@ impl<'a, 'sess> Confirmable<'a, 'sess> for ThirExpr {
     }
 }
 
-impl<'a, 'sess> Confirmable<'a, 'sess> for ThirPat {
+impl<'db, 'a> Confirmable<'db, 'a> for ThirPat {
     type Meta = Ty;
     type Body = ThirPatKind;
 
-    fn create_placeholder(
-        bcx: &mut BodyCtxt<'a, 'sess>,
-        span: Span,
-        meta: &Self::Meta,
-    ) -> Obj<Self> {
+    fn create_placeholder(bcx: &mut BodyCtxt<'db, 'a>, span: Span, meta: &Self::Meta) -> Obj<Self> {
         let s = bcx.session();
 
         ThirPat {
@@ -457,12 +445,12 @@ impl<'a, 'sess> Confirmable<'a, 'sess> for ThirPat {
         .alloc_obj(s)
     }
 
-    fn init_placeholder(bcx: &mut BodyCtxt<'a, 'sess>, target: Obj<Self>, body: Self::Body) {
+    fn init_placeholder(bcx: &mut BodyCtxt<'db, 'a>, target: Obj<Self>, body: Self::Body) {
         let s = bcx.session();
         LateInit::init(&target.r(s).kind, body);
     }
 
-    fn create_err(bcx: &mut BodyCtxt<'a, 'sess>, span: Span, err: ErrorGuaranteed) -> Obj<Self> {
+    fn create_err(bcx: &mut BodyCtxt<'db, 'a>, span: Span, err: ErrorGuaranteed) -> Obj<Self> {
         let s = bcx.session();
 
         ThirPat {
@@ -481,38 +469,38 @@ enum ConfirmOrder {
 }
 
 #[derive_where(Default)]
-struct ConfirmMap<'a, 'sess, K, V>
+struct ConfirmMap<'db, 'a, K, V>
 where
     K: 'static,
-    V: Confirmable<'a, 'sess>,
+    V: Confirmable<'db, 'a>,
 {
-    entries: FastHashMap<Obj<K>, ConfirmEntry<'a, 'sess, V>>,
+    entries: FastHashMap<Obj<K>, ConfirmEntry<'db, 'a, V>>,
 }
 
 #[derive_where(Default)]
-struct ConfirmEntry<'a, 'sess, V>
+struct ConfirmEntry<'db, 'a, V>
 where
-    V: Confirmable<'a, 'sess>,
+    V: Confirmable<'db, 'a>,
 {
-    base: Option<ConfirmationBase<'a, 'sess, V>>,
-    refinements: Vec<ConfirmRefinement<'a, 'sess, V>>,
+    base: Option<ConfirmationBase<'db, 'a, V>>,
+    refinements: Vec<ConfirmRefinement<'db, 'a, V>>,
     resolution: Option<ConfirmResolution<V>>,
 }
 
-struct ConfirmationBase<'a, 'sess, V>
+struct ConfirmationBase<'db, 'a, V>
 where
-    V: Confirmable<'a, 'sess>,
+    V: Confirmable<'db, 'a>,
 {
     meta: V::Meta,
-    func: RcBumpPtr<dyn 'a + Fn(&mut BodyCtxt<'a, 'sess>) -> V::Body>,
+    func: RcBumpPtr<dyn 'a + Fn(&mut BodyCtxt<'db, 'a>) -> V::Body>,
 }
 
-struct ConfirmRefinement<'a, 'sess, V>
+struct ConfirmRefinement<'db, 'a, V>
 where
-    V: Confirmable<'a, 'sess>,
+    V: Confirmable<'db, 'a>,
 {
     meta: V::Meta,
-    func: RcBumpPtr<dyn 'a + Fn(&mut BodyCtxt<'a, 'sess>, Obj<V>) -> V::Body>,
+    func: RcBumpPtr<dyn 'a + Fn(&mut BodyCtxt<'db, 'a>, Obj<V>) -> V::Body>,
 }
 
 #[derive_where(Copy, Clone)]
@@ -521,20 +509,20 @@ struct ConfirmResolution<V: 'static> {
     end: Obj<V>,
 }
 
-impl<'a, 'sess, K, V> ConfirmMap<'a, 'sess, K, V>
+impl<'db, 'a, K, V> ConfirmMap<'db, 'a, K, V>
 where
     K: 'static,
-    V: Confirmable<'a, 'sess>,
+    V: Confirmable<'db, 'a>,
 {
     fn confirm<FP>(
-        bcx: &mut BodyCtxt<'a, 'sess>,
+        bcx: &mut BodyCtxt<'db, 'a>,
         mut project: FP,
         order: ConfirmOrder,
         hir_span: Span,
         hir: Obj<K>,
     ) -> ConfirmResolution<V>
     where
-        FP: for<'r> FnMut(&'r mut BodyCtxt<'a, 'sess>) -> &'r mut Self,
+        FP: for<'r> FnMut(&'r mut BodyCtxt<'db, 'a>) -> &'r mut Self,
     {
         let state = project(bcx).entries.entry(hir).or_default();
 
@@ -603,7 +591,7 @@ where
         arena: Rc<Bump>,
         hir: Obj<K>,
         meta: V::Meta,
-        f: impl 'a + FnOnce(&mut BodyCtxt<'a, 'sess>) -> V::Body,
+        f: impl 'a + FnOnce(&mut BodyCtxt<'db, 'a>) -> V::Body,
     ) {
         let state = self.entries.entry(hir).or_default();
 
@@ -614,8 +602,8 @@ where
             func: {
                 let f = Cell::new(Some(f));
 
-                RcBumpPtr::map::<dyn 'a + Fn(&mut BodyCtxt<'a, 'sess>) -> V::Body>(
-                    RcBumpPtr::new(arena, move |bcx: &mut BodyCtxt<'a, 'sess>| -> V::Body {
+                RcBumpPtr::map::<dyn 'a + Fn(&mut BodyCtxt<'db, 'a>) -> V::Body>(
+                    RcBumpPtr::new(arena, move |bcx: &mut BodyCtxt<'db, 'a>| -> V::Body {
                         f.take().unwrap()(bcx)
                     }),
                     |v| v,
@@ -629,7 +617,7 @@ where
         arena: Rc<Bump>,
         hir: Obj<K>,
         meta: V::Meta,
-        f: impl 'a + FnOnce(&mut BodyCtxt<'a, 'sess>, Obj<V>) -> V::Body,
+        f: impl 'a + FnOnce(&mut BodyCtxt<'db, 'a>, Obj<V>) -> V::Body,
     ) {
         let state = self.entries.entry(hir).or_default();
 
@@ -638,10 +626,10 @@ where
             func: {
                 let f = Cell::new(Some(f));
 
-                RcBumpPtr::map::<dyn 'a + Fn(&mut BodyCtxt<'a, 'sess>, Obj<V>) -> V::Body>(
+                RcBumpPtr::map::<dyn 'a + Fn(&mut BodyCtxt<'db, 'a>, Obj<V>) -> V::Body>(
                     RcBumpPtr::new(
                         arena,
-                        move |bcx: &mut BodyCtxt<'a, 'sess>, base: Obj<V>| -> V::Body {
+                        move |bcx: &mut BodyCtxt<'db, 'a>, base: Obj<V>| -> V::Body {
                             f.take().unwrap()(bcx, base)
                         },
                     ),

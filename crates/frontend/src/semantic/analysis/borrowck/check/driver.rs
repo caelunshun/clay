@@ -379,8 +379,8 @@ impl TyCtxt<'_> {
     }
 }
 
-struct RegionTyCheckCx<'a, 'sess> {
-    ccx: &'a mut ClauseCx<'sess>,
+struct RegionTyCheckCx<'db, 'a> {
+    ccx: &'a mut ClauseCx<'db>,
     place_numbering: &'a PlaceNumbering,
     env: ClauseImportEnv,
     atomic_place_universals: &'a IndexVec<AtomicPlaceIdx, Re>,
@@ -388,8 +388,8 @@ struct RegionTyCheckCx<'a, 'sess> {
     body: &'a MirBody,
 }
 
-impl<'a, 'sess> RegionTyCheckCx<'a, 'sess> {
-    fn session(&self) -> &'sess Session {
+impl<'db, 'a> RegionTyCheckCx<'db, 'a> {
+    fn session(&self) -> &'db Session {
         self.ccx.session()
     }
 

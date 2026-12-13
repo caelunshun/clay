@@ -10,12 +10,12 @@ use index_vec::IndexVec;
 // === ReUnifyTracker === //
 
 #[derive(Clone)]
-pub struct ReUnifyTracker<'sess> {
+pub struct ReUnifyTracker<'db> {
     universals: IndexVec<UniversalReVar, UniversalReVarSourceInfo>,
-    relations: Option<RegionRelationGraph<'sess>>,
+    relations: Option<RegionRelationGraph<'db>>,
 }
 
-impl<'sess> ReUnifyTracker<'sess> {
+impl<'db> ReUnifyTracker<'db> {
     pub fn new(mode: UnifyCxMode) -> Self {
         Self {
             universals: IndexVec::new(),
@@ -55,7 +55,7 @@ impl<'sess> ReUnifyTracker<'sess> {
         mode: RelationMode,
         lhs: impl IntoIterator<Item = Re>,
         rhs: impl IntoIterator<Item = Re>,
-    ) -> Promise<'sess, ReAndReUnifyError> {
+    ) -> Promise<'db, ReAndReUnifyError> {
         let Some(relations) = &mut self.relations else {
             return Promise::trivial();
         };
@@ -77,7 +77,7 @@ impl<'sess> ReUnifyTracker<'sess> {
         relations.permit(mode, flags, lhs, rhs);
     }
 
-    pub fn verify(&mut self) -> PromiseResolutionQueue<'sess> {
+    pub fn verify(&mut self) -> PromiseResolutionQueue<'db> {
         let mut queue = PromiseResolutionQueue::default();
 
         let Some(relations) = &mut self.relations else {

@@ -254,7 +254,7 @@ pub enum MethodQuery {
     AssocFn(Ty),
 }
 
-impl<'sess> BodyCtxt<'sess, '_> {
+impl<'db> BodyCtxt<'db, '_> {
     fn collect_inherent_candidates(
         &mut self,
         query: MethodQuery,

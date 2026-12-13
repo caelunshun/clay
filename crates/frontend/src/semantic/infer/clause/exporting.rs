@@ -16,30 +16,30 @@ use crate::{
     },
 };
 
-impl<'sess> ClauseCx<'sess> {
-    pub fn exporter(&mut self, span: Span) -> SigExporter<'_, 'sess> {
+impl<'db> ClauseCx<'db> {
+    pub fn exporter(&mut self, span: Span) -> SigExporter<'db, '_> {
         SigExporter { ccx: self, span }
     }
 
-    pub fn export<T: SigExportable<'sess>>(&mut self, span: Span, val: T) -> T::Output {
+    pub fn export<T: SigExportable<'db>>(&mut self, span: Span, val: T) -> T::Output {
         self.exporter(span).export(val)
     }
 }
 
-pub trait SigExportable<'sess>: Sized {
+pub trait SigExportable<'db>: Sized {
     type Output;
 
-    fn export(me: Self, exporter: &mut SigExporter<'_, 'sess>) -> Self::Output;
+    fn export(me: Self, exporter: &mut SigExporter<'db, '_>) -> Self::Output;
 }
 
 macro_rules! impl_sig_exportable {
     ( $( $method:ident: $src:ty => $dest:ty; )* ) => {$(
-        impl<'sess> SigExportable<'sess> for $src {
+        impl<'db> SigExportable<'db> for $src {
             type Output = $dest;
 
             fn export(
                 me: Self,
-                exporter: &mut SigExporter<'_, 'sess>,
+                exporter: &mut SigExporter<'db, '_>,
             ) -> Self::Output {
                 exporter.$method(me)
             }
@@ -68,13 +68,13 @@ impl_sig_exportable! {
     export_universal_ty: UniversalTy => SigTy;
 }
 
-pub struct SigExporter<'a, 'sess> {
-    pub ccx: &'a mut ClauseCx<'sess>,
+pub struct SigExporter<'db, 'a> {
+    pub ccx: &'a mut ClauseCx<'db>,
     pub span: Span,
 }
 
-impl<'a, 'sess> SigExporter<'a, 'sess> {
-    pub fn export<T: SigExportable<'sess>>(&mut self, val: T) -> T::Output {
+impl<'db, 'a> SigExporter<'db, 'a> {
+    pub fn export<T: SigExportable<'db>>(&mut self, val: T) -> T::Output {
         T::export(val, self)
     }
 

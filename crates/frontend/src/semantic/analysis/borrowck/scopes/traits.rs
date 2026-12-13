@@ -15,13 +15,13 @@ bool_enum! {
     }
 }
 
-pub struct TraitCache<'sess> {
-    ccx: ClauseCx<'sess>,
+pub struct TraitCache<'db> {
+    ccx: ClauseCx<'db>,
     env: ClauseImportEnv,
 }
 
-impl<'sess> TraitCache<'sess> {
-    pub fn new(tcx: &'sess TyCtxt<'sess>, def: Obj<FnDef>) -> Self {
+impl<'db> TraitCache<'db> {
+    pub fn new(tcx: &'db TyCtxt<'db>, def: Obj<FnDef>) -> Self {
         let mut ccx = ClauseCx::new(tcx, UnifyCxMode::RegionBlind);
 
         let env = ccx.universal_env_for_fn_def(def);
@@ -29,7 +29,7 @@ impl<'sess> TraitCache<'sess> {
         Self { ccx, env }
     }
 
-    pub fn session(&self) -> &'sess Session {
+    pub fn session(&self) -> &'db Session {
         self.ccx.session()
     }
 

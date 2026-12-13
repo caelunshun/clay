@@ -9,7 +9,7 @@ use crate::semantic::{
     syntax::{InferTyVar, Re, RelationMode, SimpleTySet, Ty, TyKind, TyOrRe, TyOrReList},
 };
 
-impl<'sess> ClauseCx<'sess> {
+impl<'db> ClauseCx<'db> {
     pub fn permit_outlives(
         &mut self,
         mode: RelationMode,
@@ -35,7 +35,7 @@ impl<'sess> ClauseCx<'sess> {
         mode: RelationMode,
         lhs: impl Into<TyOrRe>,
         rhs: impl Into<TyOrRe>,
-    ) -> Promise<'sess, GeneralOutlivesError> {
+    ) -> Promise<'db, GeneralOutlivesError> {
         let s = self.session();
 
         let lhs = lhs.into();
@@ -83,7 +83,7 @@ impl<'sess> ClauseCx<'sess> {
         mode: RelationMode,
         lhs: TyOrReList,
         rhs: TyOrReList,
-    ) -> Promise<'sess, GeneralOutlivesError> {
+    ) -> Promise<'db, GeneralOutlivesError> {
         let (promise, handle) = Promise::new();
         let order = self.next_re_constraint();
 
@@ -101,7 +101,7 @@ impl<'sess> ClauseCx<'sess> {
 
     pub(super) fn run_oblige_ty_outlives_re(
         &mut self,
-        handle: Option<PromiseHandle<'sess, GeneralOutlivesError>>,
+        handle: Option<PromiseHandle<'db, GeneralOutlivesError>>,
         order: ReConstraintOrder,
         mode: RelationMode,
         flags_if_applicable: RePermissionFlags,

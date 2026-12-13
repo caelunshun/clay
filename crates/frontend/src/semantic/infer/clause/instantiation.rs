@@ -24,7 +24,7 @@ use balsa::Obj;
 // === Universal === //
 
 /// Machinery
-impl<'sess> ClauseCx<'sess> {
+impl<'db> ClauseCx<'db> {
     fn universal_binder_to_init_vars(
         &mut self,
         binder_parent_env: &ClauseImportEnv,
@@ -102,7 +102,7 @@ impl<'sess> ClauseCx<'sess> {
 }
 
 /// Specialized
-impl<'sess> ClauseCx<'sess> {
+impl<'db> ClauseCx<'db> {
     pub fn universal_env_for_trait_def(&mut self, def: Obj<TraitItem>) -> ClauseImportEnv {
         let s = self.session();
 
@@ -226,16 +226,12 @@ impl<'sess> ClauseCx<'sess> {
 // === Inference === //
 
 /// Machinery
-impl<'sess> ClauseCx<'sess> {
+impl<'db> ClauseCx<'db> {
     pub fn fresh_binder_to_unconstrained_infer_params(
         &mut self,
         universe: &HrtbUniverse,
         binder: Obj<GenericBinder>,
-        mut create_info: impl FnMut(
-            &mut ClauseCx<'sess>,
-            usize,
-            Obj<TypeGeneric>,
-        ) -> InferTyVarSourceInfo,
+        mut create_info: impl FnMut(&mut ClauseCx<'db>, usize, Obj<TypeGeneric>) -> InferTyVarSourceInfo,
     ) -> TyOrReList {
         let s = self.session();
 
@@ -263,7 +259,7 @@ impl<'sess> ClauseCx<'sess> {
         binder_env: ClauseImportEnv,
         verify_first_n: Option<u32>,
         params: TyOrReList,
-    ) -> Promise<'sess, BinderParamWfBinderError> {
+    ) -> Promise<'db, BinderParamWfBinderError> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
@@ -362,7 +358,7 @@ impl<'sess> ClauseCx<'sess> {
 }
 
 /// Full resolution
-impl<'sess> ClauseCx<'sess> {
+impl<'db> ClauseCx<'db> {
     /// Resolves all the projected types of a `TraitSpec` applying to a specified `self_ty`,
     /// returning a complete `TraitInstance`.
     pub fn resolve_trait_spec(
@@ -371,7 +367,7 @@ impl<'sess> ClauseCx<'sess> {
         universe: &HrtbUniverse,
         self_ty: Ty,
         spec: TraitSpec,
-    ) -> PromiseValue<'sess, TraitInstance, TraitSpecResolutionError> {
+    ) -> PromiseValue<'db, TraitInstance, TraitSpecResolutionError> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
@@ -439,7 +435,7 @@ impl<'sess> ClauseCx<'sess> {
         universe: &HrtbUniverse,
         block: Obj<ImplItem>,
         self_ty: Ty,
-    ) -> PromiseValue<'sess, InstantiatedImplBlock, InherentImplBlockSatisfyError> {
+    ) -> PromiseValue<'db, InstantiatedImplBlock, InherentImplBlockSatisfyError> {
         let PromiseValue {
             value: instantiation,
             promise: block_clauses_promise,
@@ -467,7 +463,7 @@ impl<'sess> ClauseCx<'sess> {
         fuel: ClauseFuel,
         universe: &HrtbUniverse,
         fn_instance: FnInstance,
-    ) -> PromiseValue<'sess, InstantiatedFnSig, FnInstanceResolutionError> {
+    ) -> PromiseValue<'db, InstantiatedFnSig, FnInstanceResolutionError> {
         let s = self.session();
 
         match fn_instance.r(s).owner {
@@ -697,7 +693,7 @@ impl<'sess> ClauseCx<'sess> {
         fn_instance: FnInstance,
         parent_env: ClauseImportEnv,
         binder: Obj<GenericBinder>,
-    ) -> PromiseValue<'sess, TyOrReList, BinderParamWfBinderError> {
+    ) -> PromiseValue<'db, TyOrReList, BinderParamWfBinderError> {
         let s = self.session();
 
         if let Some(provided) = fn_instance.r(s).early_args {
@@ -725,7 +721,7 @@ impl<'sess> ClauseCx<'sess> {
         universe: &HrtbUniverse,
         def: Obj<FnDef>,
         env: ClauseImportEnv,
-    ) -> MultiPromiseValue<'sess, InstantiatedFnSig, ImportError> {
+    ) -> MultiPromiseValue<'db, InstantiatedFnSig, ImportError> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
@@ -774,7 +770,7 @@ pub struct InstantiatedImplBlock {
 pub struct SignatureMismatchError;
 
 /// Instantiation.
-impl<'sess> ClauseCx<'sess> {
+impl<'db> ClauseCx<'db> {
     fn fresh_trait_item_to_unconstrained_trait_spec(
         &mut self,
         universe: &HrtbUniverse,
@@ -818,7 +814,7 @@ impl<'sess> ClauseCx<'sess> {
         universe: &HrtbUniverse,
         self_ty: Ty,
         def: Obj<FnDef>,
-    ) -> PromiseValue<'sess, FnOwner, TypeRelativeFnDefToOwnerError> {
+    ) -> PromiseValue<'db, FnOwner, TypeRelativeFnDefToOwnerError> {
         let s = self.session();
 
         match *def.r(s).owner {
@@ -854,7 +850,7 @@ impl<'sess> ClauseCx<'sess> {
         fuel: ClauseFuel,
         universe: &HrtbUniverse,
         block: Obj<ImplItem>,
-    ) -> PromiseValue<'sess, InstantiatedImplBlock, ImplBlockSatisfyError> {
+    ) -> PromiseValue<'db, InstantiatedImplBlock, ImplBlockSatisfyError> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();

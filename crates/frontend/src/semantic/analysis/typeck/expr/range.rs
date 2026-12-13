@@ -58,7 +58,7 @@ impl CheckedRangeExpr {
     }
 }
 
-impl<'sess> BodyCtxt<'_, 'sess> {
+impl<'db> BodyCtxt<'db, '_> {
     pub fn check_range_expr(&mut self, expr: HirRangeExpr) -> DivergenceAnd<CheckedRangeExpr> {
         let mut divergence = Divergence::MayDiverge;
 

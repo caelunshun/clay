@@ -91,9 +91,9 @@ impl ImplCache {
         }
     }
 
-    pub fn gather_inherent_impl_method_candidates<'a, 'sess>(
+    pub fn gather_inherent_impl_method_candidates<'db, 'a>(
         &'a self,
-        ccx: &'a ClauseCx<'sess>,
+        ccx: &'a ClauseCx<'db>,
         receiver: Ty,
         name: Symbol,
     ) -> impl Iterator<Item = Obj<FnDef>> + 'a {
@@ -131,9 +131,9 @@ impl ImplCache {
             })
     }
 
-    pub fn gather_trait_impl_candidates<'a, 'sess>(
+    pub fn gather_trait_impl_candidates<'db, 'a>(
         &'a self,
-        ccx: &'a ClauseCx<'sess>,
+        ccx: &'a ClauseCx<'db>,
         lhs: Ty,
         rhs: TraitSpec,
     ) -> impl Iterator<Item = Obj<ImplItem>> + 'a {
@@ -261,8 +261,8 @@ impl SigShapeEraser<'_> {
     }
 }
 
-pub struct ImportedShapeEraser<'a, 'sess> {
-    pub ccx: &'a ClauseCx<'sess>,
+pub struct ImportedShapeEraser<'db, 'a> {
+    pub ccx: &'a ClauseCx<'db>,
 }
 
 impl ImportedShapeEraser<'_, '_> {

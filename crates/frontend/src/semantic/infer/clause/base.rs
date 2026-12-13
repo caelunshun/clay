@@ -32,16 +32,16 @@ use std::{
 // === Obligation Definitions === //
 
 #[derive(Debug, Clone)]
-pub enum ClauseObligation<'sess> {
+pub enum ClauseObligation<'db> {
     TyMeetsTrait {
-        handle: PromiseHandle<'sess, InstantiatedTraitImplError>,
+        handle: PromiseHandle<'db, InstantiatedTraitImplError>,
         fuel: ClauseFuel,
         universe: HrtbUniverse,
         lhs: Ty,
         rhs: TraitSpec,
     },
     Outlives {
-        handle: Option<PromiseHandle<'sess, GeneralOutlivesError>>,
+        handle: Option<PromiseHandle<'db, GeneralOutlivesError>>,
         order: ReConstraintOrder,
         mode: RelationMode,
         flags_if_applicable: RePermissionFlags,
@@ -49,7 +49,7 @@ pub enum ClauseObligation<'sess> {
         rhs: TyOrReList,
     },
     Covered {
-        handle: PromiseHandle<'sess, NotCoveredError>,
+        handle: PromiseHandle<'db, NotCoveredError>,
         must_mention: Rc<FastHashMap<UniversalTy, u32>>,
         in_type: Option<Ty>,
         in_trait: Option<TraitSpec>,
@@ -140,11 +140,11 @@ impl ClauseFuel {
 /// Note that, if there are no type inference variables involved in your seed queries (e.g. when
 /// WF-checking traits), you can immediately skip to region aware checking.
 #[derive(Clone)]
-pub struct ClauseCx<'sess> {
-    tcx: &'sess TyCtxt<'sess>,
-    ucx: UnifyCx<'sess>,
-    pending_obligations: Vec<ClauseObligationState<'sess>>,
-    promise_resolutions: PromiseResolutionQueue<'sess>,
+pub struct ClauseCx<'db> {
+    tcx: &'db TyCtxt<'db>,
+    ucx: UnifyCx<'db>,
+    pending_obligations: Vec<ClauseObligationState<'db>>,
+    promise_resolutions: PromiseResolutionQueue<'db>,
     promise_mode: PromiseMode,
     universal_roots: IndexVec<UniversalTyRoot, UniversalTyRootDescriptor>,
     universal_projs: IndexVec<UniversalTyProjIdx, UniversalTyProjDescriptor>,
@@ -152,8 +152,8 @@ pub struct ClauseCx<'sess> {
 }
 
 #[derive(Clone)]
-struct ClauseObligationState<'sess> {
-    kind: ClauseObligation<'sess>,
+struct ClauseObligationState<'db> {
+    kind: ClauseObligation<'db>,
     not_ready: Option<ObligationNotReady>,
 }
 
@@ -169,8 +169,8 @@ struct UniversalTyProjDescriptor {
     elaboration: Option<UniversalElaboration>,
 }
 
-impl<'sess> ClauseCx<'sess> {
-    pub fn new(tcx: &'sess TyCtxt<'sess>, mode: UnifyCxMode) -> Self {
+impl<'db> ClauseCx<'db> {
+    pub fn new(tcx: &'db TyCtxt<'db>, mode: UnifyCxMode) -> Self {
         Self {
             tcx,
             ucx: UnifyCx::new(tcx.session(), mode),
@@ -183,27 +183,27 @@ impl<'sess> ClauseCx<'sess> {
         }
     }
 
-    pub fn tcx(&self) -> &'sess TyCtxt<'sess> {
+    pub fn tcx(&self) -> &'db TyCtxt<'db> {
         self.tcx
     }
 
-    pub fn session(&self) -> &'sess Session {
+    pub fn session(&self) -> &'db Session {
         self.ucx.session()
     }
 
-    pub fn impl_cache(&self) -> &'sess ImplCache {
+    pub fn impl_cache(&self) -> &'db ImplCache {
         self.tcx.impl_cache
     }
 
-    pub fn lang_items(&self) -> &'sess LangItems {
+    pub fn lang_items(&self) -> &'db LangItems {
         self.tcx.lang_items
     }
 
-    pub fn ucx(&self) -> &UnifyCx<'sess> {
+    pub fn ucx(&self) -> &UnifyCx<'db> {
         &self.ucx
     }
 
-    pub fn ucx_mut(&mut self) -> &mut UnifyCx<'sess> {
+    pub fn ucx_mut(&mut self) -> &mut UnifyCx<'db> {
         &mut self.ucx
     }
 
@@ -233,8 +233,8 @@ impl<'sess> ClauseCx<'sess> {
 
 // === Obligation Runner === //
 
-impl<'sess> ClauseCx<'sess> {
-    pub(super) fn push_obligation(&mut self, kind: ClauseObligation<'sess>) {
+impl<'db> ClauseCx<'db> {
+    pub(super) fn push_obligation(&mut self, kind: ClauseObligation<'db>) {
         self.pending_obligations.push(ClauseObligationState {
             kind,
             not_ready: None,
@@ -347,7 +347,7 @@ impl<'sess> ClauseCx<'sess> {
     }
 
     fn kill_obligations_with_id(&mut self, kill_id: ClauseFuelKillId) {
-        let mut to_accept = Vec::<Box<dyn AnyPromiseHandle<'sess>>>::new();
+        let mut to_accept = Vec::<Box<dyn AnyPromiseHandle<'db>>>::new();
 
         self.pending_obligations.retain(|obligation| {
             let other_kill_id = match obligation.kind {
@@ -470,7 +470,7 @@ impl<'sess> ClauseCx<'sess> {
 
 // === Basic operations === //
 
-impl<'sess> ClauseCx<'sess> {
+impl<'db> ClauseCx<'db> {
     pub fn fresh_ty_infer_var_restricted(
         &mut self,
         max_universe: HrtbUniverse,
@@ -585,7 +585,7 @@ impl<'sess> ClauseCx<'sess> {
         mode: RelationMode,
         lhs: Ty,
         rhs: Ty,
-    ) -> Promise<'sess, TyAndTyUnifyError> {
+    ) -> Promise<'db, TyAndTyUnifyError> {
         match self.unify_ty_and_ty(mode, lhs, rhs) {
             Ok(promise) => promise.map(move |_ccx, error| TyAndTyUnifyError {
                 lhs,
@@ -616,7 +616,7 @@ impl<'sess> ClauseCx<'sess> {
         mode: RelationMode,
         lhs: Ty,
         rhs: Ty,
-    ) -> Result<Promise<'sess, TyAndTyRegionUnifyError>, Box<TyAndTyStructuralUnifyError>> {
+    ) -> Result<Promise<'db, TyAndTyRegionUnifyError>, Box<TyAndTyStructuralUnifyError>> {
         let order = self.next_re_constraint();
         self.ucx_mut().unify_ty_and_ty(order, mode, lhs, rhs)
     }
@@ -634,7 +634,7 @@ impl<'sess> ClauseCx<'sess> {
         mode: RelationMode,
         lhs: impl IntoIterator<Item = Re>,
         rhs: impl IntoIterator<Item = Re>,
-    ) -> Promise<'sess, ReAndReUnifyError> {
+    ) -> Promise<'db, ReAndReUnifyError> {
         let order = self.next_re_constraint();
 
         self.ucx_mut().unify_re_and_re(order, mode, lhs, rhs)
@@ -644,7 +644,7 @@ impl<'sess> ClauseCx<'sess> {
         &mut self,
         lhs: Re,
         rhs: TraitClauseList,
-    ) -> MultiPromise<'sess, GeneralOutlivesError> {
+    ) -> MultiPromise<'db, GeneralOutlivesError> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
@@ -667,7 +667,7 @@ impl<'sess> ClauseCx<'sess> {
 
 // === Universal Management === //
 
-impl<'sess> ClauseCx<'sess> {
+impl<'db> ClauseCx<'db> {
     pub fn fresh_ty_universal_root_idx(
         &mut self,
         in_universe: HrtbUniverse,

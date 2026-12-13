@@ -58,7 +58,7 @@ pub enum ElaboratedClause {
     Ready(HrtbBinder),
 }
 
-impl<'sess> ClauseCx<'sess> {
+impl<'db> ClauseCx<'db> {
     pub fn elaborate_universal_or_request(
         &mut self,
         universal: UniversalTy,
@@ -479,7 +479,7 @@ impl<'sess> ClauseCx<'sess> {
 
 // === HRTB universals to binder === //
 
-impl<'sess> ClauseCx<'sess> {
+impl<'db> ClauseCx<'db> {
     pub fn hrtb_binder_from_elaboration_universals(
         &mut self,
         universe: HrtbUniverse,
@@ -594,8 +594,8 @@ impl<'sess> ClauseCx<'sess> {
     }
 }
 
-struct HrtbReverseTranscriptase<'a, 'sess> {
-    ccx: &'a mut ClauseCx<'sess>,
+struct HrtbReverseTranscriptase<'db, 'a> {
+    ccx: &'a mut ClauseCx<'db>,
     universe: HrtbUniverse,
     universal: UniversalTy,
     infer_remapping: FastHashMap<InferTyVar, InferTyVar>,
@@ -642,10 +642,10 @@ impl HrtbReverseTranscriptase<'_, '_> {
     }
 }
 
-impl<'sess> TyFolder<'sess> for HrtbReverseTranscriptase<'_, 'sess> {
+impl<'db> TyFolder<'db> for HrtbReverseTranscriptase<'db, '_> {
     type Error = Infallible;
 
-    fn session(&self) -> &'sess Session {
+    fn session(&self) -> &'db Session {
         self.ccx.session()
     }
 
@@ -732,8 +732,8 @@ impl<'sess> TyFolder<'sess> for HrtbReverseTranscriptase<'_, 'sess> {
     }
 }
 
-struct HrtbCoverChecker<'a, 'sess> {
-    ccx: &'a ClauseCx<'sess>,
+struct HrtbCoverChecker<'db, 'a> {
+    ccx: &'a ClauseCx<'db>,
     was_covered: Vec<bool>,
     top: DebruijnTop,
 }
@@ -749,10 +749,10 @@ impl HrtbCoverChecker<'_, '_> {
     }
 }
 
-impl<'sess> TyVisitor<'sess> for HrtbCoverChecker<'_, 'sess> {
+impl<'db> TyVisitor<'db> for HrtbCoverChecker<'db, '_> {
     type Break = Infallible;
 
-    fn session(&self) -> &'sess Session {
+    fn session(&self) -> &'db Session {
         self.ccx.session()
     }
 

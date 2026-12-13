@@ -28,14 +28,14 @@ use std::{convert::Infallible, ops::ControlFlow, rc::Rc};
 #[derive(Debug, Clone)]
 struct SelectionRejected;
 
-impl<'sess> ClauseCx<'sess> {
+impl<'db> ClauseCx<'db> {
     pub fn oblige_ty_meets_clauses(
         &mut self,
         fuel: ClauseFuel,
         universe: &HrtbUniverse,
         lhs: Ty,
         rhs: TraitClauseList,
-    ) -> MultiPromise<'sess, TraitClauseError> {
+    ) -> MultiPromise<'db, TraitClauseError> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
@@ -54,7 +54,7 @@ impl<'sess> ClauseCx<'sess> {
         universe: &HrtbUniverse,
         lhs: Ty,
         rhs: TraitClause,
-    ) -> Promise<'sess, TraitClauseError> {
+    ) -> Promise<'db, TraitClauseError> {
         match rhs {
             TraitClause::Outlives(rhs_dir, rhs) => self
                 .oblige_outlives(rhs_dir.to_mode(), lhs, rhs)
@@ -71,7 +71,7 @@ impl<'sess> ClauseCx<'sess> {
         universe: HrtbUniverse,
         lhs: Ty,
         rhs: HrtbBinder,
-    ) -> Promise<'sess, UninstantiatedTraitImplError> {
+    ) -> Promise<'db, UninstantiatedTraitImplError> {
         let s = self.session();
 
         let universe = {
@@ -117,7 +117,7 @@ impl<'sess> ClauseCx<'sess> {
         universe: HrtbUniverse,
         lhs: Ty,
         rhs: TraitSpec,
-    ) -> Promise<'sess, InstantiatedTraitImplError> {
+    ) -> Promise<'db, InstantiatedTraitImplError> {
         let (promise, handle) = Promise::new();
 
         self.push_obligation(ClauseObligation::TyMeetsTrait {
@@ -133,7 +133,7 @@ impl<'sess> ClauseCx<'sess> {
 
     pub(super) fn run_oblige_ty_meets_trait_instantiated(
         &mut self,
-        handle: PromiseHandle<'sess, InstantiatedTraitImplError>,
+        handle: PromiseHandle<'db, InstantiatedTraitImplError>,
         fuel: ClauseFuel,
         universe: HrtbUniverse,
         lhs: Ty,
@@ -291,7 +291,7 @@ impl<'sess> ClauseCx<'sess> {
         universal: UniversalTy,
         rhs: TraitSpec,
     ) -> ObligationResult<
-        Result<PromiseValue<'sess, Self, InherentImplUnsatisfiedError>, SelectionRejected>,
+        Result<PromiseValue<'db, Self, InherentImplUnsatisfiedError>, SelectionRejected>,
     > {
         for lhs in self
             .elaborate_universal_or_request(universal)?
@@ -358,7 +358,7 @@ impl<'sess> ClauseCx<'sess> {
         universal: UniversalTy,
         lhs: HrtbBinder,
         rhs: TraitSpec,
-    ) -> Result<PromiseValue<'sess, Self, InherentImplUnsatisfiedError>, SelectionRejected> {
+    ) -> Result<PromiseValue<'db, Self, InherentImplUnsatisfiedError>, SelectionRejected> {
         let s = self.session();
 
         assert_eq!(lhs.inner.def, rhs.def);
@@ -473,7 +473,7 @@ impl<'sess> ClauseCx<'sess> {
         lhs: Ty,
         rhs: Obj<ImplItem>,
         spec: TraitSpec,
-    ) -> Result<PromiseValue<'sess, Self, InstantiatedTraitImplErrorKind>, SelectionRejected> {
+    ) -> Result<PromiseValue<'db, Self, InstantiatedTraitImplErrorKind>, SelectionRejected> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
@@ -607,7 +607,7 @@ impl<'sess> ClauseCx<'sess> {
         universe: &HrtbUniverse,
         lhs: Ty,
         rhs: TraitSpec,
-    ) -> Result<PromiseValue<'sess, Self, InstantiatedTraitImplErrorKind>, SelectionRejected> {
+    ) -> Result<PromiseValue<'db, Self, InstantiatedTraitImplErrorKind>, SelectionRejected> {
         let s = self.session();
         let lhs = self.ucx().peel_ty_infer_var(lhs);
 
@@ -666,13 +666,13 @@ impl<'sess> ClauseCx<'sess> {
 
 // === Cover Obligation === //
 
-impl<'sess> ClauseCx<'sess> {
+impl<'db> ClauseCx<'db> {
     pub fn oblige_covered(
         &mut self,
         must_mention: impl IntoIterator<Item = UniversalTy>,
         in_type: Option<Ty>,
         in_trait: Option<TraitSpec>,
-    ) -> Promise<'sess, NotCoveredError> {
+    ) -> Promise<'db, NotCoveredError> {
         let (promise, handle) = Promise::new();
 
         let mut counter = 0u32;
@@ -699,22 +699,22 @@ impl<'sess> ClauseCx<'sess> {
 
     pub(super) fn run_oblige_covered(
         &mut self,
-        handle: PromiseHandle<'sess, NotCoveredError>,
+        handle: PromiseHandle<'db, NotCoveredError>,
         must_mention: Rc<FastHashMap<UniversalTy, u32>>,
         in_type: Option<Ty>,
         in_trait: Option<TraitSpec>,
     ) -> ObligationResult {
-        struct CoverVisitor<'a, 'sess> {
-            ccx: &'a ClauseCx<'sess>,
+        struct CoverVisitor<'db, 'a> {
+            ccx: &'a ClauseCx<'db>,
             must_mention: Rc<FastHashMap<UniversalTy, u32>>,
             cover_set: Vec<bool>,
             had_holes: bool,
         }
 
-        impl<'sess> TyVisitor<'sess> for CoverVisitor<'_, 'sess> {
+        impl<'db> TyVisitor<'db> for CoverVisitor<'db, '_> {
             type Break = Infallible;
 
-            fn session(&self) -> &'sess Session {
+            fn session(&self) -> &'db Session {
                 self.ccx.session()
             }
 

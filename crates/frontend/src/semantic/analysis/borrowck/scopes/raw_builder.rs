@@ -21,8 +21,8 @@ bool_enum! {
     }
 }
 
-pub struct RawMirScopedBuilder<'sess> {
-    session: &'sess Session,
+pub struct RawMirScopedBuilder<'db> {
+    session: &'db Session,
     body: MirBody,
     drop_scheduler: DropScheduler,
     scope_id_gen: MirScopeIdx,
@@ -62,8 +62,8 @@ struct LiveBuilderScope {
     branch_bb: Option<MirBlockIdx>,
 }
 
-impl<'sess> RawMirScopedBuilder<'sess> {
-    pub fn new(session: &'sess Session) -> Self {
+impl<'db> RawMirScopedBuilder<'db> {
+    pub fn new(session: &'db Session) -> Self {
         let mut this = Self {
             session,
             body: MirBody::default(),

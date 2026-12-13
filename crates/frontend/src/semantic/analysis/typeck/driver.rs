@@ -80,19 +80,19 @@ impl TyCtxt<'_> {
 
 // === BodyCtxt === //
 
-pub(super) struct BodyCtxt<'a, 'sess> {
-    pub ccx: &'a mut ClauseCx<'sess>,
+pub(super) struct BodyCtxt<'db, 'a> {
+    pub ccx: &'a mut ClauseCx<'db>,
     pub def: Obj<FnDef>,
     pub import_env: &'a ClauseImportEnv,
     pub local_types: FastHashMap<Obj<HirLocal>, Ty>,
     pub block_break_demands: FastHashMap<HirLabelledBlock, Option<Ty>>,
-    pub confirm_state: BodyCtxtConfirmState<'a, 'sess>,
+    pub confirm_state: BodyCtxtConfirmState<'db, 'a>,
     pub return_ty: Ty,
 }
 
-impl<'a, 'sess> BodyCtxt<'a, 'sess> {
+impl<'db, 'a> BodyCtxt<'db, 'a> {
     pub fn new(
-        ccx: &'a mut ClauseCx<'sess>,
+        ccx: &'a mut ClauseCx<'db>,
         def: Obj<FnDef>,
         import_env: &'a ClauseImportEnv,
     ) -> Self {
@@ -111,11 +111,11 @@ impl<'a, 'sess> BodyCtxt<'a, 'sess> {
         }
     }
 
-    pub fn session(&self) -> &'sess Session {
+    pub fn session(&self) -> &'db Session {
         self.ccx.session()
     }
 
-    pub fn lang_items(&self) -> &'sess LangItems {
+    pub fn lang_items(&self) -> &'db LangItems {
         self.ccx().lang_items()
     }
 
@@ -124,11 +124,11 @@ impl<'a, 'sess> BodyCtxt<'a, 'sess> {
         self.def.r(s).owner.as_item(s)
     }
 
-    pub fn ccx(&self) -> &ClauseCx<'sess> {
+    pub fn ccx(&self) -> &ClauseCx<'db> {
         self.ccx
     }
 
-    pub fn ccx_mut(&mut self) -> &mut ClauseCx<'sess> {
+    pub fn ccx_mut(&mut self) -> &mut ClauseCx<'db> {
         self.ccx
     }
 
