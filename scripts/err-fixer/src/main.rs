@@ -130,7 +130,7 @@ impl rustc_driver::Callbacks for MyCallbacks {
 
         let mut patcher = Patcher {
             tcx,
-            requires_db: FxHashMap::default(),
+            ctor_facts: FxHashMap::default(),
             ensured_impl_pointee: FxHashSet::default(),
             mentions_db_in_ty: false,
             obj_pointee_trait: find_item(tcx, "balsa", "ObjPointee"),
@@ -157,7 +157,7 @@ impl rustc_driver::Callbacks for MyCallbacks {
             patcher.ensure_is_salsa_value(item_id.owner_id.def_id);
 
             if item.is_adt() || matches!(item.kind, hir::ItemKind::TyAlias(..)) {
-                patcher.ty_ctor_requires_db_param(item_id.owner_id.to_def_id());
+                patcher.ty_ctor_generics(item_id.owner_id.to_def_id());
             }
 
             patcher.visit_item(item);
@@ -169,12 +169,18 @@ impl rustc_driver::Callbacks for MyCallbacks {
 
 struct Patcher<'tcx> {
     tcx: TyCtxt<'tcx>,
-    requires_db: FxHashMap<DefId, bool>,
+    ctor_facts: FxHashMap<DefId, TyCtorGenerics>,
     ensured_impl_pointee: FxHashSet<LocalDefId>,
     mentions_db_in_ty: bool,
     obj_pointee_trait: Option<DefId>,
     salsa_value_trait: Option<DefId>,
     requires_obj: Vec<DefId>,
+}
+
+#[derive(Copy, Clone)]
+struct TyCtorGenerics {
+    has_db_possibly_virtual: bool,
+    db_added: bool,
 }
 
 impl<'tcx> Patcher<'tcx> {
@@ -185,7 +191,10 @@ impl<'tcx> Patcher<'tcx> {
             return;
         }
 
-        if !self.ty_ctor_requires_db_param(target.to_def_id()) {
+        if !self
+            .ty_ctor_generics(target.to_def_id())
+            .has_db_possibly_virtual
+        {
             return;
         }
 
@@ -306,7 +315,10 @@ impl<'tcx> Patcher<'tcx> {
                 item.span.shrink_to_hi(),
                 &format!(
                     "\n\nbalsa::obj_pointee!({name}{} => [no_eq]);",
-                    if self.ty_ctor_requires_db_param(target.to_def_id()) {
+                    if self
+                        .ty_ctor_generics(target.to_def_id())
+                        .has_db_possibly_virtual
+                    {
                         "<'db>"
                     } else {
                         ""
@@ -316,25 +328,31 @@ impl<'tcx> Patcher<'tcx> {
         }
     }
 
-    fn ty_ctor_requires_db_param(&mut self, target: DefId) -> bool {
+    fn ty_ctor_generics(&mut self, target: DefId) -> TyCtorGenerics {
         let tcx = self.tcx;
 
-        match self.requires_db.entry(target) {
+        match self.ctor_facts.entry(target) {
             hash_map::Entry::Occupied(entry) => {
                 return *entry.get();
             }
             hash_map::Entry::Vacant(entry) => {
                 // Coinductively assumes we don't need the parameter.
-                entry.insert(false);
+                entry.insert(TyCtorGenerics {
+                    has_db_possibly_virtual: false,
+                    db_added: false,
+                });
             }
         }
 
-        'prove: {
+        let facts = 'prove: {
             if let Some(first_def_param) = tcx.generics_of(target).own_params.first()
                 && let GenericParamDefKind::Lifetime = first_def_param.kind
                 && first_def_param.name.as_str() == "'db"
             {
-                break 'prove;
+                break 'prove TyCtorGenerics {
+                    has_db_possibly_virtual: true,
+                    db_added: false,
+                };
             }
 
             struct MentionsDbParamVisitor<'a, 'tcx> {
@@ -345,7 +363,10 @@ impl<'tcx> Patcher<'tcx> {
             impl<'a, 'tcx> TypeVisitor<TyCtxt<'tcx>> for MentionsDbParamVisitor<'a, 'tcx> {
                 fn visit_ty(&mut self, t: Ty<'tcx>) {
                     if let TyKind::Adt(def, _) = t.kind() {
-                        self.found_db_param |= self.patcher.ty_ctor_requires_db_param(def.did());
+                        self.found_db_param |= self
+                            .patcher
+                            .ty_ctor_generics(def.did())
+                            .has_db_possibly_virtual;
                     }
 
                     t.super_visit_with(self)
@@ -363,7 +384,7 @@ impl<'tcx> Patcher<'tcx> {
                     did_visitor.visit_ty(tcx.type_of(field.did).skip_binder());
 
                     if did_visitor.found_db_param {
-                        if let Some(target) = target.as_local()
+                        let db_added = if let Some(target) = target.as_local()
                             && let target = tcx.hir_node_by_def_id(target).expect_item()
                             && let hir::ItemKind::Enum(_, generics, _)
                             | hir::ItemKind::Struct(_, generics, _)
@@ -375,9 +396,16 @@ impl<'tcx> Patcher<'tcx> {
                             } else {
                                 suggest_fix(tcx, generics.span, "<'db>");
                             }
-                        }
 
-                        break 'prove;
+                            true
+                        } else {
+                            false
+                        };
+
+                        break 'prove TyCtorGenerics {
+                            has_db_possibly_virtual: true,
+                            db_added,
+                        };
                     }
                 }
             }
@@ -390,7 +418,7 @@ impl<'tcx> Patcher<'tcx> {
                 did_visitor.visit_ty(tcx.type_of(target).skip_binder());
 
                 if did_visitor.found_db_param {
-                    if let Some(target) = target.as_local()
+                    let db_added = if let Some(target) = target.as_local()
                         && let target = tcx.hir_node_by_def_id(target).expect_item()
                         && let hir::ItemKind::TyAlias(_, generics, _) = target.kind
                     {
@@ -399,17 +427,27 @@ impl<'tcx> Patcher<'tcx> {
                         } else {
                             suggest_fix(tcx, generics.span, "<'db>");
                         }
-                    }
 
-                    break 'prove;
+                        true
+                    } else {
+                        false
+                    };
+
+                    break 'prove TyCtorGenerics {
+                        has_db_possibly_virtual: true,
+                        db_added,
+                    };
                 }
             }
 
-            return false;
-        }
+            break 'prove TyCtorGenerics {
+                has_db_possibly_virtual: false,
+                db_added: false,
+            };
+        };
 
-        self.requires_db.insert(target, true);
-        true
+        self.ctor_facts.insert(target, facts);
+        facts
     }
 }
 
@@ -522,7 +560,7 @@ impl<'tcx> hir_visit::Visitor<'tcx> for Patcher<'tcx> {
             }) = path.segments.last()
             && generics.is_none_or(|v| v.parenthesized == GenericArgsParentheses::No)
         {
-            let needs_db_lt = self.ty_ctor_requires_db_param(target);
+            let target_generics = self.ty_ctor_generics(target);
 
             // Ensure traits are implemented.
             if self
@@ -552,7 +590,7 @@ impl<'tcx> hir_visit::Visitor<'tcx> for Patcher<'tcx> {
 
             // Ensure `'db` lifetime is present.
             let is_missing_db_lt = 'should_emit: {
-                if !needs_db_lt {
+                if !target_generics.has_db_possibly_virtual {
                     break 'should_emit false;
                 }
 
@@ -564,19 +602,29 @@ impl<'tcx> hir_visit::Visitor<'tcx> for Patcher<'tcx> {
                             self.mentions_db_in_ty = true;
                             break 'should_emit false;
                         }
+                    }
 
-                        if lt.is_implicit() {
-                            break 'should_emit true;
-                        }
+                    let explicit_lt_count = generics
+                        .args
+                        .iter()
+                        .take_while(
+                            |v| matches!(v, hir::GenericArg::Lifetime(lt) if !lt.is_implicit()),
+                        )
+                        .count();
 
-                        match lt.kind {
-                            hir::LifetimeKind::Error(_) => {
-                                break 'should_emit true;
-                            }
-                            _ => {
-                                break 'should_emit false;
-                            }
-                        }
+                    let mut expected_lt_count = tcx
+                        .generics_of(target)
+                        .own_params
+                        .iter()
+                        .take_while(|v| matches!(v.kind, GenericParamDefKind::Lifetime))
+                        .count();
+
+                    if target_generics.db_added {
+                        expected_lt_count += 1;
+                    }
+
+                    if explicit_lt_count == expected_lt_count {
+                        break 'should_emit false;
                     }
 
                     break 'should_emit true;
