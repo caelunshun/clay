@@ -49,7 +49,7 @@ impl<'db> ExprPathResult<'db> {
 
     pub fn as_ident_or_res(
         self,
-        s: &Session,
+        s: &'db Session,
         path: &AstExprPath<'db>,
     ) -> Result<ExprPathIdentOrResolution<'db>, ErrorGuaranteed> {
         match self {
@@ -149,7 +149,7 @@ pub struct TypeRelativeAssoc<'db> {
 }
 
 impl<'db> ExprPathResolution<'db> {
-    pub fn bare_what(self, s: &Session) -> String {
+    pub fn bare_what(self, s: &'db Session) -> String {
         match self {
             ExprPathResolution::ResolvedSelfTy => "`Self`".to_string(),
             ExprPathResolution::ResolvedModule(def) => def.r(s).bare_category_path(s),
@@ -194,7 +194,11 @@ pub enum PathResolvedValue<'db> {
 }
 
 impl<'db> ExprPathResolution<'db> {
-    pub fn as_value(self, s: &Session, path: &AstExprPath<'db>) -> Option<PathResolvedValue<'db>> {
+    pub fn as_value(
+        self,
+        s: &'db Session,
+        path: &AstExprPath<'db>,
+    ) -> Option<PathResolvedValue<'db>> {
         if let Some(resolved_ty) = self.as_resolved_ty(s, path) {
             return Some(PathResolvedValue::AdtCtorTy(resolved_ty));
         }
@@ -220,7 +224,11 @@ impl<'db> ExprPathResolution<'db> {
         }
     }
 
-    pub fn as_adt(self, s: &Session, path: &AstExprPath<'db>) -> Option<AdtCtorUnresolved<'db>> {
+    pub fn as_adt(
+        self,
+        s: &'db Session,
+        path: &AstExprPath<'db>,
+    ) -> Option<AdtCtorUnresolved<'db>> {
         if let Some(resolved_ty) = self.as_resolved_ty(s, path) {
             return Some(AdtCtorUnresolved::ResolvedTy(resolved_ty));
         }
@@ -238,7 +246,7 @@ impl<'db> ExprPathResolution<'db> {
         }
     }
 
-    pub fn as_resolved_ty(self, s: &Session, path: &AstExprPath<'db>) -> Option<SigTy<'db>> {
+    pub fn as_resolved_ty(self, s: &'db Session, path: &AstExprPath<'db>) -> Option<SigTy<'db>> {
         match self {
             ExprPathResolution::ResolvedSelfTy => Some(
                 SigTyInner {

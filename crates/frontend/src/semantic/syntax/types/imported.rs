@@ -405,7 +405,7 @@ impl<'db> fmt::Debug for TraitInstance<'db> {
 }
 
 impl<'db> TraitInstance<'db> {
-    pub fn to_spec(self, s: &Session) -> TraitSpec<'db> {
+    pub fn to_spec(self, s: &'db Session) -> TraitSpec<'db> {
         TraitSpec {
             def: self.def,
             params: self.params.map(s, TraitParam::Equals),

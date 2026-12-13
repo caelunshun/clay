@@ -34,7 +34,7 @@ pub enum ImplCacheEntry<'db> {
 }
 
 impl<'db> ImplCache<'db> {
-    pub fn populate(&mut self, s: &Session, krate: Obj<'db, Crate<'db>>) {
+    pub fn populate(&mut self, s: &'db Session, krate: Obj<'db, Crate<'db>>) {
         for &item in &**krate.r(s).items {
             let Some(item) = item.r(s).kind.as_impl() else {
                 continue;
@@ -415,7 +415,7 @@ enum ConditionalMatcher<'db> {
 }
 
 impl<'db> MapLayer<'db> {
-    fn insert(&mut self, ty: TyShape<'db>, index: EntryIdx, s: &Session) {
+    fn insert(&mut self, s: &'db Session, ty: TyShape<'db>, index: EntryIdx) {
         match ty {
             TyShape::Hole => {
                 self.universally_matched_by.push(index);
@@ -456,7 +456,7 @@ impl<'db> MapLayer<'db> {
 
     fn lookup<'a>(
         &'a self,
-        s: &Session,
+        s: &'db Session,
         ty: TyShape<'db>,
         set: &mut UnionIsectBuilder<slice::Iter<'a, EntryIdx>>,
     ) {

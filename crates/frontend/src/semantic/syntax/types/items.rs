@@ -9,6 +9,7 @@ use crate::{
         },
     },
     symbol,
+    utils::salsa::ValueInternExt as _,
 };
 use balsa::{LateInit, Obj, Session};
 use clay_core::FastHashMap;
@@ -69,7 +70,9 @@ balsa::obj_pointee!(AdtKindStruct<'db> => [no_eq]);
 #[derive(Debug, Clone, SalsaValue)]
 pub struct AdtKindEnum<'db> {
     pub adt: Obj<'db, AdtItem<'db>>,
+    #[salsa_value(unsafe(prove(Obj<'db, AdtEnumVariant<'db>>: SalsaValue)))]
     pub variants: LateInit<IndexVec<AdtEnumVariantIdx, Obj<'db, AdtEnumVariant<'db>>>>,
+    #[salsa_value(unsafe(prove(Symbol<'db>: SalsaValue)))]
     pub by_name: LateInit<FastHashMap<Symbol<'db>, AdtEnumVariantIdx>>,
 }
 
@@ -142,6 +145,7 @@ define_index_type! {
 pub struct AdtCtor<'db> {
     pub owner: AdtCtorOwner<'db>,
     pub syntax: AdtCtorSyntax<'db>,
+    #[salsa_value(unsafe(prove(AdtCtorField<'db>: SalsaValue)))]
     pub fields: IndexVec<AdtCtorFieldIdx, AdtCtorField<'db>>,
 }
 
@@ -151,7 +155,10 @@ balsa::obj_pointee!(AdtCtor<'db> => [no_eq]);
 pub enum AdtCtorSyntax<'db> {
     Unit,
     Tuple,
-    Named(FastHashMap<Symbol<'db>, AdtCtorFieldIdx>),
+    Named(
+        #[salsa_value(unsafe(prove(Symbol<'db>: SalsaValue)))]
+        FastHashMap<Symbol<'db>, AdtCtorFieldIdx>,
+    ),
 }
 
 impl<'db> AdtCtorSyntax<'db> {
@@ -216,15 +223,15 @@ pub struct AdtCtorInstance<'db> {
 }
 
 impl<'db> AdtCtorInstance<'db> {
-    pub fn to_adt_instance(self, s: &Session) -> AdtInstance<'db> {
+    pub fn to_adt_instance(self, s: &'db Session) -> AdtInstance<'db> {
         AdtInstance {
             def: self.def.r(s).owner.item(s),
             params: self.params,
         }
     }
 
-    pub fn to_adt_instance_ty(self, s: &Session) -> Ty<'db> {
-        TyKind::Adt(self.to_adt_instance(s.session())).intern(s)
+    pub fn to_adt_instance_ty(self, s: &'db Session) -> Ty<'db> {
+        TyKind::Adt(self.to_adt_instance(s)).intern(s)
     }
 }
 
@@ -330,7 +337,7 @@ impl<'db> AnyGeneric<'db> {
         }
     }
 
-    pub fn ident(self, s: &Session) -> AnyGenericIdent<'db> {
+    pub fn ident(self, s: &'db Session) -> AnyGenericIdent<'db> {
         match self {
             AnyGeneric::Re(def) => AnyGenericIdent::Re(def.r(s).lifetime),
             AnyGeneric::Ty(def) => AnyGenericIdent::Ty(def.r(s).ident),
@@ -359,21 +366,21 @@ impl<'db> AnyGeneric<'db> {
         self.as_ty().unwrap()
     }
 
-    pub fn binder(self, s: &Session) -> PosInBinder<'db> {
+    pub fn binder(self, s: &'db Session) -> PosInBinder<'db> {
         match self {
             AnyGeneric::Re(re) => *re.r(s).binder,
             AnyGeneric::Ty(ty) => *ty.r(s).binder,
         }
     }
 
-    pub fn clauses(self, s: &Session) -> SigTraitClauseList<'db> {
+    pub fn clauses(self, s: &'db Session) -> SigTraitClauseList<'db> {
         match self {
             AnyGeneric::Re(re) => *re.r(s).clauses,
             AnyGeneric::Ty(ty) => *ty.r(s).clauses,
         }
     }
 
-    pub fn span(self, s: &Session) -> Span<'db> {
+    pub fn span(self, s: &'db Session) -> Span<'db> {
         match self {
             AnyGeneric::Re(v) => v.r(s).span,
             AnyGeneric::Ty(v) => v.r(s).span,

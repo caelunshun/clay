@@ -192,7 +192,7 @@ macro_rules! define_lang_items {
             }
 
             $(
-                pub fn $name(&self) -> Option<<$validator as LangItemValidator>::Stored> {
+                pub fn $name(&self) -> Option<<$validator as LangItemValidator<'db>>::Stored> {
                     LateInit::get(&self.$name).cloned()
                 }
             )*

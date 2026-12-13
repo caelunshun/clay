@@ -73,7 +73,7 @@ pub struct ThirExpr<'db> {
 balsa::obj_pointee!(ThirExpr<'db> => [no_eq]);
 
 impl<'db> ThirExpr<'db> {
-    pub fn causes_divergence(&self, s: &Session) -> bool {
+    pub fn causes_divergence(&self, s: &'db Session) -> bool {
         matches!(self.ty.r(s).kind, SigTyKind::Simple(SimpleTyKind::Never))
     }
 }

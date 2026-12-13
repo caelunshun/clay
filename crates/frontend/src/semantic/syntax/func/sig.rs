@@ -49,7 +49,7 @@ pub enum FnDefOwner<'db> {
 }
 
 impl<'db> FnDefOwner<'db> {
-    pub fn as_item(self, s: &Session) -> Obj<'db, Item<'db>> {
+    pub fn as_item(self, s: &'db Session) -> Obj<'db, Item<'db>> {
         match self {
             FnDefOwner::Item(def) => def.r(s).item,
             FnDefOwner::TraitMethod(def, _) => def.r(s).item,

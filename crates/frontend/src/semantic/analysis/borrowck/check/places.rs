@@ -30,7 +30,7 @@ pub struct PlaceNumbering<'db> {
 
 impl<'db> PlaceNumbering<'db> {
     #[track_caller]
-    pub fn lookup_range(&self, s: &Session, place: MirPlace<'db>) -> Range<AtomicPlaceIdx> {
+    pub fn lookup_range(&self, s: &'db Session, place: MirPlace<'db>) -> Range<AtomicPlaceIdx> {
         assert!(is_place_direct(s, place));
 
         self.place_to_range[&place]
@@ -100,7 +100,7 @@ impl<'db> PlaceNumberingBuilder<'db> {
         return TrieNodeIdx::from_usize(first_child.index() + child_idx);
     }
 
-    pub fn mention(&mut self, s: &Session, place: MirPlace<'db>) {
+    pub fn mention(&mut self, s: &'db Session, place: MirPlace<'db>) {
         assert!(place.local < self.local_count);
 
         let mut curr = TrieNodeIdx::from_usize(place.local.index());

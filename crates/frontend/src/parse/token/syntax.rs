@@ -12,6 +12,7 @@ use crate::{
     utils::lang::ConstFmt,
 };
 use balsa::Session;
+use salsa::SalsaValue;
 use smallvec::SmallVec;
 use std::{
     fmt::{self, Display, Write},
@@ -360,7 +361,7 @@ impl<'db> TokenNumLitKind<'db> {
         }
     }
 
-    pub fn lit(self, s: &Session) -> impl fmt::Display {
+    pub fn lit(self, s: &'db Session) -> impl fmt::Display {
         fmt::from_fn(move |f| match self {
             TokenNumLitKind::Integral {
                 base,

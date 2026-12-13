@@ -1217,7 +1217,7 @@ pub enum DefinedGenericTy<'db> {
 }
 
 impl<'db> DefinedGenericTy<'db> {
-    pub fn span(self, s: &Session) -> Span<'db> {
+    pub fn span(self, s: &'db Session) -> Span<'db> {
         match self {
             DefinedGenericTy::Sig(def) => def.r(s).span,
             DefinedGenericTy::Hrtb(span, _) => span,
@@ -1232,7 +1232,7 @@ pub enum DefinedGenericRe<'db> {
 }
 
 impl<'db> DefinedGenericRe<'db> {
-    pub fn span(self, s: &Session) -> Span<'db> {
+    pub fn span(self, s: &'db Session) -> Span<'db> {
         match self {
             DefinedGenericRe::Sig(def) => def.r(s).span,
             DefinedGenericRe::Hrtb(span, _) => span,

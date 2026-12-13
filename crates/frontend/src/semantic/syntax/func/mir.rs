@@ -1319,18 +1319,22 @@ impl<'db> MirPlace<'db> {
         Self { local, projections }
     }
 
-    pub fn new_root(s: &Session, local: MirLocalIdx) -> Self {
+    pub fn new_root(s: &'db Session, local: MirLocalIdx) -> Self {
         Self::new(local, ListIntern::new_empty(s))
     }
 
-    pub fn extend(self, s: &Session, proj: impl IntoIterator<Item = MirPlaceElem<'db>>) -> Self {
+    pub fn extend(
+        self,
+        s: &'db Session,
+        proj: impl IntoIterator<Item = MirPlaceElem<'db>>,
+    ) -> Self {
         Self {
             local: self.local,
             projections: self.projections.extend(s, proj),
         }
     }
 
-    pub fn truncate_to_len(self, s: &Session, len: usize) -> Self {
+    pub fn truncate_to_len(self, s: &'db Session, len: usize) -> Self {
         Self {
             local: self.local,
             projections: self.projections.truncate_to_len_copy(s, len),

@@ -34,8 +34,10 @@ pub struct Item<'db> {
     pub category: ItemCategory,
     pub name: Option<Ident<'db>>,
     pub path: Symbol<'db>,
+    #[salsa_value(unsafe(prove(Symbol<'db>: SalsaValue, DirectUse<'db>: SalsaValue)))]
     pub direct_uses: LateInit<FastIndexMap<Symbol<'db>, DirectUse<'db>>>,
     pub glob_uses: LateInit<Vec<GlobUse<'db>>>,
+    #[salsa_value(unsafe(prove(Obj<'db, TraitItem<'db>>: SalsaValue)))]
     pub traits_in_scope: LateInit<FastHashSet<Obj<'db, TraitItem<'db>>>>,
     pub attrs: LateInit<Vec<Obj<'db, Attribute<'db>>>>,
     pub kind: LateInit<ItemKind<'db>>,
@@ -44,15 +46,15 @@ pub struct Item<'db> {
 balsa::obj_pointee!(Item<'db> => [no_eq]);
 
 impl<'db> Item<'db> {
-    pub fn display_path(&self, s: &Session) -> ItemPathFmt<'db> {
+    pub fn display_path(&self, s: &'db Session) -> ItemPathFmt<'db> {
         ItemPathFmt {
             prefix: self.krate.r(s).name,
             main_part: self.path,
         }
     }
 
-    pub fn bare_category_path(&self, s: &Session) -> String {
-        format!("{} `{}`", self.category.bare_what(), self.display_path(s))
+    pub fn bare_category_path(&self, s: &'db Session) -> String {
+        format!("{} `{}`", self.category.bare_what(s), self.display_path(s))
     }
 }
 
@@ -63,7 +65,7 @@ pub enum Visibility<'db> {
 }
 
 impl<'db> Visibility<'db> {
-    pub fn is_visible_to(self, s: &Session, vis_ctxt: Obj<'db, Item<'db>>) -> bool {
+    pub fn is_visible_to(self, s: &'db Session, vis_ctxt: Obj<'db, Item<'db>>) -> bool {
         match self {
             Visibility::Pub => true,
             Visibility::PubIn(vis_in) => FrozenModuleResolver(s).is_descendant(vis_ctxt, vis_in),
@@ -150,15 +152,15 @@ pub struct EnumVariantItem<'db> {
 balsa::obj_pointee!(EnumVariantItem<'db> => [no_eq]);
 
 impl<'db> EnumVariantItem<'db> {
-    pub fn adt(&self, s: &Session) -> Obj<'db, AdtItem<'db>> {
+    pub fn adt(&self, s: &'db Session) -> Obj<'db, AdtItem<'db>> {
         self.owner.r(s).kind.as_adt().unwrap()
     }
 
-    pub fn adt_as_enum(&self, s: &Session) -> Obj<'db, AdtKindEnum<'db>> {
+    pub fn adt_as_enum(&self, s: &'db Session) -> Obj<'db, AdtKindEnum<'db>> {
         self.adt(s).r(s).kind.as_enum().unwrap()
     }
 
-    pub fn adt_variant(&self, s: &Session) -> Obj<'db, AdtEnumVariant<'db>> {
+    pub fn adt_variant(&self, s: &'db Session) -> Obj<'db, AdtEnumVariant<'db>> {
         self.adt_as_enum(s).r(s).variants[self.idx as usize]
     }
 }

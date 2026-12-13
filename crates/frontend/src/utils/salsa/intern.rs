@@ -9,7 +9,7 @@ use std::hash;
 pub trait ValueIntern<'db>: 'db + Copy + hash::Hash + Eq {
     type Value: SalsaValue + Clone + hash::Hash + Eq;
 
-    fn new<T>(s: &'db Session, value: Self::Value) -> Self;
+    fn new(s: &'db Session, value: Self::Value) -> Self;
 
     fn r(self, s: &'db Session) -> &'db Self::Value;
 }
@@ -47,7 +47,7 @@ macro_rules! value_intern {
         impl<$lt> $crate::utils::salsa::value_intern_inner::ValueIntern<$lt> for $name<$lt> {
             type Value = $ty;
 
-            fn new<T>(
+            fn new(
                 s: &$lt $crate::utils::salsa::value_intern_inner::Session,
                 value: Self::Value,
             ) -> Self
@@ -80,6 +80,11 @@ pub trait ListIntern<'db>: 'db + Copy + hash::Hash + Eq {
         Self::new(s, [])
     }
 
+    fn new_slice(s: &'db Session, values: &[Self::Value]) -> Self {
+        // TODO: perhaps only copy if necessary?
+        Self::new_iter(s, values.iter().cloned())
+    }
+
     fn new_iter(s: &'db Session, values: impl IntoIterator<Item = Self::Value>) -> Self {
         let scratch_bump = ScratchBump::default();
         let values = BumpVec::from_iter_in(values, &scratch_bump);
@@ -102,7 +107,7 @@ pub trait ListIntern<'db>: 'db + Copy + hash::Hash + Eq {
     }
 }
 
-pub trait ListInternIterExt: IntoIterator {
+pub trait ListInternIterExt: Sized + IntoIterator {
     fn intern_list<'db, O>(self, s: &'db Session) -> O
     where
         Self: IntoIterator<Item = O::Value>,

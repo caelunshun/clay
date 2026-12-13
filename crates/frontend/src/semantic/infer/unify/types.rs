@@ -92,7 +92,7 @@ impl<'db> TyUnifyTracker<'db> {
 
     pub fn lookup_universal_hrtb_universe(
         &self,
-        s: &Session,
+        s: &'db Session,
         ty: UniversalTy<'db>,
     ) -> &HrtbUniverse {
         match ty {
@@ -150,7 +150,7 @@ impl<'db> TyUnifyTracker<'db> {
 
     pub fn union_unrelated_infer_floating(
         &mut self,
-        s: &Session,
+        s: &'db Session,
         lhs: InferTyVar,
         rhs: InferTyVar,
     ) {
@@ -200,7 +200,7 @@ impl<'db> TyUnifyTracker<'db> {
 
     pub fn restrict_perm_set_of_floating(
         &mut self,
-        s: &Session,
+        s: &'db Session,
         lhs: InferTyVar,
         rhs: SimpleTySet,
     ) {

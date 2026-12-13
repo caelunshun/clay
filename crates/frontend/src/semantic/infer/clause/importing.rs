@@ -79,7 +79,7 @@ impl<'db> ClauseImportEnv<'db> {
         self.self_ty.expect("no self type specified")
     }
 
-    pub fn lookup_generic(&self, s: &Session, generic: AnyGeneric<'db>) -> TyOrRe<'db> {
+    pub fn lookup_generic(&self, s: &'db Session, generic: AnyGeneric<'db>) -> TyOrRe<'db> {
         let pos = generic.binder(s);
 
         let binder = self
@@ -93,11 +93,11 @@ impl<'db> ClauseImportEnv<'db> {
         binder.substs.r(s)[pos.idx as usize]
     }
 
-    pub fn lookup_re(&self, s: &Session, generic: Obj<'db, RegionGeneric<'db>>) -> Re {
+    pub fn lookup_re(&self, s: &'db Session, generic: Obj<'db, RegionGeneric<'db>>) -> Re {
         self.lookup_generic(s, AnyGeneric::Re(generic)).unwrap_re()
     }
 
-    pub fn lookup_ty(&self, s: &Session, generic: Obj<'db, TypeGeneric<'db>>) -> Ty<'db> {
+    pub fn lookup_ty(&self, s: &'db Session, generic: Obj<'db, TypeGeneric<'db>>) -> Ty<'db> {
         self.lookup_generic(s, AnyGeneric::Ty(generic)).unwrap_ty()
     }
 
