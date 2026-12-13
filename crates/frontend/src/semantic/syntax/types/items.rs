@@ -108,8 +108,8 @@ impl AdtCtorOwner {
 
     pub fn bare_whats(self) -> Symbol {
         match self {
-            AdtCtorOwner::Struct(..) => symbol!("`struct`s"),
-            AdtCtorOwner::EnumVariant(..) => symbol!("`enum` variants"),
+            AdtCtorOwner::Struct(..) => symbol!(s, "`struct`s"),
+            AdtCtorOwner::EnumVariant(..) => symbol!(s, "`enum` variants"),
         }
     }
 
@@ -182,9 +182,9 @@ impl AdtCtorSyntaxStyle {
 
     pub fn style_name(self) -> Symbol {
         match self {
-            AdtCtorSyntaxStyle::Unit => symbol!("unit-style"),
-            AdtCtorSyntaxStyle::Tuple => symbol!("tuple-style"),
-            AdtCtorSyntaxStyle::Named => symbol!("braced"),
+            AdtCtorSyntaxStyle::Unit => symbol!(s, "unit-style"),
+            AdtCtorSyntaxStyle::Tuple => symbol!(s, "tuple-style"),
+            AdtCtorSyntaxStyle::Named => symbol!(s, "braced"),
         }
     }
 }

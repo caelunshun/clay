@@ -419,7 +419,7 @@ impl AstPatKind {
                     segments: Rc::from_iter([AstParamedPathSegment {
                         part: AstPathPart::wrap_raw(Ident {
                             span,
-                            text: symbol!("self"),
+                            text: symbol!(s, "self"),
                             raw: false,
                         }),
                         args: None,

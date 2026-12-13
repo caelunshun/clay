@@ -36,7 +36,7 @@ pub fn parse_attributes(p: P) -> Vec<AstAttribute> {
 pub fn parse_attribute(p: P) -> Option<AstAttribute> {
     let start = p.next_span();
 
-    let mut p = p.to_parse_guard(symbol!("attribute"));
+    let mut p = p.to_parse_guard(symbol!(s, "attribute"));
     let p = &mut *p;
 
     match_punct(punct!('#')).expect(p)?;
@@ -81,7 +81,7 @@ pub fn parse_attribute(p: P) -> Option<AstAttribute> {
 pub fn parse_bare_path(p: P) -> Option<AstBarePath> {
     let start = p.next_span();
 
-    let mut p = p.to_parse_guard(symbol!("path"));
+    let mut p = p.to_parse_guard(symbol!(s, "path"));
     let p = &mut *p;
 
     let mut parts = Vec::new();
@@ -113,7 +113,7 @@ pub fn parse_bare_path(p: P) -> Option<AstBarePath> {
 }
 
 pub fn parse_path_part(p: P) -> Option<AstPathPart> {
-    let mut p = p.to_parse_guard(symbol!("path part"));
+    let mut p = p.to_parse_guard(symbol!(s, "path part"));
     let p = &mut *p;
 
     if let Some(ident) = match_ident().expect(p) {
@@ -132,7 +132,7 @@ pub fn parse_path_part(p: P) -> Option<AstPathPart> {
 pub fn parse_tree_path(p: P) -> Option<AstTreePath> {
     let start = p.next_span();
 
-    let mut p = p.to_parse_guard(symbol!("path"));
+    let mut p = p.to_parse_guard(symbol!(s, "path"));
     let p = &mut *p;
 
     let mut parts = Vec::new();
@@ -205,7 +205,7 @@ pub fn parse_tree_path(p: P) -> Option<AstTreePath> {
 }
 
 pub fn parse_paramed_path(p: P) -> Option<AstParamedPath> {
-    let mut p = p.to_parse_guard(symbol!("path"));
+    let mut p = p.to_parse_guard(symbol!(s, "path"));
     let p = &mut p;
 
     parse_paramed_path_no_guard(p)
@@ -251,7 +251,7 @@ pub fn parse_paramed_path_no_guard(p: P) -> Option<AstParamedPath> {
 }
 
 pub fn match_mutability() -> impl TokenMatcher<Output = Option<AstMutability>> {
-    token_matcher(symbol!("mutability"), |c, _| {
+    token_matcher(symbol!(s, "mutability"), |c, _| {
         if let Some(kw) = match_kw(kw!("mut")).consume(c) {
             return Some(AstMutability::Mut(kw.span));
         }
@@ -300,7 +300,7 @@ pub fn parse_ref_prefix<'g>(p: &mut impl TokenParserLike<'g>) -> Option<AstRefPr
 
             Some(Lifetime {
                 span: start,
-                name: symbol!("gc"),
+                name: symbol!(s, "gc"),
             })
         }
     };
@@ -309,16 +309,16 @@ pub fn parse_ref_prefix<'g>(p: &mut impl TokenParserLike<'g>) -> Option<AstRefPr
 }
 
 pub fn parse_visibility(p: P) -> AstVisibility {
-    let mut p = p.to_parse_guard(symbol!("visibility"));
+    let mut p = p.to_parse_guard(symbol!(s, "visibility"));
     let p = &mut *p;
 
     let start = p.next_span();
 
-    if let Some(vis) = parse_visibility_shortcut(p, symbol!("`pub(crate)`"), kw!("crate")) {
+    if let Some(vis) = parse_visibility_shortcut(p, symbol!(s, "`pub(crate)`"), kw!("crate")) {
         return vis;
     }
 
-    if let Some(vis) = parse_visibility_shortcut(p, symbol!("`pub(super)`"), kw!("super")) {
+    if let Some(vis) = parse_visibility_shortcut(p, symbol!(s, "`pub(super)`"), kw!("super")) {
         return vis;
     }
 
@@ -351,7 +351,7 @@ pub fn parse_visibility_in_path(p: P) -> Option<AstVisibility> {
 
     let mut group_keep_alive = None;
 
-    let path_cursor = p.expect(symbol!("`pub(in <...>)`"), |c| {
+    let path_cursor = p.expect(symbol!(s, "`pub(in <...>)`"), |c| {
         match_kw(kw!("pub")).consume(c)?;
 
         let group = match_group(GroupDelimiter::Paren).consume(c)?;

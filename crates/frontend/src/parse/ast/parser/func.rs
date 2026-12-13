@@ -97,7 +97,7 @@ pub fn parse_func_arg(p: P) -> AstFnArg {
     // reinterpret a pattern as a shorthand parameter because reference patterns don't have
     // lifetimes. We'll just attempt to parse the entire thing as its own syntax and, if failed,
     // parse it as a pattern—patterns give fairly good diagnostics as a fallback.
-    if let Some((prefix, muta)) = p.expect_covert(false, symbol!("self parameter"), |c| {
+    if let Some((prefix, muta)) = p.expect_covert(false, symbol!(s, "self parameter"), |c| {
         let prefix = parse_ref_prefix(c)?;
         let muta = parse_mutability(c);
         match_kw(kw!("self")).consume(c)?;
@@ -212,7 +212,7 @@ pub fn parse_expr_pratt_or_error(p: P, flags: AstExprFlags, min_bp: Bp) -> AstEx
 }
 
 pub fn parse_expr_pratt_seed(p: P, flags: AstExprFlags) -> Option<AstExpr> {
-    let mut p = p.to_parse_guard(symbol!("expression"));
+    let mut p = p.to_parse_guard(symbol!(s, "expression"));
     let p = &mut *p;
 
     let seed_start = p.next_span();
@@ -383,14 +383,14 @@ pub fn parse_expr_pratt_seed(p: P, flags: AstExprFlags) -> Option<AstExpr> {
 
     // Parse a `continue` expression
     if match_kw(kw!("continue")).expect(p).is_some() {
-        let label = match_lifetime().expect_to_parse(p, symbol!("optional label"));
+        let label = match_lifetime().expect_to_parse(p, symbol!(s, "optional label"));
 
         return Some(build_expr(AstExprKind::Continue(label), p));
     }
 
     // Parse a `break` expression
     if match_kw(kw!("break")).expect(p).is_some() {
-        let label = match_lifetime().expect_to_parse(p, symbol!("optional label"));
+        let label = match_lifetime().expect_to_parse(p, symbol!(s, "optional label"));
 
         let expr = parse_expr_pratt(p, flags, expr_bp::PRE_BREAK.right);
 
@@ -603,7 +603,7 @@ pub fn parse_expr_literal_as_expr_with_negate(p: P) -> Option<AstExpr> {
 }
 
 pub fn parse_expr_literal(p: P) -> Option<AstLit> {
-    let mut p = p.to_parse_guard(symbol!("literal expression"));
+    let mut p = p.to_parse_guard(symbol!(s, "literal expression"));
     let p = &mut *p;
 
     let start = p.next_span();
@@ -642,7 +642,7 @@ pub fn parse_expr_literal(p: P) -> Option<AstLit> {
 }
 
 pub fn parse_label(p: P) -> Option<Lifetime> {
-    let lt = match_lifetime().expect_to_parse(p, symbol!("block label"))?;
+    let lt = match_lifetime().expect_to_parse(p, symbol!(s, "block label"))?;
 
     if match_punct(punct!(':')).expect(p).is_none() {
         p.stuck().ignore_not_in_loop();
@@ -839,7 +839,7 @@ pub fn parse_expr_pratt_chain(p: P, flags: AstExprFlags, min_bp: Bp, seed: AstEx
             continue 'chaining;
         }
 
-        let mut p = p.to_parse_guard(symbol!("operator"));
+        let mut p = p.to_parse_guard(symbol!(s, "operator"));
         let p = &mut *p;
 
         // Match punctuation-demarcated infix operations
@@ -974,7 +974,7 @@ pub fn parse_expr_range_limits(p: P) -> Option<(Span, AstRangeLimits)> {
 }
 
 pub fn parse_expr_path(p: P) -> Option<AstExprPath> {
-    let mut p = p.to_parse_guard(symbol!("path"));
+    let mut p = p.to_parse_guard(symbol!(s, "path"));
     let p = &mut *p;
 
     let start = p.next_span();

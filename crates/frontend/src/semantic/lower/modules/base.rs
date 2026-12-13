@@ -20,8 +20,8 @@ pub enum ItemPurpose {
 impl ItemPurpose {
     pub fn as_a_what(self) -> Symbol {
         match self {
-            ItemPurpose::VisibilityTarget => symbol!("a visibility target"),
-            ItemPurpose::GlobUseTarget => symbol!("a glob-use target"),
+            ItemPurpose::VisibilityTarget => symbol!(s, "a visibility target"),
+            ItemPurpose::GlobUseTarget => symbol!(s, "a glob-use target"),
         }
     }
 }
@@ -41,27 +41,27 @@ pub enum ItemCategory {
 impl ItemCategory {
     pub fn bare_what(self) -> Symbol {
         match self {
-            ItemCategory::Module => symbol!("module"),
-            ItemCategory::Impl => symbol!("impl"),
-            ItemCategory::Trait => symbol!("trait"),
-            ItemCategory::Struct => symbol!("struct"),
-            ItemCategory::Enum => symbol!("enum"),
-            ItemCategory::EnumVariant => symbol!("enum variant"),
-            ItemCategory::Fn => symbol!("function"),
-            ItemCategory::TypeAlias => symbol!("type"),
+            ItemCategory::Module => symbol!(s, "module"),
+            ItemCategory::Impl => symbol!(s, "impl"),
+            ItemCategory::Trait => symbol!(s, "trait"),
+            ItemCategory::Struct => symbol!(s, "struct"),
+            ItemCategory::Enum => symbol!(s, "enum"),
+            ItemCategory::EnumVariant => symbol!(s, "enum variant"),
+            ItemCategory::Fn => symbol!(s, "function"),
+            ItemCategory::TypeAlias => symbol!(s, "type"),
         }
     }
 
     pub fn a_what(self) -> Symbol {
         match self {
-            ItemCategory::Module => symbol!("a module"),
-            ItemCategory::Impl => symbol!("an impl"),
-            ItemCategory::Trait => symbol!("a trait"),
-            ItemCategory::Struct => symbol!("a struct"),
-            ItemCategory::Enum => symbol!("an enum"),
-            ItemCategory::EnumVariant => symbol!("an enum variant"),
-            ItemCategory::Fn => symbol!("a function"),
-            ItemCategory::TypeAlias => symbol!("a type"),
+            ItemCategory::Module => symbol!(s, "a module"),
+            ItemCategory::Impl => symbol!(s, "an impl"),
+            ItemCategory::Trait => symbol!(s, "a trait"),
+            ItemCategory::Struct => symbol!(s, "a struct"),
+            ItemCategory::Enum => symbol!(s, "an enum"),
+            ItemCategory::EnumVariant => symbol!(s, "an enum variant"),
+            ItemCategory::Fn => symbol!(s, "a function"),
+            ItemCategory::TypeAlias => symbol!(s, "a type"),
         }
     }
 

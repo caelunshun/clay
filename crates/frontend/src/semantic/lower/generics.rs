@@ -257,7 +257,7 @@ impl IntraItemLowerCtxt<'_> {
                 },
                 None => SigHrtbDebruijnDef {
                     span: Span::DUMMY,
-                    name: symbol!("error"),
+                    name: symbol!(s, "error"),
                     kind: TyOrReKind::Ty,
                     clauses: SigTraitClauseList {
                         span: Span::DUMMY,

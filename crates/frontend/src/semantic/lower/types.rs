@@ -126,11 +126,11 @@ impl IntraItemLowerCtxt<'_> {
         }
 
         // TODO: Use actual keyword lifetimes
-        if ast.name == symbol!("gc") {
+        if ast.name == symbol!(s, "gc") {
             return SigReKind::Gc.wrap(ast.span);
         }
 
-        if ast.name == symbol!("_") {
+        if ast.name == symbol!(s, "_") {
             return SigReKind::Infer.wrap(ast.span);
         }
 

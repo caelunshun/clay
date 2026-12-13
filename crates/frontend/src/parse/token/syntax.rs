@@ -180,9 +180,9 @@ impl GroupDelimiter {
 
     pub fn opening_name(self) -> Symbol {
         match self {
-            GroupDelimiter::Brace => symbol!("`{`"),
-            GroupDelimiter::Bracket => symbol!("`[`"),
-            GroupDelimiter::Paren => symbol!("`(`"),
+            GroupDelimiter::Brace => symbol!(s, "`{`"),
+            GroupDelimiter::Bracket => symbol!(s, "`[`"),
+            GroupDelimiter::Paren => symbol!(s, "`(`"),
             GroupDelimiter::File | GroupDelimiter::Macro => unreachable!(),
         }
     }
@@ -199,10 +199,10 @@ impl GroupDelimiter {
 
     pub fn closing_name(self) -> Symbol {
         match self {
-            GroupDelimiter::Brace => symbol!("`}`"),
-            GroupDelimiter::Bracket => symbol!("`]`"),
-            GroupDelimiter::Paren => symbol!("`)`"),
-            GroupDelimiter::File => symbol!("end-of-file"),
+            GroupDelimiter::Brace => symbol!(s, "`}`"),
+            GroupDelimiter::Bracket => symbol!(s, "`]`"),
+            GroupDelimiter::Paren => symbol!(s, "`)`"),
+            GroupDelimiter::File => symbol!(s, "end-of-file"),
             GroupDelimiter::Macro => unreachable!(),
         }
     }
@@ -297,9 +297,9 @@ impl StrLitKind {
 
     pub fn prefix(self) -> Symbol {
         match self {
-            Self::Utf8Slice => symbol!(""),
-            Self::ByteLiteral => symbol!("b"),
-            Self::NulTerminated => symbol!("c"),
+            Self::Utf8Slice => symbol!(s, ""),
+            Self::ByteLiteral => symbol!(s, "b"),
+            Self::NulTerminated => symbol!(s, "c"),
         }
     }
 }
@@ -350,7 +350,7 @@ impl TokenNumLitKind {
                     suffix: None,
                 },
                 TokenNumLitKind::Floating {
-                    int_part: symbol!(""),
+                    int_part: symbol!(s, ""),
                     dec_part: Some(dec_part),
                     exp_part,
                     suffix,
@@ -446,19 +446,19 @@ impl NumLitBase {
 
     pub fn name(self) -> Symbol {
         match self {
-            NumLitBase::Decimal => symbol!("decimal"),
-            NumLitBase::Binary => symbol!("binary"),
-            NumLitBase::Hexadecimal => symbol!("hexadecimal"),
-            NumLitBase::Octal => symbol!("octal"),
+            NumLitBase::Decimal => symbol!(s, "decimal"),
+            NumLitBase::Binary => symbol!(s, "binary"),
+            NumLitBase::Hexadecimal => symbol!(s, "hexadecimal"),
+            NumLitBase::Octal => symbol!(s, "octal"),
         }
     }
 
     pub fn digit_name(self) -> Symbol {
         match self {
-            NumLitBase::Decimal => symbol!("decimal digit"),
-            NumLitBase::Binary => symbol!("binary digit"),
-            NumLitBase::Hexadecimal => symbol!("hexadecimal digit"),
-            NumLitBase::Octal => symbol!("octal digit"),
+            NumLitBase::Decimal => symbol!(s, "decimal digit"),
+            NumLitBase::Binary => symbol!(s, "binary digit"),
+            NumLitBase::Hexadecimal => symbol!(s, "hexadecimal digit"),
+            NumLitBase::Octal => symbol!(s, "octal digit"),
         }
     }
 
@@ -514,13 +514,13 @@ macro_rules! define_puncts {
 
             pub fn bare_name(self) -> Symbol {
                 match self {
-                    $(Self::$name => symbol!(concat!($ch)),)*
+                    $(Self::$name => symbol!(s, concat!($ch)),)*
                 }
             }
 
             pub fn expectation_name(self) -> Symbol {
                 match self {
-                    $(Self::$name => symbol!(concat!("`", $ch, "`")),)*
+                    $(Self::$name => symbol!(s, concat!("`", $ch, "`")),)*
                 }
             }
         }

@@ -66,7 +66,7 @@ impl IntraItemLowerCtxt<'_> {
         &mut self,
         attr: &AstAttribute,
     ) -> Result<Option<AttributeKind>, ErrorGuaranteed> {
-        if attr.path.as_symbol() == Some(symbol!("lang")) {
+        if attr.path.as_symbol() == Some(symbol!(s, "lang")) {
             return self
                 .lower_early_attribute_lang(attr)
                 .map(AttributeKind::Lang)

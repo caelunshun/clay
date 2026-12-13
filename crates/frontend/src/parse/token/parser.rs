@@ -21,7 +21,7 @@ pub fn tokenize(span: Span) -> TokenGroup {
     let mut parser = Parser::new(RawCharCursor::new(span, &text));
     let p = &mut parser;
 
-    if p.expect(symbol!("byte order mark"), |c| match_ch(c, '\u{feff}')) {
+    if p.expect(symbol!(s, "byte order mark"), |c| match_ch(c, '\u{feff}')) {
         // (ignore it)
     }
 
@@ -105,10 +105,10 @@ fn parse_group(p: P, group_start: Span, delimiter: GroupDelimiter) -> TokenGroup
         }
 
         // Parse comments
-        if p.expect(symbol!("`//`"), |c| {
+        if p.expect(symbol!(s, "`//`"), |c| {
             c.eat() == Some('/') && c.eat() == Some('/')
         }) {
-            while p.expect(symbol!("commented character"), |c| {
+            while p.expect(symbol!(s, "commented character"), |c| {
                 c.eat().is_none_or(|v| v != '\n')
             }) {
                 // (continue eating)
@@ -117,27 +117,27 @@ fn parse_group(p: P, group_start: Span, delimiter: GroupDelimiter) -> TokenGroup
             continue;
         }
 
-        if p.expect(symbol!("`/*`"), |c| {
+        if p.expect(symbol!(s, "`/*`"), |c| {
             c.eat() == Some('/') && c.eat() == Some('*')
         }) {
             let mut depth = 1;
 
             while depth > 0 {
-                if p.expect(symbol!("`/*`"), |c| {
+                if p.expect(symbol!(s, "`/*`"), |c| {
                     c.eat() == Some('/') && c.eat() == Some('*')
                 }) {
                     depth += 1;
                     continue;
                 }
 
-                if p.expect(symbol!("`*/`"), |c| {
+                if p.expect(symbol!(s, "`*/`"), |c| {
                     c.eat() == Some('*') && c.eat() == Some('/')
                 }) {
                     depth -= 1;
                     continue;
                 }
 
-                if p.expect(symbol!("commented character"), |c| c.eat().is_some()) {
+                if p.expect(symbol!(s, "commented character"), |c| c.eat().is_some()) {
                     continue;
                 }
 
@@ -162,7 +162,7 @@ fn parse_group(p: P, group_start: Span, delimiter: GroupDelimiter) -> TokenGroup
             // Try to parse a string literal
             let mut pounds = 0;
 
-            while p.expect(symbol!("`#`"), |c| match_ch(c, '#')) {
+            while p.expect(symbol!(s, "`#`"), |c| match_ch(c, '#')) {
                 pounds += 1;
             }
 
@@ -204,7 +204,7 @@ fn parse_group(p: P, group_start: Span, delimiter: GroupDelimiter) -> TokenGroup
         }
 
         // Parse punctuation
-        if let Some(ch) = p.expect(symbol!("punctuation"), |c| match_chs(c, Punct::CHARSET)) {
+        if let Some(ch) = p.expect(symbol!(s, "punctuation"), |c| match_chs(c, Punct::CHARSET)) {
             builder.push(TokenPunct {
                 span: token_start,
                 ch: Punct::new(ch),
@@ -215,7 +215,7 @@ fn parse_group(p: P, group_start: Span, delimiter: GroupDelimiter) -> TokenGroup
         }
 
         // Parse whitespace.
-        if p.expect(symbol!("whitespace"), |c| {
+        if p.expect(symbol!(s, "whitespace"), |c| {
             c.eat().is_some_and(|c| c.is_whitespace())
         }) {
             builder.push_space();
@@ -240,7 +240,7 @@ fn parse_group(p: P, group_start: Span, delimiter: GroupDelimiter) -> TokenGroup
 fn parse_ident(p: P, visible: bool) -> Option<Ident> {
     let start = p.next_span();
 
-    let first_ch = p.expect_covert(visible, symbol!("identifier"), match_ident_first_char)?;
+    let first_ch = p.expect_covert(visible, symbol!(s, "identifier"), match_ident_first_char)?;
 
     let mut accum = String::new();
 
@@ -251,7 +251,7 @@ fn parse_ident(p: P, visible: bool) -> Option<Ident> {
         false
     };
 
-    while let Some(ch) = p.expect(symbol!("identifier character"), |c| {
+    while let Some(ch) = p.expect(symbol!(s, "identifier character"), |c| {
         c.eat().filter(|c| c.is_xid_continue())
     }) {
         accum.push(ch);
@@ -293,7 +293,7 @@ fn parse_string_lit(
     let quote_start = p.next_span();
 
     // Match the opening quote
-    if !p.expect(symbol!("`\"`"), |c| match_ch(c, '"')) {
+    if !p.expect(symbol!(s, "`\"`"), |c| match_ch(c, '"')) {
         return None;
     }
 
@@ -355,7 +355,7 @@ fn parse_string_lit(
     let mut accum = String::new();
 
     let closing_name = if pounds == 0 {
-        symbol!("`\"`")
+        symbol!(s, "`\"`")
     } else {
         let mut accum = String::new();
         accum.push_str("`\"");
@@ -411,7 +411,7 @@ fn parse_string_lit(
 fn parse_char_lit_or_lifetime(p: P) -> Option<TokenTree> {
     let start = p.next_span();
 
-    if !p.expect(symbol!("`'`"), |c| match_ch(c, '\'')) {
+    if !p.expect(symbol!(s, "`'`"), |c| match_ch(c, '\'')) {
         return None;
     }
 
@@ -421,7 +421,7 @@ fn parse_char_lit_or_lifetime(p: P) -> Option<TokenTree> {
 
     loop {
         // Match closing quote
-        if p.expect_covert(char_count == 1, symbol!("`'`"), |c| match_ch(c, '\'')) {
+        if p.expect_covert(char_count == 1, symbol!(s, "`'`"), |c| match_ch(c, '\'')) {
             if char_count != 1 {
                 Diag::span_err(
                     start.to(p.prev_span()),
@@ -460,7 +460,7 @@ fn parse_char_lit_or_lifetime(p: P) -> Option<TokenTree> {
         }
 
         // Match subsequent lifetime characters.
-        if let Some(ch) = p.expect(symbol!("lifetime character"), |c| {
+        if let Some(ch) = p.expect(symbol!(s, "lifetime character"), |c| {
             c.eat().filter(|c| c.is_xid_continue())
         }) {
             accum.push(ch);
@@ -494,18 +494,18 @@ fn parse_char_lit_or_lifetime(p: P) -> Option<TokenTree> {
 fn parse_char_escape(p: P) -> Option<char> {
     let start = p.next_span();
 
-    if !p.expect(symbol!("`\\`"), |c| match_ch(c, '\\')) {
+    if !p.expect(symbol!(s, "`\\`"), |c| match_ch(c, '\\')) {
         return None;
     }
 
     // Match well-known escapes
     let well_known = [
-        (symbol!("`r`"), 'r', '\r'),
-        (symbol!("`n`"), 'n', '\n'),
-        (symbol!("`t`"), 't', '\t'),
-        (symbol!("`0`"), '0', '\0'),
-        (symbol!("`\"`"), '"', '"'),
-        (symbol!("`'`"), '\'', '\''),
+        (symbol!(s, "`r`"), 'r', '\r'),
+        (symbol!(s, "`n`"), 'n', '\n'),
+        (symbol!(s, "`t`"), 't', '\t'),
+        (symbol!(s, "`0`"), '0', '\0'),
+        (symbol!(s, "`\"`"), '"', '"'),
+        (symbol!(s, "`'`"), '\'', '\''),
     ];
 
     for (name, ch, escape) in well_known {
@@ -515,8 +515,8 @@ fn parse_char_escape(p: P) -> Option<char> {
     }
 
     // Match ASCII escapes
-    if p.expect(symbol!("`x`"), |c| match_ch(c, 'x')) {
-        let Some(hexits) = p.expect(symbol!("hexadecimal ASCII code"), |c| {
+    if p.expect(symbol!(s, "`x`"), |c| match_ch(c, 'x')) {
+        let Some(hexits) = p.expect(symbol!(s, "hexadecimal ASCII code"), |c| {
             Some([
                 c.eat().filter(|c| c.is_ascii_hexdigit())?,
                 c.eat().filter(|c| c.is_ascii_hexdigit())?,
@@ -546,7 +546,7 @@ fn parse_char_escape(p: P) -> Option<char> {
     }
 
     // Match Unicode escapes
-    if p.expect(symbol!("`u`"), |c| match_ch(c, 'u')) {
+    if p.expect(symbol!(s, "`u`"), |c| match_ch(c, 'u')) {
         todo!()
     }
 
@@ -556,7 +556,7 @@ fn parse_char_escape(p: P) -> Option<char> {
 }
 
 fn parse_regular_char(p: P) -> Option<char> {
-    p.expect(symbol!("character"), |c| c.eat())
+    p.expect(symbol!(s, "character"), |c| c.eat())
 }
 
 #[must_use]
@@ -569,7 +569,7 @@ fn parse_num_lit(p: P, builder: &mut GroupBuilder) -> bool {
 
     fn match_integral_part(p: P, base: NumLitBase, accum: &mut String) {
         loop {
-            if p.expect(symbol!("`_`"), |c| match_ch(c, '_')) {
+            if p.expect(symbol!(s, "`_`"), |c| match_ch(c, '_')) {
                 continue;
             }
 
@@ -585,8 +585,9 @@ fn parse_num_lit(p: P, builder: &mut GroupBuilder) -> bool {
     let start = p.next_span();
 
     // Match first digit
-    let Some(first_digit) = p.expect(symbol!("digit"), |c| c.eat().filter(|v| v.is_ascii_digit()))
-    else {
+    let Some(first_digit) = p.expect(symbol!(s, "digit"), |c| {
+        c.eat().filter(|v| v.is_ascii_digit())
+    }) else {
         return false;
     };
 
@@ -599,15 +600,15 @@ fn parse_num_lit(p: P, builder: &mut GroupBuilder) -> bool {
             break 'base NumLitBase::Decimal;
         }
 
-        if p.expect(symbol!("`x`"), |c| match_ch(c, 'x')) {
+        if p.expect(symbol!(s, "`x`"), |c| match_ch(c, 'x')) {
             break 'base NumLitBase::Hexadecimal;
         }
 
-        if p.expect(symbol!("`o`"), |c| match_ch(c, 'o')) {
+        if p.expect(symbol!(s, "`o`"), |c| match_ch(c, 'o')) {
             break 'base NumLitBase::Octal;
         }
 
-        if p.expect(symbol!("`b`"), |c| match_ch(c, 'b')) {
+        if p.expect(symbol!(s, "`b`"), |c| match_ch(c, 'b')) {
             break 'base NumLitBase::Binary;
         }
 
@@ -648,7 +649,7 @@ fn parse_num_lit(p: P, builder: &mut GroupBuilder) -> bool {
     }
 
     // Match the period.
-    let dec_part = if p.expect(symbol!("`.`"), |c| match_ch(c, '.')) {
+    let dec_part = if p.expect(symbol!(s, "`.`"), |c| match_ch(c, '.')) {
         let first_period_sp = p.prev_span();
 
         // This could either be...
@@ -683,7 +684,7 @@ fn parse_num_lit(p: P, builder: &mut GroupBuilder) -> bool {
             return true;
         }
 
-        if p.expect(symbol!("`.`"), |c| match_ch(c, '.')) {
+        if p.expect(symbol!(s, "`.`"), |c| match_ch(c, '.')) {
             builder.push(TokenNumLit {
                 span: start.to(p.prev_span()),
                 kind: TokenNumLitKind::Integral {
@@ -717,17 +718,17 @@ fn parse_num_lit(p: P, builder: &mut GroupBuilder) -> bool {
     };
 
     // Match an `e` or `E`.
-    let exp_part = if p.expect(symbol!("`E`"), |c| match_ch(c, 'E'))
-        || p.expect(symbol!("`e`"), |c| match_ch(c, 'e'))
+    let exp_part = if p.expect(symbol!(s, "`E`"), |c| match_ch(c, 'E'))
+        || p.expect(symbol!(s, "`e`"), |c| match_ch(c, 'e'))
     {
         let mut accum = String::new();
 
         // Match the sign.
-        if p.expect(symbol!("`+`"), |c| match_ch(c, '+')) {
+        if p.expect(symbol!(s, "`+`"), |c| match_ch(c, '+')) {
             accum.push('+');
         }
 
-        if p.expect(symbol!("`-`"), |c| match_ch(c, '-')) {
+        if p.expect(symbol!(s, "`-`"), |c| match_ch(c, '-')) {
             accum.push('-');
         }
 

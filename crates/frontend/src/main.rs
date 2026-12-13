@@ -44,7 +44,7 @@ fn main() {
     // Compile standard library
     let std_tokens = tokenize(std_span);
     let std_ast = parse_file(&std_tokens);
-    let std_krate = lower_full_ast(s, symbol!("std"), &std_ast, |ctxt| {
+    let std_krate = lower_full_ast(s, symbol!(s, "std"), &std_ast, |ctxt| {
         ctxt.push_prelude_glob(*synthesize_bootstrap_crate(s).r(s).root);
     });
 
@@ -66,8 +66,8 @@ fn main() {
     // Compile app
     let app_tokens = tokenize(app_span);
     let app_ast = parse_file(&app_tokens);
-    let app_krate = lower_full_ast(s, symbol!("app"), &app_ast, |ctxt| {
-        ctxt.push_prelude_use(symbol!("std"), *std_krate.r(s).root);
+    let app_krate = lower_full_ast(s, symbol!(s, "app"), &app_ast, |ctxt| {
+        ctxt.push_prelude_use(symbol!(s, "std"), *std_krate.r(s).root);
         ctxt.push_prelude_glob(lang_items.std_prelude().unwrap().r(s).item);
     });
 

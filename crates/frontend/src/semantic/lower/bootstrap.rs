@@ -17,62 +17,62 @@ use crate::{
 
 pub fn synthesize_bootstrap_crate(s: &Session) -> Obj<Crate> {
     // Prepare crate data
-    let name = symbol!("bootstrap");
+    let name = symbol!(s, "bootstrap");
     let types = [
         (
-            symbol!("u8"),
+            symbol!(s, "u8"),
             SigTyKind::Simple(SimpleTyKind::Uint(IntKind::S8)).wrap(s, Span::DUMMY),
         ),
         (
-            symbol!("u16"),
+            symbol!(s, "u16"),
             SigTyKind::Simple(SimpleTyKind::Uint(IntKind::S16)).wrap(s, Span::DUMMY),
         ),
         (
-            symbol!("u32"),
+            symbol!(s, "u32"),
             SigTyKind::Simple(SimpleTyKind::Uint(IntKind::S32)).wrap(s, Span::DUMMY),
         ),
         (
-            symbol!("u64"),
+            symbol!(s, "u64"),
             SigTyKind::Simple(SimpleTyKind::Uint(IntKind::S64)).wrap(s, Span::DUMMY),
         ),
         (
-            symbol!("i8"),
+            symbol!(s, "i8"),
             SigTyKind::Simple(SimpleTyKind::Int(IntKind::S8)).wrap(s, Span::DUMMY),
         ),
         (
-            symbol!("i16"),
+            symbol!(s, "i16"),
             SigTyKind::Simple(SimpleTyKind::Int(IntKind::S16)).wrap(s, Span::DUMMY),
         ),
         (
-            symbol!("i32"),
+            symbol!(s, "i32"),
             SigTyKind::Simple(SimpleTyKind::Int(IntKind::S32)).wrap(s, Span::DUMMY),
         ),
         (
-            symbol!("i64"),
+            symbol!(s, "i64"),
             SigTyKind::Simple(SimpleTyKind::Int(IntKind::S64)).wrap(s, Span::DUMMY),
         ),
         (
-            symbol!("f32"),
+            symbol!(s, "f32"),
             SigTyKind::Simple(SimpleTyKind::Float(FloatKind::S32)).wrap(s, Span::DUMMY),
         ),
         (
-            symbol!("f64"),
+            symbol!(s, "f64"),
             SigTyKind::Simple(SimpleTyKind::Float(FloatKind::S64)).wrap(s, Span::DUMMY),
         ),
         (
-            symbol!("bool"),
+            symbol!(s, "bool"),
             SigTyKind::Simple(SimpleTyKind::Bool).wrap(s, Span::DUMMY),
         ),
         (
-            symbol!("char"),
+            symbol!(s, "char"),
             SigTyKind::Simple(SimpleTyKind::Char).wrap(s, Span::DUMMY),
         ),
         (
-            symbol!("str"),
+            symbol!(s, "str"),
             SigTyKind::Simple(SimpleTyKind::Str).wrap(s, Span::DUMMY),
         ),
         (
-            symbol!("Never"),
+            symbol!(s, "Never"),
             SigTyKind::Simple(SimpleTyKind::Never).wrap(s, Span::DUMMY),
         ),
     ];
