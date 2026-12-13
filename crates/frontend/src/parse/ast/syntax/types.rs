@@ -136,8 +136,8 @@ pub enum AstTyOrRe {
     Ty(AstTy),
 }
 
-impl HasSpan for AstTyOrRe {
-    fn span(&self) -> Span {
+impl<'db> HasSpan<'db> for AstTyOrRe {
+    fn span(&self, s: &'db Session) -> Span {
         match self {
             AstTyOrRe::Re(v) => v.span,
             AstTyOrRe::Ty(v) => v.span,

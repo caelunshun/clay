@@ -395,8 +395,8 @@ pub enum AnyGenericIdent {
     Ty(Ident),
 }
 
-impl HasSpan for AnyGenericIdent {
-    fn span(&self) -> Span {
+impl<'db> HasSpan<'db> for AnyGenericIdent {
+    fn span(&self, s: &'db Session) -> Span {
         match self {
             AnyGenericIdent::Re(v) => v.span,
             AnyGenericIdent::Ty(v) => v.span,

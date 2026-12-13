@@ -52,8 +52,8 @@ impl LocalNameIdent {
     }
 }
 
-impl HasSpan for LocalNameIdent {
-    fn span(&self) -> Span {
+impl<'db> HasSpan<'db> for LocalNameIdent {
+    fn span(&self, s: &'db Session) -> Span {
         match *self {
             LocalNameIdent::User(ident) => ident.span,
             LocalNameIdent::SelfName(span) => span,

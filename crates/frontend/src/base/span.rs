@@ -478,7 +478,7 @@ impl<'db> DurableSpanHashable<'db> {
 }
 
 pub trait HasSpan<'db> {
-    fn span(&self, db: &'db Session) -> Span<'db>;
+    fn span(&self, s: &'db Session) -> Span<'db>;
 }
 
 #[derive(Copy, Clone, SalsaValue)]

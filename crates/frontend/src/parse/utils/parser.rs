@@ -1205,8 +1205,8 @@ impl AtomSimplify for SpannedChar {
     }
 }
 
-impl HasSpan for SpannedChar {
-    fn span(&self) -> Span {
+impl<'db> HasSpan<'db> for SpannedChar {
+    fn span(&self, s: &'db Session) -> Span {
         self.span
     }
 }

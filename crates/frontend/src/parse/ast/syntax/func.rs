@@ -168,8 +168,8 @@ pub enum AstLit {
     Bool(AstBoolLit),
 }
 
-impl HasSpan for AstLit {
-    fn span(&self) -> Span {
+impl<'db> HasSpan<'db> for AstLit {
+    fn span(&self, s: &'db Session) -> Span {
         match self {
             AstLit::Number(v) => v.span,
             AstLit::Char(v) => v.span,
@@ -466,8 +466,8 @@ impl AstBindingMode {
     }
 }
 
-impl HasSpan for AstBindingMode {
-    fn span(&self) -> Span {
+impl<'db> HasSpan<'db> for AstBindingMode {
+    fn span(&self, s: &'db Session) -> Span {
         match (self.by_ref.as_explicit(), self.local_muta.as_explicit()) {
             (Some(v), None) | (None, Some(v)) => v.span(),
             (Some(lhs), Some(rhs)) => lhs.span().to(rhs.span()),

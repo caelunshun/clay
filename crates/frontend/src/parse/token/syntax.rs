@@ -81,8 +81,8 @@ impl AtomSimplify for TokenTree {
     }
 }
 
-impl HasSpan for TokenTree {
-    fn span(&self) -> Span {
+impl<'db> HasSpan<'db> for TokenTree {
+    fn span(&self, s: &'db Session) -> Span {
         match self {
             Self::Group(v) => v.span(),
             Self::Ident(v) => v.span(),
@@ -151,8 +151,8 @@ pub struct TokenGroup {
     pub tokens: TokenStream,
 }
 
-impl HasSpan for TokenGroup {
-    fn span(&self) -> Span {
+impl<'db> HasSpan<'db> for TokenGroup {
+    fn span(&self, s: &'db Session) -> Span {
         self.span
     }
 }
@@ -242,8 +242,8 @@ impl Ident {
     }
 }
 
-impl HasSpan for Ident {
-    fn span(&self) -> Span {
+impl<'db> HasSpan<'db> for Ident {
+    fn span(&self, s: &'db Session) -> Span {
         self.span
     }
 }
@@ -254,8 +254,8 @@ pub struct Lifetime {
     pub name: Symbol,
 }
 
-impl HasSpan for Lifetime {
-    fn span(&self) -> Span {
+impl<'db> HasSpan<'db> for Lifetime {
+    fn span(&self, s: &'db Session) -> Span {
         self.span
     }
 }
@@ -267,8 +267,8 @@ pub struct TokenPunct {
     pub glued: bool,
 }
 
-impl HasSpan for TokenPunct {
-    fn span(&self) -> Span {
+impl<'db> HasSpan<'db> for TokenPunct {
+    fn span(&self, s: &'db Session) -> Span {
         self.span
     }
 }
@@ -280,8 +280,8 @@ pub struct TokenStrLit {
     pub value: Symbol,
 }
 
-impl HasSpan for TokenStrLit {
-    fn span(&self) -> Span {
+impl<'db> HasSpan<'db> for TokenStrLit {
+    fn span(&self, s: &'db Session) -> Span {
         self.span
     }
 }
@@ -311,8 +311,8 @@ pub struct TokenNumLit {
     pub kind: TokenNumLitKind,
 }
 
-impl HasSpan for TokenNumLit {
-    fn span(&self) -> Span {
+impl<'db> HasSpan<'db> for TokenNumLit {
+    fn span(&self, s: &'db Session) -> Span {
         self.span
     }
 }
@@ -479,8 +479,8 @@ pub struct TokenCharLit {
     pub value: char,
 }
 
-impl HasSpan for TokenCharLit {
-    fn span(&self) -> Span {
+impl<'db> HasSpan<'db> for TokenCharLit {
+    fn span(&self, s: &'db Session) -> Span {
         self.span
     }
 }
@@ -635,8 +635,8 @@ pub enum TokenCursorElement<'a> {
     Token(&'a TokenTree),
 }
 
-impl HasSpan for TokenCursorElement<'_> {
-    fn span(&self) -> Span {
+impl<'db> HasSpan<'db> for TokenCursorElement<'_> {
+    fn span(&self, s: &'db Session) -> Span {
         match *self {
             TokenCursorElement::Ending(span) => span,
             TokenCursorElement::Token(token) => token.span(),

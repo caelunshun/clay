@@ -80,8 +80,8 @@ pub struct AstPathPart {
     raw: Ident,
 }
 
-impl HasSpan for AstPathPart {
-    fn span(&self) -> Span {
+impl<'db> HasSpan<'db> for AstPathPart {
+    fn span(&self, s: &'db Session) -> Span {
         self.raw.span
     }
 }
@@ -184,8 +184,8 @@ impl AstMutability {
     }
 }
 
-impl HasSpan for AstMutability {
-    fn span(&self) -> Span {
+impl<'db> HasSpan<'db> for AstMutability {
+    fn span(&self, s: &'db Session) -> Span {
         let (AstMutability::Mut(span) | AstMutability::Ref(span)) = *self;
         span
     }
