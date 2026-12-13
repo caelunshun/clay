@@ -134,6 +134,7 @@ impl rustc_driver::Callbacks for MyCallbacks {
             ensured_impl_pointee: FxHashSet::default(),
             mentions_db_in_ty: false,
             obj_pointee_trait: find_item(tcx, "balsa", "ObjPointee"),
+            salsa_value_trait: find_item(tcx, "salsa", "SalsaValue"),
             requires_obj: [
                 find_item(tcx, "balsa", "Obj"),
                 find_item(tcx, "balsa", "ObjPtrList"),
@@ -153,6 +154,8 @@ impl rustc_driver::Callbacks for MyCallbacks {
                 continue;
             }
 
+            patcher.ensure_is_salsa_value(item_id.owner_id.def_id);
+
             if item.is_adt() || matches!(item.kind, hir::ItemKind::TyAlias(..)) {
                 patcher.ty_ctor_requires_db_param(item_id.owner_id.to_def_id());
             }
@@ -170,10 +173,72 @@ struct Patcher<'tcx> {
     ensured_impl_pointee: FxHashSet<LocalDefId>,
     mentions_db_in_ty: bool,
     obj_pointee_trait: Option<DefId>,
+    salsa_value_trait: Option<DefId>,
     requires_obj: Vec<DefId>,
 }
 
 impl<'tcx> Patcher<'tcx> {
+    fn ensure_is_salsa_value(&mut self, target: LocalDefId) {
+        let tcx = self.tcx;
+
+        if !tcx.def_kind(target).is_adt() {
+            return;
+        }
+
+        if !self.ty_ctor_requires_db_param(target.to_def_id()) {
+            return;
+        }
+
+        let target_ty = {
+            let generics = tcx.generics_of(target);
+
+            match &generics.own_params[..generics
+                .own_params
+                .iter()
+                .take_while(|v| matches!(v.kind, GenericParamDefKind::Lifetime))
+                .count()]
+            {
+                [] => Ty::new_adt(tcx, tcx.adt_def(target), tcx.mk_args(&[])),
+                [para] if para.name.as_str() == "'db" => Ty::new_adt(
+                    tcx,
+                    tcx.adt_def(target),
+                    tcx.mk_args(&[GenericArg::from(tcx.lifetimes.re_erased)]),
+                ),
+                _ => return,
+            }
+        };
+
+        let Some(salsa_value) = self.salsa_value_trait else {
+            return;
+        };
+
+        let (icx, env) = tcx
+            .infer_ctxt()
+            .ignoring_regions()
+            .build_with_typing_env(TypingEnv::non_body_analysis(tcx, target));
+
+        let ocx = ObligationCtxt::new(&icx);
+
+        ocx.register_obligation(Obligation::new(
+            tcx,
+            ObligationCause::dummy(),
+            env,
+            TraitRef::new(tcx, salsa_value, [GenericArg::from(target_ty)]),
+        ));
+
+        if !ocx.try_evaluate_obligations().no_errors() {
+            let item = tcx
+                .hir_node(tcx.local_def_id_to_hir_id(target))
+                .expect_item();
+
+            suggest_fix(
+                tcx,
+                item.span.shrink_to_lo(),
+                &format!("#[derive(SalsaValue)]\n"),
+            );
+        }
+    }
+
     fn ensure_impl_obj_pointee(&mut self, target: LocalDefId) {
         let tcx = self.tcx;
 
