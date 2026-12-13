@@ -7,9 +7,6 @@ pub use self::disjoint_borrows::*;
 mod handle;
 pub use self::handle::*;
 
-mod late_init;
-pub use self::late_init::*;
-
 mod mapped_rc;
 pub use self::mapped_rc::*;
 

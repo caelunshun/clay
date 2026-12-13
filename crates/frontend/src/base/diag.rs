@@ -1,21 +1,10 @@
-use super::Session;
-use crate::{
-    base::{FilePos, SourceFileOrigin, SourceMap, SourceMapFile, Span},
-    flags::should_print_diagnostic_origins,
-    utils::mem::MappedRc,
-};
+use crate::{base::Span, flags::should_print_diagnostic_origins};
+use balsa::{SalsaValueType as _, Session, salsa_value_type};
 use derive_where::derive_where;
-use std::{
-    cell::{Cell, RefCell},
-    fmt,
-    marker::PhantomData,
-    mem, ops,
-    panic::Location,
-};
+use salsa::{Accumulator as _, SalsaValue};
+use std::{fmt, marker::PhantomData, panic::Location};
 
-// === Errors === //
-
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 #[non_exhaustive]
 pub struct ErrorGuaranteed;
 
@@ -49,92 +38,11 @@ impl EmissionGuarantee for ErrorGuaranteed {
 
 // === Context === //
 
-#[derive(Default)]
-pub struct DiagCtxt {
-    true_error_emitted: Cell<bool>,
-    delay_and_sort_accum: RefCell<Vec<SoftDiag>>,
-    delay_and_sort_guards: Cell<u32>,
-    delay_bug_accum: RefCell<Vec<HardDiag>>,
-}
+#[salsa::accumulator]
+struct DiagAccum(Diag<'static, Option<ErrorGuaranteed>>);
 
-impl DiagCtxt {
-    pub fn delay_and_sort(&self, s: Session) -> impl Sized {
-        self.delay_and_sort_guards.update(|v| v + 1);
-
-        scopeguard::guard_on_success((), move |()| {
-            let diag = &s.diag;
-            diag.delay_and_sort_guards.update(|v| v - 1);
-
-            if diag.delay_and_sort_guards.get() > 0 {
-                return;
-            }
-
-            let mut diags = mem::take(&mut *self.delay_and_sort_accum.borrow_mut());
-
-            diags.sort_by(|lhs, rhs| {
-                let lhs = lhs.me.spans.primary.first().map(|v| v.0.lo);
-                let rhs = rhs.me.spans.primary.first().map(|v| v.0.lo);
-
-                lhs.cmp(&rhs)
-            });
-
-            for diag in diags {
-                emit_pretty(
-                    &Session::fetch().source_map,
-                    &mut termcolor::StandardStream::stdout(termcolor::ColorChoice::Auto),
-                    &diag,
-                );
-            }
-        })
-    }
-
-    #[track_caller]
-    pub fn emit<E: EmissionGuarantee>(&self, mut diag: Diag<E>) -> E {
-        if should_print_diagnostic_origins() {
-            diag.push_child(LeafDiag::new(
-                Level::Note,
-                format_args!("diagnostic emitted by {}", std::panic::Location::caller()),
-            ));
-        }
-
-        let is_fatal = diag.is_fatal();
-        let is_delay_bug = diag.is_delay_bug();
-
-        if !is_delay_bug {
-            if self.delay_and_sort_guards.get() == 0 {
-                diag.emit_to_console();
-            } else {
-                self.delay_and_sort_accum.borrow_mut().push(diag.cast());
-            }
-
-            if is_fatal {
-                self.true_error_emitted.set(true);
-            }
-        } else {
-            self.delay_bug_accum.borrow_mut().push(diag.cast());
-        }
-
-        E::new_result(is_fatal.then(ErrorGuaranteed::new_unchecked))
-    }
-
-    #[must_use]
-    pub fn finish(&self) -> Option<ErrorGuaranteed> {
-        if self.true_error_emitted.get() {
-            return Some(ErrorGuaranteed::new_unchecked());
-        }
-
-        let delay_bugs = mem::take(&mut *self.delay_bug_accum.borrow_mut());
-
-        if delay_bugs.is_empty() {
-            return None;
-        }
-
-        for diag in delay_bugs {
-            diag.emit_to_console();
-        }
-
-        panic!("delay bugs encountered without any other hard errors");
-    }
+pub fn flush_diagnostics<'db>(db: &'db Session) {
+    todo!();
 }
 
 // === `Diag` Definition === //
@@ -166,31 +74,32 @@ impl Level {
     }
 }
 
-pub type SoftDiag = Diag<Option<ErrorGuaranteed>>;
-pub type HardDiag = Diag<ErrorGuaranteed>;
+pub type SoftDiag<'db> = Diag<'db, Option<ErrorGuaranteed>>;
+pub type HardDiag<'db> = Diag<'db, ErrorGuaranteed>;
 
 #[derive_where(Debug, Clone)]
+#[derive(SalsaValue)]
 #[repr(C)]
-pub struct Diag<E: EmissionGuarantee> {
+pub struct Diag<'db, E: EmissionGuarantee> {
     pub _guar: PhantomData<fn(E) -> E>,
-    pub me: LeafDiag,
-    pub children: Vec<LeafDiag>,
+    pub me: LeafDiag<'db>,
+    pub children: Vec<LeafDiag<'db>>,
 }
 
-impl<E: EmissionGuarantee> Diag<E> {
-    pub fn cast_ref<E2: EmissionGuarantee>(&self) -> &Diag<E2> {
+impl<'db, E: EmissionGuarantee> Diag<'db, E> {
+    pub fn cast_ref<E2: EmissionGuarantee>(&self) -> &Diag<'db, E2> {
         assert!(!E2::REQUIRES_FATAL || self.is_fatal());
 
-        unsafe { &*(self as *const Diag<E> as *const Diag<E2>) }
+        unsafe { &*(self as *const Diag<'db, E> as *const Diag<'db, E2>) }
     }
 
-    pub fn cast_mut<E2: EmissionGuarantee>(&mut self) -> &mut Diag<E2> {
+    pub fn cast_mut<E2: EmissionGuarantee>(&mut self) -> &mut Diag<'db, E2> {
         assert!(!E2::REQUIRES_FATAL || self.is_fatal());
 
-        unsafe { &mut *(self as *mut Diag<E> as *mut Diag<E2>) }
+        unsafe { &mut *(self as *mut Diag<'db, E> as *mut Diag<'db, E2>) }
     }
 
-    pub fn cast<E2: EmissionGuarantee>(self) -> Diag<E2> {
+    pub fn cast<E2: EmissionGuarantee>(self) -> Diag<'db, E2> {
         assert!(!E2::REQUIRES_FATAL || self.is_fatal());
 
         Diag {
@@ -201,21 +110,29 @@ impl<E: EmissionGuarantee> Diag<E> {
     }
 
     #[track_caller]
-    pub fn emit(self) -> E {
-        Session::fetch().diag.emit(self)
-    }
+    pub fn emit(mut self) -> E {
+        let is_fatal = self.is_fatal();
 
-    fn emit_to_console(&self) {
-        emit_pretty(
-            &Session::fetch().source_map,
-            &mut termcolor::StandardStream::stdout(termcolor::ColorChoice::Auto),
-            self.cast_ref(),
-        );
+        if should_print_diagnostic_origins() {
+            self.push_child(LeafDiag::new(
+                Level::Note,
+                format_args!("diagnostic emitted by {}", std::panic::Location::caller()),
+            ));
+        }
+
+        Session::with_attached(|db| {
+            DiagAccum::accumulate(
+                DiagAccum(salsa_value_type!(for<'db> SoftDiag<'db>).adjust_lt(self.cast())),
+                db,
+            )
+        });
+
+        E::new_result(is_fatal.then(ErrorGuaranteed::new_unchecked))
     }
 }
 
-impl HardDiag {
-    pub fn span_err(span: Span, message: impl fmt::Display) -> Self {
+impl<'db> HardDiag<'db> {
+    pub fn span_err(span: Span<'db>, message: impl fmt::Display) -> Self {
         LeafDiag::span_err(span, message).promote().cast()
     }
 
@@ -224,51 +141,51 @@ impl HardDiag {
     }
 }
 
-impl SoftDiag {
+impl<'db> SoftDiag<'db> {
     pub fn new(level: Level, message: impl fmt::Display) -> Self {
         LeafDiag::new(level, message).promote()
     }
 
-    pub fn span_warn(span: Span, message: impl fmt::Display) -> Self {
+    pub fn span_warn(span: Span<'db>, message: impl fmt::Display) -> Self {
         LeafDiag::span_warn(span, message).promote()
     }
 
-    pub fn span_note(span: Span, message: impl fmt::Display) -> Self {
+    pub fn span_note(span: Span<'db>, message: impl fmt::Display) -> Self {
         LeafDiag::span_note(span, message).promote()
     }
 
-    pub fn span_once_note(span: Span, message: impl fmt::Display) -> Self {
+    pub fn span_once_note(span: Span<'db>, message: impl fmt::Display) -> Self {
         LeafDiag::span_once_note(span, message).promote()
     }
 }
 
-impl<E: EmissionGuarantee> Diag<E> {
-    pub fn primary(mut self, span: Span, message: impl fmt::Display) -> Self {
+impl<'db, E: EmissionGuarantee> Diag<'db, E> {
+    pub fn primary(mut self, span: Span<'db>, message: impl fmt::Display) -> Self {
         self.push_primary(span, message);
         self
     }
 
-    pub fn secondary(mut self, span: Span, message: impl fmt::Display) -> Self {
+    pub fn secondary(mut self, span: Span<'db>, message: impl fmt::Display) -> Self {
         self.push_secondary(span, message);
         self
     }
 
-    pub fn push_primary(&mut self, span: Span, message: impl fmt::Display) -> &mut Self {
+    pub fn push_primary(&mut self, span: Span<'db>, message: impl fmt::Display) -> &mut Self {
         self.me.push_primary(span, message);
         self
     }
 
-    pub fn push_secondary(&mut self, span: Span, message: impl fmt::Display) -> &mut Self {
+    pub fn push_secondary(&mut self, span: Span<'db>, message: impl fmt::Display) -> &mut Self {
         self.me.push_secondary(span, message);
         self
     }
 
-    pub fn child(mut self, child: LeafDiag) -> Self {
+    pub fn child(mut self, child: LeafDiag<'db>) -> Self {
         self.push_child(child);
         self
     }
 
-    pub fn push_child(&mut self, child: LeafDiag) -> &mut Self {
+    pub fn push_child(&mut self, child: LeafDiag<'db>) -> &mut Self {
         self.children.push(child);
         self
     }
@@ -281,45 +198,45 @@ impl<E: EmissionGuarantee> Diag<E> {
         self.me.is_delay_bug() || self.children.iter().any(|v| v.is_delay_bug())
     }
 
-    pub fn to_delay_bug(mut self) -> HardDiag {
+    pub fn to_delay_bug(mut self) -> HardDiag<'db> {
         self.me.level = Level::DelayBug;
         self.cast()
     }
 }
 
-#[derive(Debug, Clone)]
-pub struct LeafDiag {
+#[derive(Debug, Clone, SalsaValue)]
+pub struct LeafDiag<'db> {
     pub level: Level,
-    pub message: StyledMessage,
-    pub spans: MultiSpan,
+    pub message: String,
+    pub spans: MultiSpan<'db>,
 }
 
-impl LeafDiag {
+impl<'db> LeafDiag<'db> {
     pub fn new(level: Level, message: impl fmt::Display) -> Self {
         Self {
             level,
-            message: StyledMessage(message.to_string()),
+            message: message.to_string(),
             spans: MultiSpan::default(),
         }
     }
 
-    pub fn span_err(span: Span, message: impl fmt::Display) -> Self {
+    pub fn span_err(span: Span<'db>, message: impl fmt::Display) -> Self {
         Self::new(Level::Error, message).primary(span, "")
     }
 
-    pub fn span_warn(span: Span, message: impl fmt::Display) -> Self {
+    pub fn span_warn(span: Span<'db>, message: impl fmt::Display) -> Self {
         Self::new(Level::Warning, message).primary(span, "")
     }
 
-    pub fn span_note(span: Span, message: impl fmt::Display) -> Self {
+    pub fn span_note(span: Span<'db>, message: impl fmt::Display) -> Self {
         Self::new(Level::Note, message).primary(span, "")
     }
 
-    pub fn span_once_note(span: Span, message: impl fmt::Display) -> Self {
+    pub fn span_once_note(span: Span<'db>, message: impl fmt::Display) -> Self {
         Self::new(Level::OnceNote, message).primary(span, "")
     }
 
-    pub fn promote(self) -> SoftDiag {
+    pub fn promote(self) -> SoftDiag<'db> {
         Diag {
             _guar: PhantomData,
             me: self,
@@ -327,28 +244,24 @@ impl LeafDiag {
         }
     }
 
-    pub fn primary(mut self, span: Span, message: impl fmt::Display) -> Self {
+    pub fn primary(mut self, span: Span<'db>, message: impl fmt::Display) -> Self {
         self.push_primary(span, message);
         self
     }
 
-    pub fn secondary(mut self, span: Span, message: impl fmt::Display) -> Self {
+    pub fn secondary(mut self, span: Span<'db>, message: impl fmt::Display) -> Self {
         self.push_secondary(span, message);
         self
     }
 
-    pub fn push_primary(&mut self, span: Span, message: impl fmt::Display) -> &mut Self {
-        self.spans
-            .primary
-            .push((span, StyledMessage(message.to_string())));
+    pub fn push_primary(&mut self, span: Span<'db>, message: impl fmt::Display) -> &mut Self {
+        self.spans.primary.push((span, message.to_string()));
 
         self
     }
 
-    pub fn push_secondary(&mut self, span: Span, message: impl fmt::Display) -> &mut Self {
-        self.spans
-            .secondary
-            .push((span, StyledMessage(message.to_string())));
+    pub fn push_secondary(&mut self, span: Span<'db>, message: impl fmt::Display) -> &mut Self {
+        self.spans.secondary.push((span, message.to_string()));
 
         self
     }
@@ -362,10 +275,10 @@ impl LeafDiag {
     }
 }
 
-#[derive(Debug, Clone, Default)]
-pub struct MultiSpan {
-    pub primary: Vec<(Span, StyledMessage)>,
-    pub secondary: Vec<(Span, StyledMessage)>,
+#[derive(Debug, Clone, Default, SalsaValue)]
+pub struct MultiSpan<'db> {
+    pub primary: Vec<(Span<'db>, String)>,
+    pub secondary: Vec<(Span<'db>, String)>,
 }
 
 #[track_caller]
@@ -373,119 +286,4 @@ pub fn anon_delay_bug(message: impl fmt::Display) -> ErrorGuaranteed {
     Diag::anon_err(format_args!("{}: {message}", Location::caller()))
         .to_delay_bug()
         .emit()
-}
-
-// === StyledMessage === //
-
-#[derive(Debug, Clone)]
-pub struct StyledMessage(pub String);
-
-// === Emission Backends === //
-
-fn emit_pretty(source_map: &SourceMap, writer: &mut dyn termcolor::WriteColor, diag: &SoftDiag) {
-    use codespan_reporting::{
-        diagnostic::{Diagnostic, Label, LabelStyle, Severity},
-        files::{Error as FilesError, Files},
-        term::{Config, emit},
-    };
-
-    struct FilesAdapter<'a>(&'a SourceMap);
-
-    impl<'a> Files<'a> for FilesAdapter<'a> {
-        type FileId = FilePos;
-        type Name = MappedRc<SourceMapFile, SourceFileOrigin>;
-        type Source = MappedRc<String, str>;
-
-        fn name(&'a self, id: Self::FileId) -> Result<Self::Name, FilesError> {
-            Ok(MappedRc::new(self.0.file(id), |f| f.origin()))
-        }
-
-        fn source(&'a self, id: Self::FileId) -> Result<Self::Source, FilesError> {
-            Ok(MappedRc::new(self.0.file(id).contents().clone(), |v| {
-                v.as_str()
-            }))
-        }
-
-        fn line_index(&'a self, id: Self::FileId, byte_index: usize) -> Result<usize, FilesError> {
-            let file = self.0.file(id);
-            Ok(file
-                .segmentation()
-                .offset_to_loc(FilePos::new(byte_index))
-                .line as usize)
-        }
-
-        fn line_range(
-            &'a self,
-            id: Self::FileId,
-            line_index: usize,
-        ) -> Result<ops::Range<usize>, FilesError> {
-            let file = self.0.file(id);
-
-            Ok(file
-                .segmentation()
-                .line_span(line_index as u32)
-                .interpret_byte_range()
-                .into())
-        }
-    }
-
-    fn convert_leaf(source_map: &SourceMap, diag: &LeafDiag) -> Diagnostic<FilePos> {
-        Diagnostic::new(match diag.level {
-            Level::Bug => Severity::Bug,
-            Level::Fatal => Severity::Error,
-            Level::Error => Severity::Error,
-            Level::DelayBug => Severity::Bug,
-            Level::Warning => Severity::Warning,
-            Level::Note => Severity::Note,
-            Level::OnceNote => Severity::Note,
-            Level::Help => Severity::Help,
-            Level::OnceHelp => Severity::Help,
-            Level::FailureNote => Severity::Help,
-        })
-        .with_message(&diag.message.0)
-        .with_labels(
-            diag.spans
-                .primary
-                .iter()
-                .map(|(sp, msg)| {
-                    let file = source_map.file(sp.lo);
-
-                    Label {
-                        style: LabelStyle::Primary,
-                        file_id: sp.lo,
-                        range: file.start().delta_usize(sp.lo)..file.start().delta_usize(sp.hi),
-                        message: msg.0.clone(),
-                    }
-                })
-                .chain(diag.spans.secondary.iter().map(|(sp, msg)| {
-                    let file = source_map.file(sp.lo);
-
-                    Label {
-                        style: LabelStyle::Secondary,
-                        file_id: sp.lo,
-                        range: file.start().delta_usize(sp.lo)..file.start().delta_usize(sp.hi),
-                        message: msg.0.clone(),
-                    }
-                }))
-                .collect(),
-        )
-    }
-
-    emit(
-        writer,
-        &Config::default(),
-        &FilesAdapter(source_map),
-        &convert_leaf(source_map, &diag.me),
-    )
-    .unwrap();
-
-    for child in &diag.children {
-        emit(
-            writer,
-            &Config::default(),
-            &FilesAdapter(source_map),
-            &convert_leaf(source_map, child),
-        )
-        .unwrap();
-    }
 }

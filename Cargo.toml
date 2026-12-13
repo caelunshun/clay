@@ -12,6 +12,7 @@ members = [
 exclude = ["scripts"]
 
 [workspace.dependencies]
+balsa = { path = "crates/balsa" }
 clay-core = { path = "crates/core" }
 clay-frontend = { path = "crates/frontend" }
 

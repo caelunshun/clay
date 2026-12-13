@@ -1,139 +1,67 @@
-use crate::base::Session;
-use bumpalo::Bump;
-use clay_core::FastHashMap;
-use hashbrown::hash_map;
-use std::{cell::RefCell, fmt, hash::BuildHasher as _, num::NonZeroU32};
+use crate::utils::salsa::{debug_fmt_salsa_id, with_attached_database_assert};
+use compact_str::{CompactString, ToCompactString as _};
+use salsa::{Database, SalsaValue};
+use std::fmt::{self, Write};
 
-// === Symbol === //
+#[derive(Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
+pub struct Symbol<'db> {
+    inner: SymbolInner<'db>,
+}
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq, Ord, PartialOrd)]
-pub struct Symbol(NonZeroU32);
-
-impl fmt::Debug for Symbol {
+impl fmt::Debug for Symbol<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{:?}#{}", self.as_str(&Session::fetch()), self.0)
+        debug_fmt_salsa_id(f, "Symbol", self.inner.0, |f, db| {
+            f.write_str(self.text(db))?;
+            f.write_char('#')?;
+            Ok(())
+        })
     }
 }
 
-impl fmt::Display for Symbol {
+impl fmt::Display for Symbol<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str(&Session::fetch()))
+        with_attached_database_assert(|db| f.write_str(self.text(db)))
     }
 }
 
-impl Symbol {
-    pub fn new(value: &str) -> Self {
-        Session::fetch().symbols.intern(value)
-    }
-
-    pub fn as_str(self, s: &Session) -> &str {
-        s.symbols.lookup(self)
-    }
+#[salsa::interned]
+struct SymbolInner {
+    #[returns(deref)]
+    text: CompactString,
 }
 
-// === SymbolInterner === //
+impl<'db> Symbol<'db> {
+    pub fn new(db: &'db dyn Database, text: &str) -> Self {
+        #[derive(Hash)]
+        struct Meow<'a>(&'a str);
 
-#[derive(Default)]
-pub struct SymbolInterner(RefCell<SymbolInternInner>);
-
-#[derive(Default)]
-struct SymbolInternInner {
-    arena: Bump,
-    symbols: Vec<*const str>,
-    symbol_map: FastHashMap<(u64, *const str), Symbol>,
-}
-
-impl SymbolInterner {
-    pub fn intern(&self, value: &str) -> Symbol {
-        let mut inner = self.0.borrow_mut();
-        let inner = &mut *inner;
-        let hash = inner.symbol_map.hasher().hash_one(value);
-
-        let entry =
-            inner
-                .symbol_map
-                .raw_entry_mut()
-                .from_hash(hash, |&(candidate_hash, candidate)| {
-                    candidate_hash == hash && unsafe { *candidate == *value }
-                });
-
-        match entry {
-            hash_map::RawEntryMut::Occupied(entry) => *entry.get(),
-            hash_map::RawEntryMut::Vacant(entry) => {
-                let str = inner.arena.alloc_str(value);
-                let sym = Symbol(
-                    u32::try_from(inner.symbols.len() + 1)
-                        .ok()
-                        .and_then(NonZeroU32::new)
-                        .expect("too many symbols"),
-                );
-                inner.symbols.push(str);
-                entry.insert_with_hasher(hash, (hash, str), sym, |&(hash, _)| hash);
-                sym
-            }
-        }
-    }
-
-    pub fn lookup(&self, sym: Symbol) -> &str {
-        let inner = self.0.borrow();
-
-        unsafe { &*inner.symbols[(sym.0.get() - 1) as usize] }
-    }
-}
-
-// === `symbol` macro === //
-
-// FIXME: This is incorrect for multi-session.
-#[doc(hidden)]
-pub mod symbol_internals {
-    pub use super::{Symbol, symbol};
-    pub use std::primitive::str;
-    use std::{
-        num::NonZeroU32,
-        sync::atomic::{AtomicU32, Ordering::*},
-    };
-
-    pub struct LateSymbol {
-        id: AtomicU32,
-    }
-
-    impl LateSymbol {
-        #[allow(clippy::new_without_default)] // (macro internal)
-        pub const fn new() -> Self {
-            Self {
-                id: AtomicU32::new(0),
+        impl salsa::Lookup<CompactString> for Meow<'_> {
+            fn into_owned(self) -> CompactString {
+                self.0.to_compact_string()
             }
         }
 
-        pub fn get(&self, init: &str) -> Symbol {
-            if let Some(sym) = NonZeroU32::new(self.id.load(Relaxed)) {
-                return Symbol(sym);
+        impl salsa::HashEqLike<Meow<'_>> for CompactString {
+            fn eq(&self, data: &Meow<'_>) -> bool {
+                self.as_str() == data.0
             }
-
-            let sym = Symbol::new(init);
-            self.id.store(sym.0.get(), Relaxed);
-            sym
         }
+
+        Self {
+            inner: SymbolInner::new(db, Meow(text)),
+        }
+    }
+
+    pub fn text(self, db: &'db dyn Database) -> &'db str {
+        self.inner.text(db)
     }
 }
 
 #[macro_export]
 macro_rules! symbol {
-    (fn $text:expr) => {{
-        fn _symbol_getter() -> $crate::base::symbol_internals::Symbol {
-            static LATE: $crate::base::symbol_internals::LateSymbol =
-                $crate::base::symbol_internals::LateSymbol::new();
-
-            const INIT: &'static $crate::base::symbol_internals::str = $text;
-
-            LATE.get(INIT)
-        }
-
-        _symbol_getter
-    }};
-    ($text:expr) => {{
-        $crate::base::symbol_internals::symbol!(fn $text)()
-    }};
+    ($db:expr, $text:expr) => {
+        $crate::base::Symbol::new($db, const { $text })
+    };
 }
 
 pub use symbol;

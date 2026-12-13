@@ -1,11 +1,8 @@
-mod arena;
-pub use self::arena::*;
-
 mod diag;
 pub use self::diag::*;
 
-mod session;
-pub use self::session::*;
+mod file;
+pub use self::file::*;
 
 mod span;
 pub use self::span::*;
