@@ -1,5 +1,4 @@
 use crate::{
-    base::{Intern, ListInternable, ValueInternable},
     parse::ast::AstRangeLimits,
     semantic::{
         analysis::typeck::driver::BodyCtxt,
@@ -52,7 +51,7 @@ impl CheckedRangeExpr {
             def: self.lang_item(lang_items),
             params: match self.elem_ty() {
                 Some(ty) => TyOrRe::Ty(ty).intern_single(s),
-                None => Intern::new_empty(s),
+                None => ListIntern::new_empty(s),
             },
         })
         .intern(s)

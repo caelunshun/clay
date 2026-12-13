@@ -1,6 +1,6 @@
 use crate::{
-    base::{ErrorGuaranteed, Intern, Span},
-    list_internable,
+    base::{ErrorGuaranteed, Span},
+    list_intern,
     parse::ast::{AstBinOpKind, AstLit, AstUnOpKind},
     semantic::syntax::{
         AdtCtor, AdtCtorOwner, AdtCtorSyntax, DynSiteIdx, Mutability, ResolvedFieldIdx, SigTy,
@@ -1309,7 +1309,7 @@ impl MirPlace {
     }
 
     pub fn new_root(s: &Session, local: MirLocalIdx) -> Self {
-        Self::new(local, Intern::new_empty(s))
+        Self::new(local, ListIntern::new_empty(s))
     }
 
     pub fn extend(self, s: &Session, proj: impl IntoIterator<Item = MirPlaceElem>) -> Self {
@@ -1327,9 +1327,9 @@ impl MirPlace {
     }
 }
 
-pub type MirPlaceElemList = Intern<[MirPlaceElem]>;
-
-list_internable!(MirPlaceElem);
+list_intern! {
+    pub MirPlaceElemList<'db> = MirPlaceElem<'db>;
+}
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum MirPlaceElem {

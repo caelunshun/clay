@@ -1,5 +1,4 @@
 use crate::{
-    base::{Intern, IterInternExt, ListInternable as _, ValueInternable},
     semantic::{
         infer::{
             BinderParamWfBinderError, BinderParamWfParamError, BinderParamWfParamErrorKind,
@@ -125,7 +124,7 @@ impl<'sess> ClauseCx<'sess> {
         self.init_ty_universal_direct_clauses(
             self_var,
             TraitClause::Trait(HrtbBinder {
-                defs: Intern::new_empty(s),
+                defs: ListIntern::new_empty(s),
                 inner: TraitSpec {
                     def,
                     params: generic_params
@@ -794,7 +793,7 @@ impl<'sess> ClauseCx<'sess> {
                 if idx >= *item.r(s).regular_generic_count as usize {
                     debug_assert_eq!(def.kind(), TyOrReKind::Ty);
 
-                    return TraitParam::Unspecified(Intern::new_empty(s));
+                    return TraitParam::Unspecified(ListIntern::new_empty(s));
                 }
 
                 match def.kind() {

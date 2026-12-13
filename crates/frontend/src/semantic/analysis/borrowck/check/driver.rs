@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, IterInternExt, ValueInternable, anon_delay_bug},
+    base::{Diag, anon_delay_bug},
     flags,
     semantic::{
         analysis::{

@@ -1,12 +1,12 @@
 use crate::{
-    base::{ErrorGuaranteed, Intern, Span, Symbol, ValueInternable},
-    list_internable,
+    base::{ErrorGuaranteed, Span, Symbol},
+    list_intern,
     semantic::syntax::{
         AdtCtor, AdtItem, FloatKind, FnItem, HrtbDebruijn, ImplItem, IntKind, LocalNameIdent,
         MirPlace, Mutability, RegionGeneric, RelationDirection, SigHrtbBinder, SigTraitClause,
         SimpleTyKind, TraitItem, TyOrReKind, TypeGeneric,
     },
-    symbol, value_internable,
+    symbol, value_intern,
 };
 use balsa::{Obj, ObjList, Session};
 use index_vec::define_index_type;
@@ -14,9 +14,9 @@ use std::fmt;
 
 // === Type === //
 
-pub type TyOrReList = Intern<[TyOrRe]>;
-
-list_internable!(TyOrRe);
+list_intern! {
+    pub TyOrReList<'db> = TyOrRe<'db>;
+}
 
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
 pub enum TyOrRe {
@@ -105,13 +105,13 @@ impl Re {
     pub const ERASED: Re = Re::InferVar(InferReVar::ERASED);
 }
 
-pub type Ty = Intern<TyKind>;
+value_intern! {
+    pub Ty<'db> = TyKind<'db>;
+}
 
-value_internable!(TyKind);
-
-pub type TyList = Intern<[Ty]>;
-
-list_internable!(Ty);
+list_intern! {
+    pub TyList<'db> = Ty<'db>;
+}
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum TyKind {
@@ -221,9 +221,9 @@ pub enum UniversalReVarSourceInfo {
     UnitTest(&'static str),
 }
 
-pub type UniversalTyProj = Intern<UniversalTyProjInner>;
-
-value_internable!(UniversalTyProjInner);
+value_intern! {
+    pub UniversalTyProj<'db> = UniversalTyProjInner<'db>;
+}
 
 define_index_type! {
     pub struct UniversalTyProjIdx = u32;
@@ -319,14 +319,12 @@ pub struct HrtbProjection {
 
 // === Trait === //
 
-pub type ListOfTraitClauseList = Intern<[TraitClauseList]>;
+list_intern! {
+    pub ListOfTraitClauseList<'db> = TraitClauseList<'db>;
 
-list_internable!(TraitClauseList);
-
-/// A trait clause with multiple parts (e.g. `'a + Foo<u32> + Bar<Item = Baz>`).
-pub type TraitClauseList = Intern<[TraitClause]>;
-
-list_internable!(TraitClause);
+    /// A trait clause with multiple parts (e.g. `'a + Foo<u32> + Bar<Item = Baz>`).
+    pub TraitClauseList<'db> = TraitClause<'db>;
+}
 
 /// A single trait clause (e.g. `'a` or `Trait<'re1, Ty1, Ty2, AssocA = Ty3, AssocC = Ty4>`).
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
@@ -341,9 +339,9 @@ pub struct HrtbBinder {
     pub inner: TraitSpec,
 }
 
-pub type HrtbDebruijnDefList = Intern<[HrtbDebruijnDef]>;
-
-list_internable!(HrtbDebruijnDef);
+list_intern! {
+    pub HrtbDebruijnDefList<'db> = HrtbDebruijnDef<'db>;
+}
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct HrtbDebruijnDef {
@@ -353,9 +351,9 @@ pub struct HrtbDebruijnDef {
     pub clauses: TraitClauseList,
 }
 
-pub type TraitParamList = Intern<[TraitParam]>;
-
-list_internable!(TraitParam);
+list_intern! {
+    pub TraitParamList<'db> = TraitParam<'db>;
+}
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum TraitParam {
@@ -408,9 +406,9 @@ impl TraitInstance {
 
 // === FnInstance === //
 
-pub type FnInstance = Intern<FnInstanceInner>;
-
-value_internable!(FnInstanceInner);
+value_intern! {
+    pub FnInstance<'db> = FnInstanceInner<'db>;
+}
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct FnInstanceInner {

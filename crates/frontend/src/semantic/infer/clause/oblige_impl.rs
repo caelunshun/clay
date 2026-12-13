@@ -1,7 +1,6 @@
 //! Logic to implement the type-implements-trait obligation.
 
 use crate::{
-    base::ValueInternable,
     semantic::{
         infer::{
             BlockImplUnsatisfiedError, BlockImplUnsatisfiedErrorCulprit, ClauseCx, ClauseFuel,

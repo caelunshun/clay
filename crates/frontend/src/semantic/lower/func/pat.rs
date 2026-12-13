@@ -1,7 +1,5 @@
 use crate::{
-    base::{
-        Diag, ErrorGuaranteed, HasSpan as _, LeafDiag, Level, ObjAllocExt, ObjIterAllocExt, Span,
-    },
+    base::{Diag, ErrorGuaranteed, HasSpan as _, LeafDiag, Level, Span},
     parse::ast::{AstOptMutability, AstPat, AstPatFieldKind, AstPatKind},
     semantic::{
         lower::{entry::IntraItemLowerCtxt, func::path::ExprPathIdentOrResolution},

@@ -1,11 +1,8 @@
-use crate::{
-    base::{Intern, ListInternable, ValueInternable},
-    semantic::syntax::{
-        AdtInstance, FnInstance, FnInstanceInner, FnOwner, HrtbBinder, HrtbDebruijnDef,
-        HrtbDebruijnDefList, HrtbProjection, Re, TraitClause, TraitClauseList, TraitInstance,
-        TraitParam, TraitParamList, TraitSpec, Ty, TyKind, TyList, TyOrRe, TyOrReList, UniversalTy,
-        UniversalTyProj, UniversalTyProjInner,
-    },
+use crate::semantic::syntax::{
+    AdtInstance, FnInstance, FnInstanceInner, FnOwner, HrtbBinder, HrtbDebruijnDef,
+    HrtbDebruijnDefList, HrtbProjection, Re, TraitClause, TraitClauseList, TraitInstance,
+    TraitParam, TraitParamList, TraitSpec, Ty, TyKind, TyList, TyOrRe, TyOrReList, UniversalTy,
+    UniversalTyProj, UniversalTyProjInner,
 };
 use balsa::Session;
 use bumpalo::collections::Vec as BumpVec;

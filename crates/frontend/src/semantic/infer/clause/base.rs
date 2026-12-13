@@ -1,5 +1,4 @@
 use crate::{
-    base::{Intern, IterInternExt, ValueInternable},
     flags,
     semantic::{
         analysis::TyCtxt,
@@ -722,7 +721,7 @@ impl<'sess> ClauseCx<'sess> {
                 .enumerate()
                 .map(|(idx, &para)| {
                     if idx >= *as_spec.def.r(s).regular_generic_count as usize {
-                        TraitParam::Unspecified(Intern::new_empty(s))
+                        TraitParam::Unspecified(ListIntern::new_empty(s))
                     } else {
                         debug_assert!(matches!(para, TraitParam::Equals(_)));
                         para

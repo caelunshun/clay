@@ -10,9 +10,8 @@ use crate::{
             MirSourceInfo, ThirBody, ThirExpr, ThirLocal,
         },
     },
-    utils::mem::LateInit,
 };
-use balsa::{Obj, Session};
+use balsa::{LateInit, Obj, Session};
 use clay_core::FastHashMap;
 
 impl TyCtxt<'_> {

@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, HasSpan as _, LeafDiag, ObjAllocExt, ObjIterAllocExt, Span, Symbol},
+    base::{Diag, HasSpan as _, LeafDiag, Span, Symbol},
     parse::{
         ast::{
             AstAttribute, AstBarePath, AstBlock, AstExpr, AstExprField, AstExprKind, AstFnDef,

@@ -1,9 +1,6 @@
-use crate::{
-    base::{ListInternable, ValueInternable},
-    semantic::{
-        infer::{ClauseCx, ClauseFuel, HrtbUniverse, PromiseProbe},
-        syntax::{InferTyVarSourceInfo, TraitParam, TraitSpec, Ty, TyKind, TyOrRe},
-    },
+use crate::semantic::{
+    infer::{ClauseCx, ClauseFuel, HrtbUniverse, PromiseProbe},
+    syntax::{InferTyVarSourceInfo, TraitParam, TraitSpec, Ty, TyKind, TyOrRe},
 };
 
 pub fn attempt_deref(ccx: &mut ClauseCx<'_>, curr: Ty) -> Option<Ty> {

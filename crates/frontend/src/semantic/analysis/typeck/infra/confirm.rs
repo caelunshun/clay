@@ -1,8 +1,5 @@
 use crate::{
-    base::{
-        Diag, ErrorGuaranteed, HasSpan as _, Intern, ObjAllocExt, ObjIterAllocExt, Span,
-        ValueInternable,
-    },
+    base::{Diag, ErrorGuaranteed, HasSpan as _, Span},
     parse::ast::AstUnOpKind,
     semantic::{
         analysis::typeck::driver::BodyCtxt,
@@ -381,7 +378,7 @@ impl BodyCtxt<'_, '_> {
             span,
             ty: self
                 .ccx_mut()
-                .export(span, TyKind::Tuple(Intern::new_empty(s)).intern(s)),
+                .export(span, TyKind::Tuple(ListIntern::new_empty(s)).intern(s)),
             kind: LateInit::new(ThirExprKind::CreateTuple(Obj::new_empty(s))),
         }
         .alloc_obj(s)

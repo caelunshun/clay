@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, ErrorGuaranteed, Span, ValueInternable},
+    base::{Diag, ErrorGuaranteed, Span},
     parse::token::Ident,
     semantic::{
         analysis::typeck::driver::BodyCtxt,

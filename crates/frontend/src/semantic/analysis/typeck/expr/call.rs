@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, IterInternExt, ObjAllocExt, ValueInternable},
+    base::Diag,
     parse::token::Ident,
     semantic::{
         analysis::typeck::{

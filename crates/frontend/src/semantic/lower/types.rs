@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, ErrorGuaranteed, HasSpan as _, LeafDiag, Level, ObjIterAllocExt, Span},
+    base::{Diag, ErrorGuaranteed, HasSpan as _, LeafDiag, Level, Span},
     parse::{
         ast::{
             AstBarePath, AstNamedSpec, AstTraitClause, AstTraitClauseList, AstTraitOutlivesClause,

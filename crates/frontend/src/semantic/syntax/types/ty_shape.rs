@@ -1,13 +1,13 @@
 use crate::{
-    base::{Intern, Symbol},
-    list_internable,
+    base::Symbol,
+    list_intern,
     semantic::syntax::{AdtItem, Mutability, SimpleTyKind, TraitItem},
 };
 use balsa::Obj;
 
-pub type TyShapeList = Intern<[TyShape]>;
-
-list_internable!(TyShape);
+list_intern! {
+    pub TyShapeList<'db> = TyShape<'db>;
+}
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum TyShape {

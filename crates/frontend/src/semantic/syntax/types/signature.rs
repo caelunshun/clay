@@ -1,5 +1,5 @@
 use crate::{
-    base::{ErrorGuaranteed, ObjAllocExt, Span, Symbol},
+    base::{ErrorGuaranteed, Span, Symbol},
     semantic::syntax::{
         AdtCtor, AdtItem, DynSiteIdx, FnItem, HrtbDebruijn, ImplItem, Mutability, RegionGeneric,
         RelationDirection, SimpleTyKind, TraitItem, TyOrReKind, TypeAliasItem, TypeGeneric,

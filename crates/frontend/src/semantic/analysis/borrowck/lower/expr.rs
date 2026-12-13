@@ -1,5 +1,4 @@
 use crate::{
-    base::Intern,
     parse::ast::{AstBinOpKind, AstBoolLit, AstLit},
     semantic::{
         analysis::borrowck::{
@@ -318,7 +317,7 @@ impl<'sess> MirFromThirCtx<'sess> {
             }
             ThirExprKind::Local(local) => MirRvalueOrPlace::Place(MirPlace::new(
                 self.thir_locals[&local],
-                Intern::new_empty(s),
+                ListIntern::new_empty(s),
             )),
             ThirExprKind::If {
                 cond,
@@ -528,7 +527,7 @@ impl<'sess> MirFromThirCtx<'sess> {
 
         *place.get_or_insert_with(|| MirPlace {
             local: self.push_local(scope, MirLocal { ty }),
-            projections: Intern::new_empty(s),
+            projections: ListIntern::new_empty(s),
         })
     }
 }

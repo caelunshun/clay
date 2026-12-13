@@ -1,5 +1,5 @@
 use crate::{
-    base::{ObjAllocExt, Span},
+    base::Span,
     parse::{
         ast::{AstVisibility, AstVisibilityKind},
         token::Ident,

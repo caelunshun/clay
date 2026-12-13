@@ -1,6 +1,6 @@
 use super::{regions::ReUnifyTracker, types::TyUnifyTracker};
 use crate::{
-    base::{ErrorGuaranteed, ValueInternable},
+    base::ErrorGuaranteed,
     semantic::{
         infer::{
             ClauseCx, HrtbUniverse, InferTyLeaksHrtbVarError, InferTyLeaksUniversalError,

@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, ObjAllocExt, ObjIterAllocExt, Span, ValueInternable},
+    base::{Diag, Span},
     semantic::{
         infer::{ClauseCx, ClausePrettyFmtOpts},
         syntax::{

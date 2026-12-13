@@ -1,5 +1,5 @@
 use crate::{
-    base::{ErrorGuaranteed, ObjAllocExt},
+    base::ErrorGuaranteed,
     parse::{
         ast::{
             AstAttribute,

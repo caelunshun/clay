@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, ErrorGuaranteed, LeafDiag, ValueInternable},
+    base::{Diag, ErrorGuaranteed, LeafDiag},
     parse::token::Ident,
     semantic::{
         analysis::typeck::{driver::BodyCtxt, infra::deref::attempt_deref},

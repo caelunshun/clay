@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, ErrorGuaranteed, LeafDiag, Level, ObjAllocExt, ObjIterAllocExt, Span, Symbol},
+    base::{Diag, ErrorGuaranteed, LeafDiag, Level, Span, Symbol},
     parse::{
         ast::{
             AstGenericDef, AstGenericParam, AstGenericParamKind, AstGenericParamList,

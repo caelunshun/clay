@@ -1,5 +1,5 @@
 use crate::{
-    base::{HasSpan, ObjAllocExt, Span, Symbol, ValueInternable},
+    base::{HasSpan, Span, Symbol},
     parse::token::{Ident, Lifetime},
     semantic::{
         lower::modules::ItemPathFmt,

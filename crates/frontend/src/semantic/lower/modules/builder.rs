@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, LeafDiag, ObjAllocExt, Span, Symbol},
+    base::{Diag, LeafDiag, Span, Symbol},
     parse::{
         ast::{AstBarePath, AstVisibility, AstVisibilityKind},
         token::Ident,

@@ -1,8 +1,5 @@
 use crate::{
-    base::{
-        Diag, ErrorGuaranteed, HasSpan as _, Intern, IterInternExt, ListInternable, ObjAllocExt,
-        ObjIterAllocExt, Span, ValueInternable,
-    },
+    base::{Diag, ErrorGuaranteed, HasSpan as _, Span},
     parse::{
         ast::{AstMutability, AstPatStructRest},
         token::Ident,
@@ -60,7 +57,7 @@ impl<'a, 'sess> BodyCtxt<'a, 'sess> {
 
         self.check_expr_demand(rhs, pat_ty).and_do(divergence);
 
-        let ty = TyKind::Tuple(Intern::new_empty(s)).intern(s);
+        let ty = TyKind::Tuple(ListIntern::new_empty(s)).intern(s);
 
         self.put_thir_expr(expr, ty, move |bcx| {
             let s = bcx.session();
@@ -78,7 +75,7 @@ impl<'a, 'sess> BodyCtxt<'a, 'sess> {
     ) -> ThirExprKind {
         let s = self.session();
 
-        let unit_ty = TyKind::Tuple(Intern::new_empty(s)).intern(s);
+        let unit_ty = TyKind::Tuple(ListIntern::new_empty(s)).intern(s);
         let unit_ty_exp = self.ccx_mut().export(span, unit_ty);
 
         let stmts =

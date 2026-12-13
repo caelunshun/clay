@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, Intern, ObjAllocExt, ValueInternable},
+    base::Diag,
     semantic::{
         analysis::typeck::{driver::BodyCtxt, infra::confirm::ThirExprConfirmedWithTy},
         infer::{HrtbUniverse, SpannedError},
@@ -73,7 +73,7 @@ impl BodyCtxt<'_, '_> {
                         .oblige_ty_unifies_ty(
                             RelationMode::Equate,
                             demand,
-                            TyKind::Tuple(Intern::new_empty(s)).intern(s),
+                            TyKind::Tuple(ListIntern::new_empty(s)).intern(s),
                         )
                         // TODO
                         .map({
@@ -87,7 +87,7 @@ impl BodyCtxt<'_, '_> {
             } else if divergence.must_diverge() {
                 TyKind::Simple(SimpleTyKind::Never).intern(s)
             } else {
-                TyKind::Tuple(Intern::new_empty(s)).intern(s)
+                TyKind::Tuple(ListIntern::new_empty(s)).intern(s)
             }
         };
 

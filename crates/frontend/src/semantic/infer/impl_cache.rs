@@ -1,5 +1,5 @@
 use crate::{
-    base::{Intern, IterInternExt, ListInternable, Symbol},
+    base::Symbol,
     semantic::{
         infer::ClauseCx,
         syntax::{
@@ -233,7 +233,7 @@ impl SigShapeEraser<'_> {
 
             SigTyKind::Simple(kind) => TyShape::Solid(SolidTyShape {
                 kind: SolidTyShapeKind::Simple(kind),
-                children: Intern::new_empty(s),
+                children: ListIntern::new_empty(s),
             }),
             SigTyKind::Reference(_re, mutability, pointee) => TyShape::Solid(SolidTyShape {
                 kind: SolidTyShapeKind::Reference(mutability),
@@ -317,7 +317,7 @@ impl ImportedShapeEraser<'_, '_> {
 
             TyKind::Simple(kind) => TyShape::Solid(SolidTyShape {
                 kind: SolidTyShapeKind::Simple(kind),
-                children: Intern::new_empty(s),
+                children: ListIntern::new_empty(s),
             }),
             TyKind::Reference(_re, mutability, pointee) => TyShape::Solid(SolidTyShape {
                 kind: SolidTyShapeKind::Reference(mutability),
@@ -515,7 +515,7 @@ mod tests {
                     TyShape::Hole,
                     TyShape::Solid(SolidTyShape {
                         kind: SolidTyShapeKind::Simple(SimpleTyKind::Bool),
-                        children: Intern::new_empty(s),
+                        children: ListIntern::new_empty(s),
                     }),
                 ]
                 .intern(s),
@@ -529,7 +529,7 @@ mod tests {
                 children: [
                     TyShape::Solid(SolidTyShape {
                         kind: SolidTyShapeKind::Simple(SimpleTyKind::Str),
-                        children: Intern::new_empty(s),
+                        children: ListIntern::new_empty(s),
                     }),
                     TyShape::Hole,
                 ]
@@ -560,7 +560,7 @@ mod tests {
                         TyShape::Hole,
                         TyShape::Solid(SolidTyShape {
                             kind: SolidTyShapeKind::Simple(SimpleTyKind::Bool),
-                            children: Intern::new_empty(s)
+                            children: ListIntern::new_empty(s)
                         })
                     ]
                     .intern(s),
@@ -580,7 +580,7 @@ mod tests {
                         TyShape::Hole,
                         TyShape::Solid(SolidTyShape {
                             kind: SolidTyShapeKind::Simple(SimpleTyKind::Str),
-                            children: Intern::new_empty(s)
+                            children: ListIntern::new_empty(s)
                         })
                     ]
                     .intern(s),

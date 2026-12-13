@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, ErrorGuaranteed, LeafDiag, ObjAllocExt, ObjIterAllocExt, Span},
+    base::{Diag, ErrorGuaranteed, LeafDiag, Span},
     parse::{
         ast::{
             AstBinOpKind, AstBinOpSpanned, AstBlock, AstExpr, AstExprKind, AstMatchArm,

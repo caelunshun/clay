@@ -1,7 +1,5 @@
 use crate::{
-    base::{
-        Diag, Intern, IterInternExt, ListInternable, ObjAllocExt, ObjIterAllocExt, ValueInternable,
-    },
+    base::Diag,
     semantic::{
         analysis::typeck::driver::BodyCtxt,
         infer::{
@@ -220,7 +218,7 @@ impl BodyCtxt<'_, '_> {
 
                 self.check_block_no_trailing(block);
 
-                let ty = TyKind::Tuple(Intern::new_empty(s)).intern(s);
+                let ty = TyKind::Tuple(ListIntern::new_empty(s)).intern(s);
 
                 self.put_thir_expr(expr, ty, move |bcx| {
                     let s = bcx.session();
@@ -229,7 +227,7 @@ impl BodyCtxt<'_, '_> {
 
                     let unit_ty = bcx
                         .ccx_mut()
-                        .export(span, TyKind::Tuple(Intern::new_empty(s)).intern(s));
+                        .export(span, TyKind::Tuple(ListIntern::new_empty(s)).intern(s));
 
                     ThirExprKind::Loop(
                         ThirBlock {
@@ -313,7 +311,7 @@ impl BodyCtxt<'_, '_> {
                         TraitSpec {
                             def: into_iter_trait,
                             params: [
-                                TraitParam::Unspecified(Intern::new_empty(s)),
+                                TraitParam::Unspecified(ListIntern::new_empty(s)),
                                 TraitParam::Equals(TyOrRe::Ty(elem_ty)),
                             ]
                             .intern(s),
@@ -330,7 +328,7 @@ impl BodyCtxt<'_, '_> {
 
                 self.check_block_no_trailing(body);
 
-                let ty = TyKind::Tuple(Intern::new_empty(s)).intern(s);
+                let ty = TyKind::Tuple(ListIntern::new_empty(s)).intern(s);
 
                 self.put_thir_expr(expr, ty, |bcx| todo!())
             }

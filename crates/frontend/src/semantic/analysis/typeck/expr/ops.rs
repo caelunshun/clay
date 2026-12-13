@@ -1,8 +1,5 @@
 use crate::{
-    base::{
-        Diag, Intern, IterInternExt, ListInternable, ObjAllocExt, ObjIterAllocExt, Span,
-        ValueInternable,
-    },
+    base::{Diag, Span},
     parse::{
         ast::{AstAssignOpKind, AstBinOpKind, AstBinOpSpanned, AstLit, AstUnOpKind},
         token::{Ident, IntegralKind, NumLitBase, TokenNumLitKind},
@@ -247,7 +244,7 @@ impl BodyCtxt<'_, '_> {
                                     self_ty: lhs,
                                     method_idx: 0,
                                 },
-                                early_args: Some(Intern::new_empty(s)),
+                                early_args: Some(ListIntern::new_empty(s)),
                             }
                             .intern(s),
                         )
@@ -401,7 +398,7 @@ impl BodyCtxt<'_, '_> {
 
             *self.ccx_mut() = prim_fork;
 
-            let unit_ty = TyKind::Tuple(Intern::new_empty(s)).intern(s);
+            let unit_ty = TyKind::Tuple(ListIntern::new_empty(s)).intern(s);
 
             // TODO
             return self.put_thir_expr(expr, unit_ty, move |bcx| {
@@ -449,7 +446,7 @@ impl BodyCtxt<'_, '_> {
             })
             .report_loud();
 
-        let ty = TyKind::Tuple(Intern::new_empty(s)).intern(s);
+        let ty = TyKind::Tuple(ListIntern::new_empty(s)).intern(s);
 
         self.put_thir_expr(expr, ty, move |bcx| {
             let s = bcx.session();
@@ -485,7 +482,7 @@ impl BodyCtxt<'_, '_> {
     ) -> ThirExprKind {
         let s = self.session();
 
-        let unit_ty = TyKind::Tuple(Intern::new_empty(s)).intern(s);
+        let unit_ty = TyKind::Tuple(ListIntern::new_empty(s)).intern(s);
         let lhs_ref_ty = TyKind::Reference(Re::ERASED, Mutability::Mut, lhs_ty).intern(s);
 
         let lhs_stash = ThirLocal {

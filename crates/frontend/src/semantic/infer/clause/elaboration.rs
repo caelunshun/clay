@@ -1,18 +1,15 @@
-use crate::{
-    base::{Intern, IterInternExt, ListInternable, ValueInternable},
-    semantic::{
-        infer::{
-            ClauseCx, ClauseFuel, ClauseImportEnv, ClauseObligation, GenericSubst, HrtbUniverse,
-            ImportWfMode, InstantiatedTraitSpec, ObligationNotReady, ObligationResult,
-            ObligationTermination, RePermissionFlags,
-        },
-        syntax::{
-            AnyGeneric, DebruijnRelative, DebruijnTop, HrtbBinder, HrtbDebruijn, HrtbDebruijnDef,
-            HrtbProjection, InferTyVar, InferTyVarSourceInfo, Re, RelationMode, TraitClause,
-            TraitInstance, TraitParam, TraitSpec, Ty, TyFolder, TyFolderExt, TyFolderInfallibleExt,
-            TyKind, TyOrRe, TyVisitor, TyVisitorInfallibleExt, UniversalReVarSourceInfo,
-            UniversalTy, UniversalTyOrReRoot, UniversalTyProj, UniversalTyProjInner,
-        },
+use crate::semantic::{
+    infer::{
+        ClauseCx, ClauseFuel, ClauseImportEnv, ClauseObligation, GenericSubst, HrtbUniverse,
+        ImportWfMode, InstantiatedTraitSpec, ObligationNotReady, ObligationResult,
+        ObligationTermination, RePermissionFlags,
+    },
+    syntax::{
+        AnyGeneric, DebruijnRelative, DebruijnTop, HrtbBinder, HrtbDebruijn, HrtbDebruijnDef,
+        HrtbProjection, InferTyVar, InferTyVarSourceInfo, Re, RelationMode, TraitClause,
+        TraitInstance, TraitParam, TraitSpec, Ty, TyFolder, TyFolderExt, TyFolderInfallibleExt,
+        TyKind, TyOrRe, TyVisitor, TyVisitorInfallibleExt, UniversalReVarSourceInfo, UniversalTy,
+        UniversalTyOrReRoot, UniversalTyProj, UniversalTyProjInner,
     },
 };
 use balsa::Session;

@@ -1,5 +1,5 @@
 use crate::{
-    base::{ObjAllocExt, Span},
+    base::Span,
     semantic::{
         analysis::borrowck::{
             lower::driver::MirFromThirCtx,

@@ -1,5 +1,4 @@
 use crate::{
-    base::IterInternExt,
     semantic::syntax::{
         AdtCtorOwner, MirBody, MirBodyDirection, MirPlace, MirPlaceElem, MirPrettyFmt,
         ResolvedFieldIdx, TraverseMentions,

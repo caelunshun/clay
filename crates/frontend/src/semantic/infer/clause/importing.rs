@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, ErrorGuaranteed, Intern, IterInternExt, LeafDiag, Span, ValueInternable},
+    base::{Diag, ErrorGuaranteed, LeafDiag, Span},
     semantic::{
         infer::{
             ClauseCx, ClauseFuel, HrtbInferParamNotValid, HrtbInferParamNotValidKind, HrtbUniverse,
@@ -932,7 +932,7 @@ impl<'a, 'sess> SigImporter<'a, 'sess> {
             } = self.import_trait_spec_with_self_ty(wf_self_ty, binder.inner);
 
             return inner_promise.and_value(HrtbBinder {
-                defs: Intern::new_empty(s),
+                defs: ListIntern::new_empty(s),
                 inner,
             });
         }
