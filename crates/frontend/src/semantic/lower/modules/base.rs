@@ -7,6 +7,7 @@ use crate::{
 };
 use balsa::Session;
 use clay_core::FastHashSet;
+use salsa::SalsaValue;
 use smallvec::SmallVec;
 use std::fmt;
 
@@ -19,7 +20,7 @@ pub enum ItemPurpose {
 }
 
 impl ItemPurpose {
-    pub fn as_a_what(self) -> Symbol<'db> {
+    pub fn as_a_what<'db>(self, s: &'db Session) -> Symbol<'db> {
         match self {
             ItemPurpose::VisibilityTarget => symbol!(s, "a visibility target"),
             ItemPurpose::GlobUseTarget => symbol!(s, "a glob-use target"),
@@ -40,7 +41,7 @@ pub enum ItemCategory {
 }
 
 impl ItemCategory {
-    pub fn bare_what(self) -> Symbol<'db> {
+    pub fn bare_what<'db>(self, s: &'db Session) -> Symbol<'db> {
         match self {
             ItemCategory::Module => symbol!(s, "module"),
             ItemCategory::Impl => symbol!(s, "impl"),
@@ -53,7 +54,7 @@ impl ItemCategory {
         }
     }
 
-    pub fn a_what(self) -> Symbol<'db> {
+    pub fn a_what<'db>(self, s: &'db Session) -> Symbol<'db> {
         match self {
             ItemCategory::Module => symbol!(s, "a module"),
             ItemCategory::Impl => symbol!(s, "an impl"),
@@ -146,31 +147,33 @@ impl<'db, T: Handle> StepResolveError<'db, T> {
 
     pub fn emit(
         self,
-        resolver: &(impl ?Sized + PathResolver<Item = T>),
+        resolver: &(impl ?Sized + PathResolver<'db, Item = T>),
         curr: T,
         part: AstPathPart<'db>,
     ) -> ErrorGuaranteed {
+        let s = resolver.session();
+
         match self {
             StepResolveError::CannotSuperInRoot => {
-                Diag::span_err(part.span(), "`super` cannot apply to crate root").emit()
+                Diag::span_err(part.span(s), "`super` cannot apply to crate root").emit()
             }
             StepResolveError::CannotKeywordOnNonModule(kw) => Diag::span_err(
-                part.span(),
+                part.span(s),
                 format_args!(
                     "`{}` can only be applied to a module, not {}",
                     kw.kw().str(),
-                    resolver.categorize(curr).a_what()
+                    resolver.categorize(curr).a_what(s)
                 ),
             )
             .emit(),
             StepResolveError::DeniedVisibility => {
-                Diag::span_err(part.span(), "item is not visible to the current module").emit()
+                Diag::span_err(part.span(s), "item is not visible to the current module").emit()
             }
             StepResolveError::Ambiguous(conflicts) => {
                 let [(first, first_span), (other, other_span)] = conflicts;
 
                 Diag::span_err(
-                    part.span(),
+                    part.span(s),
                     format_args!("resolutions for `{}` are ambiguous", part.raw().text),
                 )
                 .child(LeafDiag::span_note(
@@ -184,7 +187,7 @@ impl<'db, T: Handle> StepResolveError<'db, T> {
                 .emit()
             }
             StepResolveError::NotFound => Diag::span_err(
-                part.span(),
+                part.span(s),
                 format_args!(
                     "`{}` not found in `{}`",
                     part.raw().text,
@@ -204,7 +207,7 @@ pub struct PathResolveError<'db, T: Handle> {
 }
 
 impl<'db, T: Handle> PathResolveError<'db, T> {
-    pub fn emit(self, resolver: &(impl ?Sized + PathResolver<Item = T>)) -> ErrorGuaranteed {
+    pub fn emit(self, resolver: &(impl ?Sized + PathResolver<'db, Item = T>)) -> ErrorGuaranteed {
         self.error.emit(resolver, self.curr, self.part)
     }
 }
@@ -238,8 +241,10 @@ bool_enum! {
     }
 }
 
-pub trait PathResolver {
+pub trait PathResolver<'db> {
     type Item: Handle;
+
+    fn session(&self) -> &'db Session;
 
     fn categorize(&self, def: Self::Item) -> ItemCategory;
 
@@ -407,6 +412,7 @@ pub trait PathResolver {
         path: &AstBarePath<'db>,
         purpose: Option<ItemPurpose>,
     ) -> Result<Self::Item, ErrorGuaranteed> {
+        let s = self.session();
         let target = self.resolve_bare_path(local_crate_root, origin, path)?;
         let category = self.categorize(target);
 
@@ -417,8 +423,8 @@ pub trait PathResolver {
                 path.span,
                 format_args!(
                     "{} cannot be used as {}",
-                    category.bare_what(),
-                    purpose.as_a_what()
+                    category.bare_what(s),
+                    purpose.as_a_what(s)
                 ),
             )
             .emit());
@@ -428,7 +434,7 @@ pub trait PathResolver {
     }
 }
 
-pub trait VisibilityResolver: PathResolver {
+pub trait VisibilityResolver<'db>: PathResolver<'db> {
     fn resolve_visibility_target(
         &mut self,
         local_crate_root: Self::Item,
@@ -458,7 +464,7 @@ pub trait VisibilityResolver: PathResolver {
     }
 }
 
-fn resolve_step_inner<R>(
+fn resolve_step_inner<'db, R>(
     resolver: &mut R,
     local_crate_root: R::Item,
     vis_ctxt: R::Item,
@@ -467,7 +473,7 @@ fn resolve_step_inner<R>(
     reentrant_glob_lookups: &mut FastHashSet<R::Item>,
 ) -> Result<R::Item, StepResolveError<'db, R::Item>>
 where
-    R: ?Sized + PathResolver,
+    R: ?Sized + PathResolver<'db>,
 {
     // Handle special path parts.
     let part = match part.kind() {

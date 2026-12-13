@@ -22,11 +22,12 @@ use crate::{
     },
 };
 use balsa::{LateInit, Obj, ObjPtrList};
+use salsa::SalsaValue;
 use std::{fmt, mem};
 
 // === Body lowering === //
 
-impl IntraItemLowerCtxt<'_> {
+impl<'db> IntraItemLowerCtxt<'db> {
     pub fn lookup_label(
         &mut self,
         expr_span: Span<'db>,
@@ -338,7 +339,7 @@ impl IntraItemLowerCtxt<'_> {
                 .emit(),
             ),
             AstExprKind::Path(path) => 'path: {
-                let res = match self.resolve_expr_path(path).fail_on_unbound_local() {
+                let res = match self.resolve_expr_path(path).fail_on_unbound_local(s) {
                     Ok(v) => v,
                     Err(err) => {
                         break 'path HirExprKind::Error(err);
@@ -386,12 +387,12 @@ impl IntraItemLowerCtxt<'_> {
                             value.span,
                             format_args!(
                                 "cannot `break` with a value from {}",
-                                label.kind.a_what()
+                                label.kind.a_what(s)
                             ),
                         )
                         .child(LeafDiag::span_note(
                             label.target.r(s).span,
-                            format_args!("{} the `break` points to", label.kind.what()),
+                            format_args!("{} the `break` points to", label.kind.what(s)),
                         ))
                         .emit();
 
@@ -421,11 +422,11 @@ impl IntraItemLowerCtxt<'_> {
                 if !label.kind.can_continue() {
                     let err = Diag::span_err(
                         ast.span,
-                        format_args!("cannot `continue` inside {}", label.kind.a_what()),
+                        format_args!("cannot `continue` inside {}", label.kind.a_what(s)),
                     )
                     .child(LeafDiag::span_note(
                         label.target.r(s).span,
-                        format_args!("{} the `continue` points to", label.kind.what()),
+                        format_args!("{} the `continue` points to", label.kind.what(s)),
                     ))
                     .emit();
 
@@ -438,7 +439,7 @@ impl IntraItemLowerCtxt<'_> {
                 HirExprKind::Return(self.lower_opt_expr_or_unit(ast.span, expr.as_deref()))
             }
             AstExprKind::Struct(path, fields, rest) => 'path: {
-                let res = match self.resolve_expr_path(path).fail_on_unbound_local() {
+                let res = match self.resolve_expr_path(path).fail_on_unbound_local(s) {
                     Ok(v) => v,
                     Err(err) => break 'path HirExprKind::Error(err),
                 };
@@ -498,7 +499,7 @@ impl IntraItemLowerCtxt<'_> {
                 let rest = match rest {
                     AstStructRest::Base(expr) => Some(self.lower_expr(expr)),
                     AstStructRest::Rest(span) => {
-                        Diag::span_err(span.shrink_to_hi(), "base expression required after `..`")
+                        Diag::span_err(span.shrink_to_hi(s), "base expression required after `..`")
                             .emit();
 
                         None
@@ -516,7 +517,7 @@ impl IntraItemLowerCtxt<'_> {
             AstExprKind::Error(err) => HirExprKind::Error(*err),
         };
 
-        LateInit::init(&expr.r(s).kind, kind);
+        LateInit::init(s, &expr.r(s).kind, kind);
 
         expr
     }
@@ -668,7 +669,7 @@ impl IntraItemLowerCtxt<'_> {
                 HirPatKind::Deref(muta.as_muta(), self.lower_lvalue(pointee))
             }
             AstExprKind::Struct(path, fields, rest) => 'path: {
-                let res = match self.resolve_expr_path(path).fail_on_unbound_local() {
+                let res = match self.resolve_expr_path(path).fail_on_unbound_local(s) {
                     Ok(v) => v,
                     Err(err) => break 'path HirPatKind::Error(err),
                 };
@@ -745,7 +746,7 @@ impl IntraItemLowerCtxt<'_> {
                 HirPatKind::AdtNamed(ctor, fields, rest)
             }
             AstExprKind::Call(path, fields) if let AstExprKind::Path(path) = &path.kind => 'path: {
-                let res = match self.resolve_expr_path(path).fail_on_unbound_local() {
+                let res = match self.resolve_expr_path(path).fail_on_unbound_local(s) {
                     Ok(v) => v,
                     Err(err) => break 'path HirPatKind::Error(err),
                 };
@@ -872,7 +873,7 @@ impl IntraItemLowerCtxt<'_> {
 
 // === Utils === //
 
-impl IntraItemLowerCtxt<'_> {
+impl<'db> IntraItemLowerCtxt<'db> {
     pub fn flatten_right_associative_bin_op_chain<'ast>(
         &mut self,
         expr: &'ast AstExpr<'db>,

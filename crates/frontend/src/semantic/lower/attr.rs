@@ -19,7 +19,7 @@ use crate::{
 };
 use balsa::{LateInit, Obj};
 
-impl IntraItemLowerCtxt<'_> {
+impl<'db> IntraItemLowerCtxt<'db> {
     pub fn lower_item_attributes<'ast>(
         &mut self,
         item: Obj<'db, Item<'db>>,
@@ -33,7 +33,7 @@ impl IntraItemLowerCtxt<'_> {
             .filter_map(Result::ok)
             .collect::<Vec<_>>();
 
-        LateInit::init(&item.r(s).attrs, attrs);
+        LateInit::init(s, &item.r(s).attrs, attrs);
     }
 
     pub fn lower_attribute(
@@ -66,6 +66,8 @@ impl IntraItemLowerCtxt<'_> {
         &mut self,
         attr: &AstAttribute<'db>,
     ) -> Result<Option<AttributeKind<'db>>, ErrorGuaranteed> {
+        let s = self.session;
+
         if attr.path.as_symbol() == Some(symbol!(s, "lang")) {
             return self
                 .lower_early_attribute_lang(attr)

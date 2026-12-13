@@ -20,6 +20,7 @@ use crate::{
     },
 };
 use balsa::{Obj, Session};
+use salsa::SalsaValue;
 
 // === Result Definition === //
 
@@ -31,11 +32,14 @@ pub enum ExprPathResult<'db> {
 }
 
 impl<'db> ExprPathResult<'db> {
-    pub fn fail_on_unbound_local(self) -> Result<ExprPathResolution<'db>, ErrorGuaranteed> {
+    pub fn fail_on_unbound_local(
+        self,
+        s: &'db Session,
+    ) -> Result<ExprPathResolution<'db>, ErrorGuaranteed> {
         match self {
             ExprPathResult::Resolved(res) => Ok(res),
             ExprPathResult::UnboundLocal(ident) => Err(Diag::span_err(
-                ident.span(),
+                ident.span(s),
                 format_args!("`{ident}` not found in scope"),
             )
             .emit()),
@@ -276,7 +280,7 @@ impl<'db> ExprPathResolution<'db> {
 
 // === Resolution Routine === //
 
-impl IntraItemLowerCtxt<'_> {
+impl<'db> IntraItemLowerCtxt<'db> {
     pub fn resolve_expr_path(&mut self, path: &AstExprPath<'db>) -> ExprPathResult<'db> {
         let s = self.session;
 
@@ -369,7 +373,7 @@ impl IntraItemLowerCtxt<'_> {
             return if let Some(local) = self.func_local_names.lookup(LocalNameSymbol::SelfName) {
                 ExprPathResult::Resolved(ExprPathResolution::Local(*local))
             } else {
-                ExprPathResult::UnboundLocal(LocalNameIdent::SelfName(single_segment.part.span()))
+                ExprPathResult::UnboundLocal(LocalNameIdent::SelfName(single_segment.part.span(s)))
             };
         }
 
@@ -543,11 +547,11 @@ impl IntraItemLowerCtxt<'_> {
                             self.synthesize_inferred_generics_for_elision(
                                 adt.r(s).generics,
                                 None,
-                                first_additional.part.span(),
+                                first_additional.part.span(s),
                             )
                         }),
                     })
-                    .wrap(s, adt_segment.part.span());
+                    .wrap(s, adt_segment.part.span(s));
 
                     let assoc = match self.lower_rest_as_type_relative_assoc(additional_segments) {
                         // Unwrap OK: `additional_segments` is non-empty.
@@ -570,7 +574,7 @@ impl IntraItemLowerCtxt<'_> {
                 self.synthesize_inferred_generics_for_elision(
                     adt.r(s).generics,
                     None,
-                    adt_segment.part.span(),
+                    adt_segment.part.span(s),
                 )
             });
 
@@ -619,7 +623,7 @@ impl IntraItemLowerCtxt<'_> {
             self.synthesize_inferred_generics_for_elision(
                 adt.r(s).generics,
                 None,
-                variant_segment.part.span(),
+                variant_segment.part.span(s),
             )
         });
 
@@ -636,7 +640,7 @@ impl IntraItemLowerCtxt<'_> {
 
         let as_trait_generics = self.lower_generics_of_trait_spec_in_fn(
             def,
-            def_segment.part.span(),
+            def_segment.part.span(s),
             def_segment.args.as_deref(),
         );
 
@@ -647,12 +651,12 @@ impl IntraItemLowerCtxt<'_> {
             ));
         };
 
-        let self_ty = SigTyKind::Infer.wrap(s, def_segment.part.span());
+        let self_ty = SigTyKind::Infer.wrap(s, def_segment.part.span(s));
 
         ExprPathResult::Resolved(ExprPathResolution::TypeRelative {
             self_ty,
             as_trait: Some(SigTraitSpec {
-                span: def_segment.part.span(),
+                span: def_segment.part.span(s),
                 def,
                 params: as_trait_generics,
             }),
@@ -671,7 +675,7 @@ impl IntraItemLowerCtxt<'_> {
         let params = self.lower_generics_of_entirely_positional(
             def.r(s).item,
             def.r(s).generics,
-            def_segment.part.span(),
+            def_segment.part.span(s),
             def_segment.args.as_ref().map_or(&[][..], |v| &v.list),
         );
 
@@ -680,7 +684,7 @@ impl IntraItemLowerCtxt<'_> {
         };
 
         ExprPathResult::Resolved(ExprPathResolution::TypeRelative {
-            self_ty: SigTyKind::Alias(def, params).wrap(s, def_segment.part.span()),
+            self_ty: SigTyKind::Alias(def, params).wrap(s, def_segment.part.span(s)),
             as_trait: None,
             assoc,
         })
@@ -696,7 +700,7 @@ impl IntraItemLowerCtxt<'_> {
 
         if let Some(extra_segment) = segments.first() {
             Diag::span_err(
-                extra_segment.part.span(),
+                extra_segment.part.span(s),
                 "function cannot be accessed like a module",
             )
             .emit();
@@ -718,6 +722,7 @@ impl IntraItemLowerCtxt<'_> {
         &mut self,
         rest: &[AstParamedPathSegment<'db>],
     ) -> Result<Option<TypeRelativeAssoc<'db>>, ErrorGuaranteed> {
+        let s = self.session;
         let segment = match rest {
             [] => {
                 return Ok(None);
@@ -725,7 +730,7 @@ impl IntraItemLowerCtxt<'_> {
             [segment] => segment,
             [segment, extra_segment, ..] => {
                 Diag::span_err(
-                    extra_segment.part.span(),
+                    extra_segment.part.span(s),
                     "method or enum variant cannot be accessed like a module",
                 )
                 .emit();

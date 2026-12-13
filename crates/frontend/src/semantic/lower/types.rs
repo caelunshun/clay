@@ -22,6 +22,7 @@ use crate::{
     symbol,
 };
 use balsa::Obj;
+use salsa::SalsaValue;
 
 // === Name Resolution === //
 
@@ -35,7 +36,7 @@ pub enum TyPathResolution<'db> {
     Other(Obj<'db, Item<'db>>),
 }
 
-impl IntraItemLowerCtxt<'_> {
+impl<'db> IntraItemLowerCtxt<'db> {
     pub fn resolve_ty_item_path(
         &self,
         path: &AstBarePath<'db>,
@@ -49,7 +50,7 @@ impl IntraItemLowerCtxt<'_> {
         {
             if let Some(subsequent) = path.parts.get(1) {
                 Diag::span_err(
-                    subsequent.span(),
+                    subsequent.span(s),
                     "generic types cannot be accessed like modules",
                 )
                 .emit();
@@ -107,7 +108,7 @@ impl IntraItemLowerCtxt<'_> {
 
 // === Type Lowering === //
 
-impl IntraItemLowerCtxt<'_> {
+impl<'db> IntraItemLowerCtxt<'db> {
     pub fn lower_ty_or_re(&mut self, ast: &AstTyOrRe<'db>) -> SigTyOrRe<'db> {
         match ast {
             AstTyOrRe::Re(ast) => SigTyOrRe::Re(self.lower_re(ast)),
@@ -116,6 +117,8 @@ impl IntraItemLowerCtxt<'_> {
     }
 
     pub fn lower_re(&mut self, ast: &Lifetime<'db>) -> SigRe<'db> {
+        let s = self.session;
+
         if let Some(generic) = self.generic_re_names.lookup(ast.name) {
             return match *generic {
                 DefinedGenericRe::Sig(generic) => SigReKind::Generic(generic).wrap(ast.span),
@@ -209,7 +212,7 @@ impl IntraItemLowerCtxt<'_> {
             AstTyKind::Reference(lifetime, muta, pointee) => SigTyKind::Reference(
                 match lifetime {
                     Some(ast) => self.lower_re(ast),
-                    None => SigReKind::Infer.wrap(ast.span.shrink_to_lo()),
+                    None => SigReKind::Infer.wrap(ast.span.shrink_to_lo(s)),
                 },
                 muta.as_muta(),
                 self.lower_ty(pointee),
@@ -218,7 +221,7 @@ impl IntraItemLowerCtxt<'_> {
             AstTyKind::Trait(lifetime, muta, spec) => SigTyKind::Trait(
                 match lifetime {
                     Some(ast) => self.lower_re(ast),
-                    None => SigReKind::Infer.wrap(ast.span.shrink_to_lo()),
+                    None => SigReKind::Infer.wrap(ast.span.shrink_to_lo(s)),
                 },
                 muta.as_muta(),
                 self.lower_clauses(Some(spec)),
@@ -262,7 +265,7 @@ impl IntraItemLowerCtxt<'_> {
 
 // === Trait Clause Lowering === //
 
-impl IntraItemLowerCtxt<'_> {
+impl<'db> IntraItemLowerCtxt<'db> {
     pub fn lower_clauses(
         &mut self,
         ast: Option<&AstTraitClauseList<'db>>,

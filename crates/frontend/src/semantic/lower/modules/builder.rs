@@ -16,6 +16,7 @@ use crate::{
 use balsa::{LateInit, Obj, Session};
 use clay_core::FastIndexMap;
 use index_vec::{IndexVec, define_index_type};
+use salsa::SalsaValue;
 use std::mem;
 
 // === Handles === //
@@ -37,9 +38,8 @@ impl BuilderItemId {
 
 // === BuilderModuleTree === //
 
-#[derive(SalsaValue)]
 pub struct BuilderModuleTree<'db> {
-    session: Session,
+    session: &'db Session,
     items: IndexVec<BuilderItemId, BuilderItem<'db>>,
 }
 
@@ -83,9 +83,9 @@ enum BuilderVisibility<'db> {
 }
 
 impl<'db> BuilderModuleTree<'db> {
-    pub fn new(session: Session) -> Self {
+    pub fn new(s: &'db Session) -> Self {
         Self {
-            session,
+            session: s,
             items: IndexVec::from_iter([
                 BuilderItem {
                     direct_parent: None,
@@ -107,7 +107,12 @@ impl<'db> BuilderModuleTree<'db> {
         }
     }
 
+    pub fn session(&self) -> &'db Session {
+        self.session
+    }
+
     fn push_direct_use(&mut self, target: BuilderItemId, direct: BuilderDirectUse<'db>) {
+        let s = self.session();
         let target_category = self.items[target].category;
 
         match self.items[target].direct_uses.entry(direct.name.text) {
@@ -120,7 +125,7 @@ impl<'db> BuilderModuleTree<'db> {
                     format_args!(
                         "name `{}` used more than once in {}",
                         direct.name.text,
-                        target_category.bare_what(),
+                        target_category.bare_what(s),
                     ),
                 )
                 .child(LeafDiag::span_note(
@@ -242,9 +247,10 @@ impl<'db> BuilderModuleTree<'db> {
 
     pub fn freeze_and_check(
         mut self,
-        s: &Session,
         krate: Obj<'db, Crate<'db>>,
     ) -> IndexVec<BuilderItemId, Obj<'db, Item<'db>>> {
+        let s = self.session();
+
         // Determine public paths for each module.
         for item_id in self.items.indices() {
             match self.items[item_id].direct_parent {
@@ -256,7 +262,7 @@ impl<'db> BuilderModuleTree<'db> {
                             self.items[item_id].public_path = Some(own_name.text);
                         } else {
                             self.items[item_id].public_path =
-                                Some(Symbol::new(&format!("{parent_name}::{}", own_name.text)));
+                                Some(Symbol::new(s, &format!("{parent_name}::{}", own_name.text)));
                         }
                     } else {
                         self.items[item_id].public_path = Some(parent_name);
@@ -270,10 +276,10 @@ impl<'db> BuilderModuleTree<'db> {
 
         // Normalize all visibilities.
         for item_id in self.items.indices() {
-            fn resolve_visibility(
+            fn resolve_visibility<'db>(
                 tree: &mut BuilderModuleTree<'db>,
                 within: BuilderItemId,
-                fetch: impl Fn(&mut BuilderModuleTree<'db>) -> &mut BuilderVisibility<'db>,
+                fetch: impl for<'a> Fn(&'a mut BuilderModuleTree<'db>) -> &'a mut BuilderVisibility<'db>,
             ) {
                 let vis = fetch(tree);
 
@@ -412,12 +418,12 @@ impl<'db> BuilderModuleTree<'db> {
                 })
                 .collect();
 
-            LateInit::init(&out_items[idx].r(s).direct_uses, direct_uses);
-            LateInit::init(&out_items[idx].r(s).glob_uses, glob_uses);
+            LateInit::init(s, &out_items[idx].r(s).direct_uses, direct_uses);
+            LateInit::init(s, &out_items[idx].r(s).glob_uses, glob_uses);
         }
 
-        LateInit::init(&krate.r(s).root, out_items[BuilderItemId::ROOT]);
-        LateInit::init(&krate.r(s).prelude, out_items[BuilderItemId::PRELUDE]);
+        LateInit::init(s, &krate.r(s).root, out_items[BuilderItemId::ROOT]);
+        LateInit::init(s, &krate.r(s).prelude, out_items[BuilderItemId::PRELUDE]);
 
         out_items
     }
@@ -430,7 +436,10 @@ impl<'db> BuilderModuleTree<'db> {
     }
 }
 
-fn convert_visibility(self_mod: BuilderItemId, ast: AstVisibility<'db>) -> BuilderVisibility<'db> {
+fn convert_visibility<'db>(
+    self_mod: BuilderItemId,
+    ast: AstVisibility<'db>,
+) -> BuilderVisibility<'db> {
     match ast.kind {
         AstVisibilityKind::Implicit | AstVisibilityKind::Priv => {
             BuilderVisibility::PubInResolved(self_mod)
@@ -443,10 +452,14 @@ fn convert_visibility(self_mod: BuilderItemId, ast: AstVisibility<'db>) -> Build
 #[derive(Copy, Clone)]
 struct ModuleTreeVisibilityCx<'db, 'a>(&'a BuilderModuleTree<'db>);
 
-impl<'db> VisibilityResolver for ModuleTreeVisibilityCx<'db, '_> {}
+impl<'db> VisibilityResolver<'db> for ModuleTreeVisibilityCx<'db, '_> {}
 
-impl<'db> PathResolver for ModuleTreeVisibilityCx<'db, '_> {
+impl<'db> PathResolver<'db> for ModuleTreeVisibilityCx<'db, '_> {
     type Item = BuilderItemId;
+
+    fn session(&self) -> &'db Session {
+        self.0.session()
+    }
 
     fn categorize(&self, def: Self::Item) -> ItemCategory {
         self.0.items[def].category
@@ -461,6 +474,7 @@ impl<'db> PathResolver for ModuleTreeVisibilityCx<'db, '_> {
     }
 
     fn path(&self, def: Self::Item) -> ItemPathFmt<'db> {
+        let s = self.session();
         self.0.path(symbol!(s, "crate"), def)
     }
 
@@ -499,8 +513,12 @@ struct ModuleTreeSolverCx<'db, 'a> {
     wip_root: Obj<'db, Item<'db>>,
 }
 
-impl<'db> PathResolver for ModuleTreeSolverCx<'db, '_> {
+impl<'db> PathResolver<'db> for ModuleTreeSolverCx<'db, '_> {
     type Item = AnyItemId<'db>;
+
+    fn session(&self) -> &'db Session {
+        self.builder.session()
+    }
 
     fn categorize(&self, def: Self::Item) -> ItemCategory {
         match def {
@@ -528,6 +546,8 @@ impl<'db> PathResolver for ModuleTreeSolverCx<'db, '_> {
     }
 
     fn path(&self, def: Self::Item) -> ItemPathFmt<'db> {
+        let s = self.session();
+
         match def {
             AnyItemId::Local(def) => self.builder.path(symbol!(s, "crate"), def),
             AnyItemId::Extern(def) => FrozenModuleResolver(&self.builder.session).path(def),

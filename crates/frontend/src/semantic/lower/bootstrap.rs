@@ -15,7 +15,7 @@ use crate::{
 };
 use balsa::{LateInit, Obj, Session};
 
-pub fn synthesize_bootstrap_crate(s: &Session) -> Obj<'db, Crate<'db>> {
+pub fn synthesize_bootstrap_crate<'db>(s: &'db Session) -> Obj<'db, Crate<'db>> {
     // Prepare crate data
     let name = symbol!(s, "bootstrap");
     let types = [
@@ -103,7 +103,7 @@ pub fn synthesize_bootstrap_crate(s: &Session) -> Obj<'db, Crate<'db>> {
     }
     .alloc_obj(s);
 
-    let items = builder.freeze_and_check(s, krate);
+    let items = builder.freeze_and_check(krate);
 
     lower_synthetic_module(s, items[BuilderItemId::ROOT]);
     lower_synthetic_module(s, items[BuilderItemId::PRELUDE]);
@@ -111,9 +111,10 @@ pub fn synthesize_bootstrap_crate(s: &Session) -> Obj<'db, Crate<'db>> {
     for (&item, &(_name, resolves_to)) in type_alias_items.iter().zip(&types) {
         let item = items[item];
 
-        LateInit::init(&item.r(s).attrs, Vec::new());
+        LateInit::init(s, &item.r(s).attrs, Vec::new());
 
         LateInit::init(
+            s,
             &item.r(s).kind,
             ItemKind::TypeAlias(
                 TypeAliasItem {
@@ -129,11 +130,12 @@ pub fn synthesize_bootstrap_crate(s: &Session) -> Obj<'db, Crate<'db>> {
     krate
 }
 
-pub fn lower_synthetic_module(s: &Session, item: Obj<'db, Item<'db>>) {
+pub fn lower_synthetic_module<'db>(s: &'db Session, item: Obj<'db, Item<'db>>) {
     LateInit::init(
+        s,
         &item.r(s).kind,
         ItemKind::Module(ModuleItem { item }.alloc_obj(s)),
     );
 
-    LateInit::init(&item.r(s).attrs, Vec::new());
+    LateInit::init(s, &item.r(s).attrs, Vec::new());
 }

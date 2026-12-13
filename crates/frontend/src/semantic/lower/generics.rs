@@ -24,12 +24,13 @@ use crate::{
 use balsa::{LateInit, Obj, Session};
 use clay_core::FastHashMap;
 use hashbrown::hash_map;
+use salsa::SalsaValue;
 use std::iter;
 
 // === Generic definition lowering === //
 
-fn lower_generic_defs<'ast>(
-    s: &Session,
+fn lower_generic_defs<'db, 'ast>(
+    s: &'db Session,
     binder: &mut GenericBinder<'db>,
     ast: &'ast AstGenericParamList<'db>,
     generic_clause_lists: &mut Vec<Option<&'ast AstTraitClauseList<'db>>>,
@@ -71,7 +72,7 @@ fn lower_generic_defs<'ast>(
     }
 }
 
-fn check_generic_defs_for_duplicates(defs: impl IntoIterator<Item = AnyGenericIdent<'db>>) {
+fn check_generic_defs_for_duplicates<'db>(defs: impl IntoIterator<Item = AnyGenericIdent<'db>>) {
     let mut bound_re_names = FastHashMap::default();
     let mut bound_ty_names = FastHashMap::default();
 
@@ -124,7 +125,7 @@ impl<'db, 'ast> InterItemLowerCtxt<'db, '_, 'ast> {
     }
 }
 
-impl IntraItemLowerCtxt<'_> {
+impl<'db> IntraItemLowerCtxt<'db> {
     pub fn lower_simple_generic_defs(
         &mut self,
         ast: Option<&AstGenericParamList<'db>>,
@@ -176,10 +177,10 @@ impl IntraItemLowerCtxt<'_> {
         for (&generic, &clause_list) in generics.r(s).defs.iter().zip(clause_lists) {
             match generic {
                 AnyGeneric::Re(generic) => {
-                    LateInit::init(&generic.r(s).clauses, self.lower_clauses(clause_list));
+                    LateInit::init(s, &generic.r(s).clauses, self.lower_clauses(clause_list));
                 }
                 AnyGeneric::Ty(generic) => {
-                    LateInit::init(&generic.r(s).clauses, self.lower_clauses(clause_list));
+                    LateInit::init(s, &generic.r(s).clauses, self.lower_clauses(clause_list));
                 }
             }
         }
@@ -269,7 +270,7 @@ impl IntraItemLowerCtxt<'_> {
 
 // === Complete generic lowering routines === //
 
-impl IntraItemLowerCtxt<'_> {
+impl<'db> IntraItemLowerCtxt<'db> {
     pub fn lower_type_relative_generics(
         &mut self,
         args: Option<&AstGenericParamList<'db>>,
@@ -528,7 +529,7 @@ pub struct LoweredAssocConstraint<'db> {
     pub param: SigTraitParam<'db>,
 }
 
-impl IntraItemLowerCtxt<'_> {
+impl<'db> IntraItemLowerCtxt<'db> {
     pub fn lower_generic_params_syntactic(
         &mut self,
         params: &[AstGenericParam<'db>],
@@ -740,8 +741,8 @@ impl IntraItemLowerCtxt<'_> {
 
 // === Cross-phase === //
 
-pub fn normalize_positional_generic_arity(
-    s: &Session,
+pub fn normalize_positional_generic_arity<'db>(
+    s: &'db Session,
     binder: Obj<'db, GenericBinder<'db>>,
     binder_len_override: Option<u32>,
     segment_span: Span<'db>,

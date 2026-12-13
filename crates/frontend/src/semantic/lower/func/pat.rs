@@ -11,6 +11,7 @@ use crate::{
 };
 use balsa::{Obj, Session};
 use clay_core::FastHashMap;
+use salsa::SalsaValue;
 use std::{cell::Cell, fmt, mem};
 
 // === Fork Resolution === //
@@ -83,7 +84,7 @@ impl<'db> PatLocalBranchResolver<'db, '_> {
 
     pub fn resolve(
         &mut self,
-        s: &Session,
+        s: &'db Session,
         name: LocalNameIdent<'db>,
         mutability: Mutability,
     ) -> Result<Obj<'db, HirLocal<'db>>, ErrorGuaranteed> {
@@ -92,8 +93,8 @@ impl<'db> PatLocalBranchResolver<'db, '_> {
                 let local = HirLocal { mutability, name }.alloc_obj(s);
 
                 entry.insert(PatLocal {
-                    currently_bound_at: Some(name.span()),
-                    original_binder_span: name.span(),
+                    currently_bound_at: Some(name.span(s)),
+                    original_binder_span: name.span(s),
                     local,
                 });
 
@@ -104,7 +105,7 @@ impl<'db> PatLocalBranchResolver<'db, '_> {
 
                 if let Some(prev_binding) = entry.currently_bound_at {
                     return Err(Diag::span_err(
-                        name.span(),
+                        name.span(s),
                         format_args!(
                             "identifier `{name}` is bound more than once in the same pattern"
                         ),
@@ -120,15 +121,15 @@ impl<'db> PatLocalBranchResolver<'db, '_> {
                     return Err(Diag::anon_err(format_args!(
                         "identifier `{name}` is bound with differing mutabilities in the same pattern"
                     ))
-                    .primary(name.span(), format_args!("now bound {}", mutability.adverb()))
+                    .primary(name.span(s), format_args!("now bound {}", mutability.adverb(s)))
                     .secondary(
                         entry.original_binder_span,
-                        format_args!("originally bound {}", entry.local.r(s).mutability.adverb()),
+                        format_args!("originally bound {}", entry.local.r(s).mutability.adverb(s)),
                     )
                     .emit());
                 }
 
-                entry.currently_bound_at = Some(name.span());
+                entry.currently_bound_at = Some(name.span(s));
 
                 entry.local
             }
@@ -240,7 +241,7 @@ impl PatLowerContext<'_> {
     }
 }
 
-impl IntraItemLowerCtxt<'_> {
+impl<'db> IntraItemLowerCtxt<'db> {
     pub fn lower_pat(&mut self, ast: &AstPat<'db>) -> Obj<'db, HirPat<'db>> {
         PatLocalBranchResolver::start(|locals| {
             self.lower_pat_inner(ast, locals, PatLowerContext::Body)
@@ -250,7 +251,7 @@ impl IntraItemLowerCtxt<'_> {
     pub fn lower_pat_inner(
         &mut self,
         ast: &AstPat<'db>,
-        locals: &mut PatLocalBranchResolver<'db>,
+        locals: &mut PatLocalBranchResolver<'db, '_>,
         cx: PatLowerContext,
     ) -> Obj<'db, HirPat<'db>> {
         let s = self.session;
@@ -333,7 +334,7 @@ impl IntraItemLowerCtxt<'_> {
                 }
             }
             AstPatKind::PathAndBrace(path, fields, rest) => 'path: {
-                let res = match self.resolve_expr_path(path).fail_on_unbound_local() {
+                let res = match self.resolve_expr_path(path).fail_on_unbound_local(s) {
                     Ok(v) => v,
                     Err(err) => break 'path HirPatKind::Error(err),
                 };
@@ -385,7 +386,7 @@ impl IntraItemLowerCtxt<'_> {
                 HirPatKind::AdtNamed(ctor, fields, *rest)
             }
             AstPatKind::PathAndParen(path, children) => 'pat: {
-                let res = match self.resolve_expr_path(path).fail_on_unbound_local() {
+                let res = match self.resolve_expr_path(path).fail_on_unbound_local(s) {
                     Ok(v) => v,
                     Err(err) => break 'pat HirPatKind::Error(err),
                 };
@@ -515,7 +516,7 @@ impl IntraItemLowerCtxt<'_> {
         &mut self,
         kind_name: impl fmt::Display,
         asts: &[AstPat<'db>],
-        locals: &mut PatLocalBranchResolver<'db>,
+        locals: &mut PatLocalBranchResolver<'db, '_>,
         cx: PatLowerContext,
     ) -> HirPatListFrontAndTail<'db> {
         self.lower_pat_list_front_and_tail_generic(kind_name, asts, |this, ast| match &ast.kind {

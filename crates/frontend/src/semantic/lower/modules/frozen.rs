@@ -15,10 +15,14 @@ use clay_core::FastHashSet;
 #[derive(Debug, Clone)]
 pub struct FrozenVisibilityResolver<'db>(pub &'db Session);
 
-impl VisibilityResolver for FrozenVisibilityResolver<'_> {}
+impl<'db> VisibilityResolver<'db> for FrozenVisibilityResolver<'db> {}
 
-impl PathResolver for FrozenVisibilityResolver<'_> {
+impl<'db> PathResolver<'db> for FrozenVisibilityResolver<'db> {
     type Item = Obj<'db, Item<'db>>;
+
+    fn session(&self) -> &'db Session {
+        self.0
+    }
 
     fn categorize(&self, def: Self::Item) -> super::ItemCategory {
         def.r(self.0).category
@@ -73,8 +77,12 @@ impl PathResolver for FrozenVisibilityResolver<'_> {
 #[derive(Debug, Clone)]
 pub struct FrozenModuleResolver<'db>(pub &'db Session);
 
-impl PathResolver for FrozenModuleResolver<'_> {
+impl<'db> PathResolver<'db> for FrozenModuleResolver<'db> {
     type Item = Obj<'db, Item<'db>>;
+
+    fn session(&self) -> &'db Session {
+        self.0
+    }
 
     fn categorize(&self, def: Self::Item) -> ItemCategory {
         def.r(self.0).category
@@ -137,10 +145,10 @@ impl PathResolver for FrozenModuleResolver<'_> {
 
 // === Trait Enumeration === //
 
-pub fn traits_in_single_scope(
-    s: &Session,
+pub fn traits_in_single_scope<'db>(
+    s: &'db Session,
     root: Obj<'db, Item<'db>>,
-) -> &FastHashSet<Obj<'db, TraitItem<'db>>> {
+) -> &'db FastHashSet<Obj<'db, TraitItem<'db>>> {
     if let Some(cached) = LateInit::get(&root.r(s).traits_in_scope) {
         return cached;
     }
@@ -173,5 +181,5 @@ pub fn traits_in_single_scope(
         }
     }
 
-    LateInit::init(&root.r(s).traits_in_scope, discovered_traits)
+    LateInit::init(s, &root.r(s).traits_in_scope, discovered_traits)
 }
