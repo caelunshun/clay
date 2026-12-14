@@ -1,5 +1,5 @@
 use crate::{
-    base::{ErrorGuaranteed, HasSpan, Span, Symbol},
+    base::{ErrorGuaranteed, HasSpan, Span, SpanHashable, Symbol},
     parse::{
         ast::{
             AstAssignOpKind, AstBinOpSpanned, AstLit, AstOptMutability, AstPatStructRest,
@@ -30,7 +30,7 @@ balsa::obj_pointee!(HirLocal<'db> => [no_eq]);
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub enum LocalNameIdent<'db> {
     User(Ident<'db>),
-    SelfName(Span<'db>),
+    SelfName(SpanHashable<'db>),
 }
 
 impl<'db> fmt::Display for LocalNameIdent<'db> {
@@ -43,7 +43,7 @@ impl<'db> LocalNameIdent<'db> {
     pub fn with_span(self, span: Span<'db>) -> Self {
         match self {
             LocalNameIdent::User(ident) => LocalNameIdent::User(ident.with_span(span)),
-            LocalNameIdent::SelfName(_span) => LocalNameIdent::SelfName(span),
+            LocalNameIdent::SelfName(_span) => LocalNameIdent::SelfName(span.to_hashable()),
         }
     }
 
@@ -56,10 +56,10 @@ impl<'db> LocalNameIdent<'db> {
 }
 
 impl<'db> HasSpan<'db> for LocalNameIdent<'db> {
-    fn span(&self, s: &'db Session) -> Span<'db> {
+    fn span(&self, _s: &'db Session) -> Span<'db> {
         match *self {
             LocalNameIdent::User(ident) => ident.span,
-            LocalNameIdent::SelfName(span) => span,
+            LocalNameIdent::SelfName(span) => span.inner(),
         }
     }
 }

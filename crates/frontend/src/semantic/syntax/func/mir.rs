@@ -59,6 +59,7 @@ pub struct MirLocal<'db> {
 
 #[derive(Debug, Clone, SalsaValue)]
 pub struct MirBody<'db> {
+    #[salsa_value(unsafe(prove(MirLocal<'db>: SalsaValue)))]
     pub locals: IndexVec<MirLocalIdx, MirLocal<'db>>,
     pub arg_count: u32,
     pub entry: MirBlockIdx,
@@ -241,7 +242,10 @@ pub struct MirBlockLink {
 
 #[derive(Debug, Clone, Default, SalsaValue)]
 pub struct MirBodyCfg<'db> {
+    #[salsa_value(unsafe(prove(MirBlockNode<'db>: SalsaValue)))]
     blocks: SlotMap<MirBlockIdx, MirBlockNode<'db>>,
+
+    #[salsa_value(unsafe(prove(MirStmtNode<'db>: SalsaValue)))]
     stmts: SlotMap<MirStmtIdx, MirStmtNode<'db>>,
 }
 
@@ -1337,7 +1341,7 @@ impl<'db> MirPlace<'db> {
     pub fn truncate_to_len(self, s: &'db Session, len: usize) -> Self {
         Self {
             local: self.local,
-            projections: self.projections.truncate_to_len_copy(s, len),
+            projections: self.projections.truncate_to_len(s, len),
         }
     }
 }

@@ -1,20 +1,23 @@
-use crate::semantic::syntax::{
-    AdtInstance, FnInstance, FnInstanceInner, FnOwner, HrtbBinder, HrtbDebruijnDef,
-    HrtbDebruijnDefList, HrtbProjection, Re, TraitClause, TraitClauseList, TraitInstance,
-    TraitParam, TraitParamList, TraitSpec, Ty, TyKind, TyList, TyOrRe, TyOrReList, UniversalTy,
-    UniversalTyProj, UniversalTyProjInner,
+use crate::{
+    semantic::syntax::{
+        AdtInstance, FnInstance, FnInstanceInner, FnOwner, HrtbBinder, HrtbDebruijnDef,
+        HrtbDebruijnDefList, HrtbProjection, Re, TraitClause, TraitClauseList, TraitInstance,
+        TraitParam, TraitParamList, TraitSpec, Ty, TyKind, TyList, TyOrRe, TyOrReList, UniversalTy,
+        UniversalTyProj, UniversalTyProjInner,
+    },
+    utils::salsa::{ListIntern as _, ValueIntern as _},
 };
 use balsa::Session;
 use std::{convert::Infallible, ops::ControlFlow};
 
 // === Core traits === //
 
-pub trait TyVisitable: Sized {
-    fn visit_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+pub trait TyVisitable<'db>: Sized {
+    fn visit_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>;
 
-    fn walk_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+    fn walk_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>;
 }
@@ -127,11 +130,11 @@ pub trait TyVisitor<'db> {
 // === Extensions === //
 
 pub trait TyVisitorExt<'db>: TyVisitor<'db> {
-    fn visit_fallible<T: TyVisitable>(&mut self, value: T) -> ControlFlow<Self::Break> {
+    fn visit_fallible<T: TyVisitable<'db>>(&mut self, value: T) -> ControlFlow<Self::Break> {
         T::visit_raw(value, self)
     }
 
-    fn walk_fallible<T: TyVisitable>(&mut self, value: T) -> ControlFlow<Self::Break> {
+    fn walk_fallible<T: TyVisitable<'db>>(&mut self, value: T) -> ControlFlow<Self::Break> {
         T::walk_raw(value, self)
     }
 }
@@ -139,11 +142,11 @@ pub trait TyVisitorExt<'db>: TyVisitor<'db> {
 impl<'db, T: ?Sized + TyVisitor<'db>> TyVisitorExt<'db> for T {}
 
 pub trait TyVisitorInfallibleExt<'db>: TyVisitor<'db, Break = Infallible> {
-    fn visit<T: TyVisitable>(&mut self, value: T) {
+    fn visit<T: TyVisitable<'db>>(&mut self, value: T) {
         ControlFlow::Continue(()) = self.visit_fallible(value)
     }
 
-    fn walk<T: TyVisitable>(&mut self, value: T) {
+    fn walk<T: TyVisitable<'db>>(&mut self, value: T) {
         ControlFlow::Continue(()) = self.walk_fallible(value)
     }
 }
@@ -152,15 +155,15 @@ impl<'db, T: ?Sized + TyVisitor<'db, Break = Infallible>> TyVisitorInfallibleExt
 
 // === Clauses === //
 
-impl<'db> TyVisitable for TraitClauseList<'db> {
-    fn visit_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+impl<'db> TyVisitable<'db> for TraitClauseList<'db> {
+    fn visit_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
         visitor.visit_clause_list(me)
     }
 
-    fn walk_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+    fn walk_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
@@ -174,15 +177,15 @@ impl<'db> TyVisitable for TraitClauseList<'db> {
     }
 }
 
-impl<'db> TyVisitable for TraitClause<'db> {
-    fn visit_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+impl<'db> TyVisitable<'db> for TraitClause<'db> {
+    fn visit_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
         visitor.visit_clause(me)
     }
 
-    fn walk_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+    fn walk_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
@@ -199,15 +202,15 @@ impl<'db> TyVisitable for TraitClause<'db> {
     }
 }
 
-impl<'db> TyVisitable for TraitParamList<'db> {
-    fn visit_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+impl<'db> TyVisitable<'db> for TraitParamList<'db> {
+    fn visit_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
         visitor.visit_param_list(me)
     }
 
-    fn walk_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+    fn walk_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
@@ -221,15 +224,15 @@ impl<'db> TyVisitable for TraitParamList<'db> {
     }
 }
 
-impl<'db> TyVisitable for TraitParam<'db> {
-    fn visit_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+impl<'db> TyVisitable<'db> for TraitParam<'db> {
+    fn visit_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
         visitor.visit_param(me)
     }
 
-    fn walk_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+    fn walk_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
@@ -248,15 +251,15 @@ impl<'db> TyVisitable for TraitParam<'db> {
 
 // === Instances === //
 
-impl<'db> TyVisitable for TraitSpec<'db> {
-    fn visit_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+impl<'db> TyVisitable<'db> for TraitSpec<'db> {
+    fn visit_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
         visitor.visit_trait_spec(me)
     }
 
-    fn walk_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+    fn walk_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
@@ -267,15 +270,15 @@ impl<'db> TyVisitable for TraitSpec<'db> {
     }
 }
 
-impl<'db> TyVisitable for TraitInstance<'db> {
-    fn visit_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+impl<'db> TyVisitable<'db> for TraitInstance<'db> {
+    fn visit_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
         visitor.visit_trait_instance(me)
     }
 
-    fn walk_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+    fn walk_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
@@ -286,15 +289,15 @@ impl<'db> TyVisitable for TraitInstance<'db> {
     }
 }
 
-impl<'db> TyVisitable for AdtInstance<'db> {
-    fn visit_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+impl<'db> TyVisitable<'db> for AdtInstance<'db> {
+    fn visit_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
         visitor.visit_adt_instance(me)
     }
 
-    fn walk_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+    fn walk_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
@@ -305,15 +308,15 @@ impl<'db> TyVisitable for AdtInstance<'db> {
     }
 }
 
-impl<'db> TyVisitable for HrtbProjection<'db> {
-    fn visit_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+impl<'db> TyVisitable<'db> for HrtbProjection<'db> {
+    fn visit_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
         visitor.visit_hrtb_projection(me)
     }
 
-    fn walk_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+    fn walk_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
@@ -330,15 +333,15 @@ impl<'db> TyVisitable for HrtbProjection<'db> {
     }
 }
 
-impl<'db> TyVisitable for FnInstance<'db> {
-    fn visit_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+impl<'db> TyVisitable<'db> for FnInstance<'db> {
+    fn visit_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
         visitor.visit_fn_instance(me)
     }
 
-    fn walk_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+    fn walk_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
@@ -355,15 +358,15 @@ impl<'db> TyVisitable for FnInstance<'db> {
     }
 }
 
-impl<'db> TyVisitable for FnOwner<'db> {
-    fn visit_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+impl<'db> TyVisitable<'db> for FnOwner<'db> {
+    fn visit_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
         visitor.visit_fn_owner(me)
     }
 
-    fn walk_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+    fn walk_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
@@ -394,15 +397,15 @@ impl<'db> TyVisitable for FnOwner<'db> {
 
 // === Types === //
 
-impl<'db> TyVisitable for TyOrRe<'db> {
-    fn visit_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+impl<'db> TyVisitable<'db> for TyOrRe<'db> {
+    fn visit_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
         visitor.visit_ty_or_re(me)
     }
 
-    fn walk_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+    fn walk_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
@@ -413,15 +416,15 @@ impl<'db> TyVisitable for TyOrRe<'db> {
     }
 }
 
-impl<'db> TyVisitable for TyOrReList<'db> {
-    fn visit_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+impl<'db> TyVisitable<'db> for TyOrReList<'db> {
+    fn visit_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
         visitor.visit_ty_or_re_list(me)
     }
 
-    fn walk_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+    fn walk_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
@@ -435,15 +438,15 @@ impl<'db> TyVisitable for TyOrReList<'db> {
     }
 }
 
-impl<'db> TyVisitable for TyList<'db> {
-    fn visit_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+impl<'db> TyVisitable<'db> for TyList<'db> {
+    fn visit_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
         visitor.visit_ty_list(me)
     }
 
-    fn walk_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+    fn walk_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
@@ -457,15 +460,15 @@ impl<'db> TyVisitable for TyList<'db> {
     }
 }
 
-impl TyVisitable for Re {
-    fn visit_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+impl<'db> TyVisitable<'db> for Re {
+    fn visit_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
         visitor.visit_re(me)
     }
 
-    fn walk_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+    fn walk_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
@@ -480,15 +483,15 @@ impl TyVisitable for Re {
     }
 }
 
-impl<'db> TyVisitable for Ty<'db> {
-    fn visit_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+impl<'db> TyVisitable<'db> for Ty<'db> {
+    fn visit_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
         visitor.visit_ty(me)
     }
 
-    fn walk_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+    fn walk_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
@@ -529,15 +532,15 @@ impl<'db> TyVisitable for Ty<'db> {
 
 // === Universals === //
 
-impl<'db> TyVisitable for UniversalTy<'db> {
-    fn visit_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+impl<'db> TyVisitable<'db> for UniversalTy<'db> {
+    fn visit_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
         visitor.visit_universal(me)
     }
 
-    fn walk_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+    fn walk_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
@@ -554,15 +557,15 @@ impl<'db> TyVisitable for UniversalTy<'db> {
     }
 }
 
-impl<'db> TyVisitable for UniversalTyProj<'db> {
-    fn visit_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+impl<'db> TyVisitable<'db> for UniversalTyProj<'db> {
+    fn visit_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
         visitor.visit_universal_projection(me)
     }
 
-    fn walk_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+    fn walk_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
@@ -583,15 +586,15 @@ impl<'db> TyVisitable for UniversalTyProj<'db> {
 
 // === Binders === //
 
-impl<'db> TyVisitable for HrtbBinder<'db> {
-    fn visit_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+impl<'db> TyVisitable<'db> for HrtbBinder<'db> {
+    fn visit_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
         visitor.visit_hrtb_binder(me)
     }
 
-    fn walk_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+    fn walk_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
@@ -604,15 +607,15 @@ impl<'db> TyVisitable for HrtbBinder<'db> {
     }
 }
 
-impl<'db> TyVisitable for HrtbDebruijnDefList<'db> {
-    fn visit_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+impl<'db> TyVisitable<'db> for HrtbDebruijnDefList<'db> {
+    fn visit_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
         visitor.visit_hrtb_debruijn_def_list(me)
     }
 
-    fn walk_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+    fn walk_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
@@ -626,15 +629,15 @@ impl<'db> TyVisitable for HrtbDebruijnDefList<'db> {
     }
 }
 
-impl<'db> TyVisitable for HrtbDebruijnDef<'db> {
-    fn visit_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+impl<'db> TyVisitable<'db> for HrtbDebruijnDef<'db> {
+    fn visit_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {
         visitor.visit_hrtb_debruijn_def(me)
     }
 
-    fn walk_raw<'db, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
+    fn walk_raw<V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'db>,
     {

@@ -9,6 +9,7 @@ use crate::{
     },
     punct, puncts, symbol,
 };
+use salsa::SalsaValue;
 use std::rc::Rc;
 
 // === Functions === //

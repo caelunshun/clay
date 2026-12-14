@@ -35,7 +35,7 @@ where
 
 // === Core traits === //
 
-pub trait TyFoldable<'db>: Sized {
+pub trait TyFoldable<'db>: Sized + Copy {
     fn fold_raw<F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
         F: ?Sized + TyFolder<'db>;

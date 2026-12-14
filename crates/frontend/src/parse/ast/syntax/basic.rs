@@ -1,5 +1,5 @@
 use crate::{
-    base::{HasSpan, Span, Symbol},
+    base::{HasSpan, Span, SpanHashable, Symbol},
     kw,
     parse::{
         ast::{AstGenericParamList, Keyword},
@@ -8,6 +8,7 @@ use crate::{
     punct,
     semantic::syntax::Mutability,
 };
+use salsa::SalsaValue;
 use std::rc::Rc;
 
 // === Attributes === //
@@ -193,8 +194,8 @@ impl<'db> HasSpan<'db> for AstMutability<'db> {
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub enum AstOptMutability<'db> {
-    Mut(Span<'db>),
-    Ref(Span<'db>),
+    Mut(SpanHashable<'db>),
+    Ref(SpanHashable<'db>),
     Implicit,
 }
 
