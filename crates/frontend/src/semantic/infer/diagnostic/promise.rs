@@ -126,7 +126,7 @@ impl<'db, E: 'db> Promise<'db, E> {
     // TODO: Use proper reporting machinery
     pub fn report_loud(self)
     where
-        E: ToDebugTree,
+        E: ToDebugTree<'db>,
     {
         self.report_with(|ccx, err| {
             Diag::anon_err(format!(
@@ -140,7 +140,7 @@ impl<'db, E: 'db> Promise<'db, E> {
     // TODO: Use proper reporting machinery
     pub fn report_delay_bug(self)
     where
-        E: ToDebugTree,
+        E: ToDebugTree<'db>,
     {
         self.report_with(|ccx, err| {
             Diag::anon_err(format!(
@@ -155,14 +155,14 @@ impl<'db, E: 'db> Promise<'db, E> {
     #[track_caller]
     pub fn report_never(self)
     where
-        E: ToDebugTree,
+        E: ToDebugTree<'db>,
     {
         self.report_never_at(Location::caller());
     }
 
     pub fn report_never_at(self, location: &'static Location<'static>)
     where
-        E: ToDebugTree,
+        E: ToDebugTree<'db>,
     {
         self.report_with(move |ccx, err| {
             unreachable!(
@@ -293,14 +293,14 @@ impl<'db, T, E: 'db> PromiseValue<'db, T, E> {
 
     pub fn report_loud(self) -> T
     where
-        E: ToDebugTree,
+        E: ToDebugTree<'db>,
     {
         self.finish_promise(|p| p.report_loud())
     }
 
     pub fn report_delay_bug(self) -> T
     where
-        E: ToDebugTree,
+        E: ToDebugTree<'db>,
     {
         self.finish_promise(|p| p.report_delay_bug())
     }
@@ -308,14 +308,14 @@ impl<'db, T, E: 'db> PromiseValue<'db, T, E> {
     #[track_caller]
     pub fn report_never(self) -> T
     where
-        E: ToDebugTree,
+        E: ToDebugTree<'db>,
     {
         self.report_never_at(Location::caller())
     }
 
     pub fn report_never_at(self, location: &'static Location<'static>) -> T
     where
-        E: ToDebugTree,
+        E: ToDebugTree<'db>,
     {
         self.finish_promise(|p| p.report_never_at(location))
     }

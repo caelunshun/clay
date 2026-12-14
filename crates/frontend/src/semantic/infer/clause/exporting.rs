@@ -14,15 +14,30 @@ use crate::{
             UniversalTyRootSourceInfo,
         },
     },
+    utils::salsa::{ListIntern as _, ValueIntern as _, ValueInternExt as _},
 };
+use balsa::{ObjBuilder, ObjIterExt, ObjPointee as _, ObjPtrIterExt};
 
 impl<'db, 'a> ClauseCx<'db, 'a> {
-    pub fn exporter(&mut self, span: Span<'db>) -> SigExporter<'db, '_, 'a> {
-        SigExporter { ccx: self, span }
+    pub fn exporter<'e>(
+        &'e mut self,
+        builder: &'e ObjBuilder<'db>,
+        span: Span<'db>,
+    ) -> SigExporter<'db, '_, 'a> {
+        SigExporter {
+            ccx: self,
+            builder,
+            span,
+        }
     }
 
-    pub fn export<T: SigExportable<'db, 'a>>(&mut self, span: Span<'db>, val: T) -> T::Output {
-        self.exporter(span).export(val)
+    pub fn export<T: SigExportable<'db, 'a>>(
+        &mut self,
+        builder: &ObjBuilder<'db>,
+        span: Span<'db>,
+        val: T,
+    ) -> T::Output {
+        self.exporter(builder, span).export(val)
     }
 }
 
@@ -70,6 +85,7 @@ impl_sig_exportable! {
 
 pub struct SigExporter<'db, 'a, 'b> {
     pub ccx: &'a mut ClauseCx<'db, 'b>,
+    pub builder: &'a ObjBuilder<'db>,
     pub span: Span<'db>,
 }
 
@@ -80,20 +96,22 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
 
     pub fn export_ty_list(&mut self, list: TyList<'db>) -> SigTyList<'db> {
         let s = self.ccx.session();
+        let builder = self.builder;
 
         list.r(s)
             .iter()
             .map(|&ty| self.export_ty(ty))
-            .alloc_obj_list(s)
+            .alloc_ptr_objs(builder)
     }
 
     pub fn export_ty_or_re_list(&mut self, list: TyOrReList<'db>) -> SigTyOrReList<'db> {
         let s = self.ccx.session();
+        let builder = self.builder;
 
         list.r(s)
             .iter()
             .map(|&term| self.export_ty_or_re(term))
-            .alloc_obj_list(s)
+            .alloc_objs(builder)
     }
 
     pub fn export_ty_or_re(&mut self, term: TyOrRe<'db>) -> SigTyOrRe<'db> {
@@ -122,7 +140,7 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
         };
 
         SigRe {
-            span: self.span,
+            span: self.span.to_hashable(),
             kind,
         }
     }
@@ -166,10 +184,10 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
         };
 
         SigTyInner {
-            span: self.span,
+            span: self.span.to_hashable(),
             kind,
         }
-        .alloc_obj(s)
+        .alloc_obj(self.builder)
     }
 
     pub fn export_adt(&mut self, adt: AdtInstance<'db>) -> SigAdtInstance<'db> {
@@ -178,7 +196,7 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
         SigAdtInstance {
             def,
             params: SigGenericList {
-                segment_span: self.span,
+                segment_span: self.span.to_hashable(),
                 elems: self.export_ty_or_re_list(params),
             },
         }
@@ -191,12 +209,12 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
 
         let owner = self.export_fn_owner(owner);
         let early_args = early_args.map(|early_args| SigGenericList {
-            segment_span: self.span,
+            segment_span: self.span.to_hashable(),
             elems: self.export_ty_or_re_list(early_args),
         });
 
         SigFnInstance {
-            span: self.span,
+            span: self.span.to_hashable(),
             owner,
             early_args,
         }
@@ -237,7 +255,7 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
         SigProjectType {
             target: self.export_ty(target),
             spec: self.export_trait_spec(spec),
-            assoc_span: self.span,
+            assoc_span: self.span.to_hashable(),
             assoc_idx,
         }
     }
@@ -247,14 +265,15 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
         clauses: TraitClauseList<'db>,
     ) -> SigTraitClauseList<'db> {
         let s = self.ccx.session();
+        let builder = self.builder;
 
         SigTraitClauseList {
-            span: self.span,
+            span: self.span.to_hashable(),
             elems: clauses
                 .r(s)
                 .iter()
                 .map(|&clause| self.export_trait_clause(clause))
-                .alloc_obj_list(s),
+                .alloc_objs(builder),
         }
     }
 
@@ -269,7 +288,7 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
         };
 
         SigTraitClause {
-            span: self.span,
+            span: self.span.to_hashable(),
             kind,
         }
     }
@@ -278,7 +297,7 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
         let HrtbBinder { defs, inner } = binder;
 
         SigHrtbBinder {
-            defs_span: self.span,
+            defs_span: self.span.to_hashable(),
             defs: self.export_hrtb_debruijn_def_list(defs),
             inner: self.export_trait_spec(inner),
         }
@@ -289,11 +308,12 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
         defs: HrtbDebruijnDefList<'db>,
     ) -> SigHrtbDebruijnDefList<'db> {
         let s = self.ccx.session();
+        let builder = self.builder;
 
         defs.r(s)
             .iter()
             .map(|&def| self.export_hrtb_debruijn_def(def))
-            .alloc_obj_list(s)
+            .alloc_objs(builder)
     }
 
     pub fn export_hrtb_debruijn_def(
@@ -308,7 +328,7 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
         } = def;
 
         SigHrtbDebruijnDef {
-            span: self.span,
+            span: self.span.to_hashable(),
             name,
             kind,
             clauses: self.export_trait_clause_list(clauses),
@@ -319,7 +339,7 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
         let TraitSpec { def, params } = spec;
 
         SigTraitSpec {
-            span: self.span,
+            span: self.span.to_hashable(),
             def,
             params: self.export_trait_param_list(params),
         }
@@ -330,12 +350,13 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
         params: TraitParamList<'db>,
     ) -> SigTraitParamList<'db> {
         let s = self.ccx.session();
+        let builder = self.builder;
 
         params
             .r(s)
             .iter()
             .map(|&param| self.export_trait_param(param))
-            .alloc_obj_list(s)
+            .alloc_objs(builder)
     }
 
     pub fn export_trait_param(&mut self, param: TraitParam<'db>) -> SigTraitParam<'db> {
@@ -347,7 +368,7 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
         };
 
         SigTraitParam {
-            span: self.span,
+            span: self.span.to_hashable(),
             kind,
         }
     }
@@ -382,16 +403,16 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
                 SigTyKind::Project(SigProjectType {
                     target: self.export_universal_ty(target),
                     spec: self.export_trait_spec(as_spec),
-                    assoc_span: self.span,
+                    assoc_span: self.span.to_hashable(),
                     assoc_idx,
                 })
             }
         };
 
         SigTyInner {
-            span: self.span,
+            span: self.span.to_hashable(),
             kind,
         }
-        .alloc_obj(s)
+        .alloc_obj(self.builder)
     }
 }

@@ -23,7 +23,7 @@ use crate::{
         },
     },
     typed_joiner,
-    utils::salsa::ListIntern,
+    utils::salsa::{ListIntern, ListInternExt, ValueInternExt as _},
 };
 use balsa::{LateInit, Obj, Session};
 use clay_core::FastHashMap;
@@ -291,7 +291,7 @@ impl<'db, 'a, 'b> SigImporter<'db, 'a, 'b> {
             .r(s)
             .iter()
             .map(|ty| self.import_ty(*ty).flat_join(&mut collector))
-            .intern(s);
+            .intern_iter(s);
 
         collector.finish().and_value(output)
     }
@@ -308,7 +308,7 @@ impl<'db, 'a, 'b> SigImporter<'db, 'a, 'b> {
             .r(s)
             .iter()
             .map(|ty| self.import_ty_or_re(*ty).flat_join(&mut collector))
-            .intern(s);
+            .intern_iter(s);
 
         collector.finish().and_value(output)
     }
@@ -341,7 +341,7 @@ impl<'db, 'a, 'b> SigImporter<'db, 'a, 'b> {
                         let entry = entry.into_mut();
 
                         if matches!(entry, ReentrantAliasState::WaitingForViolation) {
-                            *entry = ReentrantAliasState::Violated(ty.r(s).span);
+                            *entry = ReentrantAliasState::Violated(ty.r(s).span.inner());
                         }
 
                         break 'output TyKind::Error(ErrorGuaranteed::new_unchecked()).intern(s);
@@ -381,11 +381,11 @@ impl<'db, 'a, 'b> SigImporter<'db, 'a, 'b> {
                     }
                     ReentrantAliasState::Violated(span) => {
                         let mut diag = Diag::span_err(
-                            ty.r(s).span,
+                            ty.r(s).span.inner(),
                             "attempted to expand recursive type alias",
                         );
 
-                        if ty.r(s).span != span {
+                        if !ty.r(s).span.inner().eq(s, span) {
                             diag.push_child(LeafDiag::span_note(span, "reentered here"));
                         }
 
@@ -443,7 +443,9 @@ impl<'db, 'a, 'b> SigImporter<'db, 'a, 'b> {
 
             SigTyKind::Infer => self.ccx.fresh_ty_infer(
                 self.opts.universe.clone(),
-                InferTyVarSourceInfo::DirectlyImported { span: ty.r(s).span },
+                InferTyVarSourceInfo::DirectlyImported {
+                    span: ty.r(s).span.inner(),
+                },
             ),
 
             SigTyKind::Simple(kind) => TyKind::Simple(kind).intern(s),
@@ -749,7 +751,13 @@ impl<'db, 'a, 'b> SigImporter<'db, 'a, 'b> {
         let mut collector = MultiPromiseBuilder::new();
 
         let args = if fix_arity.should_fix() {
-            normalize_positional_generic_arity(s, binder, None, args.segment_span, args.elems.r(s))
+            normalize_positional_generic_arity(
+                s,
+                binder,
+                None,
+                args.segment_span.inner(),
+                args.elems.r(s),
+            )
         } else {
             debug_assert_eq!(binder.r(s).defs.len(), args.elems.r(s).len());
 
@@ -853,7 +861,7 @@ impl<'db, 'a, 'b> SigImporter<'db, 'a, 'b> {
 
         self.import_hrtb_binder(SigHrtbBinder {
             defs_span: clause.span,
-            defs: Obj::new_empty(s),
+            defs: Obj::new_iter(s, []),
             inner: clause,
         })
         .map_value(|v| v.inner)

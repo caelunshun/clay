@@ -13,24 +13,23 @@ use crate::{
             UniversalTy, UniversalTyOrReRoot, UniversalTyProj, UniversalTyProjInner,
         },
     },
-    utils::salsa::ListIntern,
+    utils::salsa::{ListIntern, ListInternExt, ValueIntern as _, ValueInternExt as _},
 };
 use balsa::Session;
 use clay_core::FastHashMap;
 use hashbrown::hash_map;
-use salsa::SalsaValue;
 use std::{collections::VecDeque, convert::Infallible, num::NonZeroU32, ops::ControlFlow, rc::Rc};
 
 // === Driver === //
 
-#[derive(Debug, Clone, SalsaValue)]
+#[derive(Debug, Clone)]
 pub struct UniversalElaboration<'db> {
     pub re_representative: Re,
     pub hrtb_universals: FastHashMap<UniversalTyOrReRoot, HrtbDebruijnDef<'db>>,
     pub elaborated_clauses: Vec<ElaboratedClause<'db>>,
 }
 
-#[derive(Debug, Clone, Hash, Eq, PartialEq, SalsaValue)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub enum ElaboratedClause<'db> {
     /// A clause which hasn't yet finished the elaboration process. If this clause is accepted, the
     /// selection fork must be rejected and the obligation must be deferred until the clause becomes
@@ -115,7 +114,7 @@ impl<'db> ClauseCx<'db, '_> {
                         TraitParam::Equals(term) => Some(term),
                         TraitParam::Unspecified(_) => None,
                     }))
-                    .intern(s);
+                    .intern_iter(s);
 
                 self.permit_general_outlives(
                     RelationMode::LhsOntoRhs,
@@ -192,7 +191,7 @@ impl<'db> ClauseCx<'db, '_> {
                         }
                     }
                 })
-                .intern(s);
+                .intern_iter(s);
 
             elaborated_clauses.push(ElaboratedClause::NotReady {
                 instantiated,
@@ -553,7 +552,7 @@ impl<'db> ClauseCx<'db, '_> {
                         .intern(s),
                     ),
                 })
-                .intern(s),
+                .intern_iter(s),
         };
 
         for ((&param, &instantiation), &generic) in spec

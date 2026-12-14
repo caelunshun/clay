@@ -12,7 +12,6 @@ use crate::{
 use clay_core::{FastHashSet, FastIndexSet};
 use index_vec::{IndexVec, define_index_type};
 use petgraph::{Direction, Graph, dot::Dot, graph::NodeIndex, visit::EdgeRef};
-use salsa::SalsaValue;
 use std::{
     fmt::{self, Display},
     range::Range,
@@ -29,7 +28,7 @@ define_index_type! {
     MAX_INDEX = (u32::MAX - 2) as usize;
 }
 
-#[derive(Clone, SalsaValue)]
+#[derive(Clone)]
 pub struct RegionRelationGraph<'db> {
     buffer: IndexVec<BufferIdx, RegionFormulaTerm>,
     relations: IndexVec<RelationIdx, Relation<'db>>,
@@ -37,7 +36,7 @@ pub struct RegionRelationGraph<'db> {
     next_infer: InferReVar,
 }
 
-#[derive(Clone, SalsaValue)]
+#[derive(Clone)]
 struct Relation<'db> {
     /// A handle if this is a constraint or `None` if this is the assertion portion of a permission.
     handle: Option<PromiseHandle<'db, ReAndReUnifyError>>,

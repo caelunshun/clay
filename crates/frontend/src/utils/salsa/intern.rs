@@ -114,6 +114,10 @@ pub trait ListIntern<'db>: 'db + Copy + hash::Hash + Eq {
         )
     }
 
+    fn chain(self, s: &'db Session, other: Self) -> Self {
+        self.extend(s, other.r(s).iter().cloned())
+    }
+
     fn truncate_to_len(self, s: &'db Session, len: usize) -> Self {
         Self::new_iter(s, self.r(s).iter().cloned().take(len))
     }
@@ -123,17 +127,25 @@ pub trait ListIntern<'db>: 'db + Copy + hash::Hash + Eq {
     }
 }
 
-pub trait ListInternIterExt: Sized + IntoIterator {
-    fn intern_list<'db, O>(self, s: &'db Session) -> O
+pub trait ListInternExt: Sized {
+    fn intern_iter<'db, O>(self, s: &'db Session) -> O
     where
         Self: IntoIterator<Item = O::Value>,
         O: ListIntern<'db>,
     {
         O::new_iter(s, self)
     }
+
+    fn intern_single<'db, O>(self, s: &'db Session) -> O
+    where
+        Self: SalsaValue + Clone + hash::Hash + Eq,
+        O: ListIntern<'db, Value = Self>,
+    {
+        O::new(s, [self])
+    }
 }
 
-impl<I: IntoIterator> ListInternIterExt for I {}
+impl<T> ListInternExt for T {}
 
 #[doc(hidden)]
 pub mod list_intern_inner {

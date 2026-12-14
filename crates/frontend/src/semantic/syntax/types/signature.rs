@@ -5,7 +5,7 @@ use crate::{
         RelationDirection, SimpleTyKind, TraitItem, TyOrReKind, TypeAliasItem, TypeGeneric,
     },
 };
-use balsa::{Obj, ObjBuilder, ObjList, ObjPointee, Session};
+use balsa::{Obj, ObjBuilder, ObjList, ObjPointee, ObjPtrList, Session};
 use salsa::SalsaValue;
 use std::fmt;
 
@@ -111,7 +111,7 @@ impl<'db> SigReKind<'db> {
 }
 
 pub type SigTy<'db> = Obj<'db, SigTyInner<'db>>;
-pub type SigTyList<'db> = ObjList<'db, SigTyInner<'db>>;
+pub type SigTyList<'db> = ObjPtrList<'db, SigTyInner<'db>>;
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct SigTyInner<'db> {

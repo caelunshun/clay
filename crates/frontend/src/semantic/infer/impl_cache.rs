@@ -10,7 +10,7 @@ use crate::{
     },
     utils::{
         lang::{UnionIsectBuilder, UnionIsectIter, UnionIsectOp},
-        salsa::ListIntern,
+        salsa::{ListIntern, ListInternExt, ValueIntern as _},
     },
 };
 use balsa::{Obj, Session};
@@ -196,7 +196,7 @@ impl<'db> SigShapeEraser<'db> {
                         .filter_map(|ty| ty.as_ty())
                         .map(|ty| self.shape_of_ty(ty)),
                 )
-                .intern(s),
+                .intern_iter(s),
         })
     }
 
@@ -255,7 +255,7 @@ impl<'db> SigShapeEraser<'db> {
                     .iter()
                     .filter_map(|ty| ty.as_ty())
                     .map(|ty| self.shape_of_ty(ty))
-                    .intern(s),
+                    .intern_iter(s),
             }),
             SigTyKind::Tuple(children) => TyShape::Solid(SolidTyShape {
                 kind: SolidTyShapeKind::Tuple(children.r(s).len() as u32),
@@ -263,7 +263,7 @@ impl<'db> SigShapeEraser<'db> {
                     .r(s)
                     .iter()
                     .map(|&ty| self.shape_of_ty(ty))
-                    .intern(s),
+                    .intern_iter(s),
             }),
         }
     }
@@ -293,7 +293,7 @@ impl<'db> ImportedShapeEraser<'db, '_> {
                         .filter_map(|ty| ty.as_ty())
                         .map(|ty| self.shape_of_ty(ty)),
                 )
-                .intern(s),
+                .intern_iter(s),
         })
     }
 
@@ -343,7 +343,7 @@ impl<'db> ImportedShapeEraser<'db, '_> {
                     .iter()
                     .filter_map(|ty| ty.as_ty())
                     .map(|ty| self.shape_of_ty(ty))
-                    .intern(s),
+                    .intern_iter(s),
             }),
             TyKind::Tuple(children) => TyShape::Solid(SolidTyShape {
                 kind: SolidTyShapeKind::Tuple(children.r(s).len() as u32),
@@ -351,7 +351,7 @@ impl<'db> ImportedShapeEraser<'db, '_> {
                     .r(s)
                     .iter()
                     .map(|&ty| self.shape_of_ty(ty))
-                    .intern(s),
+                    .intern_iter(s),
             }),
         }
     }
@@ -363,6 +363,7 @@ impl<'db> ImportedShapeEraser<'db, '_> {
 #[derive_where(Default)]
 #[derive(SalsaValue)]
 pub struct TyShapeMap<'db, T> {
+    #[salsa_value(unsafe(prove(T: SalsaValue)))]
     entries: IndexVec<EntryIdx, T>,
     root_layer: MapLayer<'db>,
 }
@@ -370,7 +371,7 @@ pub struct TyShapeMap<'db, T> {
 impl<'db, T> TyShapeMap<'db, T> {
     pub fn insert(&mut self, s: &'db Session, ty: TyShape<'db>, entry: T) {
         let index = self.entries.push(entry);
-        self.root_layer.insert(ty, index, s);
+        self.root_layer.insert(s, ty, index);
     }
 
     pub fn lookup(&self, s: &'db Session, ty: TyShape<'db>) -> TyShapeMapIter<'_, T> {
@@ -401,6 +402,10 @@ impl<'a, T> Iterator for TyShapeMapIter<'a, T> {
 #[derive(Debug, Clone, Default, SalsaValue)]
 struct MapLayer<'db> {
     universally_matched_by: Vec<EntryIdx>,
+    #[salsa_value(unsafe(prove(
+        SolidTyShapeKind<'db>: SalsaValue,
+        ConditionalMatcher<'db>: SalsaValue,
+    )))]
     conditionally_matched_by: FastHashMap<SolidTyShapeKind<'db>, ConditionalMatcher<'db>>,
 }
 
@@ -408,7 +413,7 @@ define_index_type! {
     struct EntryIdx = u32;
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, SalsaValue)]
 enum ConditionalMatcher<'db> {
     Terminal(Vec<EntryIdx>),
     RequiresChildren(Box<[MapLayer<'db>]>),
@@ -447,7 +452,7 @@ impl<'db> MapLayer<'db> {
                     };
 
                     for (&ty, layer) in child_tys.iter().zip(child_layers) {
-                        layer.insert(ty, index, s);
+                        layer.insert(s, ty, index);
                     }
                 }
             }
@@ -510,63 +515,18 @@ impl<'db> MapLayer<'db> {
 mod tests {
     use super::*;
     use crate::semantic::syntax::SimpleTyKind;
+    use balsa::salsa_value_type;
     use clay_core::FastHashSet;
+    use salsa::DatabaseImpl;
 
     #[test]
     fn impl_cache_map() {
-        let session = Session::new();
-        let _guard = session.clone().bind();
-        let s = &session;
+        let db = DatabaseImpl::new();
+        Session::acquire(&db, salsa_value_type!(()), |s| {
+            let mut map = TyShapeMap::<&'static str>::default();
 
-        let mut map = TyShapeMap::<&'static str>::default();
-
-        map.insert(s, TyShape::Hole, "_");
-        map.insert(
-            s,
-            TyShape::Solid(SolidTyShape {
-                kind: SolidTyShapeKind::Tuple(2),
-                children: [
-                    TyShape::Hole,
-                    TyShape::Solid(SolidTyShape {
-                        kind: SolidTyShapeKind::Simple(SimpleTyKind::Bool),
-                        children: ListIntern::new_empty(s),
-                    }),
-                ]
-                .intern(s),
-            }),
-            "(_, bool)",
-        );
-        map.insert(
-            s,
-            TyShape::Solid(SolidTyShape {
-                kind: SolidTyShapeKind::Tuple(2),
-                children: [
-                    TyShape::Solid(SolidTyShape {
-                        kind: SolidTyShapeKind::Simple(SimpleTyKind::Str),
-                        children: ListIntern::new_empty(s),
-                    }),
-                    TyShape::Hole,
-                ]
-                .intern(s),
-            }),
-            "(str, _)",
-        );
-
-        assert_eq!(
-            map.lookup(
-                s,
-                TyShape::Solid(SolidTyShape {
-                    kind: SolidTyShapeKind::Tuple(2),
-                    children: [TyShape::Hole, TyShape::Hole].intern(s),
-                }),
-            )
-            .copied()
-            .collect::<FastHashSet<_>>(),
-            FastHashSet::from_iter(["_", "(_, bool)", "(str, _)"]),
-        );
-
-        assert_eq!(
-            map.lookup(
+            map.insert(s, TyShape::Hole, "_");
+            map.insert(
                 s,
                 TyShape::Solid(SolidTyShape {
                     kind: SolidTyShapeKind::Tuple(2),
@@ -574,35 +534,81 @@ mod tests {
                         TyShape::Hole,
                         TyShape::Solid(SolidTyShape {
                             kind: SolidTyShapeKind::Simple(SimpleTyKind::Bool),
-                            children: ListIntern::new_empty(s)
-                        })
+                            children: ListIntern::new_empty(s),
+                        }),
                     ]
-                    .intern(s),
+                    .intern_iter(s),
                 }),
-            )
-            .copied()
-            .collect::<FastHashSet<_>>(),
-            FastHashSet::from_iter(["_", "(_, bool)", "(str, _)"]),
-        );
-
-        assert_eq!(
-            map.lookup(
+                "(_, bool)",
+            );
+            map.insert(
                 s,
                 TyShape::Solid(SolidTyShape {
                     kind: SolidTyShapeKind::Tuple(2),
                     children: [
-                        TyShape::Hole,
                         TyShape::Solid(SolidTyShape {
                             kind: SolidTyShapeKind::Simple(SimpleTyKind::Str),
-                            children: ListIntern::new_empty(s)
-                        })
+                            children: ListIntern::new_empty(s),
+                        }),
+                        TyShape::Hole,
                     ]
-                    .intern(s),
+                    .intern_iter(s),
                 }),
-            )
-            .copied()
-            .collect::<FastHashSet<_>>(),
-            FastHashSet::from_iter(["_", "(str, _)"]),
-        );
+                "(str, _)",
+            );
+
+            assert_eq!(
+                map.lookup(
+                    s,
+                    TyShape::Solid(SolidTyShape {
+                        kind: SolidTyShapeKind::Tuple(2),
+                        children: [TyShape::Hole, TyShape::Hole].intern_iter(s),
+                    }),
+                )
+                .copied()
+                .collect::<FastHashSet<_>>(),
+                FastHashSet::from_iter(["_", "(_, bool)", "(str, _)"]),
+            );
+
+            assert_eq!(
+                map.lookup(
+                    s,
+                    TyShape::Solid(SolidTyShape {
+                        kind: SolidTyShapeKind::Tuple(2),
+                        children: [
+                            TyShape::Hole,
+                            TyShape::Solid(SolidTyShape {
+                                kind: SolidTyShapeKind::Simple(SimpleTyKind::Bool),
+                                children: ListIntern::new_empty(s)
+                            })
+                        ]
+                        .intern_iter(s),
+                    }),
+                )
+                .copied()
+                .collect::<FastHashSet<_>>(),
+                FastHashSet::from_iter(["_", "(_, bool)", "(str, _)"]),
+            );
+
+            assert_eq!(
+                map.lookup(
+                    s,
+                    TyShape::Solid(SolidTyShape {
+                        kind: SolidTyShapeKind::Tuple(2),
+                        children: [
+                            TyShape::Hole,
+                            TyShape::Solid(SolidTyShape {
+                                kind: SolidTyShapeKind::Simple(SimpleTyKind::Str),
+                                children: ListIntern::new_empty(s)
+                            })
+                        ]
+                        .intern_iter(s),
+                    }),
+                )
+                .copied()
+                .collect::<FastHashSet<_>>(),
+                FastHashSet::from_iter(["_", "(str, _)"]),
+            );
+        })
     }
 }

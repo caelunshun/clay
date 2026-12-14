@@ -6,11 +6,10 @@ use crate::semantic::{
     syntax::{InferReVar, Re, RelationMode, UniversalReVar, UniversalReVarSourceInfo},
 };
 use index_vec::IndexVec;
-use salsa::SalsaValue;
 
 // === ReUnifyTracker === //
 
-#[derive(Clone, SalsaValue)]
+#[derive(Clone)]
 pub struct ReUnifyTracker<'db> {
     universals: IndexVec<UniversalReVar, UniversalReVarSourceInfo<'db>>,
     relations: Option<RegionRelationGraph<'db>>,
@@ -108,37 +107,37 @@ mod tests {
         infer::{ClauseCx, ImplCache, RePermissionFlags, UnifyCxMode},
         syntax::{LangItems, RelationMode, UniversalReVarSourceInfo},
     };
-    use balsa::Session;
+    use balsa::{Session, salsa_value_type};
+    use salsa::DatabaseImpl;
 
     #[test]
     fn perm_idealization() {
-        let s = Session::new();
-        let _guard = s.clone().bind();
+        let db = DatabaseImpl::new();
 
-        let s = &s;
+        Session::acquire(&db, salsa_value_type!(()), |s| {
+            let tcx = TyCtxt {
+                session: s,
+                impl_cache: &ImplCache::default(),
+                lang_items: &LangItems::default(),
+            };
 
-        let tcx = TyCtxt {
-            session: s,
-            impl_cache: &ImplCache::default(),
-            lang_items: &LangItems::default(),
-        };
+            let mut ccx = ClauseCx::new(&tcx, UnifyCxMode::RegionAware);
 
-        let mut ccx = ClauseCx::new(&tcx, UnifyCxMode::RegionAware);
+            let re_a = ccx.fresh_re_universal(UniversalReVarSourceInfo::UnitTest("'a"));
+            let re_b = ccx.fresh_re_universal(UniversalReVarSourceInfo::UnitTest("'b"));
+            let re_inf = ccx.fresh_re_infer();
 
-        let re_a = ccx.fresh_re_universal(UniversalReVarSourceInfo::UnitTest("'a"));
-        let re_b = ccx.fresh_re_universal(UniversalReVarSourceInfo::UnitTest("'b"));
-        let re_inf = ccx.fresh_re_infer();
+            ccx.permit_outlives(
+                RelationMode::LhsOntoRhs,
+                RePermissionFlags::IDEALIZE_RHS,
+                re_a,
+                re_inf,
+            );
 
-        ccx.permit_outlives(
-            RelationMode::LhsOntoRhs,
-            RePermissionFlags::IDEALIZE_RHS,
-            re_a,
-            re_inf,
-        );
+            ccx.oblige_outlives(RelationMode::LhsOntoRhs, re_a, re_b)
+                .report_never();
 
-        ccx.oblige_outlives(RelationMode::LhsOntoRhs, re_a, re_b)
-            .report_never();
-
-        ccx.verify();
+            ccx.verify();
+        });
     }
 }

@@ -1,28 +1,30 @@
-use crate::semantic::{
-    infer::{FloatingInferVar, HrtbUniverse},
-    syntax::{
-        InferTyVar, InferTyVarSourceInfo, SimpleTySet, Ty, UniversalTy, UniversalTyRoot,
-        UniversalTyRootSourceInfo,
+use crate::{
+    semantic::{
+        infer::{FloatingInferVar, HrtbUniverse},
+        syntax::{
+            InferTyVar, InferTyVarSourceInfo, SimpleTySet, Ty, UniversalTy, UniversalTyRoot,
+            UniversalTyRootSourceInfo,
+        },
     },
+    utils::salsa::ValueIntern as _,
 };
 use balsa::Session;
 use disjoint::DisjointSetVec;
 use index_vec::IndexVec;
-use salsa::SalsaValue;
 
-#[derive(Debug, Clone, SalsaValue)]
+#[derive(Debug, Clone)]
 pub struct TyUnifyTracker<'db> {
     disjoint: DisjointSetVec<DisjointTyInferNode<'db>>,
     universals: IndexVec<UniversalTyRoot, UniversalTyVarDescriptor<'db>>,
 }
 
-#[derive(Debug, Clone, SalsaValue)]
+#[derive(Debug, Clone)]
 struct DisjointTyInferNode<'db> {
     root: Option<DisjointTyInferRoot<'db>>,
     source_info: InferTyVarSourceInfo<'db>,
 }
 
-#[derive(Debug, Clone, SalsaValue)]
+#[derive(Debug, Clone)]
 enum DisjointTyInferRoot<'db> {
     Known(Ty<'db>),
     Floating {
@@ -31,7 +33,7 @@ enum DisjointTyInferRoot<'db> {
     },
 }
 
-#[derive(Debug, Clone, SalsaValue)]
+#[derive(Debug, Clone)]
 struct UniversalTyVarDescriptor<'db> {
     in_universe: HrtbUniverse,
     source_info: UniversalTyRootSourceInfo<'db>,

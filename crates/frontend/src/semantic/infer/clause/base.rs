@@ -18,12 +18,11 @@ use crate::{
             UniversalTyProjIdx, UniversalTyProjInner, UniversalTyRoot, UniversalTyRootSourceInfo,
         },
     },
-    utils::salsa::ListIntern,
+    utils::salsa::{ListIntern, ListInternExt, ValueIntern as _, ValueInternExt as _},
 };
 use balsa::Session;
 use clay_core::FastHashMap;
 use index_vec::IndexVec;
-use salsa::SalsaValue;
 use std::{
     mem,
     num::NonZeroU32,
@@ -33,7 +32,7 @@ use std::{
 
 // === Obligation Definitions === //
 
-#[derive(Debug, Clone, SalsaValue)]
+#[derive(Debug, Clone)]
 pub enum ClauseObligation<'db> {
     TyMeetsTrait {
         handle: PromiseHandle<'db, InstantiatedTraitImplError<'db>>,
@@ -153,19 +152,19 @@ pub struct ClauseCx<'db, 'a> {
     re_constraint_gen: ReConstraintOrder,
 }
 
-#[derive(Clone, SalsaValue)]
+#[derive(Clone)]
 struct ClauseObligationState<'db> {
     kind: ClauseObligation<'db>,
     not_ready: Option<ObligationNotReady<'db>>,
 }
 
-#[derive(Clone, SalsaValue)]
+#[derive(Clone)]
 struct UniversalTyRootDescriptor<'db> {
     direct_clauses: Option<TraitClauseList<'db>>,
     elaboration: Option<UniversalElaboration<'db>>,
 }
 
-#[derive(Clone, SalsaValue)]
+#[derive(Clone)]
 struct UniversalTyProjDescriptor<'db> {
     direct_clauses: Option<TraitClauseList<'db>>,
     elaboration: Option<UniversalElaboration<'db>>,
@@ -733,7 +732,7 @@ impl<'db> ClauseCx<'db, '_> {
                         para
                     }
                 })
-                .intern(s),
+                .intern_iter(s),
         };
 
         UniversalTyProjInner {

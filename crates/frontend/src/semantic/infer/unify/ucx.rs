@@ -17,6 +17,7 @@ use crate::{
             UniversalTyRoot, UniversalTyRootSourceInfo,
         },
     },
+    utils::salsa::{ListIntern as _, ValueIntern as _, ValueInternExt as _},
 };
 use balsa::Session;
 use std::{convert::Infallible, num::NonZeroU32, ops::ControlFlow};
