@@ -1,12 +1,14 @@
 use crate::{
-    base::{ErrorGuaranteed, Span, Symbol},
+    base::{ErrorGuaranteed, Span, SpanHashable, Symbol},
     list_intern,
     semantic::syntax::{
         AdtCtor, AdtItem, FloatKind, FnItem, HrtbDebruijn, ImplItem, IntKind, LocalNameIdent,
         MirPlace, Mutability, RegionGeneric, RelationDirection, SigHrtbBinder, SigTraitClause,
         SimpleTyKind, TraitItem, TyOrReKind, TypeGeneric,
     },
-    symbol, value_intern,
+    symbol,
+    utils::salsa::{ListIntern as _, ValueIntern as _, ValueInternExt as _},
+    value_intern,
 };
 use balsa::{LateInit, Obj, ObjList, Session};
 use index_vec::define_index_type;
@@ -354,7 +356,7 @@ list_intern! {
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct HrtbDebruijnDef<'db> {
-    pub span: Span<'db>,
+    pub span: SpanHashable<'db>,
     pub name: Symbol<'db>,
     pub kind: TyOrReKind,
     pub clauses: TraitClauseList<'db>,
@@ -378,12 +380,15 @@ pub struct TraitSpec<'db> {
 
 impl<'db> fmt::Debug for TraitSpec<'db> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let s = &Session::fetch();
-
-        f.debug_struct("TraitSpec")
-            .field("def", &self.def.r(s).item.r(s).name.unwrap().text)
-            .field("params", &self.params)
-            .finish()
+        Session::with_attached(|s| {
+            f.debug_struct("TraitSpec")
+                .field(
+                    "def",
+                    &self.def.downcast_lt().r(s).item.r(s).name.unwrap().text,
+                )
+                .field("params", &self.params)
+                .finish()
+        })
     }
 }
 
@@ -395,12 +400,15 @@ pub struct TraitInstance<'db> {
 
 impl<'db> fmt::Debug for TraitInstance<'db> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let s = &Session::fetch();
-
-        f.debug_struct("TraitInstance")
-            .field("def", &self.def.r(s).item.r(s).name.unwrap().text)
-            .field("params", &self.params)
-            .finish()
+        Session::with_attached(|s| {
+            f.debug_struct("TraitInstance")
+                .field(
+                    "def",
+                    &self.def.downcast_lt().r(s).item.r(s).name.unwrap().text,
+                )
+                .field("params", &self.params)
+                .finish()
+        })
     }
 }
 

@@ -18,8 +18,8 @@ pub use self::{
 
 #[cfg(test)]
 mod tests {
-    use crate::{Session, salsa_value_type};
-    use salsa::{Database, DatabaseImpl};
+    use crate::{KeyedObj, LateInit, Obj, ObjPointee, Session, obj_pointee, salsa_value_type};
+    use salsa::{Database, DatabaseImpl, SalsaValue};
 
     #[test]
     fn session_attach() {
@@ -46,4 +46,32 @@ mod tests {
             Session::with_opt_attached(|v| assert!(v.is_some()));
         });
     }
+
+    #[expect(unused)]
+    const _: () = {
+        #[derive(SalsaValue)]
+        pub struct Foo<'db> {
+            db: Option<KeyedObj<'db, Foo<'db>, <Foo<'static> as ObjPointee<'static>>::ValueKey>>,
+        }
+
+        obj_pointee!(Foo<'db> => [no_eq]);
+
+        fn covariance<'a: 'b, 'b>(foo: Obj<'a, Foo<'a>>) {
+            let foo: Obj<'b, Foo<'b>> = foo;
+        }
+    };
+
+    #[expect(unused)]
+    const _: () = {
+        #[derive(SalsaValue)]
+        pub struct Foo<'db> {
+            db: LateInit<KeyedObj<'db, Foo<'db>, <Foo<'static> as ObjPointee<'static>>::ValueKey>>,
+        }
+
+        obj_pointee!(Foo<'db> => [no_eq]);
+
+        fn covariance<'a: 'b, 'b>(foo: Obj<'a, Foo<'a>>) {
+            let foo: Obj<'b, Foo<'b>> = foo.downcast_lt();
+        }
+    };
 }

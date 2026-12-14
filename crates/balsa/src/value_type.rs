@@ -4,12 +4,16 @@ use std::{marker::PhantomData, mem};
 pub unsafe trait SalsaValueType: Sized + Copy + Default + 'static {
     type WithLt<'db>: 'db;
 
-    fn adjust_lt<'src, 'dst>(self, orig: Self::WithLt<'src>) -> Self::WithLt<'dst> {
+    unsafe fn upcast_lt<'src, 'dst>(self, orig: Self::WithLt<'src>) -> Self::WithLt<'dst> {
         unsafe {
             // Safety: guaranteed by safety requirements of `SalsaValueType`, which is derived
             // from the requirements of `SalsaValue`.
             mem::transmute(orig)
         }
+    }
+
+    fn downcast_lt<'src: 'dst, 'dst>(self, orig: Self::WithLt<'src>) -> Self::WithLt<'dst> {
+        unsafe { self.upcast_lt(orig) }
     }
 }
 

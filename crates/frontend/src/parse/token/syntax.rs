@@ -1,5 +1,5 @@
 use crate::{
-    base::{HasSpan, Span, Symbol},
+    base::{HasSpan, Span, SpanHashable, Symbol},
     parse::{
         ast::Keyword,
         utils::{
@@ -85,13 +85,13 @@ impl<'db> AtomSimplify for TokenTree<'db> {
 impl<'db> HasSpan<'db> for TokenTree<'db> {
     fn span(&self, s: &'db Session) -> Span<'db> {
         match self {
-            Self::Group(v) => v.span(),
-            Self::Ident(v) => v.span(),
-            Self::Lifetime(v) => v.span(),
-            Self::Punct(v) => v.span(),
-            Self::NumLit(v) => v.span(),
-            Self::StrLit(v) => v.span(),
-            Self::CharLit(v) => v.span(),
+            Self::Group(v) => v.span(s),
+            Self::Ident(v) => v.span(s),
+            Self::Lifetime(v) => v.span(s),
+            Self::Punct(v) => v.span(s),
+            Self::NumLit(v) => v.span(s),
+            Self::StrLit(v) => v.span(s),
+            Self::CharLit(v) => v.span(s),
         }
     }
 }
@@ -99,7 +99,7 @@ impl<'db> HasSpan<'db> for TokenTree<'db> {
 macro_rules! token_tree_converters {
     ($($variant:ident: $ty:ty),*$(,)?) => {
         $(
-            impl From<$ty> for TokenTree {
+            impl<'db> From<$ty> for TokenTree<'db> {
                 fn from(value: $ty) -> Self {
                     Self::$variant(value)
                 }
@@ -107,7 +107,7 @@ macro_rules! token_tree_converters {
         )*
 
         paste::paste! {
-            impl TokenTree {
+            impl<'db> TokenTree<'db> {
                 $(
                     pub fn [<$variant:snake>](&self) -> Option<&$ty> {
                         match self {
@@ -136,13 +136,13 @@ macro_rules! token_tree_converters {
 }
 
 token_tree_converters! {
-    Group: TokenGroup,
-    Ident: Ident,
-    Lifetime: Lifetime,
-    Punct: TokenPunct,
-    NumLit: TokenNumLit,
-    StrLit: TokenStrLit,
-    CharLit: TokenCharLit,
+    Group: TokenGroup<'db>,
+    Ident: Ident<'db>,
+    Lifetime: Lifetime<'db>,
+    Punct: TokenPunct<'db>,
+    NumLit: TokenNumLit<'db>,
+    StrLit: TokenStrLit<'db>,
+    CharLit: TokenCharLit<'db>,
 }
 
 #[derive(Debug, Clone, SalsaValue)]
@@ -180,7 +180,7 @@ impl GroupDelimiter {
         }
     }
 
-    pub fn opening_name(self) -> Symbol<'db> {
+    pub fn opening_name<'db>(self, s: &'db Session) -> Symbol<'db> {
         match self {
             GroupDelimiter::Brace => symbol!(s, "`{`"),
             GroupDelimiter::Bracket => symbol!(s, "`[`"),
@@ -199,7 +199,7 @@ impl GroupDelimiter {
         }
     }
 
-    pub fn closing_name(self) -> Symbol<'db> {
+    pub fn closing_name<'db>(self, s: &'db Session) -> Symbol<'db> {
         match self {
             GroupDelimiter::Brace => symbol!(s, "`}`"),
             GroupDelimiter::Bracket => symbol!(s, "`]`"),
@@ -251,26 +251,26 @@ impl<'db> HasSpan<'db> for Ident<'db> {
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct Lifetime<'db> {
-    pub span: Span<'db>,
+    pub span: SpanHashable<'db>,
     pub name: Symbol<'db>,
 }
 
 impl<'db> HasSpan<'db> for Lifetime<'db> {
-    fn span(&self, s: &'db Session) -> Span<'db> {
-        self.span
+    fn span(&self, _s: &'db Session) -> Span<'db> {
+        self.span.inner()
     }
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct TokenPunct<'db> {
-    pub span: Span<'db>,
+    pub span: SpanHashable<'db>,
     pub ch: Punct,
     pub glued: bool,
 }
 
 impl<'db> HasSpan<'db> for TokenPunct<'db> {
     fn span(&self, s: &'db Session) -> Span<'db> {
-        self.span
+        self.span.inner()
     }
 }
 
@@ -297,7 +297,7 @@ pub enum StrLitKind {
 impl StrLitKind {
     pub const VARIANTS: [Self; 3] = [Self::Utf8Slice, Self::ByteLiteral, Self::NulTerminated];
 
-    pub fn prefix(self) -> Symbol<'db> {
+    pub fn prefix<'db>(self, s: &'db Session) -> Symbol<'db> {
         match self {
             Self::Utf8Slice => symbol!(s, ""),
             Self::ByteLiteral => symbol!(s, "b"),
@@ -334,7 +334,7 @@ pub enum TokenNumLitKind<'db> {
 }
 
 impl<'db> TokenNumLitKind<'db> {
-    pub fn split_by_dot(self) -> SmallVec<[TokenNumLitKind<'db>; 2]> {
+    pub fn split_by_dot(self, s: &'db Session) -> SmallVec<[TokenNumLitKind<'db>; 2]> {
         match self {
             TokenNumLitKind::Integral { .. } | TokenNumLitKind::Floating { dec_part: None, .. } => {
                 SmallVec::from_iter([self])
@@ -446,7 +446,7 @@ impl NumLitBase {
         })
     }
 
-    pub fn name(self) -> Symbol<'db> {
+    pub fn name<'db>(self, s: &'db Session) -> Symbol<'db> {
         match self {
             NumLitBase::Decimal => symbol!(s, "decimal"),
             NumLitBase::Binary => symbol!(s, "binary"),
@@ -455,7 +455,7 @@ impl NumLitBase {
         }
     }
 
-    pub fn digit_name(self) -> Symbol<'db> {
+    pub fn digit_name<'db>(self, s: &'db Session) -> Symbol<'db> {
         match self {
             NumLitBase::Decimal => symbol!(s, "decimal digit"),
             NumLitBase::Binary => symbol!(s, "binary digit"),

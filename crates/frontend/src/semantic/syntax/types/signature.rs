@@ -294,12 +294,15 @@ pub struct SigTraitSpec<'db> {
 
 impl<'db> fmt::Debug for SigTraitSpec<'db> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let s = &Session::fetch();
-
-        f.debug_struct("TraitSpec")
-            .field("def", &self.def.r(s).item.r(s).name.unwrap().text)
-            .field("params", &self.params)
-            .finish()
+        Session::with_attached(|s| {
+            f.debug_struct("TraitSpec")
+                .field(
+                    "def",
+                    &self.def.downcast_lt().r(s).item.r(s).name.unwrap().text,
+                )
+                .field("params", &self.params)
+                .finish()
+        })
     }
 }
 
@@ -312,11 +315,14 @@ pub struct SigTraitInstance<'db> {
 
 impl<'db> fmt::Debug for SigTraitInstance<'db> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let s = &Session::fetch();
-
-        f.debug_struct("TraitInstance")
-            .field("def", &self.def.r(s).item.r(s).name.unwrap().text)
-            .field("params", &self.params)
-            .finish()
+        Session::with_attached(|s| {
+            f.debug_struct("TraitInstance")
+                .field(
+                    "def",
+                    &self.def.downcast_lt().r(s).item.r(s).name.unwrap().text,
+                )
+                .field("params", &self.params)
+                .finish()
+        })
     }
 }

@@ -53,7 +53,7 @@ impl Session {
             SESSION_TLS.set(old);
         });
 
-        ret_ty.adjust_lt(f(&session))
+        unsafe { ret_ty.upcast_lt(f(&session)) }
     }
 
     pub fn with_opt_attached<R>(f: impl FnOnce(Option<&Session>) -> R) -> R {

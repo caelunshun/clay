@@ -122,7 +122,10 @@ impl<'db, E: EmissionGuarantee> Diag<'db, E> {
 
         Session::with_attached(|db| {
             DiagAccum::accumulate(
-                DiagAccum(salsa_value_type!(for<'db> SoftDiag<'db>).adjust_lt(self.cast())),
+                DiagAccum(unsafe {
+                    // TODO: use a no-lifetime implementation; this could eventually become unsound.
+                    salsa_value_type!(for<'db> SoftDiag<'db>).upcast_lt(self.cast())
+                }),
                 db,
             )
         });

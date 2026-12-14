@@ -1,4 +1,4 @@
-use crate::{ObjBuilder, ObjKey, ObjPointee, Session};
+use crate::{ObjBuilder, ObjKey, ObjPointee, SalsaValueType, Session, salsa_value_type};
 use derive_where::derive_where;
 use salsa::SalsaValue;
 use std::{fmt, marker::PhantomData, mem};
@@ -62,7 +62,7 @@ pub type ObjPtrList<'db, T> = KeyedObj<'db, Box<[Obj<'db, T>]>, <T as ObjPointee
 #[derive_where(Copy, Clone, Hash, Eq, PartialEq)]
 pub struct KeyedObj<'db, T, K> {
     // Make `T` covariant.
-    _ty: PhantomData<fn(T, K)>,
+    _ty: PhantomData<fn() -> (T, K)>,
     owner: ObjOwner<'db>,
     slot: ObjSlot,
 }
@@ -111,9 +111,7 @@ impl<'db, T, K> KeyedObj<'db, T, K> {
     {
         K::lookup(s, self)
     }
-}
 
-impl<'db, T, S> KeyedObj<'db, T, S> {
     pub const fn from_parts(owner: ObjOwner<'db>, slot: ObjSlot) -> Self {
         Self {
             _ty: PhantomData,
@@ -128,6 +126,19 @@ impl<'db, T, S> KeyedObj<'db, T, S> {
 
     pub const fn slot(self) -> ObjSlot {
         self.slot
+    }
+}
+
+impl<'db, K> KeyedObj<'db, <K as ObjKey<'db>>::Value, K>
+where
+    K: for<'db_new> ObjKey<'db_new>,
+{
+    pub fn downcast_lt<'db_new>(self) -> KeyedObj<'db_new, <K as ObjKey<'db_new>>::Value, K>
+    where
+        'db: 'db_new,
+    {
+        salsa_value_type!(let for<'db_hrtb> KeyedObj<'db_hrtb, <K as ObjKey<'db_hrtb>>::Value, K>)
+            .downcast_lt(self)
     }
 }
 

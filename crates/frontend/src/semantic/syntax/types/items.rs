@@ -11,7 +11,7 @@ use crate::{
     symbol,
     utils::salsa::ValueInternExt as _,
 };
-use balsa::{LateInit, Obj, Session};
+use balsa::{LateInit, Obj, ObjBuilder, ObjPointee as _, Session};
 use clay_core::FastHashMap;
 use derive_where::derive_where;
 use index_vec::{IndexVec, define_index_type};
@@ -31,9 +31,11 @@ balsa::obj_pointee!(AdtItem<'db> => [no_eq]);
 
 impl<'db> fmt::Debug for AdtItem<'db> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("AdtItem")
-            .field(&self.item.r(&Session::fetch()).path)
-            .finish()
+        Session::with_attached(|s| {
+            f.debug_tuple("AdtItem")
+                .field(&self.item.downcast_lt().r(s).path)
+                .finish()
+        })
     }
 }
 
@@ -269,12 +271,15 @@ pub struct TraitItem<'db> {
     pub regular_generic_count: LateInit<u32>,
 
     /// Maps associated type names to their generic parameter as bound in `generics`.
+    #[salsa_value(unsafe(prove(Symbol<'db>: SalsaValue, Obj<'db, TypeGeneric<'db>>: SalsaValue)))]
     pub associated_types: LateInit<FastHashMap<Symbol<'db>, Obj<'db, TypeGeneric<'db>>>>,
 
     /// The set of methods defined by this trait.
+    #[salsa_value(unsafe(prove(Obj<'db, FnDef<'db>>: SalsaValue)))]
     pub methods: LateInit<Vec<Obj<'db, FnDef<'db>>>>,
 
     /// A map from method names to index.
+    #[salsa_value(unsafe(prove(Symbol<'db>: SalsaValue)))]
     pub name_to_method: LateInit<FastHashMap<Symbol<'db>, u32>>,
 }
 
@@ -302,8 +307,9 @@ pub struct GenericBinder<'db> {
 balsa::obj_pointee!(GenericBinder<'db> => [no_eq]);
 
 impl<'db> GenericBinder<'db> {
-    pub fn seal(self, s: &'db Session) -> Obj<'db, GenericBinder<'db>> {
-        let binder = self.alloc_obj(s);
+    pub fn seal(self, builder: &ObjBuilder<'db>) -> Obj<'db, GenericBinder<'db>> {
+        let s = builder.session();
+        let binder = self.alloc_obj(builder);
 
         for (i, generic) in binder.r(s).defs.iter().enumerate() {
             LateInit::init(
@@ -429,8 +435,8 @@ pub enum AnyGenericIdent<'db> {
 impl<'db> HasSpan<'db> for AnyGenericIdent<'db> {
     fn span(&self, s: &'db Session) -> Span<'db> {
         match self {
-            AnyGenericIdent::Re(v) => v.span,
-            AnyGenericIdent::Ty(v) => v.span,
+            AnyGenericIdent::Re(v) => v.span(s),
+            AnyGenericIdent::Ty(v) => v.span(s),
         }
     }
 }

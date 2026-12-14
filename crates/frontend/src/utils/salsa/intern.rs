@@ -88,7 +88,23 @@ pub trait ListIntern<'db>: 'db + Copy + hash::Hash + Eq {
     fn new_iter(s: &'db Session, values: impl IntoIterator<Item = Self::Value>) -> Self {
         let scratch_bump = ScratchBump::default();
         let values = BumpVec::from_iter_in(values, &scratch_bump);
-        Self::new(s, values)
+
+        #[derive(Hash)]
+        struct BumpVecWrapper<'bump, T: 'bump>(BumpVec<'bump, T>);
+
+        impl<T> Lookup<Vec<T>> for BumpVecWrapper<'_, T> {
+            fn into_owned(self) -> Vec<T> {
+                Vec::from_iter(self.0)
+            }
+        }
+
+        impl<T: Eq> HashEqLike<BumpVecWrapper<'_, T>> for Vec<T> {
+            fn eq(&self, data: &BumpVecWrapper<'_, T>) -> bool {
+                self.as_slice() == data.0.as_slice()
+            }
+        }
+
+        Self::new(s, BumpVecWrapper(values))
     }
 
     fn extend(self, s: &'db Session, extra: impl IntoIterator<Item = Self::Value>) -> Self {
