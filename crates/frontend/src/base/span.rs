@@ -536,6 +536,10 @@ impl<'db> Span<'db> {
         }
     }
 
+    pub fn fallback_if_dummy(self, db: &'db dyn Database, other: Self) -> Self {
+        todo!()
+    }
+
     pub fn to_hashable(self) -> SpanHashable<'db> {
         SpanHashable(self)
     }

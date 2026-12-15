@@ -220,17 +220,17 @@ pub struct ItemPathFmt<'db> {
 
 impl<'db> fmt::Display for ItemPathFmt<'db> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let s = &Session::fetch();
+        Session::with_attached(|s| {
+            f.write_str(self.prefix.text(s))?;
 
-        f.write_str(self.prefix.as_str(s))?;
+            let main_part = self.main_part.text(s);
+            if !main_part.is_empty() {
+                f.write_str("::")?;
+                f.write_str(main_part)?;
+            }
 
-        let main_part = self.main_part.as_str(s);
-        if !main_part.is_empty() {
-            f.write_str("::")?;
-            f.write_str(main_part)?;
-        }
-
-        Ok(())
+            Ok(())
+        })
     }
 }
 

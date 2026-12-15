@@ -9,7 +9,7 @@ use crate::{
         },
     },
 };
-use balsa::{Obj, Session};
+use balsa::{Obj, ObjBuilder, ObjIterExt, ObjPointee as _, ObjPtrList, Session};
 use clay_core::FastHashMap;
 use salsa::SalsaValue;
 use std::{cell::Cell, fmt, mem};
@@ -18,6 +18,7 @@ use std::{cell::Cell, fmt, mem};
 
 #[derive(Debug)]
 pub struct PatLocalBranchResolver<'db, 'a> {
+    hir_builder: &'a ObjBuilder<'db>,
     locals: &'a mut FastHashMap<LocalNameSymbol<'db>, PatLocal<'db>>,
     case_mention_stack: &'a mut Vec<LocalNameSymbol<'db>>,
     should_use_case_mention_stack: bool,
@@ -30,9 +31,13 @@ struct PatLocal<'db> {
     local: Obj<'db, HirLocal<'db>>,
 }
 
-impl<'db> PatLocalBranchResolver<'db, '_> {
-    pub fn start<R>(f: impl FnOnce(&mut PatLocalBranchResolver<'db, '_>) -> R) -> R {
+impl<'db, 'a> PatLocalBranchResolver<'db, 'a> {
+    pub fn start<R>(
+        hir_builder: &'a ObjBuilder<'db>,
+        f: impl FnOnce(&mut PatLocalBranchResolver<'db, '_>) -> R,
+    ) -> R {
         f(&mut PatLocalBranchResolver {
+            hir_builder,
             locals: &mut FastHashMap::default(),
             case_mention_stack: &mut Vec::new(),
             should_use_case_mention_stack: false,
@@ -44,6 +49,7 @@ impl<'db> PatLocalBranchResolver<'db, '_> {
         f: impl FnOnce(&mut PatLocalForkResolver<'db, '_>) -> R,
     ) -> Result<R, ErrorGuaranteed> {
         let mut resolver = PatLocalForkResolver {
+            hir_builder: self.hir_builder,
             locals: self.locals,
             case_mention_stack: self.case_mention_stack,
             fork_locals: FastHashMap::default(),
@@ -88,9 +94,10 @@ impl<'db> PatLocalBranchResolver<'db, '_> {
         name: LocalNameIdent<'db>,
         mutability: Mutability,
     ) -> Result<Obj<'db, HirLocal<'db>>, ErrorGuaranteed> {
+        let builder = self.hir_builder;
         let local = match self.locals.entry(name.as_symbol()) {
             hashbrown::hash_map::Entry::Vacant(entry) => {
-                let local = HirLocal { mutability, name }.alloc_obj(s);
+                let local = HirLocal { mutability, name }.alloc_obj(builder);
 
                 entry.insert(PatLocal {
                     currently_bound_at: Some(name.span(s)),
@@ -145,6 +152,7 @@ impl<'db> PatLocalBranchResolver<'db, '_> {
 
 #[derive(Debug)]
 pub struct PatLocalForkResolver<'db, 'a> {
+    hir_builder: &'a ObjBuilder<'db>,
     locals: &'a mut FastHashMap<LocalNameSymbol<'db>, PatLocal<'db>>,
     case_mention_stack: &'a mut Vec<LocalNameSymbol<'db>>,
     fork_locals: FastHashMap<LocalNameSymbol<'db>, ForkLocalState<'db>>,
@@ -171,6 +179,7 @@ impl<'db> PatLocalForkResolver<'db, '_> {
         let old_mention_stack_len = self.case_mention_stack.len();
 
         let res = f(&mut PatLocalBranchResolver {
+            hir_builder: self.hir_builder,
             locals: self.locals,
             case_mention_stack: self.case_mention_stack,
             should_use_case_mention_stack: true,
@@ -241,9 +250,9 @@ impl PatLowerContext<'_> {
     }
 }
 
-impl<'db> IntraItemLowerCtxt<'db> {
+impl<'db> IntraItemLowerCtxt<'db, '_> {
     pub fn lower_pat(&mut self, ast: &AstPat<'db>) -> Obj<'db, HirPat<'db>> {
-        PatLocalBranchResolver::start(|locals| {
+        PatLocalBranchResolver::start(self.hir_builder, |locals| {
             self.lower_pat_inner(ast, locals, PatLowerContext::Body)
         })
     }
@@ -255,6 +264,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
         cx: PatLowerContext,
     ) -> Obj<'db, HirPat<'db>> {
         let s = self.session;
+        let builder = self.hir_builder;
 
         let kind = match &ast.kind {
             AstPatKind::Hole => HirPatKind::Hole,
@@ -277,7 +287,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
                                 }
                                 PatLowerContext::FnSigFirstNested => {
                                     Diag::span_err(
-                                        span,
+                                        span.inner(),
                                         "`self` can only appear at the top-level of the first \
                                          argument's pattern in the function signature",
                                     )
@@ -285,7 +295,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
                                 }
                                 PatLowerContext::FnSigSubsequent => {
                                     Diag::span_err(
-                                        span,
+                                        span.inner(),
                                         "`self` can only appear in the first argument of a function's \
                                          signature",
                                     )
@@ -377,11 +387,11 @@ impl<'db> IntraItemLowerCtxt<'db> {
                                     span: field.name.span,
                                     kind,
                                 }
-                                .alloc_obj(s),
+                                .alloc_obj(builder),
                             }
                         }
                     })
-                    .alloc_obj_list(s);
+                    .alloc_objs(builder);
 
                 HirPatKind::AdtNamed(ctor, fields, *rest)
             }
@@ -423,7 +433,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
                         }));
                     }
 
-                    Obj::new_slice_copy(s, &forks)
+                    ObjPtrList::new_iter(builder, forks)
                 }) {
                     Ok(forks) => HirPatKind::Or(forks),
                     Err(err) => HirPatKind::Error(err),
@@ -463,7 +473,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
             span: ast.span,
             kind,
         }
-        .alloc_obj(s)
+        .alloc_obj(builder)
     }
 
     pub fn lower_pat_list_front_and_tail_generic<T>(
@@ -473,6 +483,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
         mut lower: impl FnMut(&mut Self, T) -> PatOrRest<'db>,
     ) -> HirPatListFrontAndTail<'db> {
         let s = self.session;
+        let builder = self.hir_builder;
 
         let mut found_rest = None;
 
@@ -507,8 +518,8 @@ impl<'db> IntraItemLowerCtxt<'db> {
         }
 
         HirPatListFrontAndTail {
-            front: Obj::new_slice_copy(s, &front),
-            tail: found_rest.map(|_| Obj::new_slice_copy(s, &tail)),
+            front: ObjPtrList::new_iter(builder, front),
+            tail: found_rest.map(|_| ObjPtrList::new_iter(builder, tail)),
         }
     }
 

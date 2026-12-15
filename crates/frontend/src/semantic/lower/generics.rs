@@ -19,9 +19,12 @@ use crate::{
         },
     },
     symbol,
-    utils::format::{SimpleListFormatGlue, format_list},
+    utils::{
+        format::{SimpleListFormatGlue, format_list},
+        salsa::{ListIntern, ListInternExt},
+    },
 };
-use balsa::{LateInit, Obj, Session};
+use balsa::{LateInit, Obj, ObjBuilder, ObjPointee as _, Session};
 use clay_core::FastHashMap;
 use hashbrown::hash_map;
 use salsa::SalsaValue;
@@ -30,7 +33,7 @@ use std::iter;
 // === Generic definition lowering === //
 
 fn lower_generic_defs<'db, 'ast>(
-    s: &'db Session,
+    builder: &ObjBuilder<'db>,
     binder: &mut GenericBinder<'db>,
     ast: &'ast AstGenericParamList<'db>,
     generic_clause_lists: &mut Vec<Option<&'ast AstTraitClauseList<'db>>>,
@@ -50,7 +53,7 @@ fn lower_generic_defs<'db, 'ast>(
                         binder: LateInit::uninit(),
                         clauses: LateInit::uninit(),
                     }
-                    .alloc_obj(s),
+                    .alloc_obj(builder),
                 ));
 
                 generic_clause_lists.push(clauses);
@@ -63,7 +66,7 @@ fn lower_generic_defs<'db, 'ast>(
                         binder: LateInit::uninit(),
                         clauses: LateInit::uninit(),
                     }
-                    .alloc_obj(s),
+                    .alloc_obj(builder),
                 ));
 
                 generic_clause_lists.push(clauses);
@@ -80,9 +83,9 @@ fn check_generic_defs_for_duplicates<'db>(defs: impl IntoIterator<Item = AnyGene
         match def {
             AnyGenericIdent::Re(def) => {
                 if let Some(replaced) = bound_re_names.insert(def.name, def) {
-                    Diag::span_err(def.span, "generic name used more than once")
+                    Diag::span_err(def.span.inner(), "generic name used more than once")
                         .child(LeafDiag::span_note(
-                            replaced.span,
+                            replaced.span.inner(),
                             "name previously used here",
                         ))
                         .emit();
@@ -102,15 +105,14 @@ fn check_generic_defs_for_duplicates<'db>(defs: impl IntoIterator<Item = AnyGene
     }
 }
 
-impl<'db, 'ast> InterItemLowerCtxt<'db, '_, 'ast> {
+impl<'db, 'ast> InterItemLowerCtxt<'db, '_, '_, 'ast> {
     pub fn lower_generic_defs(
         &mut self,
         binder: &mut GenericBinder<'db>,
         ast: &'ast AstGenericParamList<'db>,
         generic_clause_lists: &mut Vec<Option<&'ast AstTraitClauseList<'db>>>,
     ) {
-        let s = self.session;
-        lower_generic_defs(s, binder, ast, generic_clause_lists);
+        lower_generic_defs(self.hir_builder, binder, ast, generic_clause_lists);
     }
 
     pub fn seal_generic_binder_with_checks(
@@ -118,29 +120,32 @@ impl<'db, 'ast> InterItemLowerCtxt<'db, '_, 'ast> {
         binder: GenericBinder<'db>,
     ) -> Obj<'db, GenericBinder<'db>> {
         let s = self.session;
+        let builder = self.hir_builder;
 
         check_generic_defs_for_duplicates(binder.defs.iter().map(|def| def.ident(s)));
 
-        binder.seal(s)
+        binder.seal(builder)
     }
 }
 
-impl<'db> IntraItemLowerCtxt<'db> {
+impl<'db> IntraItemLowerCtxt<'db, '_> {
     pub fn lower_simple_generic_defs(
         &mut self,
         ast: Option<&AstGenericParamList<'db>>,
     ) -> Obj<'db, GenericBinder<'db>> {
         let s = self.session;
+        let builder = self.hir_builder;
+
         let mut binder = GenericBinder::default();
         let mut generic_clause_lists = Vec::new();
 
         if let Some(ast) = ast {
-            lower_generic_defs(s, &mut binder, ast, &mut generic_clause_lists);
+            lower_generic_defs(builder, &mut binder, ast, &mut generic_clause_lists);
         }
 
         check_generic_defs_for_duplicates(binder.defs.iter().map(|def| def.ident(s)));
 
-        let binder = binder.seal(s);
+        let binder = binder.seal(builder);
 
         self.scoped(|this| {
             this.define_generics_in_binder(binder);
@@ -203,7 +208,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
                 AstGenericDef::Re(lifetime, _clauses) => {
                     self.generic_re_names.define(
                         lifetime.name,
-                        DefinedGenericRe::Hrtb(lifetime.span, range.at(idx)),
+                        DefinedGenericRe::Hrtb(lifetime.span.inner(), range.at(idx)),
                     );
                 }
                 AstGenericDef::Ty(ident, _clauses) => {
@@ -236,7 +241,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
         let s = self.session;
 
         let Some(ast) = ast else {
-            return Obj::new_empty(s);
+            return ListIntern::new_empty(s);
         };
 
         ast.list
@@ -249,28 +254,28 @@ impl<'db> IntraItemLowerCtxt<'db> {
                     clauses: self.lower_clauses(clauses),
                 },
                 Some(AstGenericDef::Ty(ident, clauses)) => SigHrtbDebruijnDef {
-                    span: ident.span,
+                    span: ident.span.to_hashable(),
                     name: ident.text,
                     kind: TyOrReKind::Ty,
                     clauses: self.lower_clauses(clauses),
                 },
                 None => SigHrtbDebruijnDef {
-                    span: Span::DUMMY,
+                    span: Span::dummy(s).to_hashable(),
                     name: symbol!(s, "error"),
                     kind: TyOrReKind::Ty,
                     clauses: SigTraitClauseList {
-                        span: Span::DUMMY,
-                        elems: Obj::new_empty(s),
+                        span: Span::dummy(s).to_hashable(),
+                        elems: ListIntern::new_empty(s),
                     },
                 },
             })
-            .alloc_obj_list(s)
+            .intern_iter(s)
     }
 }
 
 // === Complete generic lowering routines === //
 
-impl<'db> IntraItemLowerCtxt<'db> {
+impl<'db> IntraItemLowerCtxt<'db, '_> {
     pub fn lower_type_relative_generics(
         &mut self,
         args: Option<&AstGenericParamList<'db>>,
@@ -289,8 +294,8 @@ impl<'db> IntraItemLowerCtxt<'db> {
             }
 
             SigGenericList {
-                segment_span: args.span,
-                elems: Obj::new_slice_copy(s, &positional),
+                segment_span: args.span.to_hashable(),
+                elems: ListIntern::new_slice(s, &positional),
             }
         })
     }
@@ -367,7 +372,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
         let s = self.session;
 
         let Some(generics) = generics else {
-            return Obj::new_slice_copy(
+            return ListIntern::new_slice(
                 s,
                 &self.construct_trait_spec_from_positionals(
                     def,
@@ -393,7 +398,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
 
         self.lower_associated_type_generic_params(def, &mut params, &associated);
 
-        Obj::new_slice_copy(s, &params)
+        ListIntern::new_slice(s, &params)
     }
 
     pub fn lower_trait_instance_of_impl_block(
@@ -501,10 +506,10 @@ impl<'db> IntraItemLowerCtxt<'db> {
         });
 
         Ok(SigTraitInstance {
-            span: for_trait.span,
+            span: for_trait.span.to_hashable(),
             def,
             params: SigGenericList {
-                segment_span: for_trait.span,
+                segment_span: for_trait.span.to_hashable(),
                 elems: params
                     .iter()
                     .map(|param| {
@@ -514,7 +519,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
                             )
                         })
                     })
-                    .alloc_obj_list(s),
+                    .intern_iter(s),
             },
         })
     }
@@ -529,7 +534,7 @@ pub struct LoweredAssocConstraint<'db> {
     pub param: SigTraitParam<'db>,
 }
 
-impl<'db> IntraItemLowerCtxt<'db> {
+impl<'db> IntraItemLowerCtxt<'db, '_> {
     pub fn lower_generic_params_syntactic(
         &mut self,
         params: &[AstGenericParam<'db>],
@@ -575,7 +580,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
                     positional.push(SigTyOrRe::Ty(self.lower_ty(ty)));
                 }
                 AstGenericParamKind::PositionalRe(re) => {
-                    check_ordering(re.span, &associated);
+                    check_ordering(re.span.inner(), &associated);
 
                     positional.push(SigTyOrRe::Re(self.lower_re(re)));
                 }
@@ -643,14 +648,14 @@ impl<'db> IntraItemLowerCtxt<'db> {
         let binder_len = binder_len_override.map_or(binder.r(s).defs.len(), |v| v as usize);
 
         SigGenericList {
-            segment_span,
+            segment_span: segment_span.to_hashable(),
             elems: binder.r(s).defs[..binder_len]
                 .iter()
                 .map(|expected| match expected {
                     AnyGeneric::Re(_) => SigTyOrRe::Re(SigReKind::Infer.wrap(segment_span)),
                     AnyGeneric::Ty(_) => SigTyOrRe::Ty(SigTyKind::Infer.wrap(s, segment_span)),
                 })
-                .alloc_obj_list(s),
+                .intern_iter(s),
         }
     }
 
@@ -673,10 +678,10 @@ impl<'db> IntraItemLowerCtxt<'db> {
             .map(|&ty_or_re| SigTraitParamKind::Equals(ty_or_re).wrap(ty_or_re.span(s)))
             .chain(iter::repeat(
                 SigTraitParamKind::Unspecified(SigTraitClauseList {
-                    span: Span::DUMMY,
-                    elems: Obj::new_empty(s),
+                    span: Span::dummy(s).to_hashable(),
+                    elems: ListIntern::new_empty(s),
                 })
-                .wrap(params.segment_span),
+                .wrap(params.segment_span.inner()),
             ))
             .take(def.r(s).generics.r(s).defs.len())
             .collect::<Vec<_>>()
@@ -702,10 +707,10 @@ impl<'db> IntraItemLowerCtxt<'db> {
                 .iter()
                 .copied()
                 .chain(iter::repeat(SigTyOrRe::Ty(
-                    SigTyKind::Infer.wrap(s, params.segment_span),
+                    SigTyKind::Infer.wrap(s, params.segment_span.inner()),
                 )))
                 .take(def.r(s).generics.r(s).defs.len())
-                .alloc_obj_list(s),
+                .intern_iter(s),
         }
     }
 
@@ -757,7 +762,7 @@ pub fn normalize_positional_generic_arity<'db>(
         .zip(orig_params.iter().map(Some).chain(iter::repeat(None)))
         .map(|(expected, actual)| {
             let actual_span = actual.map_or(segment_span, |v| {
-                v.span(s).not_dummy().unwrap_or(segment_span)
+                v.span(s).fallback_if_dummy(s, segment_span)
             });
 
             let para_or_err = 'para_or_err: {
@@ -818,7 +823,7 @@ pub fn normalize_positional_generic_arity<'db>(
     }
 
     SigGenericList {
-        segment_span,
-        elems: Obj::new_slice_copy(s, &resolved_params),
+        segment_span: segment_span.to_hashable(),
+        elems: ListIntern::new_slice(s, &resolved_params),
     }
 }

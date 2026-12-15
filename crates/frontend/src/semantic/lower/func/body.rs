@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, ErrorGuaranteed, LeafDiag, Span},
+    base::{Diag, ErrorGuaranteed, HasSpan as _, LeafDiag, Span},
     parse::{
         ast::{
             AstBinOpKind, AstBinOpSpanned, AstBlock, AstExpr, AstExprKind, AstMatchArm,
@@ -17,22 +17,24 @@ use crate::{
             HirBlock, HirExpr, HirExprKind, HirLabelledBlock, HirLetStmt, HirMatchArm, HirPat,
             HirPatKind, HirPatListFrontAndTail, HirPatNamedField, HirRangeExpr, HirStmt,
             HirStructExpr, HirStructNamedField, LabelTargetKind, LocalNameSymbol, SigGenericList,
-            SigTyOrReList,
         },
     },
+    utils::salsa::ListIntern,
 };
-use balsa::{LateInit, Obj, ObjPtrList};
+use balsa::{LateInit, Obj, ObjIterExt, ObjPointee as _, ObjPtrIterExt, ObjPtrList};
 use salsa::SalsaValue;
 use std::{fmt, mem};
 
 // === Body lowering === //
 
-impl<'db> IntraItemLowerCtxt<'db> {
+impl<'db> IntraItemLowerCtxt<'db, '_> {
     pub fn lookup_label(
         &mut self,
         expr_span: Span<'db>,
         label: Option<Lifetime<'db>>,
     ) -> Result<HirLabelledBlock<'db>, ErrorGuaranteed> {
+        let s = self.session;
+
         let Some(label) = label else {
             return match self.innermost_block {
                 Some(block) => Ok(block),
@@ -43,7 +45,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
         let resolved = self.block_label_names.lookup(label.name);
 
         let Some(&resolved) = resolved else {
-            return Err(Diag::span_err(label.span, "block label not found").emit());
+            return Err(Diag::span_err(label.span(s), "block label not found").emit());
         };
 
         Ok(resolved)
@@ -93,7 +95,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
     }
 
     fn lower_block_inner(&mut self, block: &AstBlock<'db>) -> Obj<'db, HirBlock<'db>> {
-        let s = self.session;
+        let builder = self.hir_builder;
 
         let stmts = block
             .stmts
@@ -108,22 +110,25 @@ impl<'db> IntraItemLowerCtxt<'db> {
             stmts,
             last_expr,
         }
-        .alloc_obj(s)
+        .alloc_obj(builder)
     }
 
     pub fn lower_block_as_expr(&mut self, block: &AstBlock<'db>) -> Obj<'db, HirExpr<'db>> {
         let s = self.session;
+        let builder = self.hir_builder;
+
         let block = self.lower_block(block);
 
         HirExpr {
             span: block.r(s).span,
             kind: LateInit::new(HirExprKind::Block(block)),
         }
-        .alloc_obj(s)
+        .alloc_obj(builder)
     }
 
     pub fn lower_stmt(&mut self, stmt: &AstStmt<'db>) -> Option<HirStmt<'db>> {
         let s = self.session;
+        let builder = self.hir_builder;
 
         match &stmt.kind {
             AstStmtKind::Expr(expr) => Some(HirStmt::Expr(self.lower_expr(expr))),
@@ -145,7 +150,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
                         init,
                         else_clause,
                     }
-                    .alloc_obj(s),
+                    .alloc_obj(builder),
                 ))
             }
             AstStmtKind::Item(..) => {
@@ -156,12 +161,12 @@ impl<'db> IntraItemLowerCtxt<'db> {
     }
 
     pub fn lower_exprs(&mut self, exprs: &[AstExpr<'db>]) -> ObjPtrList<'db, HirExpr<'db>> {
-        let s = self.session;
+        let builder = self.hir_builder;
 
         exprs
             .iter()
             .map(|expr| self.lower_expr(expr))
-            .alloc_obj_list(s)
+            .alloc_ptr_objs(builder)
     }
 
     pub fn lower_opt_expr(
@@ -176,26 +181,27 @@ impl<'db> IntraItemLowerCtxt<'db> {
         parent_span: Span<'db>,
         expr: Option<&AstExpr<'db>>,
     ) -> Obj<'db, HirExpr<'db>> {
-        let s = self.session;
+        let builder = self.hir_builder;
 
         match expr {
             Some(expr) => self.lower_expr(expr),
             None => HirExpr {
                 span: parent_span,
-                kind: LateInit::new(HirExprKind::Tuple(Obj::new_empty(s))),
+                kind: LateInit::new(HirExprKind::Tuple(ObjPtrList::new_iter(builder, []))),
             }
-            .alloc_obj(s),
+            .alloc_obj(builder),
         }
     }
 
     pub fn lower_expr(&mut self, ast: &AstExpr<'db>) -> Obj<'db, HirExpr<'db>> {
         let s = self.session;
+        let builder = self.hir_builder;
 
         let expr = HirExpr {
             span: ast.span,
             kind: LateInit::uninit(),
         }
-        .alloc_obj(s);
+        .alloc_obj(builder);
 
         let kind = match &ast.kind {
             AstExprKind::Array(exprs) => HirExprKind::Array(self.lower_exprs(exprs)),
@@ -284,7 +290,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
                 self.lower_expr(scrutinee),
                 arms.iter()
                     .map(|arm| self.lower_match_arm(arm))
-                    .alloc_obj_list(s),
+                    .alloc_ptr_objs(builder),
             ),
             AstExprKind::Block(block, label) => HirExprKind::Block(self.lower_block_with_label(
                 HirLabelledBlock {
@@ -321,8 +327,8 @@ impl<'db> IntraItemLowerCtxt<'db> {
                     receiver: self.lower_expr(target),
                     name: *method,
                     generics: Some(SigGenericList {
-                        segment_span: generics.span,
-                        elems: SigTyOrReList::new_slice_copy(s, &positional),
+                        segment_span: generics.span.to_hashable(),
+                        elems: ListIntern::new_slice(s, &positional),
                     }),
                     args: self.lower_exprs(args),
                 }
@@ -485,7 +491,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
                                     span: field.name.span,
                                     kind: LateInit::new(kind),
                                 }
-                                .alloc_obj(s)
+                                .alloc_obj(builder)
                             }
                         };
 
@@ -494,7 +500,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
                             init: initializer,
                         }
                     })
-                    .alloc_obj_list(s);
+                    .alloc_objs(builder);
 
                 let rest = match rest {
                     AstStructRest::Base(expr) => Some(self.lower_expr(expr)),
@@ -543,6 +549,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
 
     pub fn lower_let_chain(&mut self, expr: &AstExpr<'db>) -> Obj<'db, HirExpr<'db>> {
         let s = self.session;
+        let builder = self.hir_builder;
 
         #[derive(Debug, Copy, Clone, SalsaValue)]
         enum BrokenOutViolation<'db> {
@@ -592,7 +599,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
                                 span: expr.span,
                                 kind: LateInit::new(HirExprKind::Error(err)),
                             }
-                            .alloc_obj(s)
+                            .alloc_obj(builder)
                         }
                         _ => self.lower_expr(expr),
                     }
@@ -606,7 +613,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
                                 span: expr.span,
                                 kind: LateInit::new(HirExprKind::Let(pat, scrutinee)),
                             }
-                            .alloc_obj(s)
+                            .alloc_obj(builder)
                         }
                         _ => self.lower_expr(expr),
                     }
@@ -621,7 +628,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
 
     pub fn lower_match_arm(&mut self, arm: &AstMatchArm<'db>) -> Obj<'db, HirMatchArm<'db>> {
         self.scoped(|this| {
-            let s = this.session;
+            let builder = this.hir_builder;
             let pat = this.lower_pat(&arm.pat);
             let guard = arm.guard.as_ref().map(|guard| this.lower_let_chain(guard));
             let body = this.lower_expr(&arm.body);
@@ -632,12 +639,13 @@ impl<'db> IntraItemLowerCtxt<'db> {
                 guard,
                 body,
             }
-            .alloc_obj(s)
+            .alloc_obj(builder)
         })
     }
 
     pub fn lower_lvalue(&mut self, expr: &AstExpr<'db>) -> Obj<'db, HirPat<'db>> {
         let s = self.session;
+        let builder = self.hir_builder;
 
         let kind = match &expr.kind {
             AstExprKind::Paren(expr) => {
@@ -663,7 +671,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
                 self.flatten_right_associative_bin_op_chain(expr, |op| op == AstBinOpKind::BitOr)
                     .into_iter()
                     .map(|(_span, pat)| self.lower_lvalue(pat))
-                    .alloc_obj_list(s),
+                    .alloc_ptr_objs(builder),
             ),
             AstExprKind::AddrOf(muta, pointee) => {
                 HirPatKind::Deref(muta.as_muta(), self.lower_lvalue(pointee))
@@ -716,17 +724,17 @@ impl<'db> IntraItemLowerCtxt<'db> {
                                     span: field.name.span,
                                     kind: LateInit::new(place),
                                 }
-                                .alloc_obj(s);
+                                .alloc_obj(builder);
 
                                 HirPat {
                                     span: field.name.span,
                                     kind: HirPatKind::PlaceExpr(place),
                                 }
-                                .alloc_obj(s)
+                                .alloc_obj(builder)
                             }
                         },
                     })
-                    .alloc_obj_list(s);
+                    .alloc_objs(builder);
 
                 let rest = match *rest {
                     AstStructRest::Base(ref rest_expr) => {
@@ -840,26 +848,32 @@ impl<'db> IntraItemLowerCtxt<'db> {
             span: expr.span,
             kind,
         }
-        .alloc_obj(s)
+        .alloc_obj(builder)
     }
 
     pub fn lower_lvalue_list<'a>(
         &mut self,
         exprs: impl IntoIterator<Item = &'a AstExpr<'db>, IntoIter: ExactSizeIterator>,
-    ) -> ObjPtrList<'db, HirPat<'db>> {
-        let s = self.session;
+    ) -> ObjPtrList<'db, HirPat<'db>>
+    where
+        'db: 'a,
+    {
+        let builder = self.hir_builder;
 
         exprs
             .into_iter()
             .map(|expr| self.lower_lvalue(expr))
-            .alloc_obj_list(s)
+            .alloc_ptr_objs(builder)
     }
 
     pub fn lower_lvalue_list_front_and_tail<'a>(
         &mut self,
         kind_name: impl fmt::Display,
         exprs: impl IntoIterator<Item = &'a AstExpr<'db>>,
-    ) -> HirPatListFrontAndTail<'db> {
+    ) -> HirPatListFrontAndTail<'db>
+    where
+        'db: 'a,
+    {
         self.lower_pat_list_front_and_tail_generic(kind_name, exprs, |this, expr| match expr.kind {
             AstExprKind::Range(AstRangeExpr {
                 low: None,
@@ -873,7 +887,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
 
 // === Utils === //
 
-impl<'db> IntraItemLowerCtxt<'db> {
+impl<'db> IntraItemLowerCtxt<'db, '_> {
     pub fn flatten_right_associative_bin_op_chain<'ast>(
         &mut self,
         expr: &'ast AstExpr<'db>,
@@ -904,6 +918,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
         parts: impl IntoIterator<Item = (Option<AstBinOpSpanned<'db>>, Obj<'db, HirExpr<'db>>)>,
     ) -> Obj<'db, HirExpr<'db>> {
         let s = self.session;
+        let builder = self.hir_builder;
 
         let mut parts = parts.into_iter();
         let (outer_op, mut outer) = parts.next().unwrap();
@@ -914,7 +929,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
                 span: outer.r(s).span,
                 kind: LateInit::new(HirExprKind::Binary(op.unwrap(), outer, part)),
             }
-            .alloc_obj(s);
+            .alloc_obj(builder);
         }
 
         outer

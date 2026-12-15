@@ -18,6 +18,7 @@ use crate::{
             SigTraitSpec, SigTy, SigTyInner, SigTyKind, TraitItem, TypeAliasItem, TypeGeneric,
         },
     },
+    utils::salsa::ValueInternExt,
 };
 use balsa::{Obj, Session};
 use salsa::SalsaValue;
@@ -250,31 +251,31 @@ impl<'db> ExprPathResolution<'db> {
         match self {
             ExprPathResolution::ResolvedSelfTy => Some(
                 SigTyInner {
-                    span: path.span,
+                    span: path.span.to_hashable(),
                     kind: SigTyKind::SelfTy,
                 }
-                .alloc_obj(s),
+                .intern(s),
             ),
             ExprPathResolution::ResolvedAdt(def, params) => Some(
                 SigTyInner {
-                    span: path.span,
+                    span: path.span.to_hashable(),
                     kind: SigTyKind::Adt(SigAdtInstance { def, params }),
                 }
-                .alloc_obj(s),
+                .intern(s),
             ),
             ExprPathResolution::ResolvedTypeAlias(def, params) => Some(
                 SigTyInner {
-                    span: path.span,
+                    span: path.span.to_hashable(),
                     kind: SigTyKind::Alias(def, params),
                 }
-                .alloc_obj(s),
+                .intern(s),
             ),
             ExprPathResolution::ResolvedGeneric(generic) => Some(
                 SigTyInner {
-                    span: path.span,
+                    span: path.span.to_hashable(),
                     kind: SigTyKind::Generic(generic),
                 }
-                .alloc_obj(s),
+                .intern(s),
             ),
             ExprPathResolution::ResolvedModule(_)
             | ExprPathResolution::ResolvedEnumVariant(_, _)
@@ -288,7 +289,7 @@ impl<'db> ExprPathResolution<'db> {
 
 // === Resolution Routine === //
 
-impl<'db> IntraItemLowerCtxt<'db> {
+impl<'db> IntraItemLowerCtxt<'db, '_> {
     pub fn resolve_expr_path(&mut self, path: &AstExprPath<'db>) -> ExprPathResult<'db> {
         let s = self.session;
 
@@ -330,7 +331,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
                     );
 
                     Some(SigTraitSpec {
-                        span: for_trait.span,
+                        span: for_trait.span.to_hashable(),
                         def,
                         params,
                     })
@@ -381,7 +382,9 @@ impl<'db> IntraItemLowerCtxt<'db> {
             return if let Some(local) = self.func_local_names.lookup(LocalNameSymbol::SelfName) {
                 ExprPathResult::Resolved(ExprPathResolution::Local(*local))
             } else {
-                ExprPathResult::UnboundLocal(LocalNameIdent::SelfName(single_segment.part.span(s)))
+                ExprPathResult::UnboundLocal(LocalNameIdent::SelfName(
+                    single_segment.part.span(s).to_hashable(),
+                ))
             };
         }
 
@@ -617,11 +620,11 @@ impl<'db> IntraItemLowerCtxt<'db> {
 
         if let (Some(first_generics), Some(second_generics)) = (first_generics, second_generics) {
             Diag::span_err(
-                second_generics.segment_span,
+                second_generics.segment_span.inner(),
                 "generic parameters for `enum` specified more than once",
             )
             .child(LeafDiag::span_note(
-                first_generics.segment_span,
+                first_generics.segment_span.inner(),
                 "generics first specified here",
             ))
             .emit();
@@ -664,7 +667,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
         ExprPathResult::Resolved(ExprPathResolution::TypeRelative {
             self_ty,
             as_trait: Some(SigTraitSpec {
-                span: def_segment.part.span(s),
+                span: def_segment.part.span(s).to_hashable(),
                 def,
                 params: as_trait_generics,
             }),

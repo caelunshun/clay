@@ -17,14 +17,16 @@ use crate::{
     },
     symbol,
 };
-use balsa::{LateInit, Obj};
+use balsa::{LateInit, Obj, ObjPointee as _};
 
-impl<'db> IntraItemLowerCtxt<'db> {
+impl<'db> IntraItemLowerCtxt<'db, '_> {
     pub fn lower_item_attributes<'ast>(
         &mut self,
         item: Obj<'db, Item<'db>>,
         attrs: impl IntoIterator<Item = &'ast AstAttribute<'db>>,
-    ) {
+    ) where
+        'db: 'ast,
+    {
         let s = self.session;
 
         let attrs = attrs
@@ -41,6 +43,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
         ast: &AstAttribute<'db>,
     ) -> Result<Obj<'db, Attribute<'db>>, ErrorGuaranteed> {
         let s = self.session;
+        let hir_builder = self.hir_builder;
 
         let mut resolver = FrozenModuleResolver(s);
 
@@ -56,7 +59,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
                 span: ast.span,
                 kind,
             }
-            .alloc_obj(s)),
+            .alloc_obj(hir_builder)),
             Ok(None) => Err(err.emit(&resolver)),
             Err(err) => Err(err),
         }

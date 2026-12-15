@@ -20,6 +20,7 @@ use crate::{
         },
     },
     symbol,
+    utils::salsa::{ListIntern, ListInternExt},
 };
 use balsa::Obj;
 use salsa::SalsaValue;
@@ -36,7 +37,7 @@ pub enum TyPathResolution<'db> {
     Other(Obj<'db, Item<'db>>),
 }
 
-impl<'db> IntraItemLowerCtxt<'db> {
+impl<'db> IntraItemLowerCtxt<'db, '_> {
     pub fn resolve_ty_item_path(
         &self,
         path: &AstBarePath<'db>,
@@ -108,7 +109,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
 
 // === Type Lowering === //
 
-impl<'db> IntraItemLowerCtxt<'db> {
+impl<'db> IntraItemLowerCtxt<'db, '_> {
     pub fn lower_ty_or_re(&mut self, ast: &AstTyOrRe<'db>) -> SigTyOrRe<'db> {
         match ast {
             AstTyOrRe::Re(ast) => SigTyOrRe::Re(self.lower_re(ast)),
@@ -121,21 +122,21 @@ impl<'db> IntraItemLowerCtxt<'db> {
 
         if let Some(generic) = self.generic_re_names.lookup(ast.name) {
             return match *generic {
-                DefinedGenericRe::Sig(generic) => SigReKind::Generic(generic).wrap(ast.span),
+                DefinedGenericRe::Sig(generic) => SigReKind::Generic(generic).wrap(ast.span(s)),
                 DefinedGenericRe::Hrtb(_span, pos) => {
                     SigReKind::HrtbVar(HrtbDebruijn(self.generic_debruijn.make_relative(pos)))
-                        .wrap(ast.span)
+                        .wrap(ast.span(s))
                 }
             };
         }
 
         // TODO: Use actual keyword lifetimes
         if ast.name == symbol!(s, "gc") {
-            return SigReKind::Gc.wrap(ast.span);
+            return SigReKind::Gc.wrap(ast.span(s));
         }
 
         if ast.name == symbol!(s, "_") {
-            return SigReKind::Infer.wrap(ast.span);
+            return SigReKind::Infer.wrap(ast.span(s));
         }
 
         todo!()
@@ -246,7 +247,7 @@ impl<'db> IntraItemLowerCtxt<'db> {
                 SigTyKind::Project(SigProjectType {
                     target,
                     spec,
-                    assoc_span: assoc.span,
+                    assoc_span: assoc.span(s).to_hashable(),
                     assoc_idx: assoc_generic.r(s).binder.idx,
                 })
                 .wrap(s, ast.span)
@@ -259,13 +260,13 @@ impl<'db> IntraItemLowerCtxt<'db> {
     pub fn lower_tys(&mut self, ast: &[AstTy<'db>]) -> SigTyList<'db> {
         let s = self.session;
 
-        ast.iter().map(|ast| self.lower_ty(ast)).alloc_obj_list(s)
+        ast.iter().map(|ast| self.lower_ty(ast)).intern_iter(s)
     }
 }
 
 // === Trait Clause Lowering === //
 
-impl<'db> IntraItemLowerCtxt<'db> {
+impl<'db> IntraItemLowerCtxt<'db, '_> {
     pub fn lower_clauses(
         &mut self,
         ast: Option<&AstTraitClauseList<'db>>,
@@ -274,8 +275,8 @@ impl<'db> IntraItemLowerCtxt<'db> {
 
         let Some(ast) = ast else {
             return SigTraitClauseList {
-                span: Span::DUMMY,
-                elems: Obj::new_empty(s),
+                span: Span::dummy(s).to_hashable(),
+                elems: ListIntern::new_empty(s),
             };
         };
 
@@ -294,8 +295,8 @@ impl<'db> IntraItemLowerCtxt<'db> {
         }
 
         SigTraitClauseList {
-            span: ast.span,
-            elems: Obj::new_slice_copy(s, &clauses),
+            span: ast.span.to_hashable(),
+            elems: ListIntern::new_slice(s, &clauses),
         }
     }
 
@@ -303,10 +304,12 @@ impl<'db> IntraItemLowerCtxt<'db> {
         &mut self,
         ast: &AstTraitClause<'db>,
     ) -> Result<SigTraitClause<'db>, ErrorGuaranteed> {
+        let s = self.session;
+
         match ast {
             AstTraitClause::Outlives(AstTraitOutlivesClause { span, kind, other }) => {
                 Ok(SigTraitClause {
-                    span: *span,
+                    span: span.to_hashable(),
                     kind: SigTraitClauseKind::Outlives(
                         match kind {
                             OutlivesKind::Shorter => RelationDirection::RhsOntoLhs,
@@ -332,9 +335,12 @@ impl<'db> IntraItemLowerCtxt<'db> {
                 let inner = inner?;
 
                 Ok(SigTraitClause {
-                    span: spec.span,
+                    span: spec.span.to_hashable(),
                     kind: SigTraitClauseKind::Trait(SigHrtbBinder {
-                        defs_span: spec.binder.as_ref().map_or(Span::DUMMY, |ast| ast.span),
+                        defs_span: spec
+                            .binder
+                            .as_ref()
+                            .map_or(Span::dummy(s).to_hashable(), |ast| ast.span.to_hashable()),
                         defs,
                         inner,
                     }),
@@ -366,10 +372,10 @@ impl<'db> IntraItemLowerCtxt<'db> {
 
         self.lower_associated_type_generic_params(def, &mut params, &associated);
 
-        let params = Obj::new_slice_copy(s, &params);
+        let params = ListIntern::new_slice(s, &params);
 
         Ok(SigTraitSpec {
-            span: ast.span,
+            span: ast.span.to_hashable(),
             def,
             params,
         })

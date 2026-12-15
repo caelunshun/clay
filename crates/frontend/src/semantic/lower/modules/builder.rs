@@ -13,7 +13,7 @@ use crate::{
     },
     symbol,
 };
-use balsa::{LateInit, Obj, Session};
+use balsa::{LateInit, Obj, ObjBuilder, ObjPointee as _, Session};
 use clay_core::FastIndexMap;
 use index_vec::{IndexVec, define_index_type};
 use salsa::SalsaValue;
@@ -43,7 +43,6 @@ pub struct BuilderModuleTree<'db> {
     items: IndexVec<BuilderItemId, BuilderItem<'db>>,
 }
 
-#[derive(SalsaValue)]
 struct BuilderItem<'db> {
     direct_parent: Option<BuilderItemId>,
     category: ItemCategory,
@@ -53,14 +52,12 @@ struct BuilderItem<'db> {
     direct_uses: FastIndexMap<Symbol<'db>, BuilderDirectUse<'db>>,
 }
 
-#[derive(SalsaValue)]
 struct BuilderGlobUse<'db> {
     span: Span<'db>,
     visibility: BuilderVisibility<'db>,
     target: CachedPath<'db>,
 }
 
-#[derive(SalsaValue)]
 struct BuilderDirectUse<'db> {
     name: Ident<'db>,
     visibility: BuilderVisibility<'db>,
@@ -68,14 +65,13 @@ struct BuilderDirectUse<'db> {
     is_direct_child: bool,
 }
 
-#[derive(SalsaValue)]
 enum CachedPath<'db> {
     Ignore,
     Unresolved(AstBarePath<'db>),
     Resolved(AnyItemId<'db>),
 }
 
-#[derive(Clone, SalsaValue)]
+#[derive(Clone)]
 enum BuilderVisibility<'db> {
     Pub,
     PubInResolved(BuilderItemId),
@@ -98,7 +94,7 @@ impl<'db> BuilderModuleTree<'db> {
                 BuilderItem {
                     direct_parent: None,
                     category: ItemCategory::Module,
-                    name: Some(Ident::new(Span::DUMMY, symbol!(s, "prelude"))),
+                    name: Some(Ident::new(Span::dummy(s), symbol!(s, "prelude"))),
                     public_path: None,
                     glob_uses: Vec::new(),
                     direct_uses: FastIndexMap::default(),
@@ -247,6 +243,7 @@ impl<'db> BuilderModuleTree<'db> {
 
     pub fn freeze_and_check(
         mut self,
+        hir_builder: &ObjBuilder<'db>,
         krate: Obj<'db, Crate<'db>>,
     ) -> IndexVec<BuilderItemId, Obj<'db, Item<'db>>> {
         let s = self.session();
@@ -258,7 +255,7 @@ impl<'db> BuilderModuleTree<'db> {
                     let parent_name = self.items[parent].public_path.unwrap();
 
                     if let Some(own_name) = self.items[item_id].name {
-                        if parent_name.as_str(s).is_empty() {
+                        if parent_name.text(s).is_empty() {
                             self.items[item_id].public_path = Some(own_name.text);
                         } else {
                             self.items[item_id].public_path =
@@ -335,7 +332,7 @@ impl<'db> BuilderModuleTree<'db> {
                     attrs: LateInit::uninit(),
                     kind: LateInit::uninit(),
                 }
-                .alloc_obj(s),
+                .alloc_obj(hir_builder),
             );
         }
 
