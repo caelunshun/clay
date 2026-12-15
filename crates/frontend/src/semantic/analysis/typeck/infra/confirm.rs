@@ -12,7 +12,7 @@ use crate::{
     },
     utils::{
         bump::RcBumpPtr,
-        salsa::{ListIntern, ValueInternExt as _},
+        salsa::{ListIntern, ValueIntern as _, ValueInternExt as _},
     },
 };
 use balsa::{LateInit, Obj, ObjPointee, ObjPtrIterExt, ObjPtrList};
@@ -219,11 +219,11 @@ impl<'db> BodyCtxt<'db, '_, '_> {
         &mut self,
         hir: impl IntoIterator<Item = Obj<'db, HirExpr<'db>>, IntoIter: ExactSizeIterator>,
     ) -> ObjPtrList<'db, ThirExpr<'db>> {
-        let s = self.session();
+        let builder = self.thir_builder();
 
         hir.into_iter()
             .map(|hir| self.confirm_thir_expr_post(hir))
-            .alloc_obj_list(s)
+            .alloc_ptr_objs(builder)
     }
 
     pub fn confirm_thir_pat(&mut self, hir: Obj<'db, HirPat<'db>>) -> ThirPatResolution<'db> {
@@ -266,13 +266,14 @@ impl<'db> BodyCtxt<'db, '_, '_> {
     pub fn confirm_thir_pat_list_outer(
         &mut self,
         hir: ObjPtrList<'db, HirPat<'db>>,
-    ) -> ObjPtrList<'db, HirPat<'db>> {
+    ) -> ObjPtrList<'db, ThirPat<'db>> {
         let s = self.session();
+        let builder = self.thir_builder();
 
         hir.r(s)
             .iter()
             .map(|&hir| self.confirm_thir_pat_outer(hir))
-            .alloc_ptr_objs(s)
+            .alloc_ptr_objs(builder)
     }
 
     pub fn confirm_thir_opt_pat_list_outer(
@@ -294,6 +295,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
     pub fn confirm_thir_local(&mut self, hir: Obj<'db, HirLocal<'db>>) -> Obj<'db, ThirLocal<'db>> {
         let s = self.session();
+        let builder = self.thir_builder();
 
         let ty = self.type_of_local(hir);
 
@@ -305,7 +307,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                 name: hir.name,
                 ty: self.ccx.export(hir.name.span(s), ty),
             }
-            .alloc_obj(s)
+            .alloc_obj(builder)
         })
     }
 }
@@ -325,13 +327,14 @@ impl<'db> BodyCtxt<'db, '_, '_> {
         local: Obj<'db, ThirLocal<'db>>,
     ) -> Obj<'db, ThirExpr<'db>> {
         let s = self.session();
+        let builder = self.thir_builder();
 
         ThirExpr {
             span,
             ty: local.r(s).ty,
             kind: LateInit::new(ThirExprKind::Local(local)),
         }
-        .alloc_obj(s)
+        .alloc_obj(builder)
     }
 
     pub fn create_thir_local_pat(
@@ -340,6 +343,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
         local: Obj<'db, ThirLocal<'db>>,
     ) -> Obj<'db, ThirPat<'db>> {
         let s = self.session();
+        let builder = self.thir_builder();
 
         ThirPat {
             span,
@@ -350,7 +354,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                 and_bind: None,
             }),
         }
-        .alloc_obj(s)
+        .alloc_obj(builder)
     }
 
     pub fn create_thir_local_deref_expr(
@@ -359,6 +363,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
         local: Obj<'db, ThirLocal<'db>>,
     ) -> Obj<'db, ThirExpr<'db>> {
         let s = self.session();
+        let builder = self.thir_builder();
 
         let SigTyKind::Reference(_re, _muta, pointee) = local.r(s).ty.r(s).kind else {
             unreachable!()
@@ -372,7 +377,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                 self.create_thir_local_expr(span, local),
             )),
         }
-        .alloc_obj(s)
+        .alloc_obj(builder)
     }
 
     pub fn create_thir_instance_call(
@@ -382,31 +387,34 @@ impl<'db> BodyCtxt<'db, '_, '_> {
         args: ObjPtrList<'db, ThirExpr<'db>>,
     ) -> ThirExprKind<'db> {
         let s = self.session();
+        let builder = self.thir_builder();
 
         ThirExprKind::Call(
             ThirExpr {
                 span,
                 ty: self
                     .ccx_mut()
-                    .export(span, TyKind::FnDef(instance).intern(s)),
+                    .export(span, TyKind::FnDef(instance).intern::<Ty<'db>>(s)),
                 kind: LateInit::new(ThirExprKind::CreateZst),
             }
-            .alloc_obj(s),
+            .alloc_obj(builder),
             args,
         )
     }
 
     pub fn create_thir_unit_ctor(&mut self, span: Span<'db>) -> Obj<'db, ThirExpr<'db>> {
         let s = self.session();
+        let builder = self.thir_builder();
 
         ThirExpr {
             span,
-            ty: self
-                .ccx_mut()
-                .export(span, TyKind::Tuple(ListIntern::new_empty(s)).intern(s)),
-            kind: LateInit::new(ThirExprKind::CreateTuple(Obj::new_empty(s))),
+            ty: self.ccx_mut().export(
+                span,
+                TyKind::Tuple(ListIntern::new_empty(s)).intern::<Ty<'db>>(s),
+            ),
+            kind: LateInit::new(ThirExprKind::CreateTuple(ObjPtrList::new_iter(builder, []))),
         }
-        .alloc_obj(s)
+        .alloc_obj(builder)
     }
 }
 
@@ -440,14 +448,14 @@ impl<'db, 'a, 'b> Confirmable<'db, 'a, 'b> for ThirExpr<'db> {
         span: Span<'db>,
         meta: &Self::Meta,
     ) -> Obj<'db, Self> {
-        let s = bcx.session();
+        let builder = bcx.thir_builder();
 
         ThirExpr {
             span,
             ty: bcx.ccx_mut().export(span, *meta),
             kind: LateInit::uninit(),
         }
-        .alloc_obj(s)
+        .alloc_obj(builder)
     }
 
     fn init_placeholder(bcx: &mut BodyCtxt<'db, 'a, 'b>, target: Obj<'db, Self>, body: Self::Body) {
@@ -461,13 +469,16 @@ impl<'db, 'a, 'b> Confirmable<'db, 'a, 'b> for ThirExpr<'db> {
         err: ErrorGuaranteed,
     ) -> Obj<'db, Self> {
         let s = bcx.session();
+        let builder = bcx.thir_builder();
 
         ThirExpr {
             span,
-            ty: bcx.ccx_mut().export(span, TyKind::Error(err).intern(s)),
+            ty: bcx
+                .ccx_mut()
+                .export(span, TyKind::Error(err).intern::<Ty<'db>>(s)),
             kind: LateInit::new(ThirExprKind::Error(err)),
         }
-        .alloc_obj(s)
+        .alloc_obj(builder)
     }
 }
 
@@ -480,14 +491,14 @@ impl<'db, 'a, 'b> Confirmable<'db, 'a, 'b> for ThirPat<'db> {
         span: Span<'db>,
         meta: &Self::Meta,
     ) -> Obj<'db, Self> {
-        let s = bcx.session();
+        let builder = bcx.thir_builder();
 
         ThirPat {
             span,
             ty: bcx.ccx_mut().export(span, *meta),
             kind: LateInit::uninit(),
         }
-        .alloc_obj(s)
+        .alloc_obj(builder)
     }
 
     fn init_placeholder(bcx: &mut BodyCtxt<'db, 'a, 'b>, target: Obj<'db, Self>, body: Self::Body) {
@@ -501,13 +512,16 @@ impl<'db, 'a, 'b> Confirmable<'db, 'a, 'b> for ThirPat<'db> {
         err: ErrorGuaranteed,
     ) -> Obj<'db, Self> {
         let s = bcx.session();
+        let builder = bcx.thir_builder();
 
         ThirPat {
             span,
-            ty: bcx.ccx_mut().export(span, TyKind::Error(err).intern(s)),
+            ty: bcx
+                .ccx_mut()
+                .export(span, TyKind::Error(err).intern::<Ty<'db>>(s)),
             kind: LateInit::new(ThirPatKind::Error(err)),
         }
-        .alloc_obj(s)
+        .alloc_obj(builder)
     }
 }
 
@@ -572,7 +586,7 @@ where
         hir: Obj<'db, K>,
     ) -> ConfirmResolution<'db, V>
     where
-        FP: for<'r> FnMut(&'r mut BodyCtxt<'db, 'a>) -> &'r mut Self,
+        FP: for<'r> FnMut(&'r mut BodyCtxt<'db, 'a, 'b>) -> &'r mut Self,
     {
         let state = project(bcx).entries.entry(hir).or_default();
 
@@ -641,7 +655,7 @@ where
         arena: Rc<Bump>,
         hir: Obj<'db, K>,
         meta: V::Meta,
-        f: impl 'a + FnOnce(&mut BodyCtxt<'db, 'a>) -> V::Body,
+        f: impl 'a + FnOnce(&mut BodyCtxt<'db, 'a, 'b>) -> V::Body,
     ) {
         let state = self.entries.entry(hir).or_default();
 
@@ -652,8 +666,8 @@ where
             func: {
                 let f = Cell::new(Some(f));
 
-                RcBumpPtr::map::<dyn 'a + Fn(&mut BodyCtxt<'db, 'a>) -> V::Body>(
-                    RcBumpPtr::new(arena, move |bcx: &mut BodyCtxt<'db, 'a>| -> V::Body {
+                RcBumpPtr::map::<dyn 'a + Fn(&mut BodyCtxt<'db, 'a, 'b>) -> V::Body>(
+                    RcBumpPtr::new(arena, move |bcx: &mut BodyCtxt<'db, 'a, 'b>| -> V::Body {
                         f.take().unwrap()(bcx)
                     }),
                     |v| v,
@@ -667,7 +681,7 @@ where
         arena: Rc<Bump>,
         hir: Obj<'db, K>,
         meta: V::Meta,
-        f: impl 'a + FnOnce(&mut BodyCtxt<'db, 'a>, Obj<'db, V>) -> V::Body,
+        f: impl 'a + FnOnce(&mut BodyCtxt<'db, 'a, 'b>, Obj<'db, V>) -> V::Body,
     ) {
         let state = self.entries.entry(hir).or_default();
 
@@ -676,10 +690,10 @@ where
             func: {
                 let f = Cell::new(Some(f));
 
-                RcBumpPtr::map::<dyn 'a + Fn(&mut BodyCtxt<'db, 'a>, Obj<'db, V>) -> V::Body>(
+                RcBumpPtr::map::<dyn 'a + Fn(&mut BodyCtxt<'db, 'a, 'b>, Obj<'db, V>) -> V::Body>(
                     RcBumpPtr::new(
                         arena,
-                        move |bcx: &mut BodyCtxt<'db, 'a>, base: Obj<'db, V>| -> V::Body {
+                        move |bcx: &mut BodyCtxt<'db, 'a, 'b>, base: Obj<'db, V>| -> V::Body {
                             f.take().unwrap()(bcx, base)
                         },
                     ),

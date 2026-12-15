@@ -1,6 +1,9 @@
-use crate::semantic::{
-    infer::{ClauseCx, ClauseFuel, HrtbUniverse, PromiseProbe},
-    syntax::{InferTyVarSourceInfo, TraitParam, TraitSpec, Ty, TyKind, TyOrRe},
+use crate::{
+    semantic::{
+        infer::{ClauseCx, ClauseFuel, HrtbUniverse, PromiseProbe},
+        syntax::{InferTyVarSourceInfo, TraitParam, TraitSpec, Ty, TyKind, TyOrRe},
+    },
+    utils::salsa::{ListInternExt as _, ValueInternExt as _},
 };
 
 pub fn attempt_deref<'db>(ccx: &mut ClauseCx<'db, '_>, curr: Ty<'db>) -> Option<Ty<'db>> {

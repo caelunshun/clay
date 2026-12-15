@@ -9,9 +9,9 @@ use crate::{
             ThirExprKind, ThirLetStmt, ThirStmt, Ty, TyKind,
         },
     },
-    utils::salsa::ListIntern,
+    utils::salsa::{ListIntern, ValueInternExt as _},
 };
-use balsa::Obj;
+use balsa::{Obj, ObjPointee as _};
 
 impl<'db> BodyCtxt<'db, '_, '_> {
     pub fn check_block_no_trailing(&mut self, block: Obj<'db, HirBlock<'db>>) -> Divergence {
@@ -36,13 +36,14 @@ impl<'db> BodyCtxt<'db, '_, '_> {
         block: Obj<'db, HirBlock<'db>>,
     ) -> Obj<'db, ThirBlock<'db>> {
         let s = self.session();
+        let builder = self.thir_builder();
 
         ThirBlock {
             span: block.r(s).span,
             stmts: self.create_thir_block_stmts(block),
             last_expr: ThirBlockTrailing::MissingNotApplicable,
         }
-        .alloc_obj(s)
+        .alloc_obj(builder)
     }
 
     pub fn check_block_expr(
@@ -97,6 +98,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
         self.put_thir_expr(expr, ty, move |bcx| {
             let s = bcx.session();
+            let builder = bcx.thir_builder();
 
             ThirExprKind::Block(
                 ThirBlock {
@@ -114,7 +116,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                         },
                     },
                 }
-                .alloc_obj(s),
+                .alloc_obj(builder),
             )
         })
     }
@@ -166,6 +168,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
     pub fn create_thir_block_stmts(&mut self, hir: Obj<'db, HirBlock<'db>>) -> Vec<ThirStmt<'db>> {
         let s = self.session();
+        let builder = self.thir_builder();
 
         hir.r(s)
             .stmts
@@ -182,7 +185,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                             .else_clause
                             .map(|block| self.create_thir_block_no_trailing(block)),
                     }
-                    .alloc_obj(s),
+                    .alloc_obj(builder),
                 ),
             })
             .collect::<Vec<_>>()

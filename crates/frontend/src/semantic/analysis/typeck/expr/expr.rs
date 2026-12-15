@@ -15,9 +15,9 @@ use crate::{
             UniversalTy, UniversalTyRootSourceInfo,
         },
     },
-    utils::salsa::ListIntern,
+    utils::salsa::{ListIntern, ListInternExt as _, ValueIntern as _, ValueInternExt as _},
 };
-use balsa::{LateInit, Obj};
+use balsa::{LateInit, Obj, ObjIterExt, ObjPointee as _};
 
 impl<'db> BodyCtxt<'db, '_, '_> {
     pub fn check_expr_inner(
@@ -79,7 +79,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                         .r(s)
                         .iter()
                         .map(|&expr| self.check_expr(expr, None).and_do(&mut divergence))
-                        .intern(s),
+                        .intern_iter(s),
                 )
                 .intern(s);
 
@@ -223,12 +223,14 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
                 self.put_thir_expr(expr, ty, move |bcx| {
                     let s = bcx.session();
+                    let builder = bcx.thir_builder();
 
                     let span = expr.r(s).span;
 
-                    let unit_ty = bcx
-                        .ccx_mut()
-                        .export(span, TyKind::Tuple(ListIntern::new_empty(s)).intern(s));
+                    let unit_ty = bcx.ccx_mut().export(
+                        span,
+                        TyKind::Tuple(ListIntern::new_empty(s)).intern::<Ty<'db>>(s),
+                    );
 
                     ThirExprKind::Loop(
                         ThirBlock {
@@ -250,32 +252,33 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                                                         bcx.create_thir_unit_ctor(block.r(s).span),
                                                     ),
                                                 }
-                                                .alloc_obj(s),
+                                                .alloc_obj(builder),
                                             )),
                                         }
-                                        .alloc_obj(s),
+                                        .alloc_obj(builder),
                                         falsy: Some(
                                             ThirExpr {
                                                 span,
                                                 ty: bcx.ccx_mut().export(
                                                     span,
-                                                    TyKind::Simple(SimpleTyKind::Never).intern(s),
+                                                    TyKind::Simple(SimpleTyKind::Never)
+                                                        .intern::<Ty<'db>>(s),
                                                 ),
                                                 kind: LateInit::new(ThirExprKind::Break(
                                                     bcx.confirm_thir_expr_post(expr),
                                                     bcx.create_thir_unit_ctor(span),
                                                 )),
                                             }
-                                            .alloc_obj(s),
+                                            .alloc_obj(builder),
                                         ),
                                     }),
                                 }
-                                .alloc_obj(s),
+                                .alloc_obj(builder),
                             )]
                             .into(),
                             last_expr: ThirBlockTrailing::MissingNotApplicable,
                         }
-                        .alloc_obj(s),
+                        .alloc_obj(builder),
                     )
                 })
             }
@@ -315,7 +318,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                                 TraitParam::Unspecified(ListIntern::new_empty(s)),
                                 TraitParam::Equals(TyOrRe::Ty(elem_ty)),
                             ]
-                            .intern(s),
+                            .intern_iter(s),
                         },
                     )
                     // TODO
@@ -395,6 +398,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
                 self.put_thir_expr(expr, arm_demand, move |bcx| {
                     let s = bcx.session();
+                    let builder = bcx.thir_builder();
 
                     ThirExprKind::Match(
                         bcx.confirm_thir_expr_post(scrutinee_expr),
@@ -410,7 +414,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                                     body: bcx.confirm_thir_expr_post(arm.body),
                                 }
                             })
-                            .alloc_obj_list(s),
+                            .alloc_objs(builder),
                     )
                 })
             }
@@ -441,6 +445,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
                 self.put_thir_expr(expr, ty, move |bcx| {
                     let s = bcx.session();
+                    let builder = bcx.thir_builder();
 
                     let ctor = *res
                         .lang_item(lang_items)
@@ -463,7 +468,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                         idx: AdtCtorFieldIdx::from_usize(idx),
                         init: expr,
                     })
-                    .alloc_obj_list(s);
+                    .alloc_objs(builder);
 
                     ThirExprKind::CreateBracedAdt {
                         ctor,
@@ -538,7 +543,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                 })
             }
             HirExprKind::AdtCtorTy(ty) => 'check: {
-                let ty_span = ty.r(s).span;
+                let ty_span = ty.r(s).span.inner();
                 let ty = self.ccx_mut().import_here(import_env, ty);
 
                 let ctor = match self.resolve_ty_as_adt_ctor_instance(ty_span, ty) {
@@ -689,6 +694,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
                 self.put_thir_expr(expr, instance_ty, move |bcx| {
                     let s = bcx.session();
+                    let builder = bcx.thir_builder();
 
                     ThirExprKind::CreateBracedAdt {
                         ctor: ctor.def,
@@ -703,7 +709,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                                     init: bcx.confirm_thir_expr_post(field.init),
                                 }
                             })
-                            .alloc_obj_list(s),
+                            .alloc_objs(builder),
                         rest: bcx.confirm_opt_thir_expr_post(rest),
                     }
                 })

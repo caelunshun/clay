@@ -7,7 +7,7 @@ use crate::{
             LangItems, Ty, TyKind, TyOrRe,
         },
     },
-    utils::salsa::ListIntern,
+    utils::salsa::{ListIntern, ListInternExt as _, ValueInternExt as _},
 };
 use balsa::Obj;
 use salsa::SalsaValue;
@@ -34,7 +34,7 @@ impl<'db> CheckedRangeExpr<'db> {
         }
     }
 
-    pub fn lang_item(self, lang_items: &LangItems) -> Obj<'db, AdtItem<'db>> {
+    pub fn lang_item(self, lang_items: &LangItems<'db>) -> Obj<'db, AdtItem<'db>> {
         match self {
             CheckedRangeExpr::Full => lang_items.range_full().unwrap(),
             CheckedRangeExpr::RangeFrom(_) => lang_items.range_from().unwrap(),

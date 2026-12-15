@@ -17,9 +17,9 @@ use crate::{
         },
     },
     symbol,
-    utils::salsa::ListIntern,
+    utils::salsa::{ListIntern, ListInternExt, ValueIntern as _, ValueInternExt as _},
 };
-use balsa::{LateInit, Obj};
+use balsa::{LateInit, Obj, ObjPointee as _, ObjPtrIterExt};
 use salsa::SalsaValue;
 
 // === BodyCtxt === //
@@ -214,7 +214,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                         TraitParam::Equals(TyOrRe::Ty(rhs)),
                         TraitParam::Equals(TyOrRe::Ty(result_ty)),
                     ]
-                    .intern(s),
+                    .intern_iter(s),
                 },
             )
             // TODO
@@ -226,6 +226,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
         self.put_thir_expr(expr, result_ty, move |bcx| {
             let s = bcx.session();
+            let builder = bcx.thir_builder();
 
             ThirExprKind::Call(
                 ThirExpr {
@@ -241,7 +242,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                                             TraitParam::Equals(TyOrRe::Ty(rhs)),
                                             TraitParam::Equals(TyOrRe::Ty(result_ty)),
                                         ]
-                                        .intern(s),
+                                        .intern_iter(s),
                                     },
                                     self_ty: lhs,
                                     method_idx: 0,
@@ -250,16 +251,16 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                             }
                             .intern(s),
                         )
-                        .intern(s),
+                        .intern::<Ty<'db>>(s),
                     ),
                     kind: LateInit::new(ThirExprKind::CreateZst),
                 }
-                .alloc_obj(s),
+                .alloc_obj(builder),
                 [
                     bcx.confirm_thir_expr_post(lhs_expr),
                     bcx.confirm_thir_expr_post(rhs_expr),
                 ]
-                .alloc_obj_list(s),
+                .alloc_ptr_objs(builder),
             )
         })
     }
@@ -331,6 +332,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
         self.put_thir_expr(expr, result_ty, move |bcx| {
             let s = bcx.session();
+            let builder = bcx.thir_builder();
 
             let args = [bcx.confirm_thir_expr_post(lhs)];
 
@@ -345,7 +347,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                     early_args: None,
                 }
                 .intern(s),
-                args.alloc_obj_list(s),
+                args.alloc_ptr_objs(builder),
             )
         })
     }
@@ -430,7 +432,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                 TraitParam::Equals(TyOrRe::Ty(rhs)),
                 TraitParam::Equals(TyOrRe::Ty(result_ty)),
             ]
-            .intern(s),
+            .intern_iter(s),
         };
 
         self.ccx_mut()
@@ -452,6 +454,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
         self.put_thir_expr(expr, ty, move |bcx| {
             let s = bcx.session();
+            let builder = bcx.thir_builder();
 
             let args = [
                 bcx.confirm_thir_expr_post(lhs_expr),
@@ -469,7 +472,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                     early_args: None,
                 }
                 .intern(s),
-                args.alloc_obj_list(s),
+                args.alloc_ptr_objs(builder),
             )
         })
     }
@@ -483,16 +486,18 @@ impl<'db> BodyCtxt<'db, '_, '_> {
         rhs_expr: Obj<'db, HirExpr<'db>>,
     ) -> ThirExprKind<'db> {
         let s = self.session();
+        let builder = self.thir_builder();
 
-        let unit_ty = TyKind::Tuple(ListIntern::new_empty(s)).intern(s);
-        let lhs_ref_ty = TyKind::Reference(Re::ERASED, Mutability::Mut, lhs_ty).intern(s);
+        let unit_ty = TyKind::Tuple(ListIntern::new_empty(s)).intern::<Ty<'db>>(s);
+        let lhs_ref_ty =
+            TyKind::Reference(Re::ERASED, Mutability::Mut, lhs_ty).intern::<Ty<'db>>(s);
 
         let lhs_stash = ThirLocal {
             mutability: Mutability::Not,
             name: LocalNameIdent::User(Ident::new(span, symbol!(s, "lhs_stash"))),
             ty: self.ccx_mut().export(span, lhs_ref_ty),
         }
-        .alloc_obj(s);
+        .alloc_obj(builder);
 
         ThirExprKind::Block(
             ThirBlock {
@@ -511,11 +516,11 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                                         self.confirm_thir_expr_post(lhs_expr),
                                     )),
                                 }
-                                .alloc_obj(s),
+                                .alloc_obj(builder),
                             ),
                             else_clause: None,
                         }
-                        .alloc_obj(s),
+                        .alloc_obj(builder),
                     ),
                     ThirStmt::Expr(
                         ThirExpr {
@@ -532,16 +537,16 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                                         self.confirm_thir_expr_post(rhs_expr),
                                     )),
                                 }
-                                .alloc_obj(s),
+                                .alloc_obj(builder),
                             )),
                         }
-                        .alloc_obj(s),
+                        .alloc_obj(builder),
                     ),
                 ]
                 .into(),
                 last_expr: ThirBlockTrailing::Present(self.create_thir_unit_ctor(span)),
             }
-            .alloc_obj(s),
+            .alloc_obj(builder),
         )
     }
 
@@ -577,7 +582,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                 TraitParam::Equals(TyOrRe::Ty(index_ty)),
                 TraitParam::Equals(TyOrRe::Ty(output_ty)),
             ]
-            .intern(s),
+            .intern_iter(s),
         };
 
         self.ccx_mut()
@@ -598,6 +603,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
         self.put_thir_expr(expr, output_ty, move |bcx| {
             let s = bcx.session();
+            let builder = bcx.thir_builder();
 
             let args = [
                 bcx.confirm_thir_expr_post(target),
@@ -615,7 +621,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                     early_args: None,
                 }
                 .intern(s),
-                args.alloc_obj_list(s),
+                args.alloc_ptr_objs(builder),
             )
         })
     }

@@ -16,9 +16,9 @@ use crate::{
         },
     },
     symbol,
-    utils::salsa::ListIntern,
+    utils::salsa::{ListIntern, ListInternExt as _, ValueIntern as _, ValueInternExt as _},
 };
-use balsa::{LateInit, Obj};
+use balsa::{LateInit, Obj, ObjIterExt, ObjList, ObjPointee as _};
 use salsa::SalsaValue;
 
 #[derive(Debug, SalsaValue)]
@@ -76,8 +76,9 @@ impl<'db> BodyCtxt<'db, '_, '_> {
         pat_lvalue_state: PatLvalueState<'db>,
     ) -> ThirExprKind<'db> {
         let s = self.session();
+        let builder = self.thir_builder();
 
-        let unit_ty = TyKind::Tuple(ListIntern::new_empty(s)).intern(s);
+        let unit_ty = TyKind::Tuple(ListIntern::new_empty(s)).intern::<Ty<'db>>(s);
         let unit_ty_exp = self.ccx_mut().export(span, unit_ty);
 
         let stmts =
@@ -88,7 +89,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                     init: Some(self.confirm_thir_expr_post(rhs)),
                     else_clause: None,
                 }
-                .alloc_obj(s),
+                .alloc_obj(builder),
             )]
             .into_iter()
             .chain(pat_lvalue_state.temporaries.into_iter().map(
@@ -104,7 +105,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                                 self.create_thir_local_expr(stash.r(s).name.span(s), stash),
                             )),
                         }
-                        .alloc_obj(s),
+                        .alloc_obj(builder),
                     )
                 },
             ))
@@ -116,7 +117,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                 stmts,
                 last_expr: ThirBlockTrailing::Present(self.create_thir_unit_ctor(span)),
             }
-            .alloc_obj(s),
+            .alloc_obj(builder),
         )
     }
 
@@ -256,7 +257,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                             },
                         )
                     })
-                    .intern(s);
+                    .intern_iter(s);
 
                 self.ccx_mut()
                     .oblige_ty_unifies_ty(
@@ -400,9 +401,9 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                 };
 
                 self.put_thir_pat(pat, demand, move |bcx| {
-                    let s = bcx.session();
+                    let builder = bcx.thir_builder();
 
-                    ThirPatKind::Adt(ctor.def, Obj::new_empty(s))
+                    ThirPatKind::Adt(ctor.def, ObjList::new_iter(builder, []))
                 })
             }
             HirPatKind::AdtTuple(instance, fields) => 'check: {
@@ -477,6 +478,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
                 self.put_thir_pat(pat, demand, move |bcx| {
                     let s = bcx.session();
+                    let builder = bcx.thir_builder();
 
                     ThirPatKind::Adt(
                         ctor.def,
@@ -486,7 +488,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                                 idx: field.idx,
                                 pat: bcx.confirm_thir_pat_outer(pat),
                             })
-                            .alloc_obj_list(s),
+                            .alloc_objs(builder),
                     )
                 })
             }
@@ -541,6 +543,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
                 self.put_thir_pat(pat, demand, move |bcx| {
                     let s = bcx.session();
+                    let builder = bcx.thir_builder();
 
                     ThirPatKind::Adt(
                         ctor.def,
@@ -550,11 +553,12 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                                 idx: resolved_idx,
                                 pat: bcx.confirm_thir_pat_outer(pat),
                             })
-                            .alloc_obj_list(s),
+                            .alloc_objs(builder),
                     )
                 })
             }
             HirPatKind::PlaceExpr(place) => {
+                let builder = self.thir_builder();
                 let lvalues = lvalues.unwrap();
 
                 self.check_expr_demand(place, demand)
@@ -564,7 +568,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                     mutability: Mutability::Not,
                     name: LocalNameIdent::User(Ident::new(place.r(s).span, symbol!(s, "tmp"))),
                 }
-                .alloc_obj(s);
+                .alloc_obj(builder);
 
                 let stash_ty = self.type_of_local(stash);
 

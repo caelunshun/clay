@@ -12,11 +12,12 @@ use crate::{
         infer::{ClauseFuel, FixArity, HrtbUniverse, SpannedError},
         syntax::{
             Divergence, HirExpr, InferTyVarSourceInfo, InstantiatedFnSig, RelationMode,
-            SigGenericList, ThirExpr, ThirExprKind, TraitParam, TraitSpec, TyKind, TyOrRe,
+            SigGenericList, ThirExpr, ThirExprKind, TraitParam, TraitSpec, Ty, TyKind, TyOrRe,
         },
     },
+    utils::salsa::{ListIntern as _, ListInternExt, ValueIntern as _, ValueInternExt as _},
 };
-use balsa::{LateInit, Obj, ObjPtrList};
+use balsa::{LateInit, Obj, ObjPointee as _, ObjPtrList};
 
 impl<'db> BodyCtxt<'db, '_, '_> {
     pub fn check_expr_inner_call(
@@ -62,7 +63,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                         TraitParam::Equals(TyOrRe::Ty(input_ty)),
                         TraitParam::Equals(TyOrRe::Ty(output_ty)),
                     ]
-                    .intern(s),
+                    .intern_iter(s),
                 },
             )
             // TODO
@@ -194,16 +195,17 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
         self.put_thir_expr(expr, expected_output, move |bcx| {
             let s = bcx.session();
+            let builder = bcx.thir_builder();
 
             ThirExprKind::Call(
                 ThirExpr {
                     span: expr.r(s).span,
                     ty: bcx
                         .ccx_mut()
-                        .export(expr.r(s).span, TyKind::FnDef(instance).intern(s)),
+                        .export(expr.r(s).span, TyKind::FnDef(instance).intern::<Ty<'db>>(s)),
                     kind: LateInit::new(ThirExprKind::CreateZst),
                 }
-                .alloc_obj(s),
+                .alloc_obj(builder),
                 bcx.confirm_thir_expr_iter_post(
                     [receiver_expr]
                         .iter()

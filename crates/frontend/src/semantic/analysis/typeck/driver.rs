@@ -5,7 +5,7 @@ use crate::semantic::{
         FnDef, HirLabelledBlock, HirLocal, InferTyVarSourceInfo, Item, LangItems, ThirBody, Ty,
     },
 };
-use balsa::{LateInit, Obj, Session};
+use balsa::{LateInit, Obj, ObjBuilder, Session};
 use clay_core::FastHashMap;
 
 // === Driver === //
@@ -40,7 +40,8 @@ impl<'db> TyCtxt<'db, '_> {
             return;
         };
 
-        let mut bcx = BodyCtxt::new(&mut ccx, def, &env_sig);
+        let thir_builder = ObjBuilder::new(s, "THIR", 0);
+        let mut bcx = BodyCtxt::new(&mut ccx, def, &env_sig, &thir_builder);
 
         for arg in def.r(s).args.r(s) {
             let env = bcx.import_env;
@@ -88,6 +89,7 @@ pub(super) struct BodyCtxt<'db, 'a, 'b> {
     pub local_types: FastHashMap<Obj<'db, HirLocal<'db>>, Ty<'db>>,
     pub block_break_demands: FastHashMap<HirLabelledBlock<'db>, Option<Ty<'db>>>,
     pub confirm_state: BodyCtxtConfirmState<'db, 'a, 'b>,
+    pub thir_builder: &'a ObjBuilder<'db>,
     pub return_ty: Ty<'db>,
 }
 
@@ -96,6 +98,7 @@ impl<'db, 'a, 'b> BodyCtxt<'db, 'a, 'b> {
         ccx: &'a mut ClauseCx<'db, 'b>,
         def: Obj<'db, FnDef<'db>>,
         import_env: &'a ClauseImportEnv<'db>,
+        thir_builder: &'a ObjBuilder<'db>,
     ) -> Self {
         let s = ccx.session();
 
@@ -108,6 +111,7 @@ impl<'db, 'a, 'b> BodyCtxt<'db, 'a, 'b> {
             local_types: FastHashMap::default(),
             block_break_demands: FastHashMap::default(),
             confirm_state: BodyCtxtConfirmState::default(),
+            thir_builder,
             return_ty,
         }
     }
@@ -116,8 +120,12 @@ impl<'db, 'a, 'b> BodyCtxt<'db, 'a, 'b> {
         self.ccx.session()
     }
 
-    pub fn lang_items(&self) -> &'db LangItems<'db> {
+    pub fn lang_items(&self) -> &'b LangItems<'db> {
         self.ccx().lang_items()
+    }
+
+    pub fn thir_builder(&self) -> &'a ObjBuilder<'db> {
+        self.thir_builder
     }
 
     pub fn item(&self) -> Obj<'db, Item<'db>> {

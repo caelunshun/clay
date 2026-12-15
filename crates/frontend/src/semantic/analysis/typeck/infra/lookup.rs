@@ -14,7 +14,10 @@ use crate::{
             ResolvedFieldIdx, SigGenericList, TraitSpec, Ty, TyFolderInfallibleExt as _, TyKind,
         },
     },
-    utils::lang::IterEither,
+    utils::{
+        lang::IterEither,
+        salsa::{ListIntern as _, ValueIntern as _, ValueInternExt as _},
+    },
 };
 use balsa::{Obj, Session};
 use salsa::SalsaValue;
@@ -43,7 +46,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
         let mut receiver_iter = receiver_ty;
 
-        let name_as_idx = name.text.as_str(s).parse::<u32>().ok();
+        let name_as_idx = name.text.text(s).parse::<u32>().ok();
 
         loop {
             let receiver = self.ccx_mut().peel_ty_infer_var_after_poll(receiver_iter);
