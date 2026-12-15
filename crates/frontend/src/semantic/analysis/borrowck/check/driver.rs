@@ -29,7 +29,10 @@ use crate::{
             TyOrRe, UniversalReVarSourceInfo,
         },
     },
-    utils::lang::NewtypedRangeExt as _,
+    utils::{
+        lang::NewtypedRangeExt as _,
+        salsa::{ListIntern as _, ListInternExt, ValueIntern as _, ValueInternExt as _},
+    },
 };
 use balsa::{Obj, Session};
 use index_vec::IndexVec;
@@ -445,7 +448,7 @@ impl<'db, 'a, 'b> RegionTyCheckCx<'db, 'a, 'b> {
                     let args = args
                         .iter()
                         .map(|&place| self.check_place(place.place()))
-                        .intern(s);
+                        .intern_iter(s);
 
                     let ret_ty = self.check_place(*destination);
                     let callee = self.check_place(callee.place());
@@ -461,7 +464,7 @@ impl<'db, 'a, 'b> RegionTyCheckCx<'db, 'a, 'b> {
                                     TraitParam::Equals(TyOrRe::Ty(TyKind::Tuple(args).intern(s))),
                                     TraitParam::Equals(TyOrRe::Ty(ret_ty)),
                                 ]
-                                .intern(s),
+                                .intern_iter(s),
                             },
                         )
                         .map({
@@ -535,7 +538,7 @@ impl<'db, 'a, 'b> RegionTyCheckCx<'db, 'a, 'b> {
                     operands
                         .iter()
                         .map(|op| self.check_place(op.place()))
-                        .intern(s),
+                        .intern_iter(s),
                 )
                 .intern(s);
 

@@ -18,7 +18,7 @@ use crate::{
         },
     },
     typed_joiner,
-    utils::salsa::ListIntern,
+    utils::salsa::{ListIntern, ListInternExt, ValueIntern as _, ValueInternExt as _},
 };
 use balsa::Obj;
 use salsa::SalsaValue;
@@ -56,7 +56,7 @@ impl<'db> ClauseCx<'db, '_> {
                     UniversalTyRootSourceInfo::Root(generic),
                 )),
             })
-            .intern(s)
+            .intern_iter(s)
     }
 
     fn universal_init_vars_for_binder(
@@ -135,11 +135,7 @@ impl<'db> ClauseCx<'db, '_> {
                 defs: ListIntern::new_empty(s),
                 inner: TraitSpec {
                     def,
-                    params: generic_params
-                        .r(s)
-                        .iter()
-                        .map(|&arg| TraitParam::Equals(arg))
-                        .intern(s),
+                    params: generic_params.map(s, TraitParam::Equals),
                 },
             })
             .intern_single(s),
@@ -269,7 +265,7 @@ impl<'db, 'a> ClauseCx<'db, 'a> {
                     TyOrRe::Ty(self.fresh_ty_infer(universe.clone(), info))
                 }
             })
-            .intern(s)
+            .intern_iter(s)
     }
 
     pub fn ensure_binder_params_wf(
@@ -422,7 +418,7 @@ impl<'db> ClauseCx<'db, '_> {
                     TyOrRe::Ty(projection)
                 }
             })
-            .intern(s);
+            .intern_iter(s);
 
         let instance = TraitInstance {
             def: spec.def,
@@ -682,7 +678,7 @@ impl<'db> ClauseCx<'db, '_> {
                         .import_ty(*field.ty)
                         .flat_join(&mut import_collector)
                     })
-                    .intern(s);
+                    .intern_iter(s);
 
                 let sig = InstantiatedFnSig {
                     args,
@@ -763,7 +759,7 @@ impl<'db> ClauseCx<'db, '_> {
                     .import_ty(arg.ty)
                     .flat_join(&mut collector)
                 })
-                .intern(s),
+                .intern_iter(s),
             ret_ty: self
                 .importer(
                     fuel,
@@ -824,7 +820,7 @@ impl<'db> ClauseCx<'db, '_> {
                     ))),
                 }
             })
-            .intern(s);
+            .intern_iter(s);
 
         TraitSpec { def: item, params }
     }

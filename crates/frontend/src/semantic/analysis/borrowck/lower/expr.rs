@@ -343,7 +343,7 @@ impl<'db> MirFromThirCtx<'db, '_> {
                         this.lower_expr_place(scope, truthy, Some(assign_into));
                     },
                     falsy.map(|falsy| {
-                        move |this: &mut MirFromThirCtx<'db>, scope| {
+                        move |this: &mut MirFromThirCtx<'db, '_>, scope| {
                             this.lower_expr_place(scope, falsy, Some(assign_into));
                         }
                     }),
@@ -476,7 +476,7 @@ impl<'db> MirFromThirCtx<'db, '_> {
                     CanHoistLocals::Yes,
                     |this, break_if_falsy| {
                         let lower_cond =
-                            |this: &mut MirFromThirCtx<'db>, cond: Obj<'db, ThirExpr<'db>>| {
+                            |this: &mut MirFromThirCtx<'db, '_>, cond: Obj<'db, ThirExpr<'db>>| {
                                 let cond = this.lower_expr_operand(break_if_falsy, cond);
 
                                 this.push_if(

@@ -12,7 +12,7 @@ use crate::{
         },
     },
 };
-use balsa::{Obj, ObjList};
+use balsa::{Obj, ObjList, ObjPointee as _};
 use clay_core::FastHashMap;
 use salsa::SalsaValue;
 
@@ -228,7 +228,7 @@ impl<'db> MirFromThirCtx<'db, '_> {
                                                     guard_scope,
                                                 );
                                             },
-                                            Some(|this: &mut MirFromThirCtx<'db>, falsy_scope| {
+                                            Some(|this: &mut MirFromThirCtx<'db, '_>, falsy_scope| {
                                                 this.push_break(
                                                     falsy_scope,
                                                     MirSourceInfo::Todo,

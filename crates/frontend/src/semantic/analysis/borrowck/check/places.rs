@@ -7,6 +7,7 @@ use crate::{
         format::DebugAsDisplay,
         lang::RangeExt,
         mem::{BitRange, bit_iter, bit_mask},
+        salsa::{ListIntern as _, ListInternExt},
     },
 };
 use balsa::Session;
@@ -22,7 +23,7 @@ define_index_type! {
     pub struct AtomicPlaceIdx = u32;
 }
 
-#[derive(Debug, Clone, SalsaValue)]
+#[derive(Debug, Clone)]
 pub struct PlaceNumbering<'db> {
     pub place_to_range: FastIndexMap<MirPlace<'db>, Range<AtomicPlaceIdx>>,
     pub bit_to_atomic_place: IndexVec<AtomicPlaceIdx, MirPlace<'db>>,
@@ -37,7 +38,7 @@ impl<'db> PlaceNumbering<'db> {
     }
 }
 
-#[derive(Clone, SalsaValue)]
+#[derive(Clone)]
 pub struct PlaceNumberingBuilder<'db> {
     nodes: IndexVec<TrieNodeIdx, TrieNode<'db>>,
     local_count: usize,
@@ -257,7 +258,7 @@ pub fn truncate_place_to_direct<'db>(s: &'db Session, place: MirPlace<'db>) -> M
             .iter()
             .copied()
             .take_while(|v| is_part_direct(*v))
-            .intern(s),
+            .intern_iter(s),
     }
 }
 

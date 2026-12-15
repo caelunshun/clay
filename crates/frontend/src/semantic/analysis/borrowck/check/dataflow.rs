@@ -12,7 +12,7 @@ use std::{collections::VecDeque, marker::PhantomData, mem};
 
 // === DataflowAnalysis === //
 
-pub trait ForwardsDataflowAnalysis<'db, 'g> {
+pub trait ForwardsDataflowAnalysis<'db: 'g, 'g> {
     type Lattice;
 
     fn body(&self) -> &'g MirBody<'db>;
@@ -211,7 +211,7 @@ pub trait ForwardsDataflowAnalysis<'db, 'g> {
     }
 }
 
-pub trait BackwardsDataflowAnalysis<'db, 'g> {
+pub trait BackwardsDataflowAnalysis<'db: 'g, 'g> {
     type Lattice;
 
     fn body(&self) -> &'g MirBody<'db>;
@@ -427,7 +427,7 @@ struct ForwardsDataflowAnalysisWrapper<'db, 'g, T: ?Sized> {
     inner: T,
 }
 
-impl<'db, 'g, T> AnyDataflowAnalysis<'db> for ForwardsDataflowAnalysisWrapper<'db, 'g, T>
+impl<'db: 'g, 'g, T> AnyDataflowAnalysis<'db> for ForwardsDataflowAnalysisWrapper<'db, 'g, T>
 where
     T: ?Sized + ForwardsDataflowAnalysis<'db, 'g>,
 {
@@ -455,7 +455,7 @@ struct BackwardsDataflowAnalysisWrapper<'db, 'g, T: ?Sized> {
     inner: T,
 }
 
-impl<'db, 'g, T> AnyDataflowAnalysis<'db> for BackwardsDataflowAnalysisWrapper<'db, 'g, T>
+impl<'db: 'g, 'g, T> AnyDataflowAnalysis<'db> for BackwardsDataflowAnalysisWrapper<'db, 'g, T>
 where
     T: ?Sized + BackwardsDataflowAnalysis<'db, 'g>,
 {
@@ -473,10 +473,14 @@ where
 }
 
 impl<'db, 'a, T> DataflowView<'db, 'a, T> {
-    pub fn new_forwards<'g: 'a>(
+    pub fn new_forwards<'g>(
         analysis: &'a mut impl ForwardsDataflowAnalysis<'db, 'g, Lattice = T>,
         scratch: &'a mut DataflowScratch<T>,
-    ) -> Self {
+    ) -> Self
+    where
+        'db: 'g,
+        'g: 'a,
+    {
         let body = analysis.body();
 
         Self {
@@ -488,10 +492,14 @@ impl<'db, 'a, T> DataflowView<'db, 'a, T> {
         }
     }
 
-    pub fn new_backwards<'g: 'a>(
+    pub fn new_backwards<'g>(
         analysis: &'a mut impl BackwardsDataflowAnalysis<'db, 'g, Lattice = T>,
         scratch: &'a mut DataflowScratch<T>,
-    ) -> Self {
+    ) -> Self
+    where
+        'db: 'g,
+        'g: 'a,
+    {
         let body = analysis.body();
 
         Self {

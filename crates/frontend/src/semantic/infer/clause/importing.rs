@@ -23,7 +23,7 @@ use crate::{
         },
     },
     typed_joiner,
-    utils::salsa::{ListIntern, ListInternExt, ValueInternExt as _},
+    utils::salsa::{ListIntern, ListInternExt, ValueIntern as _, ValueInternExt as _},
 };
 use balsa::{LateInit, Obj, Session};
 use clay_core::FastHashMap;
@@ -915,7 +915,7 @@ impl<'db, 'a, 'b> SigImporter<'db, 'a, 'b> {
                 self.import_trait_clause_with_self_ty(wf_self_ty, clause)
                     .flat_join(&mut collector)
             })
-            .intern(s);
+            .intern_iter(s);
 
         collector.finish().and_value(clauses)
     }
@@ -992,7 +992,7 @@ impl<'db, 'a, 'b> SigImporter<'db, 'a, 'b> {
                         .import_trait_clause_list(def.clauses)
                         .flat_join(&mut collector),
                 })
-                .intern(s),
+                .intern_iter(s),
             inner: self
                 .import_trait_spec(binder.inner)
                 .flat_join(&mut collector),
@@ -1113,7 +1113,7 @@ impl<'db, 'a, 'b> SigImporter<'db, 'a, 'b> {
     ) -> ImportPromise<'db, TraitSpec<'db>> {
         let s = self.session();
 
-        let span = spec.span;
+        let span = spec.span.inner();
 
         let mut collector = MultiPromiseBuilder::new();
 
@@ -1133,7 +1133,7 @@ impl<'db, 'a, 'b> SigImporter<'db, 'a, 'b> {
                             .flat_join(&mut collector),
                     ),
                 })
-                .intern(s),
+                .intern_iter(s),
         };
 
         // Now, we can optionally perform WF checks on it.
@@ -1265,7 +1265,7 @@ impl<'db> ClauseCx<'db, '_> {
                     UniversalTyRootSourceInfo::InstantiatedHrtb(def.name),
                 )),
             })
-            .intern(s);
+            .intern_iter::<TyOrReList>(s);
 
         let mut normalize_errors = MultiPromiseBuilder::new();
 
@@ -1328,12 +1328,12 @@ impl<'db> ClauseCx<'db, '_> {
                 TyOrReKind::Ty => TyOrRe::Ty(self.fresh_ty_infer(
                     universe.clone(),
                     InferTyVarSourceInfo::HrtbLhsInstantiation {
-                        span: def.span,
+                        span: def.span.inner(),
                         clauses: LateInit::uninit(),
                     },
                 )),
             })
-            .intern(s);
+            .intern_iter::<TyOrReList>(s);
 
         let mut param_not_valid_collector = MultiPromiseBuilder::new();
         let mut normalize_error_collector = MultiPromiseBuilder::new();

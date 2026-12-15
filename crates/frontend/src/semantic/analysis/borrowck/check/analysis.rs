@@ -13,7 +13,7 @@ use balsa::Session;
 // === LivenessAnalysis === //
 
 pub struct LivenessAnalysis<'db, 'g> {
-    pub session: &'g Session,
+    pub session: &'db Session,
     pub body: &'g MirBody<'db>,
     pub place_numbering: &'g PlaceNumbering<'db>,
 }
@@ -99,7 +99,7 @@ impl<'db, 'g> BackwardsDataflowAnalysis<'db, 'g> for LivenessAnalysis<'db, 'g> {
 // === OccupancyAnalysis === //
 
 pub struct OccupancyAnalysis<'db, 'g> {
-    pub session: &'g Session,
+    pub session: &'db Session,
     pub body: &'g MirBody<'db>,
     pub place_numbering: &'g PlaceNumbering<'db>,
     pub mode: OccupancyAnalysisMode,

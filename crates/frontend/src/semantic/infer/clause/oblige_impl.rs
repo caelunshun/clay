@@ -18,6 +18,7 @@ use crate::{
         },
     },
     typed_joiner,
+    utils::salsa::{ListIntern as _, ValueIntern as _, ValueInternExt as _},
 };
 use balsa::{Obj, Session};
 use clay_core::FastHashMap;

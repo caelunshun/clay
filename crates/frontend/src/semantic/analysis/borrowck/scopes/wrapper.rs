@@ -29,7 +29,7 @@ impl TakenIfEq {
     }
 }
 
-pub trait MirScopedBuilder<'db, 'a> {
+pub trait MirScopedBuilder<'db: 'a, 'a> {
     fn raw_builder(&mut self) -> &mut RawMirScopedBuilder<'db>;
 
     fn trait_cache(&mut self) -> &mut TraitCache<'db, 'a>;
