@@ -5,6 +5,7 @@ use crate::{
         AdtCtor, AdtCtorFieldIdx, DynSiteIdx, LocalNameIdent, Mutability, PatListFrontAndTail,
         ResolvedFieldIdx, SigTy, SigTyKind, SimpleTyKind,
     },
+    utils::salsa::ValueIntern as _,
 };
 use balsa::{LateInit, Obj, ObjList, ObjPtrList, Session};
 use salsa::SalsaValue;

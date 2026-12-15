@@ -14,7 +14,7 @@ use crate::{
     },
     utils::{
         format::{DebugTree, SimpleListFormatGlue, format_list},
-        salsa::ListIntern as _,
+        salsa::{ListIntern as _, ValueIntern as _},
     },
 };
 use balsa::Obj;
@@ -529,9 +529,9 @@ impl<'db> ToDebugTree<'db> for ImportError<'db> {
                 .with_prose(format!(
                     "span: {}",
                     {
-                        if let [unique] = &**args.elems.r(s) {
+                        if let [unique] = args.elems.r(s) {
                             unique.span(s)
-                        } else if let [first, .., last] = &**args.elems.r(s) {
+                        } else if let [first, .., last] = args.elems.r(s) {
                             first.span(s).to(s, last.span(s))
                         } else {
                             Span::dummy(s)

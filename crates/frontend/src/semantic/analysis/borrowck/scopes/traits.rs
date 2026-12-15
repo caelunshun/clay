@@ -5,6 +5,7 @@ use crate::{
         infer::{ClauseCx, ClauseImportEnv, UnifyCxMode},
         syntax::{FnDef, MirOperandMode, SigTy, SigTyKind},
     },
+    utils::salsa::{ListIntern as _, ValueIntern as _},
 };
 use balsa::{Obj, Session};
 

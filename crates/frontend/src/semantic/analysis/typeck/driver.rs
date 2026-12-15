@@ -116,7 +116,7 @@ impl<'db, 'a, 'b> BodyCtxt<'db, 'a, 'b> {
         self.ccx.session()
     }
 
-    pub fn lang_items(&self) -> &'db LangItems {
+    pub fn lang_items(&self) -> &'db LangItems<'db> {
         self.ccx().lang_items()
     }
 

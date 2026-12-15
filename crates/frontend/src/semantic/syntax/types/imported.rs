@@ -3,14 +3,14 @@ use crate::{
     list_intern,
     semantic::syntax::{
         AdtCtor, AdtItem, FloatKind, FnItem, HrtbDebruijn, ImplItem, IntKind, LocalNameIdent,
-        MirPlace, Mutability, RegionGeneric, RelationDirection, SigHrtbBinder, SigTraitClause,
-        SimpleTyKind, TraitItem, TyOrReKind, TypeGeneric,
+        MirPlace, Mutability, RegionGeneric, RelationDirection, SigHrtbBinder,
+        SigTraitClauseListInner, SimpleTyKind, TraitItem, TyOrReKind, TypeGeneric,
     },
     symbol,
     utils::salsa::{ListIntern as _, ValueIntern as _, ValueInternExt as _},
     value_intern,
 };
-use balsa::{LateInit, Obj, ObjList, Session};
+use balsa::{LateInit, Obj, Session};
 use index_vec::define_index_type;
 use salsa::SalsaValue;
 use std::fmt;
@@ -208,7 +208,7 @@ pub enum UniversalTyRootSourceInfo<'db> {
     /// An instantiation of a universal reflexively implementing all the traits in a
     /// `SigTraitClause` list for the purposes of WF-checking such a list.
     WfReflexive {
-        clauses: ObjList<'db, SigTraitClause<'db>>,
+        clauses: SigTraitClauseListInner<'db>,
     },
 
     /// A universal instantiation of an HRTB parameter for the purposes of WF-checking an HRTB

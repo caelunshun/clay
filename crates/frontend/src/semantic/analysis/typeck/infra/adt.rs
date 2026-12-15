@@ -9,7 +9,10 @@ use crate::{
             SigAdtInstance, Ty, TyKind,
         },
     },
-    utils::format::{SimpleListFormatGlue, format_list},
+    utils::{
+        format::{SimpleListFormatGlue, format_list},
+        salsa::{ValueIntern as _, ValueInternExt as _},
+    },
 };
 use balsa::Obj;
 use clay_core::FastHashMap;

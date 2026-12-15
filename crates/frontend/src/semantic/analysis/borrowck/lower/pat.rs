@@ -11,8 +11,9 @@ use crate::{
             ThirExpr, ThirLetStmt, ThirLocal, ThirMatchArm, ThirPat, ThirPatKind,
         },
     },
+    utils::salsa::{ListIntern as _, ValueIntern as _, ValueInternExt},
 };
-use balsa::{Obj, ObjList, ObjPointee as _};
+use balsa::{Obj, ObjList};
 use clay_core::FastHashMap;
 use salsa::SalsaValue;
 
@@ -398,7 +399,7 @@ impl<'db> MirFromThirCtx<'db, '_> {
                                                 local.r(s).ty,
                                             ),
                                         }
-                                        .alloc_obj(s),
+                                        .intern(s),
                                     },
                                 );
 

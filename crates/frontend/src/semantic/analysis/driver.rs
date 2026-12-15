@@ -1,12 +1,15 @@
-use crate::semantic::{
-    infer::{
-        ClauseCx, ClauseFuel, ClauseImportEnv, GenericSubst, HrtbUniverse, ImplCache, SpannedError,
-        UnifyCxMode,
+use crate::{
+    semantic::{
+        infer::{
+            ClauseCx, ClauseFuel, ClauseImportEnv, GenericSubst, HrtbUniverse, ImplCache,
+            SpannedError, UnifyCxMode,
+        },
+        syntax::{
+            AdtCtor, AdtItem, AdtKind, AnyGeneric, Crate, FnDef, FnItem, GenericBinder, ImplItem,
+            ItemKind, LangItems, TraitItem, TypeAliasItem,
+        },
     },
-    syntax::{
-        AdtCtor, AdtItem, AdtKind, AnyGeneric, Crate, FnDef, FnItem, GenericBinder, ImplItem,
-        ItemKind, LangItems, TraitItem, TypeAliasItem,
-    },
+    utils::salsa::ListIntern as _,
 };
 use balsa::{Obj, Session};
 

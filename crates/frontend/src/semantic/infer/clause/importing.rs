@@ -861,7 +861,7 @@ impl<'db, 'a, 'b> SigImporter<'db, 'a, 'b> {
 
         self.import_hrtb_binder(SigHrtbBinder {
             defs_span: clause.span,
-            defs: Obj::new_iter(s, []),
+            defs: ListIntern::new_empty(s),
             inner: clause,
         })
         .map_value(|v| v.inner)
@@ -881,7 +881,7 @@ impl<'db, 'a, 'b> SigImporter<'db, 'a, 'b> {
             UniversalTy::Root(self.ccx.fresh_ty_universal_root_idx(
                 self.opts.universe.clone(),
                 UniversalTyRootSourceInfo::WfReflexive {
-                    clauses: Obj::new_slice_copy(s, clauses),
+                    clauses: ListIntern::new_slice(s, clauses),
                 },
             ))
         });

@@ -10,9 +10,12 @@ use crate::{
             ThirPatKind, ThirPatListFrontAndTail, Ty, TyKind,
         },
     },
-    utils::{bump::RcBumpPtr, salsa::ListIntern},
+    utils::{
+        bump::RcBumpPtr,
+        salsa::{ListIntern, ValueInternExt as _},
+    },
 };
-use balsa::{LateInit, Obj, ObjPointee, ObjPtrList};
+use balsa::{LateInit, Obj, ObjPointee, ObjPtrIterExt, ObjPtrList};
 use bumpalo::Bump;
 use clay_core::FastHashMap;
 use derive_where::derive_where;
@@ -269,7 +272,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
         hir.r(s)
             .iter()
             .map(|&hir| self.confirm_thir_pat_outer(hir))
-            .alloc_obj_list(s)
+            .alloc_ptr_objs(s)
     }
 
     pub fn confirm_thir_opt_pat_list_outer(

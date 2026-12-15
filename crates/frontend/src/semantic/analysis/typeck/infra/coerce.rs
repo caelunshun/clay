@@ -1,10 +1,14 @@
-use crate::semantic::{
-    analysis::typeck::{driver::BodyCtxt, infra::deref::attempt_deref_clobber_obligations},
-    infer::{ClauseCx, ClauseFuel, HrtbUniverse, SpannedError},
-    syntax::{
-        Divergence, DivergenceJoin, HirExpr, InferTyVarSourceInfo, Mutability, Re, RelationMode,
-        SimpleTyKind, TraitClauseList, TraitParam, TraitSpec, Ty, TyAndDivergence, TyKind, TyOrRe,
+use crate::{
+    semantic::{
+        analysis::typeck::{driver::BodyCtxt, infra::deref::attempt_deref_clobber_obligations},
+        infer::{ClauseCx, ClauseFuel, HrtbUniverse, SpannedError},
+        syntax::{
+            Divergence, DivergenceJoin, HirExpr, InferTyVarSourceInfo, Mutability, Re,
+            RelationMode, SimpleTyKind, TraitClauseList, TraitParam, TraitSpec, Ty,
+            TyAndDivergence, TyKind, TyOrRe,
+        },
     },
+    utils::salsa::{ListInternExt as _, ValueIntern as _, ValueInternExt as _},
 };
 use balsa::Obj;
 use salsa::SalsaValue;
