@@ -1,5 +1,5 @@
 use crate::{
-    base::{HasSpan, Span, SpanHashable, Symbol},
+    base::{HasSpan, Span, Symbol},
     kw,
     parse::{
         ast::{AstGenericParamList, Keyword},
@@ -194,8 +194,8 @@ impl<'db> HasSpan<'db> for AstMutability<'db> {
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub enum AstOptMutability<'db> {
-    Mut(SpanHashable<'db>),
-    Ref(SpanHashable<'db>),
+    Mut(Span<'db>),
+    Ref(Span<'db>),
     Implicit,
 }
 

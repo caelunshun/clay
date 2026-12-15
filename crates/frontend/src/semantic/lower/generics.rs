@@ -83,9 +83,9 @@ fn check_generic_defs_for_duplicates<'db>(defs: impl IntoIterator<Item = AnyGene
         match def {
             AnyGenericIdent::Re(def) => {
                 if let Some(replaced) = bound_re_names.insert(def.name, def) {
-                    Diag::span_err(def.span.inner(), "generic name used more than once")
+                    Diag::span_err(def.span, "generic name used more than once")
                         .child(LeafDiag::span_note(
-                            replaced.span.inner(),
+                            replaced.span,
                             "name previously used here",
                         ))
                         .emit();
@@ -208,7 +208,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
                 AstGenericDef::Re(lifetime, _clauses) => {
                     self.generic_re_names.define(
                         lifetime.name,
-                        DefinedGenericRe::Hrtb(lifetime.span.inner(), range.at(idx)),
+                        DefinedGenericRe::Hrtb(lifetime.span, range.at(idx)),
                     );
                 }
                 AstGenericDef::Ty(ident, _clauses) => {
@@ -254,17 +254,17 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
                     clauses: self.lower_clauses(clauses),
                 },
                 Some(AstGenericDef::Ty(ident, clauses)) => SigHrtbDebruijnDef {
-                    span: ident.span.to_hashable(),
+                    span: ident.span,
                     name: ident.text,
                     kind: TyOrReKind::Ty,
                     clauses: self.lower_clauses(clauses),
                 },
                 None => SigHrtbDebruijnDef {
-                    span: Span::dummy(s).to_hashable(),
+                    span: Span::dummy(s),
                     name: symbol!(s, "error"),
                     kind: TyOrReKind::Ty,
                     clauses: SigTraitClauseList {
-                        span: Span::dummy(s).to_hashable(),
+                        span: Span::dummy(s),
                         elems: ListIntern::new_empty(s),
                     },
                 },
@@ -294,7 +294,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
             }
 
             SigGenericList {
-                segment_span: args.span.to_hashable(),
+                segment_span: args.span,
                 elems: ListIntern::new_slice(s, &positional),
             }
         })
@@ -506,10 +506,10 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
         });
 
         Ok(SigTraitInstance {
-            span: for_trait.span.to_hashable(),
+            span: for_trait.span,
             def,
             params: SigGenericList {
-                segment_span: for_trait.span.to_hashable(),
+                segment_span: for_trait.span,
                 elems: params
                     .iter()
                     .map(|param| {
@@ -539,6 +539,8 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
         &mut self,
         params: &[AstGenericParam<'db>],
     ) -> (Vec<SigTyOrRe<'db>>, Vec<LoweredAssocConstraint<'db>>) {
+        let s = self.session;
+
         let mut positional = Vec::<SigTyOrRe>::new();
         let mut associated = Vec::<LoweredAssocConstraint>::new();
 
@@ -580,7 +582,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
                     positional.push(SigTyOrRe::Ty(self.lower_ty(ty)));
                 }
                 AstGenericParamKind::PositionalRe(re) => {
-                    check_ordering(re.span.inner(), &associated);
+                    check_ordering(re.span, &associated);
 
                     positional.push(SigTyOrRe::Re(self.lower_re(re)));
                 }
@@ -648,7 +650,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
         let binder_len = binder_len_override.map_or(binder.r(s).defs.len(), |v| v as usize);
 
         SigGenericList {
-            segment_span: segment_span.to_hashable(),
+            segment_span,
             elems: binder.r(s).defs[..binder_len]
                 .iter()
                 .map(|expected| match expected {
@@ -678,10 +680,10 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
             .map(|&ty_or_re| SigTraitParamKind::Equals(ty_or_re).wrap(ty_or_re.span(s)))
             .chain(iter::repeat(
                 SigTraitParamKind::Unspecified(SigTraitClauseList {
-                    span: Span::dummy(s).to_hashable(),
+                    span: Span::dummy(s),
                     elems: ListIntern::new_empty(s),
                 })
-                .wrap(params.segment_span.inner()),
+                .wrap(params.segment_span),
             ))
             .take(def.r(s).generics.r(s).defs.len())
             .collect::<Vec<_>>()
@@ -707,7 +709,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
                 .iter()
                 .copied()
                 .chain(iter::repeat(SigTyOrRe::Ty(
-                    SigTyKind::Infer.wrap(s, params.segment_span.inner()),
+                    SigTyKind::Infer.wrap(s, params.segment_span),
                 )))
                 .take(def.r(s).generics.r(s).defs.len())
                 .intern_iter(s),
@@ -823,7 +825,7 @@ pub fn normalize_positional_generic_arity<'db>(
     }
 
     SigGenericList {
-        segment_span: segment_span.to_hashable(),
+        segment_span,
         elems: ListIntern::new_slice(s, &resolved_params),
     }
 }

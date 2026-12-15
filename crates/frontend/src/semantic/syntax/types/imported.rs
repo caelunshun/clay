@@ -1,5 +1,5 @@
 use crate::{
-    base::{ErrorGuaranteed, Span, SpanHashable, Symbol},
+    base::{ErrorGuaranteed, Span, Symbol},
     list_intern,
     semantic::syntax::{
         AdtCtor, AdtItem, FloatKind, FnItem, HrtbDebruijn, ImplItem, IntKind, LocalNameIdent,
@@ -356,7 +356,7 @@ list_intern! {
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct HrtbDebruijnDef<'db> {
-    pub span: SpanHashable<'db>,
+    pub span: Span<'db>,
     pub name: Symbol<'db>,
     pub kind: TyOrReKind,
     pub clauses: TraitClauseList<'db>,

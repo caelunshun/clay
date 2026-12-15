@@ -123,7 +123,7 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
         };
 
         SigRe {
-            span: self.span.to_hashable(),
+            span: self.span,
             kind,
         }
     }
@@ -167,7 +167,7 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
         };
 
         SigTyInner {
-            span: self.span.to_hashable(),
+            span: self.span,
             kind,
         }
         .intern(s)
@@ -179,7 +179,7 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
         SigAdtInstance {
             def,
             params: SigGenericList {
-                segment_span: self.span.to_hashable(),
+                segment_span: self.span,
                 elems: self.export_ty_or_re_list(params),
             },
         }
@@ -192,12 +192,12 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
 
         let owner = self.export_fn_owner(owner);
         let early_args = early_args.map(|early_args| SigGenericList {
-            segment_span: self.span.to_hashable(),
+            segment_span: self.span,
             elems: self.export_ty_or_re_list(early_args),
         });
 
         SigFnInstance {
-            span: self.span.to_hashable(),
+            span: self.span,
             owner,
             early_args,
         }
@@ -238,7 +238,7 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
         SigProjectType {
             target: self.export_ty(target),
             spec: self.export_trait_spec(spec),
-            assoc_span: self.span.to_hashable(),
+            assoc_span: self.span,
             assoc_idx,
         }
     }
@@ -250,7 +250,7 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
         let s = self.ccx.session();
 
         SigTraitClauseList {
-            span: self.span.to_hashable(),
+            span: self.span,
             elems: clauses
                 .r(s)
                 .iter()
@@ -270,7 +270,7 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
         };
 
         SigTraitClause {
-            span: self.span.to_hashable(),
+            span: self.span,
             kind,
         }
     }
@@ -279,7 +279,7 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
         let HrtbBinder { defs, inner } = binder;
 
         SigHrtbBinder {
-            defs_span: self.span.to_hashable(),
+            defs_span: self.span,
             defs: self.export_hrtb_debruijn_def_list(defs),
             inner: self.export_trait_spec(inner),
         }
@@ -309,7 +309,7 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
         } = def;
 
         SigHrtbDebruijnDef {
-            span: self.span.to_hashable(),
+            span: self.span,
             name,
             kind,
             clauses: self.export_trait_clause_list(clauses),
@@ -320,7 +320,7 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
         let TraitSpec { def, params } = spec;
 
         SigTraitSpec {
-            span: self.span.to_hashable(),
+            span: self.span,
             def,
             params: self.export_trait_param_list(params),
         }
@@ -348,7 +348,7 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
         };
 
         SigTraitParam {
-            span: self.span.to_hashable(),
+            span: self.span,
             kind,
         }
     }
@@ -383,14 +383,14 @@ impl<'db, 'a, 'b> SigExporter<'db, 'a, 'b> {
                 SigTyKind::Project(SigProjectType {
                     target: self.export_universal_ty(target),
                     spec: self.export_trait_spec(as_spec),
-                    assoc_span: self.span.to_hashable(),
+                    assoc_span: self.span,
                     assoc_idx,
                 })
             }
         };
 
         SigTyInner {
-            span: self.span.to_hashable(),
+            span: self.span,
             kind,
         }
         .intern(s)

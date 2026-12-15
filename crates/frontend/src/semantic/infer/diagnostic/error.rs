@@ -315,7 +315,7 @@ impl<'db> ToDebugTree<'db> for BlockImplUnsatisfiedError<'db> {
             .with_prose("block impl unsatisfied")
             .with_prose(format!(
                 "block: {}",
-                self.block.r(s).target.r(s).span.inner().undurable(s),
+                self.block.r(s).target.r(s).span.undurable(s),
             ))
             .with_sublist(self.culprits.to_debug_tree(pretty))
     }
@@ -493,7 +493,7 @@ impl<'db> ToDebugTree<'db> for ImportError<'db> {
         match self {
             ImportError::Projection { ty, error } => DebugTree::new()
                 .with_prose("projection failed")
-                .with_prose(format!("span: {}", ty.spec.span.inner().undurable(s)))
+                .with_prose(format!("span: {}", ty.spec.span.undurable(s)))
                 .with_sublist(error.to_debug_tree(pretty)),
             ImportError::TraitFnOwner {
                 instance: _,
@@ -517,7 +517,7 @@ impl<'db> ToDebugTree<'db> for ImportError<'db> {
                 .with_sublist(error.to_debug_tree(pretty)),
             ImportError::BadRefPointee { ty, error } => DebugTree::new()
                 .with_prose("bad ref pointee")
-                .with_prose(format!("span: {}", ty.r(s).span.inner().undurable(s)))
+                .with_prose(format!("span: {}", ty.r(s).span.undurable(s)))
                 .with_sublist(error.to_debug_tree(pretty)),
             ImportError::BadGenerics {
                 binder: _,
@@ -542,11 +542,11 @@ impl<'db> ToDebugTree<'db> for ImportError<'db> {
                 .with_sublist(error.to_debug_tree(pretty)),
             ImportError::BadTraitSpec { spec, error } => DebugTree::new()
                 .with_prose("bad trait spec")
-                .with_prose(format!("span: {}", spec.span.inner().undurable(s)))
+                .with_prose(format!("span: {}", spec.span.undurable(s)))
                 .with_sublist(error.to_debug_tree(pretty)),
             ImportError::HrtbNotCovered { binder, error } => DebugTree::new()
                 .with_prose("HRTB not covered")
-                .with_prose(format!("span: {}", binder.inner.span.inner().undurable(s)))
+                .with_prose(format!("span: {}", binder.inner.span.undurable(s)))
                 .with_sublist(error.to_debug_tree(pretty)),
         }
     }
@@ -767,7 +767,7 @@ impl<'db> ToDebugTree<'db> for ImplBlockSatisfyError<'db> {
             .with_prose("impl block satisfy error")
             .with_prose(format!(
                 "block: {}",
-                self.block.r(s).target.r(s).span.inner().undurable(s),
+                self.block.r(s).target.r(s).span.undurable(s),
             ))
             .with_sublist(self.culprits.to_debug_tree(pretty))
     }

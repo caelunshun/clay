@@ -251,28 +251,28 @@ impl<'db> ExprPathResolution<'db> {
         match self {
             ExprPathResolution::ResolvedSelfTy => Some(
                 SigTyInner {
-                    span: path.span.to_hashable(),
+                    span: path.span,
                     kind: SigTyKind::SelfTy,
                 }
                 .intern(s),
             ),
             ExprPathResolution::ResolvedAdt(def, params) => Some(
                 SigTyInner {
-                    span: path.span.to_hashable(),
+                    span: path.span,
                     kind: SigTyKind::Adt(SigAdtInstance { def, params }),
                 }
                 .intern(s),
             ),
             ExprPathResolution::ResolvedTypeAlias(def, params) => Some(
                 SigTyInner {
-                    span: path.span.to_hashable(),
+                    span: path.span,
                     kind: SigTyKind::Alias(def, params),
                 }
                 .intern(s),
             ),
             ExprPathResolution::ResolvedGeneric(generic) => Some(
                 SigTyInner {
-                    span: path.span.to_hashable(),
+                    span: path.span,
                     kind: SigTyKind::Generic(generic),
                 }
                 .intern(s),
@@ -331,7 +331,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
                     );
 
                     Some(SigTraitSpec {
-                        span: for_trait.span.to_hashable(),
+                        span: for_trait.span,
                         def,
                         params,
                     })
@@ -382,9 +382,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
             return if let Some(local) = self.func_local_names.lookup(LocalNameSymbol::SelfName) {
                 ExprPathResult::Resolved(ExprPathResolution::Local(*local))
             } else {
-                ExprPathResult::UnboundLocal(LocalNameIdent::SelfName(
-                    single_segment.part.span(s).to_hashable(),
-                ))
+                ExprPathResult::UnboundLocal(LocalNameIdent::SelfName(single_segment.part.span(s)))
             };
         }
 
@@ -410,7 +408,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
             return match self.lower_rest_as_type_relative_assoc(subsequent) {
                 Ok(Some(assoc)) => {
-                    let self_ty = SigTyKind::Generic(generic).wrap(s, ident.span);
+                    let self_ty = SigTyKind::Generic(generic).wrap(s, ident.span(s));
 
                     ExprPathResult::Resolved(ExprPathResolution::TypeRelative {
                         self_ty,
@@ -620,11 +618,11 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
         if let (Some(first_generics), Some(second_generics)) = (first_generics, second_generics) {
             Diag::span_err(
-                second_generics.segment_span.inner(),
+                second_generics.segment_span,
                 "generic parameters for `enum` specified more than once",
             )
             .child(LeafDiag::span_note(
-                first_generics.segment_span.inner(),
+                first_generics.segment_span,
                 "generics first specified here",
             ))
             .emit();
@@ -667,7 +665,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
         ExprPathResult::Resolved(ExprPathResolution::TypeRelative {
             self_ty,
             as_trait: Some(SigTraitSpec {
-                span: def_segment.part.span(s).to_hashable(),
+                span: def_segment.part.span(s),
                 def,
                 params: as_trait_generics,
             }),

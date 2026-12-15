@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, LeafDiag, Span, Symbol},
+    base::{Diag, HasSpan as _, LeafDiag, Span, Symbol},
     parse::{
         ast::{AstBarePath, AstVisibility, AstVisibilityKind},
         token::Ident,
@@ -117,7 +117,7 @@ impl<'db> BuilderModuleTree<'db> {
             }
             indexmap::map::Entry::Occupied(entry) => {
                 Diag::span_err(
-                    direct.name.span,
+                    direct.name.span(s),
                     format_args!(
                         "name `{}` used more than once in {}",
                         direct.name.text,
@@ -125,7 +125,7 @@ impl<'db> BuilderModuleTree<'db> {
                     ),
                 )
                 .child(LeafDiag::span_note(
-                    entry.get().name.span,
+                    entry.get().name.span(s),
                     "name previously used here",
                 ))
                 .emit();

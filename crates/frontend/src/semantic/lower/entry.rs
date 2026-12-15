@@ -766,14 +766,14 @@ impl<'db, 'builder, 'ast> InterItemLowerCtxt<'db, 'builder, '_, 'ast> {
                             let prev = &methods[*entry.get() as usize];
 
                             Diag::span_err(
-                                method.r(s).name.span,
+                                method.r(s).name.span(s),
                                 format_args!(
                                     "method name `{}` used more than once",
                                     method.r(s).name.text,
                                 ),
                             )
                             .child(LeafDiag::span_note(
-                                prev.def.r(s).name.span,
+                                prev.def.r(s).name.span(s),
                                 "previously defined here",
                             ))
                             .emit();
@@ -1062,7 +1062,7 @@ impl<'db, 'builder, 'ast> InterItemLowerCtxt<'db, 'builder, '_, 'ast> {
                             hash_map::Entry::Occupied(entry) => {
                                 Diag::span_err(field.span, "duplicate field name")
                                     .child(LeafDiag::span_note(
-                                        ast[entry.get().index()].name.span,
+                                        ast[entry.get().index()].name.span(s),
                                         "name first used here",
                                     ))
                                     .emit();
@@ -1352,11 +1352,16 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
                             // (verified in `lower_trait_instance_of_impl_block`)
                         }
                         AstImplLikeMemberKind::TypeInherits(name, _) => {
-                            Diag::span_err(name.span, "all associated type parameters must be specified in an `impl` block").emit();
+                            Diag::span_err(
+                                name.span(s),
+                                "all associated type parameters must be specified in an `impl` \
+                                 block",
+                            )
+                            .emit();
                         }
                         AstImplLikeMemberKind::Fn(def) => {
                             if def.body.is_none() {
-                                Diag::span_err(def.name.span, "missing method body").emit();
+                                Diag::span_err(def.name.span(s), "missing method body").emit();
                             }
                         }
                         AstImplLikeMemberKind::Error(_) => {
@@ -1382,14 +1387,14 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
                         AstImplLikeMemberKind::TypeEquals(ident, _)
                         | AstImplLikeMemberKind::TypeInherits(ident, _) => {
                             Diag::span_err(
-                                ident.span,
+                                ident.span(s),
                                 "associated types cannot be specified in inherent `impl` blocks",
                             )
                             .emit();
                         }
                         AstImplLikeMemberKind::Fn(def) => {
                             if def.body.is_none() {
-                                Diag::span_err(def.name.span, "missing method body").emit();
+                                Diag::span_err(def.name.span(s), "missing method body").emit();
                             }
                         }
                         AstImplLikeMemberKind::Error(_) => {
@@ -1415,7 +1420,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
             for method in method_defs {
                 let Some(&idx) = for_trait.r(s).name_to_method.get(&method.r(s).name.text) else {
                     Diag::span_err(
-                        method.r(s).name.span,
+                        method.r(s).name.span(s),
                         format_args!(
                             "trait `{}` does not have method `{}`",
                             FrozenModuleResolver(s).path(for_trait.r(s).item),
@@ -1431,14 +1436,14 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
                 if let Some(prev) = new_method_defs[idx] {
                     Diag::span_err(
-                        method.r(s).name.span,
+                        method.r(s).name.span(s),
                         format_args!(
                             "implementation of method `{}` provided more than once",
                             prev.r(s).name.text,
                         ),
                     )
                     .child(LeafDiag::span_note(
-                        prev.r(s).name.span,
+                        prev.r(s).name.span(s),
                         "previously implemented here",
                     ))
                     .emit();

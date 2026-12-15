@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, ErrorGuaranteed, LeafDiag, Span, Symbol},
+    base::{Diag, ErrorGuaranteed, HasSpan as _, LeafDiag, Span, Symbol},
     semantic::syntax::{AdtItem, Crate, HirExpr, Item, ModuleItem, TraitItem},
     symbol,
 };
@@ -160,7 +160,7 @@ macro_rules! define_lang_items {
                             if let Some(prev_name) = old.r(s).name {
                                 diag.push_child(
                                     LeafDiag::span_note(
-                                        prev_name.span,
+                                        prev_name.span(s),
                                         "previously defined here",
                                     )
                                 );

@@ -1,5 +1,5 @@
 use crate::{
-    base::{HasSpan, Span, SpanHashable, Symbol},
+    base::{HasSpan, Span, Symbol},
     parse::{
         ast::Keyword,
         utils::{
@@ -23,7 +23,7 @@ use std::{
 
 // === TokenStream === //
 
-#[derive(Debug, Clone, Default, SalsaValue)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq, Default, SalsaValue)]
 pub struct TokenStream<'db>(Rc<Vec<TokenTree<'db>>>);
 
 impl<'db> TokenStream<'db> {
@@ -59,7 +59,7 @@ impl<'db, 'a> IntoIterator for &'a TokenStream<'db> {
 
 // === TokenTree === //
 
-#[derive(Debug, Clone, SalsaValue)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub enum TokenTree<'db> {
     Group(TokenGroup<'db>),
     Ident(Ident<'db>),
@@ -145,7 +145,7 @@ token_tree_converters! {
     CharLit: TokenCharLit<'db>,
 }
 
-#[derive(Debug, Clone, SalsaValue)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct TokenGroup<'db> {
     pub span: Span<'db>,
     pub delimiter: GroupDelimiter,
@@ -153,7 +153,7 @@ pub struct TokenGroup<'db> {
 }
 
 impl<'db> HasSpan<'db> for TokenGroup<'db> {
-    fn span(&self, s: &'db Session) -> Span<'db> {
+    fn span(&self, _s: &'db Session) -> Span<'db> {
         self.span
     }
 }
@@ -220,7 +220,7 @@ pub struct Ident<'db> {
 impl<'db> Ident<'db> {
     pub fn new(span: Span<'db>, text: Symbol<'db>) -> Self {
         Self {
-            span,
+            span: span,
             text,
             raw: true,
         }
@@ -228,7 +228,7 @@ impl<'db> Ident<'db> {
 
     pub fn with_span(self, span: Span<'db>) -> Self {
         Self {
-            span,
+            span: span,
             text: self.text,
             raw: self.raw,
         }
@@ -238,43 +238,43 @@ impl<'db> Ident<'db> {
         !self.raw && self.text == kw
     }
 
-    pub fn matches_kw(self, kw: Keyword) -> bool {
-        self.matches_unescaped(kw.symbol())
+    pub fn matches_kw(self, s: &'db Session, kw: Keyword) -> bool {
+        self.matches_unescaped(kw.symbol(s))
     }
 }
 
 impl<'db> HasSpan<'db> for Ident<'db> {
-    fn span(&self, s: &'db Session) -> Span<'db> {
+    fn span(&self, _s: &'db Session) -> Span<'db> {
         self.span
     }
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct Lifetime<'db> {
-    pub span: SpanHashable<'db>,
+    pub span: Span<'db>,
     pub name: Symbol<'db>,
 }
 
 impl<'db> HasSpan<'db> for Lifetime<'db> {
     fn span(&self, _s: &'db Session) -> Span<'db> {
-        self.span.inner()
+        self.span
     }
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct TokenPunct<'db> {
-    pub span: SpanHashable<'db>,
+    pub span: Span<'db>,
     pub ch: Punct,
     pub glued: bool,
 }
 
 impl<'db> HasSpan<'db> for TokenPunct<'db> {
     fn span(&self, s: &'db Session) -> Span<'db> {
-        self.span.inner()
+        self.span
     }
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct TokenStrLit<'db> {
     pub span: Span<'db>,
     pub kind: StrLitKind,
@@ -282,7 +282,7 @@ pub struct TokenStrLit<'db> {
 }
 
 impl<'db> HasSpan<'db> for TokenStrLit<'db> {
-    fn span(&self, s: &'db Session) -> Span<'db> {
+    fn span(&self, _s: &'db Session) -> Span<'db> {
         self.span
     }
 }
@@ -306,19 +306,19 @@ impl StrLitKind {
     }
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct TokenNumLit<'db> {
     pub span: Span<'db>,
     pub kind: TokenNumLitKind<'db>,
 }
 
 impl<'db> HasSpan<'db> for TokenNumLit<'db> {
-    fn span(&self, s: &'db Session) -> Span<'db> {
+    fn span(&self, _s: &'db Session) -> Span<'db> {
         self.span
     }
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub enum TokenNumLitKind<'db> {
     Integral {
         base: NumLitBase,
@@ -369,7 +369,7 @@ impl<'db> TokenNumLitKind<'db> {
                 suffix,
             } => {
                 base.lit_prefix().fmt(f)?;
-                f.write_str(value.as_str(s))?;
+                f.write_str(value.text(s))?;
 
                 if let Some(suffix) = suffix {
                     suffix.lit_suffix().fmt(f)?;
@@ -383,16 +383,16 @@ impl<'db> TokenNumLitKind<'db> {
                 exp_part,
                 suffix,
             } => {
-                f.write_str(int_part.as_str(s))?;
+                f.write_str(int_part.text(s))?;
 
                 if let Some(dec_part) = dec_part {
                     f.write_char('.')?;
-                    f.write_str(dec_part.as_str(s))?;
+                    f.write_str(dec_part.text(s))?;
                 }
 
                 if let Some(exp_part) = exp_part {
                     f.write_char('e')?;
-                    f.write_str(exp_part.as_str(s))?;
+                    f.write_str(exp_part.text(s))?;
                 }
 
                 if let Some(suffix) = suffix {
@@ -405,7 +405,7 @@ impl<'db> TokenNumLitKind<'db> {
     }
 }
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum IntegralKind {
     Int(IntKind),
     Uint(IntKind),
@@ -474,14 +474,14 @@ impl NumLitBase {
     }
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct TokenCharLit<'db> {
     pub span: Span<'db>,
     pub value: char,
 }
 
 impl<'db> HasSpan<'db> for TokenCharLit<'db> {
-    fn span(&self, s: &'db Session) -> Span<'db> {
+    fn span(&self, _s: &'db Session) -> Span<'db> {
         self.span
     }
 }
@@ -514,13 +514,13 @@ macro_rules! define_puncts {
                 }
             }
 
-            pub fn bare_name(self) -> Symbol {
+            pub fn bare_name<'db>(self, s: &'db Session) -> Symbol<'db> {
                 match self {
                     $(Self::$name => symbol!(s, concat!($ch)),)*
                 }
             }
 
-            pub fn expectation_name(self) -> Symbol {
+            pub fn expectation_name<'db>(self, s: &'db Session) -> Symbol<'db> {
                 match self {
                     $(Self::$name => symbol!(s, concat!("`", $ch, "`")),)*
                 }
@@ -640,7 +640,7 @@ impl<'db> HasSpan<'db> for TokenCursorElement<'db, '_> {
     fn span(&self, s: &'db Session) -> Span<'db> {
         match *self {
             TokenCursorElement::Ending(span) => span,
-            TokenCursorElement::Token(token) => token.span(),
+            TokenCursorElement::Token(token) => token.span(s),
         }
     }
 }

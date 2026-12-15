@@ -29,7 +29,7 @@ pub fn tokenize(span: Span<'db>) -> TokenGroup<'db> {
     parse_group(p, p.next_span(), GroupDelimiter::File)
 }
 
-#[derive(Default, SalsaValue)]
+#[derive(Default)]
 struct GroupBuilder<'db> {
     stream: TokenStream<'db>,
     glued: bool,

@@ -543,7 +543,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                 })
             }
             HirExprKind::AdtCtorTy(ty) => 'check: {
-                let ty_span = ty.r(s).span.inner();
+                let ty_span = ty.r(s).span;
                 let ty = self.ccx_mut().import_here(import_env, ty);
 
                 let ctor = match self.resolve_ty_as_adt_ctor_instance(ty_span, ty) {

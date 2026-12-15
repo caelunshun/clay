@@ -247,7 +247,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
                 SigTyKind::Project(SigProjectType {
                     target,
                     spec,
-                    assoc_span: assoc.span(s).to_hashable(),
+                    assoc_span: assoc.span,
                     assoc_idx: assoc_generic.r(s).binder.idx,
                 })
                 .wrap(s, ast.span)
@@ -275,7 +275,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
         let Some(ast) = ast else {
             return SigTraitClauseList {
-                span: Span::dummy(s).to_hashable(),
+                span: Span::dummy(s),
                 elems: ListIntern::new_empty(s),
             };
         };
@@ -295,7 +295,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
         }
 
         SigTraitClauseList {
-            span: ast.span.to_hashable(),
+            span: ast.span,
             elems: ListIntern::new_slice(s, &clauses),
         }
     }
@@ -309,7 +309,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
         match ast {
             AstTraitClause::Outlives(AstTraitOutlivesClause { span, kind, other }) => {
                 Ok(SigTraitClause {
-                    span: span.to_hashable(),
+                    span: *span,
                     kind: SigTraitClauseKind::Outlives(
                         match kind {
                             OutlivesKind::Shorter => RelationDirection::RhsOntoLhs,
@@ -335,12 +335,9 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
                 let inner = inner?;
 
                 Ok(SigTraitClause {
-                    span: spec.span.to_hashable(),
+                    span: spec.span,
                     kind: SigTraitClauseKind::Trait(SigHrtbBinder {
-                        defs_span: spec
-                            .binder
-                            .as_ref()
-                            .map_or(Span::dummy(s).to_hashable(), |ast| ast.span.to_hashable()),
+                        defs_span: spec.binder.as_ref().map_or(Span::dummy(s), |ast| ast.span),
                         defs,
                         inner,
                     }),
@@ -375,7 +372,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
         let params = ListIntern::new_slice(s, &params);
 
         Ok(SigTraitSpec {
-            span: ast.span.to_hashable(),
+            span: ast.span,
             def,
             params,
         })

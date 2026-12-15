@@ -341,7 +341,7 @@ impl<'db, 'a, 'b> SigImporter<'db, 'a, 'b> {
                         let entry = entry.into_mut();
 
                         if matches!(entry, ReentrantAliasState::WaitingForViolation) {
-                            *entry = ReentrantAliasState::Violated(ty.r(s).span.inner());
+                            *entry = ReentrantAliasState::Violated(ty.r(s).span);
                         }
 
                         break 'output TyKind::Error(ErrorGuaranteed::new_unchecked()).intern(s);
@@ -381,11 +381,11 @@ impl<'db, 'a, 'b> SigImporter<'db, 'a, 'b> {
                     }
                     ReentrantAliasState::Violated(span) => {
                         let mut diag = Diag::span_err(
-                            ty.r(s).span.inner(),
+                            ty.r(s).span,
                             "attempted to expand recursive type alias",
                         );
 
-                        if !ty.r(s).span.inner().eq(s, span) {
+                        if !ty.r(s).span.eq(s, span) {
                             diag.push_child(LeafDiag::span_note(span, "reentered here"));
                         }
 
@@ -443,9 +443,7 @@ impl<'db, 'a, 'b> SigImporter<'db, 'a, 'b> {
 
             SigTyKind::Infer => self.ccx.fresh_ty_infer(
                 self.opts.universe.clone(),
-                InferTyVarSourceInfo::DirectlyImported {
-                    span: ty.r(s).span.inner(),
-                },
+                InferTyVarSourceInfo::DirectlyImported { span: ty.r(s).span },
             ),
 
             SigTyKind::Simple(kind) => TyKind::Simple(kind).intern(s),
@@ -751,13 +749,7 @@ impl<'db, 'a, 'b> SigImporter<'db, 'a, 'b> {
         let mut collector = MultiPromiseBuilder::new();
 
         let args = if fix_arity.should_fix() {
-            normalize_positional_generic_arity(
-                s,
-                binder,
-                None,
-                args.segment_span.inner(),
-                args.elems.r(s),
-            )
+            normalize_positional_generic_arity(s, binder, None, args.segment_span, args.elems.r(s))
         } else {
             debug_assert_eq!(binder.r(s).defs.len(), args.elems.r(s).len());
 
@@ -1113,7 +1105,7 @@ impl<'db, 'a, 'b> SigImporter<'db, 'a, 'b> {
     ) -> ImportPromise<'db, TraitSpec<'db>> {
         let s = self.session();
 
-        let span = spec.span.inner();
+        let span = spec.span;
 
         let mut collector = MultiPromiseBuilder::new();
 
@@ -1328,7 +1320,7 @@ impl<'db> ClauseCx<'db, '_> {
                 TyOrReKind::Ty => TyOrRe::Ty(self.fresh_ty_infer(
                     universe.clone(),
                     InferTyVarSourceInfo::HrtbLhsInstantiation {
-                        span: def.span.inner(),
+                        span: def.span,
                         clauses: LateInit::uninit(),
                     },
                 )),

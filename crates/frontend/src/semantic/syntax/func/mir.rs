@@ -1567,7 +1567,7 @@ impl<'db, 'a> MirPrettyFmt<'db, 'a> {
                         f,
                         "{} {} {}",
                         self.operand(operands.0),
-                        kind.to_ast().punct().bare_name(),
+                        kind.to_ast().punct().bare_name(s),
                         self.operand(operands.1)
                     )?;
                 }
@@ -1575,7 +1575,7 @@ impl<'db, 'a> MirPrettyFmt<'db, 'a> {
                     write!(
                         f,
                         "{}{}",
-                        kind.to_ast().punct().bare_name(),
+                        kind.to_ast().punct().bare_name(s),
                         self.operand(*operand)
                     )?;
                 }

@@ -12,7 +12,7 @@ use std::{
 
 // === Parser Core === //
 
-#[derive(Debug, SalsaValue)]
+#[derive(Debug)]
 pub struct Parser<'db, I> {
     /// The raw cursor to the stream we're parsing.
     cursor: Cursor<'db, I>,
@@ -37,7 +37,7 @@ pub struct Parser<'db, I> {
     last_stuck_diagnostic: u64,
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
+#[derive(Debug, Copy, Clone)]
 struct Expectation<'db> {
     what: Symbol<'db>,
     to_parse: Option<Symbol<'db>>,
@@ -1003,7 +1003,7 @@ where
 
 // === Cursor === //
 
-#[derive(Debug, Clone, SalsaValue)]
+#[derive(Debug, Clone)]
 pub struct Cursor<'db, I> {
     pub iter: I,
     pub prev_span: Span<'db>,
@@ -1215,7 +1215,7 @@ impl<'db> Iterator for RawCharCursor<'db, '_> {
     }
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct SpannedChar<'db> {
     pub ch: Option<char>,
     pub span: Span<'db>,

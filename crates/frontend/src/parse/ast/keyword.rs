@@ -3,6 +3,7 @@ use crate::{
     parse::token::{Punct, punct},
     utils::lang::{ConstFmt, const_str_eq},
 };
+use balsa::Session;
 use std::{fmt, iter, slice};
 
 // === Keywords === //
@@ -46,13 +47,13 @@ macro_rules! define_keywords {
                 }
             }
 
-            pub fn symbol(self) -> Symbol {
+            pub fn symbol<'db>(self, s: &'db Session) -> Symbol<'db> {
                 match self {
                     $(Self::$name => symbol!(s, $text),)*
                 }
             }
 
-            pub fn expectation_name(self) -> Symbol {
+            pub fn expectation_name<'db>(self, s: &'db Session) -> Symbol<'db> {
                 match self {
                     $(Self::$name => symbol!(s, concat!("`", $text, "`")),)*
                 }
@@ -172,7 +173,7 @@ macro_rules! define_punct_seqs {
                 }
             }
 
-            pub fn bare_name(self) -> Symbol {
+            pub fn bare_name<'db>(self, s: &'db Session) -> Symbol<'db> {
                 match self {
                     $(Self::$name => symbol!(s, concat!(
                         $($text,)*
@@ -180,7 +181,7 @@ macro_rules! define_punct_seqs {
                 }
             }
 
-            pub fn expectation_name(self) -> Symbol {
+            pub fn expectation_name<'db>(self, s: &'db Session) -> Symbol<'db> {
                 match self {
                     $(Self::$name => symbol!(s, concat!(
                         "`",
@@ -243,17 +244,17 @@ pub enum AnyPunct {
 }
 
 impl AnyPunct {
-    pub fn bare_name(self) -> Symbol<'db> {
+    pub fn bare_name<'db>(self, s: &'db Session) -> Symbol<'db> {
         match self {
-            AnyPunct::Single(v) => v.bare_name(),
-            AnyPunct::Seq(v) => v.bare_name(),
+            AnyPunct::Single(v) => v.bare_name(s),
+            AnyPunct::Seq(v) => v.bare_name(s),
         }
     }
 
-    pub fn expectation_name(self) -> Symbol<'db> {
+    pub fn expectation_name<'db>(self, s: &'db Session) -> Symbol<'db> {
         match self {
-            AnyPunct::Single(v) => v.expectation_name(),
-            AnyPunct::Seq(v) => v.expectation_name(),
+            AnyPunct::Single(v) => v.expectation_name(s),
+            AnyPunct::Seq(v) => v.expectation_name(s),
         }
     }
 }

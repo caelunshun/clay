@@ -118,7 +118,7 @@ impl<'db, 'a> TyCtxt<'db, 'a> {
             );
 
             for &super_clause in trait_.def.r(s).inherits.elems.r(s) {
-                let super_clause_span = super_clause.span.inner();
+                let super_clause_span = super_clause.span;
                 let super_clause = ccx.import_elsewhere(&trait_env, super_clause);
 
                 ccx.oblige_ty_meets_clause(

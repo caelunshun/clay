@@ -287,7 +287,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
                                 }
                                 PatLowerContext::FnSigFirstNested => {
                                     Diag::span_err(
-                                        span.inner(),
+                                        span,
                                         "`self` can only appear at the top-level of the first \
                                          argument's pattern in the function signature",
                                     )
@@ -295,7 +295,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
                                 }
                                 PatLowerContext::FnSigSubsequent => {
                                     Diag::span_err(
-                                        span.inner(),
+                                        span,
                                         "`self` can only appear in the first argument of a function's \
                                          signature",
                                     )
@@ -384,7 +384,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
                             HirPatNamedField {
                                 name: field.name,
                                 pat: HirPat {
-                                    span: field.name.span,
+                                    span: field.name.span(s),
                                     kind,
                                 }
                                 .alloc_obj(builder),

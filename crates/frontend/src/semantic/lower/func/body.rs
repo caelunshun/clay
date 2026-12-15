@@ -327,7 +327,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
                     receiver: self.lower_expr(target),
                     name: *method,
                     generics: Some(SigGenericList {
-                        segment_span: generics.span.to_hashable(),
+                        segment_span: generics.span,
                         elems: ListIntern::new_slice(s, &positional),
                     }),
                     args: self.lower_exprs(args),
@@ -577,14 +577,14 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
                                     culprit_op.span,
                                     format_args!(
                                         "{} not allowed in if-`let` chain",
-                                        culprit_op.kind.punct().expectation_name(),
+                                        culprit_op.kind.punct().expectation_name(s),
                                     ),
                                 )
                                 .secondary(
                                     expr.span,
                                     format_args!(
                                         "`let` expression used here after the {}",
-                                        culprit_op.kind.punct().expectation_name(),
+                                        culprit_op.kind.punct().expectation_name(s),
                                     ),
                                 )
                                 .emit(),

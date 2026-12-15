@@ -4,7 +4,7 @@ use crate::{
 };
 use balsa::Session;
 use salsa::{Database, SalsaValue};
-use std::{cmp::Ordering, fmt, hash, range::RangeInclusive};
+use std::{cmp::Ordering, fmt, range::RangeInclusive};
 
 const DISJOINT_FILE_ERR: &str = "positions must come from the same file";
 
@@ -119,7 +119,7 @@ impl<'db> PartialOrd for UndurableFilePos<'db> {
     }
 }
 
-#[derive(Copy, Clone, SalsaValue)]
+#[derive(Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct DurableFilePos<'db>(DurableFilePosInner<'db>);
 
 #[salsa::tracked]
@@ -157,19 +157,15 @@ impl<'db> DurableFilePos<'db> {
         #[salsa::tracked(returns(copy))]
         fn partial_cmp_inner<'db>(
             db: &'db dyn Database,
-            lhs: DurableFilePosHashable<'db>,
-            rhs: DurableFilePosHashable<'db>,
+            lhs: DurableFilePos<'db>,
+            rhs: DurableFilePos<'db>,
         ) -> Option<Ordering> {
-            lhs.inner()
-                .undurable(db)
-                .partial_cmp(&rhs.inner().undurable(db))
+            lhs.undurable(db).partial_cmp(&rhs.undurable(db))
         }
 
         match (self.0.0).cmp(&other.0.0) {
-            Ordering::Less => partial_cmp_inner(db, self.to_hashable(), other.to_hashable()),
-            Ordering::Greater => {
-                partial_cmp_inner(db, other.to_hashable(), self.to_hashable()).map(|v| v.reverse())
-            }
+            Ordering::Less => partial_cmp_inner(db, self, other),
+            Ordering::Greater => partial_cmp_inner(db, other, self).map(|v| v.reverse()),
             Ordering::Equal => Some(Ordering::Equal),
         }
     }
@@ -192,39 +188,6 @@ impl<'db> DurableFilePos<'db> {
 
     pub fn up_to_unchecked(self, db: &'db dyn Database, other: Self) -> DurableSpan<'db> {
         DurableSpan::new_unchecked(db, self, other)
-    }
-
-    pub fn to_hashable(self) -> DurableFilePosHashable<'db> {
-        DurableFilePosHashable(self)
-    }
-}
-
-#[derive(Copy, Clone, SalsaValue)]
-pub struct DurableFilePosHashable<'db>(pub DurableFilePos<'db>);
-
-impl fmt::Debug for DurableFilePosHashable<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
-    }
-}
-
-impl hash::Hash for DurableFilePosHashable<'_> {
-    fn hash<H: hash::Hasher>(&self, state: &mut H) {
-        self.0.0.hash(state);
-    }
-}
-
-impl Eq for DurableFilePosHashable<'_> {}
-
-impl PartialEq for DurableFilePosHashable<'_> {
-    fn eq(&self, other: &Self) -> bool {
-        self.0.0 == other.0.0
-    }
-}
-
-impl<'db> DurableFilePosHashable<'db> {
-    pub fn inner(self) -> DurableFilePos<'db> {
-        self.0
     }
 }
 
@@ -354,13 +317,13 @@ impl<'db> UndurableSpan<'db> {
     }
 }
 
-#[derive(Copy, Clone, SalsaValue)]
+#[derive(Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub struct DurableSpan<'db>(DurableSpanInner<'db>);
 
 #[salsa::interned]
 struct DurableSpanInner<'db> {
     #[returns(copy)]
-    lo_hi: [DurableFilePosHashable<'db>; 2],
+    lo_hi: [DurableFilePos<'db>; 2],
 }
 
 impl fmt::Debug for DurableSpan<'_> {
@@ -395,14 +358,11 @@ impl<'db> DurableSpan<'db> {
             "malformed span"
         );
 
-        Self(DurableSpanInner::new(
-            db,
-            [lo.to_hashable(), hi.to_hashable()],
-        ))
+        Self(DurableSpanInner::new(db, [lo, hi]))
     }
 
     pub fn lo_hi(self, db: &'db dyn Database) -> [DurableFilePos<'db>; 2] {
-        self.0.lo_hi(db).map(|v| v.inner())
+        self.0.lo_hi(db)
     }
 
     pub fn lo(self, db: &'db dyn Database) -> DurableFilePos<'db> {
@@ -442,46 +402,13 @@ impl<'db> DurableSpan<'db> {
 
         true
     }
-
-    pub fn to_hashable(self) -> DurableSpanHashable<'db> {
-        DurableSpanHashable(self)
-    }
-}
-
-#[derive(Copy, Clone, SalsaValue)]
-pub struct DurableSpanHashable<'db>(pub DurableSpan<'db>);
-
-impl fmt::Debug for DurableSpanHashable<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
-    }
-}
-
-impl hash::Hash for DurableSpanHashable<'_> {
-    fn hash<H: hash::Hasher>(&self, state: &mut H) {
-        self.0.0.hash(state);
-    }
-}
-
-impl Eq for DurableSpanHashable<'_> {}
-
-impl PartialEq for DurableSpanHashable<'_> {
-    fn eq(&self, other: &Self) -> bool {
-        self.0.0 == other.0.0
-    }
-}
-
-impl<'db> DurableSpanHashable<'db> {
-    pub fn inner(self) -> DurableSpan<'db> {
-        self.0
-    }
 }
 
 pub trait HasSpan<'db> {
     fn span(&self, s: &'db Session) -> Span<'db>;
 }
 
-#[derive(Copy, Clone, SalsaValue)]
+#[derive(Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
 pub enum Span<'db> {
     Undurable(UndurableSpan<'db>),
     Durable(DurableSpan<'db>),
@@ -538,52 +465,6 @@ impl<'db> Span<'db> {
 
     pub fn fallback_if_dummy(self, db: &'db dyn Database, other: Self) -> Self {
         todo!()
-    }
-
-    pub fn to_hashable(self) -> SpanHashable<'db> {
-        SpanHashable(self)
-    }
-}
-
-#[derive(Copy, Clone, SalsaValue)]
-pub struct SpanHashable<'db>(pub Span<'db>);
-
-impl fmt::Debug for SpanHashable<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
-    }
-}
-
-impl hash::Hash for SpanHashable<'_> {
-    fn hash<H: hash::Hasher>(&self, state: &mut H) {
-        match self.0 {
-            Span::Undurable(span) => {
-                state.write_u8(0);
-                span.hash(state);
-            }
-            Span::Durable(span) => {
-                state.write_u8(1);
-                span.to_hashable().hash(state);
-            }
-        }
-    }
-}
-
-impl Eq for SpanHashable<'_> {}
-
-impl PartialEq for SpanHashable<'_> {
-    fn eq(&self, other: &Self) -> bool {
-        match (self.0, other.0) {
-            (Span::Undurable(lhs), Span::Undurable(rhs)) => lhs == rhs,
-            (Span::Durable(lhs), Span::Durable(rhs)) => lhs.to_hashable() == rhs.to_hashable(),
-            _ => false,
-        }
-    }
-}
-
-impl<'db> SpanHashable<'db> {
-    pub fn inner(self) -> Span<'db> {
-        self.0
     }
 }
 
