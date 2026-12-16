@@ -42,8 +42,8 @@ pub struct UndurableFilePos {
 
 impl fmt::Debug for UndurableFilePos {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        with_attached_database_opt(|db| {
-            let Some(db) = db else {
+        Session::with_opt_attached(|s| {
+            if s.is_none() {
                 return f
                     .debug_struct("UndurableFilePos")
                     .field("file", &self.file)
@@ -52,14 +52,14 @@ impl fmt::Debug for UndurableFilePos {
             };
 
             f.write_str("[undurable] ")?;
-            self.format(f, db)
+            self.format(f)
         })
     }
 }
 
 impl fmt::Display for UndurableFilePos {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        with_attached_database_assert(|db| self.format(f, db))
+        self.format(f)
     }
 }
 
@@ -96,16 +96,16 @@ impl UndurableFilePos {
         UndurableSpan::new_unchecked(self, other)
     }
 
-    pub fn line_col(self, db: &dyn Database) -> LineCol {
-        self.file.segment_info(db).offset_to_loc(self.pos)
+    pub fn line_col(self) -> LineCol {
+        Session::with_attached(|s| self.file.segment_info(s).offset_to_loc(self.pos))
     }
 
-    pub fn make_durable(self, db: &dyn Database, stable_owner_id: u64) -> DurableFilePos {
-        DurableFilePos::new(db, stable_owner_id, self)
+    pub fn make_durable(self, stable_owner_id: u64) -> DurableFilePos {
+        DurableFilePos::new(stable_owner_id, self)
     }
 
-    pub fn format(self, f: &mut fmt::Formatter<'_>, db: &dyn Database) -> fmt::Result {
-        write!(f, "{}:{}", self.file.path(db).display(), self.line_col(db))
+    pub fn format(self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        Session::with_attached(|s| write!(f, "{}:{}", self.file.path(s).display(), self.line_col()))
     }
 }
 
@@ -134,56 +134,56 @@ struct DurableFilePosInner {
 
 impl fmt::Debug for DurableFilePos {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        debug_fmt_salsa_id(f, "DurableFilePos", self.0.0, |f, db| {
-            self.undurable(db).format(f, db)
+        debug_fmt_salsa_id(f, "DurableFilePos", self.0.0, |f, _| {
+            self.undurable().format(f)
         })
     }
 }
 
 impl DurableFilePos {
-    pub fn new(db: &dyn Database, stable_owner_id: u64, undurable: UndurableFilePos) -> Self {
-        Self(DurableFilePosInner::new(db, stable_owner_id, undurable))
+    pub fn new(stable_owner_id: u64, undurable: UndurableFilePos) -> Self {
+        Session::with_attached(|s| Self(DurableFilePosInner::new(s, stable_owner_id, undurable)))
     }
 
-    pub fn undurable(self, db: &dyn Database) -> UndurableFilePos {
-        self.0.undurable(db)
+    pub fn undurable(self) -> UndurableFilePos {
+        Session::with_attached(|s| self.0.undurable(s))
     }
 
-    pub fn partial_cmp(self, db: &dyn Database, other: Self) -> Option<Ordering> {
+    pub fn partial_cmp(self, other: Self) -> Option<Ordering> {
         #[salsa::tracked(returns(copy))]
         fn partial_cmp_inner(
             db: &dyn Database,
             lhs: DurableFilePos,
             rhs: DurableFilePos,
         ) -> Option<Ordering> {
-            lhs.undurable(db).partial_cmp(&rhs.undurable(db))
+            lhs.0.undurable(db).partial_cmp(&rhs.0.undurable(db))
         }
 
-        match (self.0.0).cmp(&other.0.0) {
-            Ordering::Less => partial_cmp_inner(db, self, other),
-            Ordering::Greater => partial_cmp_inner(db, other, self).map(|v| v.reverse()),
+        Session::with_attached(|s| match (self.0.0).cmp(&other.0.0) {
+            Ordering::Less => partial_cmp_inner(s, self, other),
+            Ordering::Greater => partial_cmp_inner(s, other, self).map(|v| v.reverse()),
             Ordering::Equal => Some(Ordering::Equal),
-        }
+        })
     }
 
-    pub fn assert_cmp(self, db: &dyn Database, other: Self) -> Ordering {
-        self.partial_cmp(db, other).expect(DISJOINT_FILE_ERR)
+    pub fn assert_cmp(self, other: Self) -> Ordering {
+        self.partial_cmp(other).expect(DISJOINT_FILE_ERR)
     }
 
-    pub fn assert_min(self, db: &dyn Database, other: Self) -> Self {
-        min_using(self.assert_cmp(db, other), self, other)
+    pub fn assert_min(self, other: Self) -> Self {
+        min_using(self.assert_cmp(other), self, other)
     }
 
-    pub fn assert_max(self, db: &dyn Database, other: Self) -> Self {
-        max_using(self.assert_cmp(db, other), self, other)
+    pub fn assert_max(self, other: Self) -> Self {
+        max_using(self.assert_cmp(other), self, other)
     }
 
-    pub fn up_to(self, db: &dyn Database, other: Self) -> DurableSpan {
-        DurableSpan::new(db, self, other)
+    pub fn up_to(self, other: Self) -> DurableSpan {
+        DurableSpan::new(self, other)
     }
 
-    pub fn up_to_unchecked(self, db: &dyn Database, other: Self) -> DurableSpan {
-        DurableSpan::new_unchecked(db, self, other)
+    pub fn up_to_unchecked(self, other: Self) -> DurableSpan {
+        DurableSpan::new_unchecked(self, other)
     }
 }
 
@@ -199,24 +199,24 @@ pub struct UndurableSpan {
 impl fmt::Debug for UndurableSpan {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         with_attached_database_opt(|db| {
-            let Some(db) = db else {
+            if db.is_none() {
                 return f
                     .debug_struct("UndurableSpan")
                     .field("file", &self.file)
                     .field("lo", &self.lo)
                     .field("hi", &self.hi)
                     .finish();
-            };
+            }
 
             f.write_str("[undurable] ")?;
-            self.format(f, db)
+            self.format(f)
         })
     }
 }
 
 impl fmt::Display for UndurableSpan {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        with_attached_database_assert(|db| self.format(f, db))
+        with_attached_database_assert(|db| self.format(f))
     }
 }
 
@@ -294,22 +294,24 @@ impl UndurableSpan {
         self.hi
     }
 
-    pub fn make_durable(self, db: &dyn Database, stable_owner_id: u64) -> DurableSpan {
+    pub fn make_durable(self, stable_owner_id: u64) -> DurableSpan {
         self.lo()
-            .make_durable(db, stable_owner_id)
-            .up_to_unchecked(db, self.hi().make_durable(db, stable_owner_id))
+            .make_durable(stable_owner_id)
+            .up_to_unchecked(self.hi().make_durable(stable_owner_id))
     }
 
-    pub fn format(self, f: &mut fmt::Formatter<'_>, db: &dyn Database) -> fmt::Result {
-        let segment_info = self.file.segment_info(db);
+    pub fn format(self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        Session::with_attached(|s| {
+            let segment_info = self.file.segment_info(s);
 
-        write!(
-            f,
-            "{}:{}-{}",
-            self.file.path(db).display(),
-            segment_info.offset_to_loc(self.lo),
-            segment_info.offset_to_loc(self.hi),
-        )
+            write!(
+                f,
+                "{}:{}-{}",
+                self.file.path(s).display(),
+                segment_info.offset_to_loc(self.lo),
+                segment_info.offset_to_loc(self.hi),
+            )
+        })
     }
 }
 
@@ -324,50 +326,47 @@ struct DurableSpanInner {
 
 impl fmt::Debug for DurableSpan {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        debug_fmt_salsa_id(f, "DurableSpan", self.0.0, |f, db| {
-            self.undurable(db).format(f, db)
+        debug_fmt_salsa_id(f, "DurableSpan", self.0.0, |f, _db| {
+            self.undurable().format(f)
         })
     }
 }
 
 impl DurableSpan {
-    pub fn new(db: &dyn Database, first: DurableFilePos, second: DurableFilePos) -> Self {
-        let [lo, hi] = sort_pair_using(first.assert_cmp(db, second), [first, second]);
+    pub fn new(first: DurableFilePos, second: DurableFilePos) -> Self {
+        let [lo, hi] = sort_pair_using(first.assert_cmp(second), [first, second]);
 
-        Self::new_unchecked(db, lo, hi)
+        Self::new_unchecked(lo, hi)
     }
 
-    pub fn new_unchecked(db: &dyn Database, lo: DurableFilePos, hi: DurableFilePos) -> Self {
+    pub fn new_unchecked(lo: DurableFilePos, hi: DurableFilePos) -> Self {
         debug_assert!(
-            matches!(
-                lo.partial_cmp(db, hi),
-                Some(Ordering::Less | Ordering::Equal),
-            ),
+            matches!(lo.partial_cmp(hi), Some(Ordering::Less | Ordering::Equal),),
             "malformed span"
         );
 
-        Self(DurableSpanInner::new(db, [lo, hi]))
+        Session::with_attached(|s| Self(DurableSpanInner::new(s, [lo, hi])))
     }
 
-    pub fn lo_hi(self, db: &dyn Database) -> [DurableFilePos; 2] {
-        self.0.lo_hi(db)
+    pub fn lo_hi(self) -> [DurableFilePos; 2] {
+        Session::with_attached(|s| self.0.lo_hi(s))
     }
 
-    pub fn lo(self, db: &dyn Database) -> DurableFilePos {
-        let [lo, _] = self.lo_hi(db);
+    pub fn lo(self) -> DurableFilePos {
+        let [lo, _] = self.lo_hi();
         lo
     }
 
-    pub fn hi(self, db: &dyn Database) -> DurableFilePos {
-        let [_, hi] = self.lo_hi(db);
+    pub fn hi(self) -> DurableFilePos {
+        let [_, hi] = self.lo_hi();
         hi
     }
 
-    pub fn undurable(self, db: &dyn Database) -> UndurableSpan {
-        let [lo, hi] = self.lo_hi(db);
+    pub fn undurable(self) -> UndurableSpan {
+        let [lo, hi] = self.lo_hi();
 
-        let lo = lo.undurable(db);
-        let hi = hi.undurable(db);
+        let lo = lo.undurable();
+        let hi = hi.undurable();
 
         UndurableSpan {
             file: lo.file(),
@@ -376,15 +375,15 @@ impl DurableSpan {
         }
     }
 
-    pub fn eq(self, db: &dyn Database, other: Self) -> bool {
-        let [lhs_lo, lhs_hi] = self.lo_hi(db);
-        let [rhs_lo, rhs_hi] = other.lo_hi(db);
+    pub fn eq(self, other: Self) -> bool {
+        let [lhs_lo, lhs_hi] = self.lo_hi();
+        let [rhs_lo, rhs_hi] = other.lo_hi();
 
-        if lhs_lo.partial_cmp(db, rhs_lo) != Some(Ordering::Equal) {
+        if lhs_lo.partial_cmp(rhs_lo) != Some(Ordering::Equal) {
             return false;
         }
 
-        if lhs_hi.partial_cmp(db, rhs_hi) != Some(Ordering::Equal) {
+        if lhs_hi.partial_cmp(rhs_hi) != Some(Ordering::Equal) {
             return false;
         }
 
@@ -424,30 +423,30 @@ impl fmt::Debug for Span {
 }
 
 impl Span {
-    pub fn dummy(db: &dyn Database) -> Self {
+    pub fn dummy() -> Self {
         todo!()
     }
 
-    pub fn undurable(self, db: &dyn Database) -> UndurableSpan {
+    pub fn undurable(self) -> UndurableSpan {
         match self {
             Span::Undurable(undurable) => undurable,
-            Span::Durable(durable) => durable.undurable(db),
+            Span::Durable(durable) => durable.undurable(),
         }
     }
 
-    pub fn durable(self, db: &dyn Database, stable_owner_id: u64) -> DurableSpan {
+    pub fn durable(self, stable_owner_id: u64) -> DurableSpan {
         match self {
-            Span::Undurable(undurable) => undurable.make_durable(db, stable_owner_id),
+            Span::Undurable(undurable) => undurable.make_durable(stable_owner_id),
             Span::Durable(durable) => durable,
         }
     }
 
-    pub fn eq(self, db: &dyn Database, other: Self) -> bool {
+    pub fn eq(self, other: Self) -> bool {
         match (self, other) {
             (Span::Undurable(_), _) | (_, Span::Undurable(_)) => {
-                self.undurable(db) == other.undurable(db)
+                self.undurable() == other.undurable()
             }
-            (Span::Durable(lhs), Span::Durable(rhs)) => lhs.eq(db, rhs),
+            (Span::Durable(lhs), Span::Durable(rhs)) => lhs.eq(rhs),
         }
     }
 
@@ -485,13 +484,13 @@ macro_rules! impl_shrinkers {
             $(
                 $(#[$($attr)*])*
                 #[allow(unused)]
-                pub fn $name(self, db: &dyn Database) -> Self {
-                    let $lhs_lo = || self.lo(db);
-                    let $lhs_hi = || self.hi(db);
+                pub fn $name(self) -> Self {
+                    let $lhs_lo = || self.lo();
+                    let $lhs_hi = || self.hi();
 
                     let to = $to;
 
-                    Self::new_unchecked(db, to, to)
+                    Self::new_unchecked(to, to)
                 }
             )*
         }
@@ -500,10 +499,10 @@ macro_rules! impl_shrinkers {
             $(
                 $(#[$($attr)*])*
                 #[allow(unused)]
-                pub fn $name(self, db: &dyn Database) -> Self {
+                pub fn $name(self) -> Self {
                     match self {
                         Self::Undurable(value) => value.$name().into(),
-                        Self::Durable(value) => value.$name(db).into(),
+                        Self::Durable(value) => value.$name().into(),
                     }
                 }
             )*
@@ -544,15 +543,15 @@ macro_rules! impl_joiners {
             $(
                 $(#[$($attr)*])*
                 #[allow(unused)]
-                pub fn $name(self, db: &dyn Database, other: Self) -> Self {
-                    let $lhs_lo = || self.lo(db);
-                    let $lhs_hi = || self.hi(db);
-                    let $rhs_lo = || other.lo(db);
-                    let $rhs_hi = || other.hi(db);
+                pub fn $name(self, other: Self) -> Self {
+                    let $lhs_lo = || self.lo();
+                    let $lhs_hi = || self.hi();
+                    let $rhs_lo = || other.lo();
+                    let $rhs_hi = || other.hi();
 
                     let (lo, hi) = $to;
 
-                    Self::new_unchecked(db, lo, hi)
+                    Self::new_unchecked(lo, hi)
                 }
             )*
         }
@@ -561,11 +560,11 @@ macro_rules! impl_joiners {
             $(
                 $(#[$($attr)*])*
                 #[allow(unused)]
-                pub fn $name(self, db: &dyn Database, other: Self) -> Self {
+                pub fn $name(self, other: Self) -> Self {
                     match (self, other) {
                         (Self::Undurable(lhs), Self::Undurable(rhs)) => lhs.$name(rhs).into(),
-                        (Self::Durable(lhs), Self::Durable(rhs)) => lhs.$name(db, rhs).into(),
-                        _ => self.undurable(db).to(other.undurable(db)).into(),
+                        (Self::Durable(lhs), Self::Durable(rhs)) => lhs.$name(rhs).into(),
+                        _ => self.undurable().to(other.undurable()).into(),
                     }
                 }
             )*
