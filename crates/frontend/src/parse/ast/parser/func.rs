@@ -33,7 +33,7 @@ use bitflags::bitflags;
 
 // === Functions === //
 
-pub fn parse_func(p: P<'db>) -> Result<Option<AstFnDef<'db>>, ErrorGuaranteed> {
+pub fn parse_func(p: P) -> Result<Option<AstFnDef>, ErrorGuaranteed> {
     let start = p.next_span();
 
     if match_kw(kw!("fn")).expect(p).is_none() {
@@ -91,7 +91,7 @@ pub fn parse_func(p: P<'db>) -> Result<Option<AstFnDef<'db>>, ErrorGuaranteed> {
     }))
 }
 
-pub fn parse_func_arg(p: P<'db>) -> AstFnArg<'db> {
+pub fn parse_func_arg(p: P) -> AstFnArg {
     let start = p.next_span();
 
     // There is quite a bit of overlap between patterns and shorthands but we can't attempt to
@@ -181,7 +181,7 @@ bitflags! {
     }
 }
 
-pub fn parse_expr_full(p: P<'db>) -> AstExpr<'db> {
+pub fn parse_expr_full(p: P) -> AstExpr {
     let expr = parse_expr_or_error(p, AstExprFlags::ALLOW_REGULAR);
 
     if !match_eos(p) {
@@ -191,33 +191,33 @@ pub fn parse_expr_full(p: P<'db>) -> AstExpr<'db> {
     expr
 }
 
-pub fn parse_expr(p: P<'db>, flags: AstExprFlags) -> Option<AstExpr<'db>> {
+pub fn parse_expr(p: P, flags: AstExprFlags) -> Option<AstExpr> {
     parse_expr_pratt(p, flags, Bp::MIN)
 }
 
-pub fn parse_expr_or_error(p: P<'db>, flags: AstExprFlags) -> AstExpr<'db> {
+pub fn parse_expr_or_error(p: P, flags: AstExprFlags) -> AstExpr {
     parse_expr_pratt_or_error(p, flags, Bp::MIN)
 }
 
-pub fn parse_expr_pratt(p: P<'db>, flags: AstExprFlags, min_bp: Bp) -> Option<AstExpr<'db>> {
+pub fn parse_expr_pratt(p: P, flags: AstExprFlags, min_bp: Bp) -> Option<AstExpr> {
     let seed = parse_expr_pratt_seed(p, flags)?;
 
     Some(parse_expr_pratt_chain(p, flags, min_bp, seed))
 }
 
-pub fn parse_expr_pratt_or_error(p: P<'db>, flags: AstExprFlags, min_bp: Bp) -> AstExpr<'db> {
+pub fn parse_expr_pratt_or_error(p: P, flags: AstExprFlags, min_bp: Bp) -> AstExpr {
     parse_expr_pratt(p, flags, min_bp).unwrap_or_else(|| AstExpr {
         span: p.next_span(),
         kind: AstExprKind::Error(p.stuck().error()),
     })
 }
 
-pub fn parse_expr_pratt_seed(p: P<'db>, flags: AstExprFlags) -> Option<AstExpr<'db>> {
+pub fn parse_expr_pratt_seed(p: P, flags: AstExprFlags) -> Option<AstExpr> {
     let mut p = p.to_parse_guard(symbol!(s, "expression"));
     let p = &mut *p;
 
     let seed_start = p.next_span();
-    let build_expr = move |kind: AstExprKind<'db>, p: P<'db>| AstExpr {
+    let build_expr = move |kind: AstExprKind, p: P| AstExpr {
         span: seed_start.to(p.prev_span()),
         kind,
     };
@@ -436,11 +436,11 @@ pub fn parse_expr_pratt_seed(p: P<'db>, flags: AstExprFlags) -> Option<AstExpr<'
 }
 
 pub fn parse_expr_pratt_block_seed(
-    p: P<'db>,
-    seed_start: Span<'db>,
-    label: Option<Lifetime<'db>>,
-) -> Option<AstExpr<'db>> {
-    let build_expr = move |kind: AstExprKind<'db>, p: P<'db>| {
+    p: P,
+    seed_start: Span,
+    label: Option<Lifetime>,
+) -> Option<AstExpr> {
+    let build_expr = move |kind: AstExprKind, p: P| {
         Some(AstExpr {
             span: seed_start.to(p.prev_span()),
             kind,
@@ -454,7 +454,7 @@ pub fn parse_expr_pratt_block_seed(
 
     // Parse an `if` expression
     if match_kw(kw!("if")).expect(p).is_some() {
-        fn parse_after_if(if_span: Span<'db>, p: P<'db>) -> AstExpr<'db> {
+        fn parse_after_if(if_span: Span, p: P) -> AstExpr {
             let cond = parse_expr_or_error(p, AstExprFlags::IN_COND);
 
             let Some(truthy) = parse_brace_block(p) else {
@@ -576,14 +576,14 @@ pub fn parse_expr_pratt_block_seed(
     None
 }
 
-pub fn parse_expr_literal_as_expr(p: P<'db>) -> Option<AstExpr<'db>> {
+pub fn parse_expr_literal_as_expr(p: P) -> Option<AstExpr> {
     parse_expr_literal(p).map(|lit| AstExpr {
         span: lit.span(),
         kind: AstExprKind::Lit(lit),
     })
 }
 
-pub fn parse_expr_literal_as_expr_with_negate(p: P<'db>) -> Option<AstExpr<'db>> {
+pub fn parse_expr_literal_as_expr_with_negate(p: P) -> Option<AstExpr> {
     let start = p.next_span();
 
     if match_punct(punct!('-')).expect(p).is_some() {
@@ -603,7 +603,7 @@ pub fn parse_expr_literal_as_expr_with_negate(p: P<'db>) -> Option<AstExpr<'db>>
     parse_expr_literal_as_expr(p)
 }
 
-pub fn parse_expr_literal(p: P<'db>) -> Option<AstLit<'db>> {
+pub fn parse_expr_literal(p: P) -> Option<AstLit> {
     let mut p = p.to_parse_guard(symbol!(s, "literal expression"));
     let p = &mut *p;
 
@@ -642,7 +642,7 @@ pub fn parse_expr_literal(p: P<'db>) -> Option<AstLit<'db>> {
     None
 }
 
-pub fn parse_label(p: P<'db>) -> Option<Lifetime<'db>> {
+pub fn parse_label(p: P) -> Option<Lifetime> {
     let lt = match_lifetime().expect_to_parse(p, symbol!(s, "block label"))?;
 
     if match_punct(punct!(':')).expect(p).is_none() {
@@ -652,7 +652,7 @@ pub fn parse_label(p: P<'db>) -> Option<Lifetime<'db>> {
     Some(lt)
 }
 
-pub fn parse_match_arm(p: P<'db>) -> AstMatchArm<'db> {
+pub fn parse_match_arm(p: P) -> AstMatchArm {
     let start = p.next_span();
 
     let pat = parse_pat(p);
@@ -676,11 +676,11 @@ pub fn parse_match_arm(p: P<'db>) -> AstMatchArm<'db> {
 }
 
 pub fn parse_expr_pratt_chain(
-    p: P<'db>,
+    p: P,
     flags: AstExprFlags,
     min_bp: Bp,
-    seed: AstExpr<'db>,
-) -> AstExpr<'db> {
+    seed: AstExpr,
+) -> AstExpr {
     let mut lhs = seed;
 
     // Parse postfix and infix operations that bind tighter than our caller.
@@ -965,7 +965,7 @@ pub fn parse_expr_pratt_chain(
     lhs
 }
 
-pub fn parse_expr_range_limits(p: P<'db>) -> Option<(Span<'db>, AstRangeLimits)> {
+pub fn parse_expr_range_limits(p: P) -> Option<(Span, AstRangeLimits)> {
     let start = p.next_span();
 
     if match_punct_seq(puncts!("..=")).expect(p).is_some() {
@@ -979,7 +979,7 @@ pub fn parse_expr_range_limits(p: P<'db>) -> Option<(Span<'db>, AstRangeLimits)>
     None
 }
 
-pub fn parse_expr_path(p: P<'db>) -> Option<AstExprPath<'db>> {
+pub fn parse_expr_path(p: P) -> Option<AstExprPath> {
     let mut p = p.to_parse_guard(symbol!(s, "path"));
     let p = &mut *p;
 
@@ -1034,7 +1034,7 @@ pub fn parse_expr_path(p: P<'db>) -> Option<AstExprPath<'db>> {
     }
 }
 
-pub fn parse_qualification(p: P<'db>) -> Option<AstQualification<'db>> {
+pub fn parse_qualification(p: P) -> Option<AstQualification> {
     let start = p.next_span();
 
     match_punct(punct!('<')).expect(p)?;
@@ -1055,13 +1055,13 @@ pub fn parse_qualification(p: P<'db>) -> Option<AstQualification<'db>> {
 
 // === Block === //
 
-fn parse_brace_block(p: P<'db>) -> Option<AstBlock<'db>> {
+fn parse_brace_block(p: P) -> Option<AstBlock> {
     match_group(GroupDelimiter::Brace)
         .expect(p)
         .map(|group| parse_block(&mut p.enter(&group)))
 }
 
-fn parse_block(p: P<'db>) -> AstBlock<'db> {
+fn parse_block(p: P) -> AstBlock {
     let start = p.next_span();
 
     let mut stmts = Vec::new();
@@ -1183,13 +1183,13 @@ fn parse_block(p: P<'db>) -> AstBlock<'db> {
 
 // === Patterns === //
 
-pub fn parse_pat(p: P<'db>) -> AstPat<'db> {
+pub fn parse_pat(p: P) -> AstPat {
     _ = match_punct(punct!('|')).expect(p);
 
     parse_pat_no_top_alt(p)
 }
 
-pub fn parse_pat_no_top_alt(p: P<'db>) -> AstPat<'db> {
+pub fn parse_pat_no_top_alt(p: P) -> AstPat {
     let start = p.next_span();
 
     let mut alts = Vec::new();
@@ -1212,9 +1212,9 @@ pub fn parse_pat_no_top_alt(p: P<'db>) -> AstPat<'db> {
     }
 }
 
-pub fn parse_pat_single_arm(p: P<'db>) -> AstPat<'db> {
+pub fn parse_pat_single_arm(p: P) -> AstPat {
     let seed_start = p.next_span();
-    let build_pat = move |kind: AstPatKind<'db>, p: P<'db>| AstPat {
+    let build_pat = move |kind: AstPatKind, p: P| AstPat {
         span: seed_start.to(p.prev_span()),
         kind,
     };
@@ -1394,7 +1394,7 @@ pub fn parse_pat_single_arm(p: P<'db>) -> AstPat<'db> {
     build_pat(AstPatKind::Error(p.stuck().error()), p)
 }
 
-pub fn parse_binding_mode(p: P<'db>) -> AstBindingMode<'db> {
+pub fn parse_binding_mode(p: P) -> AstBindingMode {
     match parse_mutability(p) {
         AstOptMutability::Mut(a) => {
             match parse_mutability(p) {
@@ -1441,7 +1441,7 @@ pub fn parse_binding_mode(p: P<'db>) -> AstBindingMode<'db> {
     }
 }
 
-pub fn parse_pat_lit_expr(p: P<'db>) -> Option<AstExpr<'db>> {
+pub fn parse_pat_lit_expr(p: P) -> Option<AstExpr> {
     if let Some(lit) = parse_expr_literal_as_expr_with_negate(p) {
         return Some(lit);
     }

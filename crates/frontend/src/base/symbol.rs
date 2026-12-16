@@ -1,14 +1,14 @@
 use crate::utils::salsa::{debug_fmt_salsa_id, with_attached_database_assert};
 use compact_str::{CompactString, ToCompactString as _};
-use salsa::{Database, SalsaValue};
+use salsa::Database;
 use std::fmt::{self, Write};
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub struct Symbol<'db> {
-    inner: SymbolInner<'db>,
+#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+pub struct Symbol {
+    inner: SymbolInner,
 }
 
-impl fmt::Debug for Symbol<'_> {
+impl fmt::Debug for Symbol {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         debug_fmt_salsa_id(f, "Symbol", self.inner.0, |f, db| {
             f.write_str(self.text(db))?;
@@ -18,20 +18,20 @@ impl fmt::Debug for Symbol<'_> {
     }
 }
 
-impl fmt::Display for Symbol<'_> {
+impl fmt::Display for Symbol {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         with_attached_database_assert(|db| f.write_str(self.text(db)))
     }
 }
 
-#[salsa::interned]
+#[salsa::interned(no_lifetime)]
 struct SymbolInner {
     #[returns(deref)]
     text: CompactString,
 }
 
-impl<'db> Symbol<'db> {
-    pub fn new(db: &'db dyn Database, text: &str) -> Self {
+impl Symbol {
+    pub fn new(db: &dyn Database, text: &str) -> Self {
         #[derive(Hash)]
         struct Meow<'a>(&'a str);
 
@@ -52,7 +52,7 @@ impl<'db> Symbol<'db> {
         }
     }
 
-    pub fn text(self, db: &'db dyn Database) -> &'db str {
+    pub fn text(self, db: &dyn Database) -> &str {
         self.inner.text(db)
     }
 }

@@ -21,7 +21,7 @@ use crate::{
     punct, symbol,
 };
 
-pub fn parse_mod_contents(p: P<'db>) -> AstItemModuleContents<'db> {
+pub fn parse_mod_contents(p: P) -> AstItemModuleContents {
     let mut inner_attrs = Vec::new();
     let mut items = Vec::new();
 
@@ -73,14 +73,14 @@ pub fn parse_mod_contents(p: P<'db>) -> AstItemModuleContents<'db> {
     AstItemModuleContents { inner_attrs, items }
 }
 
-pub fn parse_item(p: P<'db>, outer_attrs: Vec<AstAttribute<'db>>) -> Option<AstItem<'db>> {
+pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItem> {
     let start = p.next_span();
 
     let vis = parse_visibility(p);
 
     let uncommitted = outer_attrs.is_empty() && vis.kind.is_omitted();
 
-    let make_base = |p: &mut TokenParser<'db>| AstItemBase {
+    let make_base = |p: &mut TokenParser| AstItemBase {
         span: start.to(p.prev_span()),
         outer_attrs,
         vis,
@@ -275,7 +275,7 @@ pub fn parse_item(p: P<'db>, outer_attrs: Vec<AstAttribute<'db>>) -> Option<AstI
     None
 }
 
-pub fn parse_impl_ish_body(p: P<'db>) -> AstImplLikeBody<'db> {
+pub fn parse_impl_ish_body(p: P) -> AstImplLikeBody {
     let Some(group) = match_group(GroupDelimiter::Brace).expect(p) else {
         p.stuck().ignore_not_in_loop();
 
@@ -309,14 +309,14 @@ pub fn parse_impl_ish_body(p: P<'db>) -> AstImplLikeBody<'db> {
     }
 }
 
-pub fn parse_impl_ish_member(p: P<'db>) -> Option<AstImplLikeMember<'db>> {
+pub fn parse_impl_ish_member(p: P) -> Option<AstImplLikeMember> {
     let start = p.next_span();
 
     let attrs = parse_attributes(p);
 
     let vis = parse_visibility(p);
 
-    let make_member = |kind: AstImplLikeMemberKind<'db>, p: P<'db>| {
+    let make_member = |kind: AstImplLikeMemberKind, p: P| {
         Some(AstImplLikeMember {
             span: start.to(p.prev_span()),
             attrs,
@@ -381,7 +381,7 @@ pub fn parse_impl_ish_member(p: P<'db>) -> Option<AstImplLikeMember<'db>> {
     None
 }
 
-pub fn parse_struct_kind(p: P<'db>) -> AstStructKind<'db> {
+pub fn parse_struct_kind(p: P) -> AstStructKind {
     if let Some(paren) = match_group(GroupDelimiter::Paren).expect(p) {
         let fields = parse_comma_group(&mut p.enter(&paren), |p| {
             let start = p.next_span();

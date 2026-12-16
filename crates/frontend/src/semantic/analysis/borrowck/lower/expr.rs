@@ -15,12 +15,12 @@ use crate::{
 };
 use balsa::{Obj, ObjPtrList};
 
-impl<'db> MirFromThirCtx<'db, '_> {
+impl MirFromThirCtx< '_> {
     pub fn lower_expr_rvalue(
         &mut self,
         scope: MirScopeIdx,
-        expr: Obj<'db, ThirExpr<'db>>,
-    ) -> MirRvalue<'db> {
+        expr: Obj< ThirExpr>,
+    ) -> MirRvalue {
         let s = self.session();
 
         let rv = match self.lower_expr_preferred(scope, expr, None) {
@@ -42,9 +42,9 @@ impl<'db> MirFromThirCtx<'db, '_> {
     pub fn lower_expr_place(
         &mut self,
         scope: MirScopeIdx,
-        expr: Obj<'db, ThirExpr<'db>>,
-        mut assign_into: Option<MirPlace<'db>>,
-    ) -> MirPlace<'db> {
+        expr: Obj< ThirExpr>,
+        mut assign_into: Option<MirPlace>,
+    ) -> MirPlace {
         let s = self.session();
 
         let rv = match self.lower_expr_preferred(scope, expr, assign_into) {
@@ -88,8 +88,8 @@ impl<'db> MirFromThirCtx<'db, '_> {
     pub fn lower_expr_operand(
         &mut self,
         scope: MirScopeIdx,
-        expr: Obj<'db, ThirExpr<'db>>,
-    ) -> MirOperand<'db> {
+        expr: Obj< ThirExpr>,
+    ) -> MirOperand {
         let s = self.session();
         let place = self.lower_expr_place(scope, expr, None);
 
@@ -101,8 +101,8 @@ impl<'db> MirFromThirCtx<'db, '_> {
     pub fn lower_expr_operand_list(
         &mut self,
         scope: MirScopeIdx,
-        expr: ObjPtrList<'db, ThirExpr<'db>>,
-    ) -> Box<[MirOperand<'db>]> {
+        expr: ObjPtrList< ThirExpr>,
+    ) -> Box<[MirOperand]> {
         let s = self.session();
 
         expr.r(s)
@@ -115,9 +115,9 @@ impl<'db> MirFromThirCtx<'db, '_> {
     pub fn lower_expr_preferred(
         &mut self,
         scope: MirScopeIdx,
-        expr: Obj<'db, ThirExpr<'db>>,
-        mut assign_into: Option<MirPlace<'db>>,
-    ) -> MirRvalueOrPlace<'db> {
+        expr: Obj< ThirExpr>,
+        mut assign_into: Option<MirPlace>,
+    ) -> MirRvalueOrPlace {
         let s = self.session();
 
         match *expr.r(s).kind {
@@ -343,7 +343,7 @@ impl<'db> MirFromThirCtx<'db, '_> {
                         this.lower_expr_place(scope, truthy, Some(assign_into));
                     },
                     falsy.map(|falsy| {
-                        move |this: &mut MirFromThirCtx<'db, '_>, scope| {
+                        move |this: &mut MirFromThirCtx< '_>, scope| {
                             this.lower_expr_place(scope, falsy, Some(assign_into));
                         }
                     }),
@@ -372,8 +372,8 @@ impl<'db> MirFromThirCtx<'db, '_> {
     pub fn lower_block_flat(
         &mut self,
         scope: MirScopeIdx,
-        block: Obj<'db, ThirBlock<'db>>,
-        assign_into: Option<MirPlace<'db>>,
+        block: Obj< ThirBlock>,
+        assign_into: Option<MirPlace>,
     ) {
         let s = self.session();
 
@@ -427,7 +427,7 @@ impl<'db> MirFromThirCtx<'db, '_> {
     pub fn lower_if_expr(
         &mut self,
         scope: MirScopeIdx,
-        cond: Obj<'db, ThirExpr<'db>>,
+        cond: Obj< ThirExpr>,
         if_truthy: impl FnOnce(&mut Self, MirScopeIdx),
         if_falsy: Option<impl FnOnce(&mut Self, MirScopeIdx)>,
     ) {
@@ -476,7 +476,7 @@ impl<'db> MirFromThirCtx<'db, '_> {
                     CanHoistLocals::Yes,
                     |this, break_if_falsy| {
                         let lower_cond =
-                            |this: &mut MirFromThirCtx<'db, '_>, cond: Obj<'db, ThirExpr<'db>>| {
+                            |this: &mut MirFromThirCtx< '_>, cond: Obj< ThirExpr>| {
                                 let cond = this.lower_expr_operand(break_if_falsy, cond);
 
                                 this.push_if(
@@ -530,9 +530,9 @@ impl<'db> MirFromThirCtx<'db, '_> {
     pub fn create_assign_into_place_if_needed(
         &mut self,
         scope: MirScopeIdx,
-        place: &mut Option<MirPlace<'db>>,
-        ty: SigTy<'db>,
-    ) -> MirPlace<'db> {
+        place: &mut Option<MirPlace>,
+        ty: SigTy,
+    ) -> MirPlace {
         let s = self.session();
 
         *place.get_or_insert_with(|| MirPlace {

@@ -25,18 +25,18 @@ use salsa::SalsaValue;
 
 // === Result Definition === //
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub enum ExprPathResult<'db> {
-    Resolved(ExprPathResolution<'db>),
-    UnboundLocal(LocalNameIdent<'db>),
+#[derive(Debug, Copy, Clone)]
+pub enum ExprPathResult {
+    Resolved(ExprPathResolution),
+    UnboundLocal(LocalNameIdent),
     Fail(ErrorGuaranteed),
 }
 
-impl<'db> ExprPathResult<'db> {
+impl ExprPathResult {
     pub fn fail_on_unbound_local(
         self,
-        s: &'db Session,
-    ) -> Result<ExprPathResolution<'db>, ErrorGuaranteed> {
+        s: &Session,
+    ) -> Result<ExprPathResolution, ErrorGuaranteed> {
         match self {
             ExprPathResult::Resolved(res) => Ok(res),
             ExprPathResult::UnboundLocal(ident) => Err(Diag::span_err(
@@ -50,9 +50,9 @@ impl<'db> ExprPathResult<'db> {
 
     pub fn as_ident_or_res(
         self,
-        s: &'db Session,
-        path: &AstExprPath<'db>,
-    ) -> Result<ExprPathIdentOrResolution<'db>, ErrorGuaranteed> {
+        s: &Session,
+        path: &AstExprPath,
+    ) -> Result<ExprPathIdentOrResolution, ErrorGuaranteed> {
         match self {
             ExprPathResult::Resolved(res) => {
                 if let ExprPathResolution::Local(def) = res {
@@ -69,31 +69,31 @@ impl<'db> ExprPathResult<'db> {
     }
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub enum ExprPathResolution<'db> {
+#[derive(Debug, Copy, Clone)]
+pub enum ExprPathResolution {
     /// A reference to the `Self` type by itself.
     ResolvedSelfTy,
 
     /// A reference to a module or perhaps a scope.
-    ResolvedModule(Obj<'db, Item<'db>>),
+    ResolvedModule(Obj< Item>),
 
     /// A reference to some resolved ADT with some optional generic parameters.
-    ResolvedAdt(Obj<'db, AdtItem<'db>>, SigGenericList<'db>),
+    ResolvedAdt(Obj< AdtItem>, SigGenericList),
 
     /// A reference to some resolved enum variant with some optional generic parameters.
-    ResolvedEnumVariant(Obj<'db, EnumVariantItem<'db>>, SigGenericList<'db>),
+    ResolvedEnumVariant(Obj< EnumVariantItem>, SigGenericList),
 
     /// A reference to a function item with some optional generic parameters.
-    ResolvedFn(Obj<'db, FnItem<'db>>, Option<SigGenericList<'db>>),
+    ResolvedFn(Obj< FnItem>, Option<SigGenericList>),
 
     /// A reference to a trait.
-    ResolvedTrait(Obj<'db, TraitItem<'db>>, SigTraitParamList<'db>),
+    ResolvedTrait(Obj< TraitItem>, SigTraitParamList),
 
     /// A reference to a type alias.
-    ResolvedTypeAlias(Obj<'db, TypeAliasItem<'db>>, SigGenericList<'db>),
+    ResolvedTypeAlias(Obj< TypeAliasItem>, SigGenericList),
 
     /// A reference to a generic type.
-    ResolvedGeneric(Obj<'db, TypeGeneric<'db>>),
+    ResolvedGeneric(Obj< TypeGeneric>),
 
     /// A reference to a type with some further qualifications for methods or enum variants that
     /// cannot be solved at lowering time. Note that types without further qualifications will be
@@ -134,23 +134,23 @@ pub enum ExprPathResolution<'db> {
     ///     - `assoc_args = None`
     ///
     TypeRelative {
-        self_ty: SigTy<'db>,
-        as_trait: Option<SigTraitSpec<'db>>,
-        assoc: TypeRelativeAssoc<'db>,
+        self_ty: SigTy,
+        as_trait: Option<SigTraitSpec>,
+        assoc: TypeRelativeAssoc,
     },
 
     /// A reference to a local defined within the current function.
-    Local(Obj<'db, HirLocal<'db>>),
+    Local(Obj< HirLocal>),
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub struct TypeRelativeAssoc<'db> {
-    pub name: Ident<'db>,
-    pub args: Option<SigGenericList<'db>>,
+#[derive(Debug, Copy, Clone)]
+pub struct TypeRelativeAssoc {
+    pub name: Ident,
+    pub args: Option<SigGenericList>,
 }
 
-impl<'db> ExprPathResolution<'db> {
-    pub fn bare_what(self, s: &'db Session) -> String {
+impl ExprPathResolution {
+    pub fn bare_what(self, s: &Session) -> String {
         match self {
             ExprPathResolution::ResolvedSelfTy => "`Self`".to_string(),
             ExprPathResolution::ResolvedModule(def) => def.r(s).bare_category_path(s),
@@ -175,31 +175,31 @@ impl<'db> ExprPathResolution<'db> {
     }
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub enum ExprPathIdentOrResolution<'db> {
-    Ident(LocalNameIdent<'db>),
-    Resolution(ExprPathResolution<'db>),
+#[derive(Debug, Copy, Clone)]
+pub enum ExprPathIdentOrResolution {
+    Ident(LocalNameIdent),
+    Resolution(ExprPathResolution),
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub enum PathResolvedValue<'db> {
-    Local(Obj<'db, HirLocal<'db>>),
-    FnItem(Obj<'db, FnItem<'db>>, Option<SigGenericList<'db>>),
+#[derive(Debug, Copy, Clone)]
+pub enum PathResolvedValue {
+    Local(Obj< HirLocal>),
+    FnItem(Obj< FnItem>, Option<SigGenericList>),
     TypeRelative {
-        self_ty: SigTy<'db>,
-        as_trait: Option<SigTraitSpec<'db>>,
-        assoc: TypeRelativeAssoc<'db>,
+        self_ty: SigTy,
+        as_trait: Option<SigTraitSpec>,
+        assoc: TypeRelativeAssoc,
     },
-    AdtCtorTy(SigTy<'db>),
-    AdtCtorEnumVariant(Obj<'db, EnumVariantItem<'db>>, SigGenericList<'db>),
+    AdtCtorTy(SigTy),
+    AdtCtorEnumVariant(Obj< EnumVariantItem>, SigGenericList),
 }
 
-impl<'db> ExprPathResolution<'db> {
+impl ExprPathResolution {
     pub fn as_value(
         self,
-        s: &'db Session,
-        path: &AstExprPath<'db>,
-    ) -> Option<PathResolvedValue<'db>> {
+        s: &Session,
+        path: &AstExprPath,
+    ) -> Option<PathResolvedValue> {
         if let Some(resolved_ty) = self.as_resolved_ty(s, path) {
             return Some(PathResolvedValue::AdtCtorTy(resolved_ty));
         }
@@ -227,9 +227,9 @@ impl<'db> ExprPathResolution<'db> {
 
     pub fn as_adt(
         self,
-        s: &'db Session,
-        path: &AstExprPath<'db>,
-    ) -> Option<AdtCtorUnresolved<'db>> {
+        s: &Session,
+        path: &AstExprPath,
+    ) -> Option<AdtCtorUnresolved> {
         if let Some(resolved_ty) = self.as_resolved_ty(s, path) {
             return Some(AdtCtorUnresolved::ResolvedTy(resolved_ty));
         }
@@ -247,7 +247,7 @@ impl<'db> ExprPathResolution<'db> {
         }
     }
 
-    pub fn as_resolved_ty(self, s: &'db Session, path: &AstExprPath<'db>) -> Option<SigTy<'db>> {
+    pub fn as_resolved_ty(self, s: &Session, path: &AstExprPath) -> Option<SigTy> {
         match self {
             ExprPathResolution::ResolvedSelfTy => Some(
                 SigTyInner {
@@ -289,8 +289,8 @@ impl<'db> ExprPathResolution<'db> {
 
 // === Resolution Routine === //
 
-impl<'db> IntraItemLowerCtxt<'db, '_> {
-    pub fn resolve_expr_path(&mut self, path: &AstExprPath<'db>) -> ExprPathResult<'db> {
+impl IntraItemLowerCtxt< '_> {
+    pub fn resolve_expr_path(&mut self, path: &AstExprPath) -> ExprPathResult {
         let s = self.session;
 
         match &path.kind {
@@ -352,7 +352,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
         }
     }
 
-    pub fn resolve_bare_expr_path(&mut self, path: &AstParamedPath<'db>) -> ExprPathResult<'db> {
+    pub fn resolve_bare_expr_path(&mut self, path: &AstParamedPath) -> ExprPathResult {
         let s = self.session;
 
         // See whether we can resolve this as a `self` or as a function local.
@@ -509,10 +509,10 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn resolve_bare_expr_path_from_adt(
         &mut self,
-        adt: Obj<'db, AdtItem<'db>>,
-        adt_segment: &AstParamedPathSegment<'db>,
-        additional_segments: &[AstParamedPathSegment<'db>],
-    ) -> ExprPathResult<'db> {
+        adt: Obj< AdtItem>,
+        adt_segment: &AstParamedPathSegment,
+        additional_segments: &[AstParamedPathSegment],
+    ) -> ExprPathResult {
         let s = self.session;
         let mut resolver = FrozenModuleResolver(s);
 
@@ -593,11 +593,11 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn resolve_bare_expr_path_from_enum_variant(
         &mut self,
-        variant: Obj<'db, EnumVariantItem<'db>>,
-        first_generics: Option<SigGenericList<'db>>,
-        variant_segment: &AstParamedPathSegment<'db>,
-        additional_segments: &[AstParamedPathSegment<'db>],
-    ) -> ExprPathResolution<'db> {
+        variant: Obj< EnumVariantItem>,
+        first_generics: Option<SigGenericList>,
+        variant_segment: &AstParamedPathSegment,
+        additional_segments: &[AstParamedPathSegment],
+    ) -> ExprPathResolution {
         let s = self.session;
         let resolver = FrozenModuleResolver(s);
 
@@ -641,10 +641,10 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn resolve_bare_expr_path_from_trait(
         &mut self,
-        def: Obj<'db, TraitItem<'db>>,
-        def_segment: &AstParamedPathSegment<'db>,
-        segments: &[AstParamedPathSegment<'db>],
-    ) -> ExprPathResult<'db> {
+        def: Obj< TraitItem>,
+        def_segment: &AstParamedPathSegment,
+        segments: &[AstParamedPathSegment],
+    ) -> ExprPathResult {
         let s = self.session;
 
         let as_trait_generics = self.lower_generics_of_trait_spec_in_fn(
@@ -675,10 +675,10 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn resolve_bare_expr_path_from_type_alias(
         &mut self,
-        def: Obj<'db, TypeAliasItem<'db>>,
-        def_segment: &AstParamedPathSegment<'db>,
-        segments: &[AstParamedPathSegment<'db>],
-    ) -> ExprPathResult<'db> {
+        def: Obj< TypeAliasItem>,
+        def_segment: &AstParamedPathSegment,
+        segments: &[AstParamedPathSegment],
+    ) -> ExprPathResult {
         let s = self.session;
 
         let params = self.lower_generics_of_entirely_positional(
@@ -701,10 +701,10 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn resolve_bare_expr_path_from_func(
         &mut self,
-        def: Obj<'db, FnItem<'db>>,
-        def_segment: &AstParamedPathSegment<'db>,
-        segments: &[AstParamedPathSegment<'db>],
-    ) -> ExprPathResult<'db> {
+        def: Obj< FnItem>,
+        def_segment: &AstParamedPathSegment,
+        segments: &[AstParamedPathSegment],
+    ) -> ExprPathResult {
         let s = self.session;
 
         if let Some(extra_segment) = segments.first() {
@@ -729,8 +729,8 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn lower_rest_as_type_relative_assoc(
         &mut self,
-        rest: &[AstParamedPathSegment<'db>],
-    ) -> Result<Option<TypeRelativeAssoc<'db>>, ErrorGuaranteed> {
+        rest: &[AstParamedPathSegment],
+    ) -> Result<Option<TypeRelativeAssoc>, ErrorGuaranteed> {
         let s = self.session;
         let segment = match rest {
             [] => {

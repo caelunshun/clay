@@ -30,11 +30,11 @@ impl TakenIfEq {
 }
 
 pub trait MirScopedBuilder<'db: 'a, 'a> {
-    fn raw_builder(&mut self) -> &mut RawMirScopedBuilder<'db>;
+    fn raw_builder(&mut self) -> &mut RawMirScopedBuilder;
 
-    fn trait_cache(&mut self) -> &mut TraitCache<'db, 'a>;
+    fn trait_cache(&mut self) -> &mut TraitCache< 'a>;
 
-    fn push_local(&mut self, in_scope: MirScopeIdx, local: MirLocal<'db>) -> MirLocalIdx {
+    fn push_local(&mut self, in_scope: MirScopeIdx, local: MirLocal) -> MirLocalIdx {
         let can_omit_drop = self.trait_cache().can_omit_drop(local.ty);
 
         self.raw_builder()
@@ -48,9 +48,9 @@ pub trait MirScopedBuilder<'db: 'a, 'a> {
     fn push_assign(
         &mut self,
         expected_top: MirScopeIdx,
-        source_info: MirSourceInfo<'db>,
-        lhs: MirPlace<'db>,
-        rhs: MirRvalue<'db>,
+        source_info: MirSourceInfo,
+        lhs: MirPlace,
+        rhs: MirRvalue,
     ) {
         self.raw_builder().push_stmt(expected_top, || MirStmt {
             source_info,
@@ -61,9 +61,9 @@ pub trait MirScopedBuilder<'db: 'a, 'a> {
     fn push_discard(
         &mut self,
         expected_top: MirScopeIdx,
-        source_info: MirSourceInfo<'db>,
-        rhs_ty: SigTy<'db>,
-        rhs: MirRvalue<'db>,
+        source_info: MirSourceInfo,
+        rhs_ty: SigTy,
+        rhs: MirRvalue,
     ) {
         self.raw_builder().push_stmt(expected_top, || MirStmt {
             source_info,
@@ -74,10 +74,10 @@ pub trait MirScopedBuilder<'db: 'a, 'a> {
     fn push_call(
         &mut self,
         expected_top: MirScopeIdx,
-        source_info: MirSourceInfo<'db>,
-        destination: MirPlace<'db>,
-        callee: MirOperand<'db>,
-        args: impl IntoIterator<Item = MirOperand<'db>>,
+        source_info: MirSourceInfo,
+        destination: MirPlace,
+        callee: MirOperand,
+        args: impl IntoIterator<Item = MirOperand>,
     ) {
         self.raw_builder()
             .push_unwind_terminator(expected_top, |target, unwind| MirTerminator {
@@ -93,7 +93,7 @@ pub trait MirScopedBuilder<'db: 'a, 'a> {
             });
     }
 
-    fn push_unreachable(&mut self, expected_top: MirScopeIdx, source_info: MirSourceInfo<'db>) {
+    fn push_unreachable(&mut self, expected_top: MirScopeIdx, source_info: MirSourceInfo) {
         self.raw_builder()
             .push_unreachable(expected_top, source_info);
     }
@@ -101,14 +101,14 @@ pub trait MirScopedBuilder<'db: 'a, 'a> {
     fn push_break(
         &mut self,
         expected_top: MirScopeIdx,
-        source_info: MirSourceInfo<'db>,
+        source_info: MirSourceInfo,
         target: MirScopeIdx,
     ) {
         self.raw_builder()
             .push_break(expected_top, source_info, target);
     }
 
-    fn push_fallthrough(&mut self, expected_top: MirScopeIdx, source_info: MirSourceInfo<'db>) {
+    fn push_fallthrough(&mut self, expected_top: MirScopeIdx, source_info: MirSourceInfo) {
         self.raw_builder()
             .push_break(expected_top, source_info, expected_top);
     }
@@ -116,14 +116,14 @@ pub trait MirScopedBuilder<'db: 'a, 'a> {
     fn push_continue(
         &mut self,
         expected_top: MirScopeIdx,
-        source_info: MirSourceInfo<'db>,
+        source_info: MirSourceInfo,
         target: MirScopeIdx,
     ) {
         self.raw_builder()
             .push_continue(expected_top, source_info, target);
     }
 
-    fn push_return(&mut self, expected_top: MirScopeIdx, source_info: MirSourceInfo<'db>) {
+    fn push_return(&mut self, expected_top: MirScopeIdx, source_info: MirSourceInfo) {
         self.raw_builder()
             .push_break(expected_top, source_info, MirScopeIdx::ENTRY);
     }
@@ -131,7 +131,7 @@ pub trait MirScopedBuilder<'db: 'a, 'a> {
     fn push_scope(
         &mut self,
         expected_top: MirScopeIdx,
-        source_info: MirSourceInfo<'db>,
+        source_info: MirSourceInfo,
         can_hoist_locals: CanHoistLocals,
         f: impl FnOnce(&mut Self, MirScopeIdx),
     ) {
@@ -160,7 +160,7 @@ pub trait MirScopedBuilder<'db: 'a, 'a> {
     fn push_loop(
         &mut self,
         expected_top: MirScopeIdx,
-        source_info: MirSourceInfo<'db>,
+        source_info: MirSourceInfo,
         can_hoist_locals: CanHoistLocals,
         f: impl FnOnce(&mut Self, MirScopeIdx),
     ) {
@@ -178,8 +178,8 @@ pub trait MirScopedBuilder<'db: 'a, 'a> {
     fn push_if(
         &mut self,
         expected_top: MirScopeIdx,
-        source_info: MirSourceInfo<'db>,
-        discr: MirOperand<'db>,
+        source_info: MirSourceInfo,
+        discr: MirOperand,
         kind: TakenIfEq,
         can_hoist_locals: CanHoistLocals,
         if_taken: impl FnOnce(&mut Self, MirScopeIdx),
@@ -215,8 +215,8 @@ pub trait MirScopedBuilder<'db: 'a, 'a> {
     fn push_if_else(
         &mut self,
         expected_top: MirScopeIdx,
-        source_info: MirSourceInfo<'db>,
-        discr: MirOperand<'db>,
+        source_info: MirSourceInfo,
+        discr: MirOperand,
         kind: TakenIfEq,
         can_hoist_locals: CanHoistLocals,
         if_taken: impl FnOnce(&mut Self, MirScopeIdx),
@@ -265,17 +265,17 @@ pub trait MirScopedBuilder<'db: 'a, 'a> {
     }
 }
 
-pub struct MirScopedBuilderRef<'db, 'a, 'b> {
-    pub raw_builder: &'a mut RawMirScopedBuilder<'db>,
-    pub trait_cache: &'a mut TraitCache<'db, 'b>,
+pub struct MirScopedBuilderRef< 'a, 'b> {
+    pub raw_builder: &'a mut RawMirScopedBuilder,
+    pub trait_cache: &'a mut TraitCache< 'b>,
 }
 
-impl<'db, 'b> MirScopedBuilder<'db, 'b> for MirScopedBuilderRef<'db, '_, 'b> {
-    fn raw_builder(&mut self) -> &mut RawMirScopedBuilder<'db> {
+impl< 'b> MirScopedBuilder< 'b> for MirScopedBuilderRef< '_, 'b> {
+    fn raw_builder(&mut self) -> &mut RawMirScopedBuilder {
         self.raw_builder
     }
 
-    fn trait_cache(&mut self) -> &mut TraitCache<'db, 'b> {
+    fn trait_cache(&mut self) -> &mut TraitCache< 'b> {
         self.trait_cache
     }
 }

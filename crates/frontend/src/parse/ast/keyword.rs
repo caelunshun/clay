@@ -47,13 +47,13 @@ macro_rules! define_keywords {
                 }
             }
 
-            pub fn symbol<'db>(self, s: &'db Session) -> Symbol<'db> {
+            pub fn symbol(self, s: &Session) -> Symbol {
                 match self {
                     $(Self::$name => symbol!(s, $text),)*
                 }
             }
 
-            pub fn expectation_name<'db>(self, s: &'db Session) -> Symbol<'db> {
+            pub fn expectation_name(self, s: &Session) -> Symbol {
                 match self {
                     $(Self::$name => symbol!(s, concat!("`", $text, "`")),)*
                 }
@@ -173,7 +173,7 @@ macro_rules! define_punct_seqs {
                 }
             }
 
-            pub fn bare_name<'db>(self, s: &'db Session) -> Symbol<'db> {
+            pub fn bare_name(self, s: &Session) -> Symbol {
                 match self {
                     $(Self::$name => symbol!(s, concat!(
                         $($text,)*
@@ -181,7 +181,7 @@ macro_rules! define_punct_seqs {
                 }
             }
 
-            pub fn expectation_name<'db>(self, s: &'db Session) -> Symbol<'db> {
+            pub fn expectation_name(self, s: &Session) -> Symbol {
                 match self {
                     $(Self::$name => symbol!(s, concat!(
                         "`",
@@ -244,14 +244,14 @@ pub enum AnyPunct {
 }
 
 impl AnyPunct {
-    pub fn bare_name<'db>(self, s: &'db Session) -> Symbol<'db> {
+    pub fn bare_name(self, s: &Session) -> Symbol {
         match self {
             AnyPunct::Single(v) => v.bare_name(s),
             AnyPunct::Seq(v) => v.bare_name(s),
         }
     }
 
-    pub fn expectation_name<'db>(self, s: &'db Session) -> Symbol<'db> {
+    pub fn expectation_name(self, s: &Session) -> Symbol {
         match self {
             AnyPunct::Single(v) => v.expectation_name(s),
             AnyPunct::Seq(v) => v.expectation_name(s),

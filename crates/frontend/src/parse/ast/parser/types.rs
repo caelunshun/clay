@@ -22,7 +22,7 @@ use crate::{
 
 // === Trait Clauses === //
 
-pub fn parse_trait_clause_list(p: P<'db>) -> AstTraitClauseList<'db> {
+pub fn parse_trait_clause_list(p: P) -> AstTraitClauseList {
     let start = p.next_span();
 
     let mut clauses = Vec::new();
@@ -41,7 +41,7 @@ pub fn parse_trait_clause_list(p: P<'db>) -> AstTraitClauseList<'db> {
     }
 }
 
-pub fn parse_trait_clause(p: P<'db>) -> Result<AstTraitClause<'db>, ErrorGuaranteed> {
+pub fn parse_trait_clause(p: P) -> Result<AstTraitClause, ErrorGuaranteed> {
     let start = p.next_span();
 
     if match_punct(punct!('&')).expect(p).is_some() {
@@ -80,7 +80,7 @@ pub fn parse_trait_clause(p: P<'db>) -> Result<AstTraitClause<'db>, ErrorGuarant
     Err(p.stuck().error())
 }
 
-pub fn parse_named_spec(p: P<'db>) -> Option<AstNamedSpec<'db>> {
+pub fn parse_named_spec(p: P) -> Option<AstNamedSpec> {
     let start = p.next_span();
 
     let path = parse_bare_path(p)?;
@@ -94,7 +94,7 @@ pub fn parse_named_spec(p: P<'db>) -> Option<AstNamedSpec<'db>> {
     })
 }
 
-pub fn parse_hrtb_binder(p: P<'db>) -> Option<AstHrtbBinder<'db>> {
+pub fn parse_hrtb_binder(p: P) -> Option<AstHrtbBinder> {
     let start = p.next_span();
 
     match_kw(kw!("for")).expect(p)?;
@@ -112,7 +112,7 @@ pub fn parse_hrtb_binder(p: P<'db>) -> Option<AstHrtbBinder<'db>> {
 
 // === Generic Parameters === //
 
-pub fn parse_generic_param_list(p: P<'db>) -> Option<AstGenericParamList<'db>> {
+pub fn parse_generic_param_list(p: P) -> Option<AstGenericParamList> {
     let start = p.next_span();
 
     match_punct(punct!('<')).expect(p)?;
@@ -132,7 +132,7 @@ pub fn parse_generic_param_list(p: P<'db>) -> Option<AstGenericParamList<'db>> {
     })
 }
 
-pub fn parse_generic_param(p: P<'db>) -> AstGenericParam<'db> {
+pub fn parse_generic_param(p: P) -> AstGenericParam {
     let start = p.next_span();
 
     if let Some(path) = parse_bare_path(p) {
@@ -196,7 +196,7 @@ pub fn parse_generic_param(p: P<'db>) -> AstGenericParam<'db> {
 
 // === Types === //
 
-pub fn parse_ty_or_re(p: P<'db>) -> AstTyOrRe<'db> {
+pub fn parse_ty_or_re(p: P) -> AstTyOrRe {
     if let Some(lt) = match_lifetime().expect(p) {
         return AstTyOrRe::Re(lt);
     }
@@ -204,22 +204,22 @@ pub fn parse_ty_or_re(p: P<'db>) -> AstTyOrRe<'db> {
     AstTyOrRe::Ty(parse_ty(p))
 }
 
-pub fn parse_ty(p: P<'db>) -> AstTy<'db> {
+pub fn parse_ty(p: P) -> AstTy {
     parse_ty_pratt(p, Bp::MIN)
 }
 
-pub fn parse_ty_pratt(p: P<'db>, min_bp: Bp) -> AstTy<'db> {
+pub fn parse_ty_pratt(p: P, min_bp: Bp) -> AstTy {
     let seed = parse_ty_pratt_seed(p);
 
     parse_ty_pratt_chain(p, min_bp, seed)
 }
 
-pub fn parse_ty_pratt_seed(p: P<'db>) -> AstTy<'db> {
+pub fn parse_ty_pratt_seed(p: P) -> AstTy {
     let mut p = p.to_parse_guard(symbol!(s, "type"));
     let p = &mut *p;
 
     let seed_start = p.next_span();
-    let build_ty = move |kind: AstTyKind<'db>, p: P<'db>| AstTy {
+    let build_ty = move |kind: AstTyKind, p: P| AstTy {
         span: seed_start.to(p.prev_span()),
         kind,
     };
@@ -304,12 +304,12 @@ pub fn parse_ty_pratt_seed(p: P<'db>) -> AstTy<'db> {
     build_ty(AstTyKind::Error(p.stuck().error()), p)
 }
 
-pub fn parse_ty_pratt_chain(p: P<'db>, min_bp: Bp, seed: AstTy<'db>) -> AstTy<'db> {
+pub fn parse_ty_pratt_chain(p: P, min_bp: Bp, seed: AstTy) -> AstTy {
     _ = (p, min_bp);
     seed
 }
 
-pub fn parse_return_ty(p: P<'db>) -> AstReturnTy<'db> {
+pub fn parse_return_ty(p: P) -> AstReturnTy {
     if match_punct_seq(puncts!("->")).expect(p).is_none() {
         return AstReturnTy::Omitted;
     }

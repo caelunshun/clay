@@ -25,28 +25,28 @@ struct PatLowerScopes {
     pub break_on_reject: MirScopeIdx,
 }
 
-type LateUseProxyMap<'db> = FastHashMap<MirLocalIdx, LateUseProxyEntry<'db>>;
+type LateUseProxyMap = FastHashMap<MirLocalIdx, LateUseProxyEntry>;
 
-#[derive(SalsaValue)]
-struct LateUseProxyEntry<'db> {
-    ref_place: MirPlace<'db>,
-    can_move_from: Option<Vec<MirPlace<'db>>>,
+
+struct LateUseProxyEntry {
+    ref_place: MirPlace,
+    can_move_from: Option<Vec<MirPlace>>,
 }
 
-impl<'db> MirFromThirCtx<'db, '_> {
+impl MirFromThirCtx< '_> {
     pub fn lower_fn_arg(
         &mut self,
-        span: Span<'db>,
+        span: Span,
         scope: MirScopeIdx,
-        arg_pat: Obj<'db, ThirPat<'db>>,
-        arg_value: MirPlace<'db>,
+        arg_pat: Obj< ThirPat>,
+        arg_value: MirPlace,
     ) {
         self.lower_let_stmt_common(span, scope, arg_pat, arg_value, |this, reject_scope| {
             this.push_unreachable(reject_scope, MirSourceInfo::Todo);
         });
     }
 
-    pub fn lower_let_stmt(&mut self, scope: MirScopeIdx, stmt: Obj<'db, ThirLetStmt<'db>>) {
+    pub fn lower_let_stmt(&mut self, scope: MirScopeIdx, stmt: Obj< ThirLetStmt>) {
         let s = self.session();
 
         let ThirLetStmt {
@@ -76,10 +76,10 @@ impl<'db> MirFromThirCtx<'db, '_> {
 
     fn lower_let_stmt_common(
         &mut self,
-        span: Span<'db>,
+        span: Span,
         scope: MirScopeIdx,
-        pat: Obj<'db, ThirPat<'db>>,
-        scrutinee: MirPlace<'db>,
+        pat: Obj< ThirPat>,
+        scrutinee: MirPlace,
         on_reject: impl FnOnce(&mut Self, MirScopeIdx),
     ) {
         // Constructs the following nested scopes...
@@ -134,9 +134,9 @@ impl<'db> MirFromThirCtx<'db, '_> {
     pub fn lower_match(
         &mut self,
         scope: MirScopeIdx,
-        scrutinee: Obj<'db, ThirExpr<'db>>,
-        arms: ObjList<'db, ThirMatchArm<'db>>,
-        out_place: MirPlace<'db>,
+        scrutinee: Obj< ThirExpr>,
+        arms: ObjList< ThirMatchArm>,
+        out_place: MirPlace,
     ) {
         let s = self.session();
 
@@ -229,7 +229,7 @@ impl<'db> MirFromThirCtx<'db, '_> {
                                                     guard_scope,
                                                 );
                                             },
-                                            Some(|this: &mut MirFromThirCtx<'db, '_>, falsy_scope| {
+                                            Some(|this: &mut MirFromThirCtx< '_>, falsy_scope| {
                                                 this.push_break(
                                                     falsy_scope,
                                                     MirSourceInfo::Todo,
@@ -260,8 +260,8 @@ impl<'db> MirFromThirCtx<'db, '_> {
     pub fn lower_let_expr(
         &mut self,
         break_if_falsy: MirScopeIdx,
-        pat: Obj<'db, ThirPat<'db>>,
-        scrutinee: Obj<'db, ThirExpr<'db>>,
+        pat: Obj< ThirPat>,
+        scrutinee: Obj< ThirExpr>,
     ) {
         let s = self.session();
 
@@ -305,7 +305,7 @@ impl<'db> MirFromThirCtx<'db, '_> {
         self.materialize_late_use_proxies(pat.r(s).span, break_if_falsy, late_use_proxies);
     }
 
-    fn lower_pat_names(&mut self, local_scope: MirScopeIdx, pat: Obj<'db, ThirPat<'db>>) {
+    fn lower_pat_names(&mut self, local_scope: MirScopeIdx, pat: Obj< ThirPat>) {
         let s = self.session();
 
         match *pat.r(s).kind {
@@ -351,10 +351,10 @@ impl<'db> MirFromThirCtx<'db, '_> {
 
     fn lower_pat(
         &mut self,
-        late_use_proxies: &mut LateUseProxyMap<'db>,
+        late_use_proxies: &mut LateUseProxyMap,
         scopes: PatLowerScopes,
-        pat: Obj<'db, ThirPat<'db>>,
-        scrutinee: MirPlace<'db>,
+        pat: Obj< ThirPat>,
+        scrutinee: MirPlace,
     ) {
         debug_assert!(self.can_hoist_local_into(scopes.local_scope));
 
@@ -502,9 +502,9 @@ impl<'db> MirFromThirCtx<'db, '_> {
 
     fn lower_pat_and(
         &mut self,
-        late_use_proxies: &mut LateUseProxyMap<'db>,
+        late_use_proxies: &mut LateUseProxyMap,
         scopes: PatLowerScopes,
-        children: impl IntoIterator<Item = (Obj<'db, ThirPat<'db>>, MirPlace<'db>)>,
+        children: impl IntoIterator<Item = (Obj< ThirPat>, MirPlace)>,
     ) {
         for (pat, scrutinee) in children {
             self.push_scope(
@@ -536,9 +536,9 @@ impl<'db> MirFromThirCtx<'db, '_> {
 
     fn lower_pat_or(
         &mut self,
-        late_use_proxies: &mut LateUseProxyMap<'db>,
+        late_use_proxies: &mut LateUseProxyMap,
         scopes: PatLowerScopes,
-        children: impl IntoIterator<Item = (Obj<'db, ThirPat<'db>>, MirPlace<'db>)>,
+        children: impl IntoIterator<Item = (Obj< ThirPat>, MirPlace)>,
     ) {
         for (pat, scrutinee) in children {
             self.push_scope(
@@ -570,9 +570,9 @@ impl<'db> MirFromThirCtx<'db, '_> {
 
     fn materialize_late_use_proxies(
         &mut self,
-        span: Span<'db>,
+        span: Span,
         scope: MirScopeIdx,
-        map: LateUseProxyMap<'db>,
+        map: LateUseProxyMap,
     ) {
         let s = self.session();
 
@@ -599,7 +599,7 @@ impl<'db> MirFromThirCtx<'db, '_> {
     fn ensure_local_defined(
         &mut self,
         local_scope: MirScopeIdx,
-        local: Obj<'db, ThirLocal<'db>>,
+        local: Obj< ThirLocal>,
     ) -> MirLocalIdx {
         let s = self.session();
 

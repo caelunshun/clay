@@ -12,18 +12,18 @@ use crate::{
 use balsa::Obj;
 use salsa::SalsaValue;
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub enum CheckedRangeExpr<'db> {
+#[derive(Debug, Copy, Clone)]
+pub enum CheckedRangeExpr {
     Full,
-    RangeFrom(Ty<'db>),
-    RangeTo(Ty<'db>),
-    Range(Ty<'db>),
-    RangeToInclusive(Ty<'db>),
-    RangeInclusive(Ty<'db>),
+    RangeFrom(Ty),
+    RangeTo(Ty),
+    Range(Ty),
+    RangeToInclusive(Ty),
+    RangeInclusive(Ty),
 }
 
-impl<'db> CheckedRangeExpr<'db> {
-    pub fn elem_ty(self) -> Option<Ty<'db>> {
+impl CheckedRangeExpr {
+    pub fn elem_ty(self) -> Option<Ty> {
         match self {
             CheckedRangeExpr::RangeFrom(ty)
             | CheckedRangeExpr::RangeTo(ty)
@@ -34,7 +34,7 @@ impl<'db> CheckedRangeExpr<'db> {
         }
     }
 
-    pub fn lang_item(self, lang_items: &LangItems<'db>) -> Obj<'db, AdtItem<'db>> {
+    pub fn lang_item(self, lang_items: &LangItems) -> Obj< AdtItem> {
         match self {
             CheckedRangeExpr::Full => lang_items.range_full().unwrap(),
             CheckedRangeExpr::RangeFrom(_) => lang_items.range_from().unwrap(),
@@ -45,7 +45,7 @@ impl<'db> CheckedRangeExpr<'db> {
         }
     }
 
-    pub fn range_ty(self, bcx: &mut BodyCtxt<'db, '_, '_>) -> Ty<'db> {
+    pub fn range_ty(self, bcx: &mut BodyCtxt< '_, '_>) -> Ty {
         let s = bcx.session();
         let lang_items = bcx.lang_items();
 
@@ -60,11 +60,11 @@ impl<'db> CheckedRangeExpr<'db> {
     }
 }
 
-impl<'db> BodyCtxt<'db, '_, '_> {
+impl BodyCtxt< '_, '_> {
     pub fn check_range_expr(
         &mut self,
-        expr: HirRangeExpr<'db>,
-    ) -> DivergenceAnd<CheckedRangeExpr<'db>> {
+        expr: HirRangeExpr,
+    ) -> DivergenceAnd<CheckedRangeExpr> {
         let mut divergence = Divergence::MayDiverge;
 
         let HirRangeExpr { low, high, limits } = expr;

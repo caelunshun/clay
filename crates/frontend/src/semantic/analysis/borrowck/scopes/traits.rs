@@ -16,13 +16,13 @@ bool_enum! {
     }
 }
 
-pub struct TraitCache<'db, 'a> {
-    ccx: ClauseCx<'db, 'a>,
-    env: ClauseImportEnv<'db>,
+pub struct TraitCache< 'a> {
+    ccx: ClauseCx< 'a>,
+    env: ClauseImportEnv,
 }
 
-impl<'db, 'a> TraitCache<'db, 'a> {
-    pub fn new(tcx: &'a TyCtxt<'db, 'a>, def: Obj<'db, FnDef<'db>>) -> Self {
+impl< 'a> TraitCache< 'a> {
+    pub fn new(tcx: &'a TyCtxt< 'a>, def: Obj< FnDef>) -> Self {
         let mut ccx = ClauseCx::new(tcx, UnifyCxMode::RegionBlind);
 
         let env = ccx.universal_env_for_fn_def(def);
@@ -30,16 +30,16 @@ impl<'db, 'a> TraitCache<'db, 'a> {
         Self { ccx, env }
     }
 
-    pub fn session(&self) -> &'db Session {
+    pub fn session(&self) -> &Session {
         self.ccx.session()
     }
 
-    pub fn operand_mode(&mut self, ty: SigTy<'db>) -> MirOperandMode {
+    pub fn operand_mode(&mut self, ty: SigTy) -> MirOperandMode {
         // TODO
         MirOperandMode::Move
     }
 
-    pub fn can_omit_drop(&mut self, ty: SigTy<'db>) -> CanOmitDrop {
+    pub fn can_omit_drop(&mut self, ty: SigTy) -> CanOmitDrop {
         let s = self.session();
 
         match &ty.r(s).kind {

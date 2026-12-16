@@ -7,23 +7,23 @@ use balsa::Obj;
 use salsa::SalsaValue;
 
 list_intern! {
-    pub TyShapeList<'db> = TyShape<'db>;
+    pub TyShapeList = TyShape;
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub enum TyShape<'db> {
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub enum TyShape {
     Hole,
-    Solid(SolidTyShape<'db>),
+    Solid(SolidTyShape),
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub struct SolidTyShape<'db> {
-    pub kind: SolidTyShapeKind<'db>,
-    pub children: TyShapeList<'db>,
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub struct SolidTyShape {
+    pub kind: SolidTyShapeKind,
+    pub children: TyShapeList,
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub enum SolidTyShapeKind<'db> {
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub enum SolidTyShapeKind {
     /// A top-level impl-cache type indicating the implementation of a trait.
     ///
     /// The type's children are organized into two parts:
@@ -32,20 +32,20 @@ pub enum SolidTyShapeKind<'db> {
     /// - The remaining `trait_def.regular_generic_count` child types (minus the number of region
     ///   generics) represent the trait arguments.
     ///
-    TraitImpl(Obj<'db, TraitItem<'db>>),
+    TraitImpl(Obj< TraitItem>),
 
     /// A top-level impl-cache type indicating the implementation of a specific method in an inherent
     /// `impl` block. This type has exactly one child type indicating the *receiver target*.
-    InherentMethodImpl(Symbol<'db>),
+    InherentMethodImpl(Symbol),
 
     /// A top-level impl-cache type indicating the implementation of a specific associated function
     /// in an inherent `impl` block. This type has exactly one child type indicating the *self
     /// type*.
-    InherentFunctionImpl(Symbol<'db>),
+    InherentFunctionImpl(Symbol),
 
     Simple(SimpleTyKind),
     Reference(Mutability),
-    Adt(Obj<'db, AdtItem<'db>>),
+    Adt(Obj< AdtItem>),
     Trait,
     Tuple(u32),
 

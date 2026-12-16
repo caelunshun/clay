@@ -23,25 +23,25 @@ use balsa::{Obj, Session};
 use salsa::SalsaValue;
 use smallvec::SmallVec;
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub struct LookupMethodResult<'db> {
-    pub receiver: Ty<'db>,
-    pub resolution: Obj<'db, FnDef<'db>>,
+#[derive(Debug, Copy, Clone)]
+pub struct LookupMethodResult {
+    pub receiver: Ty,
+    pub resolution: Obj< FnDef>,
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub struct LookupFieldResult<'db> {
-    pub ty: Ty<'db>,
-    pub index: ResolvedFieldIdx<'db>,
+#[derive(Debug, Copy, Clone)]
+pub struct LookupFieldResult {
+    pub ty: Ty,
+    pub index: ResolvedFieldIdx,
 }
 
-impl<'db> BodyCtxt<'db, '_, '_> {
+impl BodyCtxt< '_, '_> {
     pub fn lookup_field(
         &mut self,
-        receiver: Obj<'db, HirExpr<'db>>,
-        receiver_ty: Ty<'db>,
-        name: Ident<'db>,
-    ) -> Result<Option<LookupFieldResult<'db>>, ErrorGuaranteed> {
+        receiver: Obj< HirExpr>,
+        receiver_ty: Ty,
+        name: Ident,
+    ) -> Result<Option<LookupFieldResult>, ErrorGuaranteed> {
         let s = self.session();
 
         let mut receiver_iter = receiver_ty;
@@ -133,9 +133,9 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
     pub fn lookup_method(
         &mut self,
-        receiver: Ty<'db>,
-        name: Ident<'db>,
-    ) -> Option<LookupMethodResult<'db>> {
+        receiver: Ty,
+        name: Ident,
+    ) -> Option<LookupMethodResult> {
         let s = self.session();
 
         let scope_trait_candidates = self.collect_scope_trait_candidates(name);
@@ -196,11 +196,11 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
     pub fn lookup_type_relative(
         &mut self,
-        self_ty: Ty<'db>,
-        as_trait: Option<TraitSpec<'db>>,
-        assoc_name: Ident<'db>,
-        assoc_args: Option<SigGenericList<'db>>,
-    ) -> Option<Ty<'db>> {
+        self_ty: Ty,
+        as_trait: Option<TraitSpec>,
+        assoc_name: Ident,
+        assoc_args: Option<SigGenericList>,
+    ) -> Option<Ty> {
         let s = self.session();
 
         let self_ty = self.ccx_mut().peel_ty_infer_var_after_poll(self_ty);
@@ -256,22 +256,22 @@ impl<'db> BodyCtxt<'db, '_, '_> {
     }
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub enum MethodQuery<'db> {
-    Method(Ty<'db>),
-    AssocFn(Ty<'db>),
+#[derive(Debug, Copy, Clone)]
+pub enum MethodQuery {
+    Method(Ty),
+    AssocFn(Ty),
 }
 
-impl<'db> BodyCtxt<'db, '_, '_> {
+impl BodyCtxt< '_, '_> {
     fn collect_inherent_candidates(
         &mut self,
-        query: MethodQuery<'db>,
-        name: Ident<'db>,
-    ) -> SmallVec<[Obj<'db, FnDef<'db>>; 2]> {
+        query: MethodQuery,
+        name: Ident,
+    ) -> SmallVec<[Obj< FnDef>; 2]> {
         let s = self.session();
         let item = self.item();
 
-        fn is_too_general<'db>(s: &'db Session, ty: Ty<'db>) -> bool {
+        fn is_too_general(s: &Session, ty: Ty) -> bool {
             match ty.r(s) {
                 TyKind::HrtbVar(_) | TyKind::HrtbProjection(_) => unreachable!(),
 
@@ -320,7 +320,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
             .collect()
     }
 
-    fn collect_scope_trait_candidates(&mut self, name: Ident<'db>) -> Vec<Obj<'db, FnDef<'db>>> {
+    fn collect_scope_trait_candidates(&mut self, name: Ident) -> Vec<Obj< FnDef>> {
         let s = self.session();
         let resolver = FrozenModuleResolver(s);
 
@@ -339,9 +339,9 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
     fn collect_generic_clause_candidates(
         &mut self,
-        ty: Ty<'db>,
-        name: Ident<'db>,
-    ) -> Vec<Obj<'db, FnDef<'db>>> {
+        ty: Ty,
+        name: Ident,
+    ) -> Vec<Obj< FnDef>> {
         let s = self.session();
         let ty = self.ccx_mut().peel_ty_infer_var_after_poll(ty);
 
@@ -369,11 +369,11 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
     fn lookup_single_method(
         &mut self,
-        receiver: Ty<'db>,
-        name: Ident<'db>,
-        scope_trait_candidates: &[Obj<'db, FnDef<'db>>],
-        generic_clause_candidates: &[Obj<'db, FnDef<'db>>],
-    ) -> Option<LookupMethodResult<'db>> {
+        receiver: Ty,
+        name: Ident,
+        scope_trait_candidates: &[Obj< FnDef>],
+        generic_clause_candidates: &[Obj< FnDef>],
+    ) -> Option<LookupMethodResult> {
         self.lookup_single(
             MethodQuery::Method(receiver),
             name,
@@ -388,11 +388,11 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
     fn lookup_single(
         &mut self,
-        query: MethodQuery<'db>,
-        name: Ident<'db>,
-        scope_trait_candidates: &[Obj<'db, FnDef<'db>>],
-        generic_clause_candidates: &[Obj<'db, FnDef<'db>>],
-    ) -> Option<Obj<'db, FnDef<'db>>> {
+        query: MethodQuery,
+        name: Ident,
+        scope_trait_candidates: &[Obj< FnDef>],
+        generic_clause_candidates: &[Obj< FnDef>],
+    ) -> Option<Obj< FnDef>> {
         let s = self.session();
 
         // Obtain a list of candidates.
@@ -453,8 +453,8 @@ impl<'db> BodyCtxt<'db, '_, '_> {
     #[must_use]
     fn attempt_single_candidate(
         &mut self,
-        candidate: Obj<'db, FnDef<'db>>,
-        query: MethodQuery<'db>,
+        candidate: Obj< FnDef>,
+        query: MethodQuery,
     ) -> bool {
         let s = self.session();
 

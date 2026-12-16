@@ -23,7 +23,7 @@ use crate::{
 };
 use std::rc::Rc;
 
-pub fn parse_attributes(p: P<'db>) -> Vec<AstAttribute<'db>> {
+pub fn parse_attributes(p: P) -> Vec<AstAttribute> {
     let mut attrs = Vec::new();
 
     while let Some(attr) = parse_attribute(p) {
@@ -33,7 +33,7 @@ pub fn parse_attributes(p: P<'db>) -> Vec<AstAttribute<'db>> {
     attrs
 }
 
-pub fn parse_attribute(p: P<'db>) -> Option<AstAttribute<'db>> {
+pub fn parse_attribute(p: P) -> Option<AstAttribute> {
     let start = p.next_span();
 
     let mut p = p.to_parse_guard(symbol!(s, "attribute"));
@@ -78,7 +78,7 @@ pub fn parse_attribute(p: P<'db>) -> Option<AstAttribute<'db>> {
     })
 }
 
-pub fn parse_bare_path(p: P<'db>) -> Option<AstBarePath<'db>> {
+pub fn parse_bare_path(p: P) -> Option<AstBarePath> {
     let start = p.next_span();
 
     let mut p = p.to_parse_guard(symbol!(s, "path"));
@@ -112,7 +112,7 @@ pub fn parse_bare_path(p: P<'db>) -> Option<AstBarePath<'db>> {
     })
 }
 
-pub fn parse_path_part(p: P<'db>) -> Option<AstPathPart<'db>> {
+pub fn parse_path_part(p: P) -> Option<AstPathPart> {
     let mut p = p.to_parse_guard(symbol!(s, "path part"));
     let p = &mut *p;
 
@@ -129,7 +129,7 @@ pub fn parse_path_part(p: P<'db>) -> Option<AstPathPart<'db>> {
     None
 }
 
-pub fn parse_tree_path(p: P<'db>) -> Option<AstTreePath<'db>> {
+pub fn parse_tree_path(p: P) -> Option<AstTreePath> {
     let start = p.next_span();
 
     let mut p = p.to_parse_guard(symbol!(s, "path"));
@@ -204,14 +204,14 @@ pub fn parse_tree_path(p: P<'db>) -> Option<AstTreePath<'db>> {
     })
 }
 
-pub fn parse_paramed_path(p: P<'db>) -> Option<AstParamedPath<'db>> {
+pub fn parse_paramed_path(p: P) -> Option<AstParamedPath> {
     let mut p = p.to_parse_guard(symbol!(s, "path"));
     let p = &mut p;
 
     parse_paramed_path_no_guard(p)
 }
 
-pub fn parse_paramed_path_no_guard(p: P<'db>) -> Option<AstParamedPath<'db>> {
+pub fn parse_paramed_path_no_guard(p: P) -> Option<AstParamedPath> {
     let start = p.next_span();
 
     let mut parts = Vec::new();
@@ -250,7 +250,7 @@ pub fn parse_paramed_path_no_guard(p: P<'db>) -> Option<AstParamedPath<'db>> {
     })
 }
 
-pub fn match_mutability() -> impl TokenMatcher<Output = Option<AstMutability<'db>>> {
+pub fn match_mutability() -> impl TokenMatcher<Output = Option<AstMutability>> {
     token_matcher(symbol!(s, "mutability"), |c, _| {
         if let Some(kw) = match_kw(kw!("mut")).consume(c) {
             return Some(AstMutability::Mut(kw.span));
@@ -264,7 +264,7 @@ pub fn match_mutability() -> impl TokenMatcher<Output = Option<AstMutability<'db
     })
 }
 
-pub fn parse_mutability<'g>(p: &mut impl TokenParserLike<'g>) -> AstOptMutability<'db> {
+pub fn parse_mutability<'g>(p: &mut impl TokenParserLike<'g>) -> AstOptMutability {
     match_mutability().expect(p).into()
 }
 
@@ -280,7 +280,7 @@ pub fn parse_ref_prefix_kind<'g>(p: &mut impl TokenParserLike<'g>) -> Option<Ast
     None
 }
 
-pub fn parse_ref_prefix<'g>(p: &mut impl TokenParserLike<'g>) -> Option<AstRefPrefix<'db>> {
+pub fn parse_ref_prefix<'g>(p: &mut impl TokenParserLike<'g>) -> Option<AstRefPrefix> {
     let start = p.next_span();
 
     let kind = parse_ref_prefix_kind(p)?;
@@ -308,7 +308,7 @@ pub fn parse_ref_prefix<'g>(p: &mut impl TokenParserLike<'g>) -> Option<AstRefPr
     Some(AstRefPrefix { kind, lifetime })
 }
 
-pub fn parse_visibility(p: P<'db>) -> AstVisibility<'db> {
+pub fn parse_visibility(p: P) -> AstVisibility {
     let mut p = p.to_parse_guard(symbol!(s, "visibility"));
     let p = &mut *p;
 
@@ -346,7 +346,7 @@ pub fn parse_visibility(p: P<'db>) -> AstVisibility<'db> {
     }
 }
 
-pub fn parse_visibility_in_path(p: P<'db>) -> Option<AstVisibility<'db>> {
+pub fn parse_visibility_in_path(p: P) -> Option<AstVisibility> {
     let start = p.next_span();
 
     let mut group_keep_alive = None;
@@ -384,11 +384,7 @@ pub fn parse_visibility_in_path(p: P<'db>) -> Option<AstVisibility<'db>> {
     })
 }
 
-pub fn parse_visibility_shortcut(
-    p: P<'db>,
-    name: Symbol<'db>,
-    kw: Keyword,
-) -> Option<AstVisibility<'db>> {
+pub fn parse_visibility_shortcut(p: P, name: Symbol, kw: Keyword) -> Option<AstVisibility> {
     let start = p.next_span();
 
     let ident = p.expect(name, |c| {

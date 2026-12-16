@@ -5,8 +5,8 @@ use std::{fmt, path::PathBuf, range::RangeInclusive};
 
 // === FileId === //
 
-#[salsa::tracked]
-pub struct FileId<'db> {
+#[salsa::tracked(no_lifetime)]
+pub struct FileId {
     pub path: PathBuf,
 
     #[tracked]
@@ -14,7 +14,7 @@ pub struct FileId<'db> {
     pub text: String,
 }
 
-impl fmt::Debug for FileId<'_> {
+impl fmt::Debug for FileId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         with_attached_database_opt(|db| {
             let Some(db) = db else {
@@ -29,16 +29,16 @@ impl fmt::Debug for FileId<'_> {
     }
 }
 
-impl fmt::Display for FileId<'_> {
+impl fmt::Display for FileId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         with_attached_database_assert(|db| write!(f, "{}", self.path(db).display()))
     }
 }
 
 #[salsa::tracked]
-impl<'db> FileId<'db> {
+impl FileId {
     #[salsa::tracked]
-    pub fn segment_info(self, db: &'db dyn Database) -> SegmentInfo {
+    pub fn segment_info(self, db: &dyn Database) -> SegmentInfo {
         SegmentInfo::new(&mut NaiveSegmenter, self.text(db))
     }
 }

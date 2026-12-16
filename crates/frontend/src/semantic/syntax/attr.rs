@@ -9,57 +9,57 @@ use std::fmt;
 
 // === Attributes === //
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct Attribute<'db> {
-    pub span: Span<'db>,
-    pub kind: AttributeKind<'db>,
+#[derive(Debug, Clone)]
+pub struct Attribute {
+    pub span: Span,
+    pub kind: AttributeKind,
 }
 
-balsa::obj_pointee!(Attribute<'db> => [no_eq]);
+balsa::obj_pointee!(Attribute => [no_eq]);
 
-#[derive(Debug, Clone, SalsaValue)]
-pub enum AttributeKind<'db> {
-    Lang(EarlyAttrLang<'db>),
-    Late(Obj<'db, HirExpr<'db>>),
+#[derive(Debug, Clone)]
+pub enum AttributeKind {
+    Lang(EarlyAttrLang),
+    Late(Obj<HirExpr>),
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub struct EarlyAttrLang<'db> {
-    pub name: Symbol<'db>,
+#[derive(Debug, Copy, Clone)]
+pub struct EarlyAttrLang {
+    pub name: Symbol,
 }
 
 // === Language Items === //
 
-pub trait LangItemValidator<'db>: Sized {
+pub trait LangItemValidator: Sized {
     type Stored: fmt::Debug + Clone + SalsaValue;
 
-    fn as_item(&self, s: &'db Session, stored: Self::Stored) -> Obj<'db, Item<'db>>;
+    fn as_item(&self, s: &Session, stored: Self::Stored) -> Obj<Item>;
 
     fn assign(
         &self,
-        s: &'db Session,
-        item: Obj<'db, Item<'db>>,
-        name: Symbol<'db>,
-        span: Span<'db>,
+        s: &Session,
+        item: Obj<Item>,
+        name: Symbol,
+        span: Span,
     ) -> Result<Self::Stored, ErrorGuaranteed>;
 }
 
 #[derive(Debug, Copy, Clone, Default)]
 pub struct TraitValidator;
 
-impl<'db> LangItemValidator<'db> for TraitValidator {
-    type Stored = Obj<'db, TraitItem<'db>>;
+impl LangItemValidator for TraitValidator {
+    type Stored = Obj<TraitItem>;
 
-    fn as_item(&self, s: &'db Session, stored: Self::Stored) -> Obj<'db, Item<'db>> {
+    fn as_item(&self, s: &Session, stored: Self::Stored) -> Obj<Item> {
         stored.r(s).item
     }
 
     fn assign(
         &self,
-        s: &'db Session,
-        item: Obj<'db, Item<'db>>,
-        name: Symbol<'db>,
-        span: Span<'db>,
+        s: &Session,
+        item: Obj<Item>,
+        name: Symbol,
+        span: Span,
     ) -> Result<Self::Stored, ErrorGuaranteed> {
         item.r(s).kind.as_trait().ok_or_else(|| {
             Diag::span_err(span, format_args!("`{name}` language item must be a trait")).emit()
@@ -70,19 +70,19 @@ impl<'db> LangItemValidator<'db> for TraitValidator {
 #[derive(Debug, Copy, Clone, Default)]
 pub struct TypeValidator;
 
-impl<'db> LangItemValidator<'db> for TypeValidator {
-    type Stored = Obj<'db, AdtItem<'db>>;
+impl LangItemValidator for TypeValidator {
+    type Stored = Obj<AdtItem>;
 
-    fn as_item(&self, s: &'db Session, stored: Self::Stored) -> Obj<'db, Item<'db>> {
+    fn as_item(&self, s: &Session, stored: Self::Stored) -> Obj<Item> {
         stored.r(s).item
     }
 
     fn assign(
         &self,
-        s: &'db Session,
-        item: Obj<'db, Item<'db>>,
-        name: Symbol<'db>,
-        span: Span<'db>,
+        s: &Session,
+        item: Obj<Item>,
+        name: Symbol,
+        span: Span,
     ) -> Result<Self::Stored, ErrorGuaranteed> {
         item.r(s).kind.as_adt().ok_or_else(|| {
             Diag::span_err(span, format_args!("`{name}` language item must be an ADT")).emit()
@@ -93,19 +93,19 @@ impl<'db> LangItemValidator<'db> for TypeValidator {
 #[derive(Debug, Copy, Clone, Default)]
 pub struct ModuleValidator;
 
-impl<'db> LangItemValidator<'db> for ModuleValidator {
-    type Stored = Obj<'db, ModuleItem<'db>>;
+impl LangItemValidator for ModuleValidator {
+    type Stored = Obj<ModuleItem>;
 
-    fn as_item(&self, s: &'db Session, stored: Self::Stored) -> Obj<'db, Item<'db>> {
+    fn as_item(&self, s: &Session, stored: Self::Stored) -> Obj<Item> {
         stored.r(s).item
     }
 
     fn assign(
         &self,
-        s: &'db Session,
-        item: Obj<'db, Item<'db>>,
-        name: Symbol<'db>,
-        span: Span<'db>,
+        s: &Session,
+        item: Obj<Item>,
+        name: Symbol,
+        span: Span,
     ) -> Result<Self::Stored, ErrorGuaranteed> {
         item.r(s).kind.as_module().ok_or_else(|| {
             Diag::span_err(
@@ -119,9 +119,9 @@ impl<'db> LangItemValidator<'db> for ModuleValidator {
 
 macro_rules! define_lang_items {
     ($( $name:ident => $validator:ty $(, $validator_instance:expr)? ;)*) => {
-        #[derive(Debug, Clone, SalsaValue)]
-        pub struct LangItems<'db> {
-            $( $name: LateInit<<$validator as LangItemValidator<'db>>::Stored>, )*
+        #[derive(Debug, Clone)]
+        pub struct LangItems {
+            $( $name: LateInit<<$validator as LangItemValidator>::Stored>, )*
         }
 
         impl Default for LangItems<'_> {
@@ -130,13 +130,13 @@ macro_rules! define_lang_items {
             }
         }
 
-        impl<'db> LangItems<'db> {
+        impl LangItems {
             pub fn define(
                 &self,
-                s: &'db Session,
-                name: Symbol<'db>,
-                name_span: Span<'db>,
-                item: Obj<'db, Item<'db>>,
+                s: &Session,
+                name: Symbol,
+                name_span: Span,
+                item: Obj< Item>,
             ) -> Result<(), ErrorGuaranteed> {
                 $({
                     thread_local! {
@@ -192,7 +192,7 @@ macro_rules! define_lang_items {
             }
 
             $(
-                pub fn $name(&self) -> Option<<$validator as LangItemValidator<'db>>::Stored> {
+                pub fn $name(&self) -> Option<<$validator as LangItemValidator>::Stored> {
                     LateInit::get(&self.$name).cloned()
                 }
             )*
@@ -203,8 +203,8 @@ macro_rules! define_lang_items {
     }
 }
 
-impl<'db> LangItems<'db> {
-    pub fn populate(&mut self, s: &'db Session, krate: Obj<'db, Crate<'db>>) {
+impl LangItems {
+    pub fn populate(&mut self, s: &Session, krate: Obj<Crate>) {
         for &def in &**krate.r(s).items {
             for attr in &**def.r(s).attrs {
                 let AttributeKind::Lang(EarlyAttrLang { name }) = attr.r(s).kind else {

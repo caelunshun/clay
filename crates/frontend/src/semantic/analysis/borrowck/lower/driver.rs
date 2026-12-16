@@ -15,8 +15,8 @@ use balsa::{LateInit, Obj, Session};
 use clay_core::FastHashMap;
 use salsa::SalsaValue;
 
-impl<'db> TyCtxt<'db, '_> {
-    pub fn build_function_mir(&self, def: Obj<'db, FnDef<'db>>) {
+impl TyCtxt< '_> {
+    pub fn build_function_mir(&self, def: Obj< FnDef>) {
         let s = self.session();
 
         let Some(body) = &*def.r(s).thir_body else {
@@ -36,39 +36,39 @@ impl<'db> TyCtxt<'db, '_> {
     }
 }
 
-pub struct MirFromThirCtx<'db, 'a> {
-    pub tcx: &'a TyCtxt<'db, 'a>,
-    pub def: Obj<'db, FnDef<'db>>,
-    pub raw_builder: RawMirScopedBuilder<'db>,
-    pub trait_cache: TraitCache<'db, 'a>,
-    pub labelled_scopes: FastHashMap<Obj<'db, ThirExpr<'db>>, LabelledScope<'db>>,
-    pub thir_locals: FastHashMap<Obj<'db, ThirLocal<'db>>, MirLocalIdx>,
+pub struct MirFromThirCtx< 'a> {
+    pub tcx: &'a TyCtxt< 'a>,
+    pub def: Obj< FnDef>,
+    pub raw_builder: RawMirScopedBuilder,
+    pub trait_cache: TraitCache< 'a>,
+    pub labelled_scopes: FastHashMap<Obj< ThirExpr>, LabelledScope>,
+    pub thir_locals: FastHashMap<Obj< ThirLocal>, MirLocalIdx>,
 }
 
-impl<'db, 'a> MirScopedBuilder<'db, 'a> for MirFromThirCtx<'db, 'a> {
-    fn raw_builder(&mut self) -> &mut RawMirScopedBuilder<'db> {
+impl< 'a> MirScopedBuilder< 'a> for MirFromThirCtx< 'a> {
+    fn raw_builder(&mut self) -> &mut RawMirScopedBuilder {
         &mut self.raw_builder
     }
 
-    fn trait_cache(&mut self) -> &mut TraitCache<'db, 'a> {
+    fn trait_cache(&mut self) -> &mut TraitCache< 'a> {
         &mut self.trait_cache
     }
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub enum MirRvalueOrPlace<'db> {
-    Rvalue(MirRvalue<'db>),
-    Place(MirPlace<'db>),
+#[derive(Debug, Clone)]
+pub enum MirRvalueOrPlace {
+    Rvalue(MirRvalue),
+    Place(MirPlace),
 }
 
-#[derive(Copy, Clone, SalsaValue)]
-pub struct LabelledScope<'db> {
+#[derive(Copy, Clone)]
+pub struct LabelledScope {
     pub scope: MirScopeIdx,
-    pub out_place: MirPlace<'db>,
+    pub out_place: MirPlace,
 }
 
-impl<'db, 'a> MirFromThirCtx<'db, 'a> {
-    pub fn new(tcx: &'a TyCtxt<'db, 'a>, def: Obj<'db, FnDef<'db>>) -> Self {
+impl< 'a> MirFromThirCtx< 'a> {
+    pub fn new(tcx: &'a TyCtxt< 'a>, def: Obj< FnDef>) -> Self {
         let s = tcx.session();
 
         let mut this = Self {
@@ -94,11 +94,11 @@ impl<'db, 'a> MirFromThirCtx<'db, 'a> {
         this
     }
 
-    pub fn session(&self) -> &'db Session {
+    pub fn session(&self) -> &Session {
         self.tcx.session()
     }
 
-    pub fn lower_fn(&mut self, body: &ThirBody<'db>) {
+    pub fn lower_fn(&mut self, body: &ThirBody) {
         let s = self.session();
 
         let scope = MirScopeIdx::ENTRY;
@@ -129,7 +129,7 @@ impl<'db, 'a> MirFromThirCtx<'db, 'a> {
         self.push_return(scope, MirSourceInfo::BlockFallthrough);
     }
 
-    pub fn finish(mut self) -> MirBody<'db> {
+    pub fn finish(mut self) -> MirBody {
         let s = self.session();
 
         self.raw_builder

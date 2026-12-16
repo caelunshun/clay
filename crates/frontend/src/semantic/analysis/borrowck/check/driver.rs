@@ -42,8 +42,8 @@ use std::{cell::RefCell, fmt};
 //  - Consider avoiding `import_here` in type-checker entirely.
 // TODO: region-aware copy checks
 // TODO: mutability analysis
-impl<'db> TyCtxt<'db, '_> {
-    pub fn run_borrow_check(&self, def: Obj<'db, FnDef<'db>>) {
+impl TyCtxt< '_> {
+    pub fn run_borrow_check(&self, def: Obj< FnDef>) {
         let s = self.session();
 
         let Some(body) = &*def.r(s).mir_body else {
@@ -79,11 +79,11 @@ impl<'db> TyCtxt<'db, '_> {
             DataflowView::new_forwards(&mut occupancy_analysis, &mut occupancy_scratch);
 
         // Check ownership
-        fn process_mentions<'db>(
-            s: &'db Session,
+        fn process_mentions(
+            s: &Session,
             mut state: PlaceSet,
-            place_numbering: &PlaceNumbering<'db>,
-            mentions: &[MirPlaceMention<'db>],
+            place_numbering: &PlaceNumbering,
+            mentions: &[MirPlaceMention],
             src_info: impl fmt::Display,
         ) {
             for mention in mentions {
@@ -112,16 +112,16 @@ impl<'db> TyCtxt<'db, '_> {
         let fmt_cx = MirPrettyFmt::new(s, body);
 
         if flags::should_print_mir_dataflow() {
-            pub struct FmtHooks<'db, 'r, 'a> {
-                liveness_iter: RefCell<&'r mut DataflowView<'db, 'a, PlaceSet>>,
-                occupancy_iter: RefCell<&'r mut DataflowView<'db, 'a, PlaceSet>>,
-                place_numbering: &'r PlaceNumbering<'db>,
+            pub struct FmtHooks< 'r, 'a> {
+                liveness_iter: RefCell<&'r mut DataflowView< 'a, PlaceSet>>,
+                occupancy_iter: RefCell<&'r mut DataflowView< 'a, PlaceSet>>,
+                place_numbering: &'r PlaceNumbering,
             }
 
-            impl<'db> FmtHooks<'db, '_, '_> {
+            impl FmtHooks< '_, '_> {
                 fn print_at(
                     &self,
-                    cx: &MirPrettyFmt<'db, '_>,
+                    cx: &MirPrettyFmt< '_>,
                     f: &mut fmt::Formatter,
                     place: MirLocationAfter,
                 ) -> fmt::Result {
@@ -140,10 +140,10 @@ impl<'db> TyCtxt<'db, '_> {
                 }
             }
 
-            impl<'db, 'r, 'a> MirPrettyFmtHooks<'db> for FmtHooks<'db, 'r, 'a> {
+            impl< 'r, 'a> MirPrettyFmtHooks for FmtHooks< 'r, 'a> {
                 fn start_of_block(
                     &self,
-                    cx: &MirPrettyFmt<'db, '_>,
+                    cx: &MirPrettyFmt< '_>,
                     f: &mut fmt::Formatter<'_>,
                     block: MirBlockIdx,
                 ) -> fmt::Result {
@@ -152,7 +152,7 @@ impl<'db> TyCtxt<'db, '_> {
 
                 fn after_stmt(
                     &self,
-                    cx: &MirPrettyFmt<'db, '_>,
+                    cx: &MirPrettyFmt< '_>,
                     f: &mut fmt::Formatter<'_>,
                     stmt: MirStmtIdx,
                 ) -> fmt::Result {
@@ -209,7 +209,7 @@ impl<'db> TyCtxt<'db, '_> {
             .locals
             .iter()
             .map(|&local| ccx.import_elsewhere(&env, local.ty))
-            .collect::<IndexVec<MirLocalIdx, Ty<'db>>>();
+            .collect::<IndexVec<MirLocalIdx, Ty>>();
 
         for &var in env.generics.iter().flat_map(|v| v.substs.r(s)) {
             match var {
@@ -382,17 +382,17 @@ impl<'db> TyCtxt<'db, '_> {
     }
 }
 
-struct RegionTyCheckCx<'db, 'a, 'b> {
-    ccx: &'a mut ClauseCx<'db, 'b>,
-    place_numbering: &'a PlaceNumbering<'db>,
-    env: ClauseImportEnv<'db>,
+struct RegionTyCheckCx< 'a, 'b> {
+    ccx: &'a mut ClauseCx< 'b>,
+    place_numbering: &'a PlaceNumbering,
+    env: ClauseImportEnv,
     atomic_place_universals: &'a IndexVec<AtomicPlaceIdx, Re>,
-    imported_locals: &'a IndexVec<MirLocalIdx, Ty<'db>>,
-    body: &'a MirBody<'db>,
+    imported_locals: &'a IndexVec<MirLocalIdx, Ty>,
+    body: &'a MirBody,
 }
 
-impl<'db, 'a, 'b> RegionTyCheckCx<'db, 'a, 'b> {
-    fn session(&self) -> &'db Session {
+impl< 'a, 'b> RegionTyCheckCx< 'a, 'b> {
+    fn session(&self) -> &Session {
         self.ccx.session()
     }
 
@@ -478,7 +478,7 @@ impl<'db, 'a, 'b> RegionTyCheckCx<'db, 'a, 'b> {
         }
     }
 
-    fn check_place(&mut self, place: MirPlace<'db>) -> Ty<'db> {
+    fn check_place(&mut self, place: MirPlace) -> Ty {
         let s = self.session();
 
         let mut ty = self.imported_locals[place.local];
@@ -523,9 +523,9 @@ impl<'db, 'a, 'b> RegionTyCheckCx<'db, 'a, 'b> {
 
     fn check_assign(
         &mut self,
-        source_info: MirSourceInfo<'db>,
-        lhs: Ty<'db>,
-        rvalue: &MirRvalue<'db>,
+        source_info: MirSourceInfo,
+        lhs: Ty,
+        rvalue: &MirRvalue,
     ) {
         let s = self.session();
 
@@ -670,7 +670,7 @@ impl<'db, 'a, 'b> RegionTyCheckCx<'db, 'a, 'b> {
         }
     }
 
-    fn check_assign_types(&mut self, source_info: MirSourceInfo<'db>, lhs: Ty<'db>, rhs: Ty<'db>) {
+    fn check_assign_types(&mut self, source_info: MirSourceInfo, lhs: Ty, rhs: Ty) {
         let promise = match self.ccx.unify_ty_and_ty(RelationMode::RhsOntoLhs, lhs, rhs) {
             Ok(v) => v,
             Err(err) => {

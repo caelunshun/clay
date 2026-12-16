@@ -3,7 +3,7 @@ use crate::{
     utils::salsa::{debug_fmt_salsa_id, with_attached_database_assert, with_attached_database_opt},
 };
 use balsa::Session;
-use salsa::{Database, SalsaValue};
+use salsa::Database;
 use std::{cmp::Ordering, fmt, range::RangeInclusive};
 
 const DISJOINT_FILE_ERR: &str = "positions must come from the same file";
@@ -34,13 +34,13 @@ fn sort_pair_using<T>(ord: Ordering, pair: [T; 2]) -> [T; 2] {
 
 // === FilePos === //
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub struct UndurableFilePos<'db> {
-    file: FileId<'db>,
+#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+pub struct UndurableFilePos {
+    file: FileId,
     pos: FileOffset,
 }
 
-impl fmt::Debug for UndurableFilePos<'_> {
+impl fmt::Debug for UndurableFilePos {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         with_attached_database_opt(|db| {
             let Some(db) = db else {
@@ -57,18 +57,18 @@ impl fmt::Debug for UndurableFilePos<'_> {
     }
 }
 
-impl fmt::Display for UndurableFilePos<'_> {
+impl fmt::Display for UndurableFilePos {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         with_attached_database_assert(|db| self.format(f, db))
     }
 }
 
-impl<'db> UndurableFilePos<'db> {
-    pub fn new(file: FileId<'db>, pos: FileOffset) -> Self {
+impl UndurableFilePos {
+    pub fn new(file: FileId, pos: FileOffset) -> Self {
         Self { file, pos }
     }
 
-    pub fn file(self) -> FileId<'db> {
+    pub fn file(self) -> FileId {
         self.file
     }
 
@@ -88,28 +88,28 @@ impl<'db> UndurableFilePos<'db> {
         max_using(self.assert_cmp(other), self, other)
     }
 
-    pub fn up_to(self, other: Self) -> UndurableSpan<'db> {
+    pub fn up_to(self, other: Self) -> UndurableSpan {
         UndurableSpan::new(self, other)
     }
 
-    pub fn up_to_unchecked(self, other: Self) -> UndurableSpan<'db> {
+    pub fn up_to_unchecked(self, other: Self) -> UndurableSpan {
         UndurableSpan::new_unchecked(self, other)
     }
 
-    pub fn line_col(self, db: &'db dyn Database) -> LineCol {
+    pub fn line_col(self, db: &dyn Database) -> LineCol {
         self.file.segment_info(db).offset_to_loc(self.pos)
     }
 
-    pub fn make_durable(self, db: &'db dyn Database, stable_owner_id: u64) -> DurableFilePos<'db> {
+    pub fn make_durable(self, db: &dyn Database, stable_owner_id: u64) -> DurableFilePos {
         DurableFilePos::new(db, stable_owner_id, self)
     }
 
-    pub fn format(self, f: &mut fmt::Formatter<'_>, db: &'db dyn Database) -> fmt::Result {
+    pub fn format(self, f: &mut fmt::Formatter<'_>, db: &dyn Database) -> fmt::Result {
         write!(f, "{}:{}", self.file.path(db).display(), self.line_col(db))
     }
 }
 
-impl<'db> PartialOrd for UndurableFilePos<'db> {
+impl PartialOrd for UndurableFilePos {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         if self.file != other.file {
             return None;
@@ -119,20 +119,20 @@ impl<'db> PartialOrd for UndurableFilePos<'db> {
     }
 }
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub struct DurableFilePos<'db>(DurableFilePosInner<'db>);
+#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+pub struct DurableFilePos(DurableFilePosInner);
 
-#[salsa::tracked]
-struct DurableFilePosInner<'db> {
+#[salsa::tracked(no_lifetime)]
+struct DurableFilePosInner {
     #[returns(copy)]
     stable_owner_id: u64,
 
     #[tracked]
     #[returns(copy)]
-    undurable: UndurableFilePos<'db>,
+    undurable: UndurableFilePos,
 }
 
-impl fmt::Debug for DurableFilePos<'_> {
+impl fmt::Debug for DurableFilePos {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         debug_fmt_salsa_id(f, "DurableFilePos", self.0.0, |f, db| {
             self.undurable(db).format(f, db)
@@ -140,25 +140,21 @@ impl fmt::Debug for DurableFilePos<'_> {
     }
 }
 
-impl<'db> DurableFilePos<'db> {
-    pub fn new(
-        db: &'db dyn Database,
-        stable_owner_id: u64,
-        undurable: UndurableFilePos<'db>,
-    ) -> Self {
+impl DurableFilePos {
+    pub fn new(db: &dyn Database, stable_owner_id: u64, undurable: UndurableFilePos) -> Self {
         Self(DurableFilePosInner::new(db, stable_owner_id, undurable))
     }
 
-    pub fn undurable(self, db: &'db dyn Database) -> UndurableFilePos<'db> {
+    pub fn undurable(self, db: &dyn Database) -> UndurableFilePos {
         self.0.undurable(db)
     }
 
     pub fn partial_cmp(self, db: &dyn Database, other: Self) -> Option<Ordering> {
         #[salsa::tracked(returns(copy))]
-        fn partial_cmp_inner<'db>(
-            db: &'db dyn Database,
-            lhs: DurableFilePos<'db>,
-            rhs: DurableFilePos<'db>,
+        fn partial_cmp_inner(
+            db: &dyn Database,
+            lhs: DurableFilePos,
+            rhs: DurableFilePos,
         ) -> Option<Ordering> {
             lhs.undurable(db).partial_cmp(&rhs.undurable(db))
         }
@@ -170,37 +166,37 @@ impl<'db> DurableFilePos<'db> {
         }
     }
 
-    pub fn assert_cmp(self, db: &'db dyn Database, other: Self) -> Ordering {
+    pub fn assert_cmp(self, db: &dyn Database, other: Self) -> Ordering {
         self.partial_cmp(db, other).expect(DISJOINT_FILE_ERR)
     }
 
-    pub fn assert_min(self, db: &'db dyn Database, other: Self) -> Self {
+    pub fn assert_min(self, db: &dyn Database, other: Self) -> Self {
         min_using(self.assert_cmp(db, other), self, other)
     }
 
-    pub fn assert_max(self, db: &'db dyn Database, other: Self) -> Self {
+    pub fn assert_max(self, db: &dyn Database, other: Self) -> Self {
         max_using(self.assert_cmp(db, other), self, other)
     }
 
-    pub fn up_to(self, db: &'db dyn Database, other: Self) -> DurableSpan<'db> {
+    pub fn up_to(self, db: &dyn Database, other: Self) -> DurableSpan {
         DurableSpan::new(db, self, other)
     }
 
-    pub fn up_to_unchecked(self, db: &'db dyn Database, other: Self) -> DurableSpan<'db> {
+    pub fn up_to_unchecked(self, db: &dyn Database, other: Self) -> DurableSpan {
         DurableSpan::new_unchecked(db, self, other)
     }
 }
 
 // === Span === //
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub struct UndurableSpan<'db> {
-    file: FileId<'db>,
+#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+pub struct UndurableSpan {
+    file: FileId,
     lo: FileOffset,
     hi: FileOffset,
 }
 
-impl fmt::Debug for UndurableSpan<'_> {
+impl fmt::Debug for UndurableSpan {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         with_attached_database_opt(|db| {
             let Some(db) = db else {
@@ -218,14 +214,14 @@ impl fmt::Debug for UndurableSpan<'_> {
     }
 }
 
-impl fmt::Display for UndurableSpan<'_> {
+impl fmt::Display for UndurableSpan {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         with_attached_database_assert(|db| self.format(f, db))
     }
 }
 
-impl<'db> UndurableSpan<'db> {
-    pub fn new_offset_range(file: FileId<'db>, range: RangeInclusive<FileOffset>) -> Self {
+impl UndurableSpan {
+    pub fn new_offset_range(file: FileId, range: RangeInclusive<FileOffset>) -> Self {
         debug_assert!(range.start <= range.last, "malformed span");
 
         Self {
@@ -235,7 +231,7 @@ impl<'db> UndurableSpan<'db> {
         }
     }
 
-    pub fn new(first: UndurableFilePos<'db>, second: UndurableFilePos<'db>) -> Self {
+    pub fn new(first: UndurableFilePos, second: UndurableFilePos) -> Self {
         assert!(first.file == second.file, "{DISJOINT_FILE_ERR}");
 
         let [lo, hi] = sort_pair_using(first.pos.cmp(&second.pos), [first, second]);
@@ -243,7 +239,7 @@ impl<'db> UndurableSpan<'db> {
         Self::new_unchecked(lo, hi)
     }
 
-    pub fn new_unchecked(lo: UndurableFilePos<'db>, hi: UndurableFilePos<'db>) -> Self {
+    pub fn new_unchecked(lo: UndurableFilePos, hi: UndurableFilePos) -> Self {
         debug_assert!(
             matches!(lo.partial_cmp(&hi), Some(Ordering::Less | Ordering::Equal)),
             "malformed span"
@@ -256,22 +252,22 @@ impl<'db> UndurableSpan<'db> {
         }
     }
 
-    pub fn file(self) -> FileId<'db> {
+    pub fn file(self) -> FileId {
         self.file
     }
 
-    pub fn lo_hi(self) -> [UndurableFilePos<'db>; 2] {
+    pub fn lo_hi(self) -> [UndurableFilePos; 2] {
         [self.lo(), self.hi()]
     }
 
-    pub fn lo(self) -> UndurableFilePos<'db> {
+    pub fn lo(self) -> UndurableFilePos {
         UndurableFilePos {
             file: self.file,
             pos: self.lo,
         }
     }
 
-    pub fn hi(self) -> UndurableFilePos<'db> {
+    pub fn hi(self) -> UndurableFilePos {
         UndurableFilePos {
             file: self.file,
             pos: self.hi,
@@ -298,13 +294,13 @@ impl<'db> UndurableSpan<'db> {
         self.hi
     }
 
-    pub fn make_durable(self, db: &'db dyn Database, stable_owner_id: u64) -> DurableSpan<'db> {
+    pub fn make_durable(self, db: &dyn Database, stable_owner_id: u64) -> DurableSpan {
         self.lo()
             .make_durable(db, stable_owner_id)
             .up_to_unchecked(db, self.hi().make_durable(db, stable_owner_id))
     }
 
-    pub fn format(self, f: &mut fmt::Formatter<'_>, db: &'db dyn Database) -> fmt::Result {
+    pub fn format(self, f: &mut fmt::Formatter<'_>, db: &dyn Database) -> fmt::Result {
         let segment_info = self.file.segment_info(db);
 
         write!(
@@ -317,16 +313,16 @@ impl<'db> UndurableSpan<'db> {
     }
 }
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub struct DurableSpan<'db>(DurableSpanInner<'db>);
+#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+pub struct DurableSpan(DurableSpanInner);
 
-#[salsa::interned]
-struct DurableSpanInner<'db> {
+#[salsa::interned(no_lifetime)]
+struct DurableSpanInner {
     #[returns(copy)]
-    lo_hi: [DurableFilePos<'db>; 2],
+    lo_hi: [DurableFilePos; 2],
 }
 
-impl fmt::Debug for DurableSpan<'_> {
+impl fmt::Debug for DurableSpan {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         debug_fmt_salsa_id(f, "DurableSpan", self.0.0, |f, db| {
             self.undurable(db).format(f, db)
@@ -334,22 +330,14 @@ impl fmt::Debug for DurableSpan<'_> {
     }
 }
 
-impl<'db> DurableSpan<'db> {
-    pub fn new(
-        db: &'db dyn Database,
-        first: DurableFilePos<'db>,
-        second: DurableFilePos<'db>,
-    ) -> Self {
+impl DurableSpan {
+    pub fn new(db: &dyn Database, first: DurableFilePos, second: DurableFilePos) -> Self {
         let [lo, hi] = sort_pair_using(first.assert_cmp(db, second), [first, second]);
 
         Self::new_unchecked(db, lo, hi)
     }
 
-    pub fn new_unchecked(
-        db: &'db dyn Database,
-        lo: DurableFilePos<'db>,
-        hi: DurableFilePos<'db>,
-    ) -> Self {
+    pub fn new_unchecked(db: &dyn Database, lo: DurableFilePos, hi: DurableFilePos) -> Self {
         debug_assert!(
             matches!(
                 lo.partial_cmp(db, hi),
@@ -361,21 +349,21 @@ impl<'db> DurableSpan<'db> {
         Self(DurableSpanInner::new(db, [lo, hi]))
     }
 
-    pub fn lo_hi(self, db: &'db dyn Database) -> [DurableFilePos<'db>; 2] {
+    pub fn lo_hi(self, db: &dyn Database) -> [DurableFilePos; 2] {
         self.0.lo_hi(db)
     }
 
-    pub fn lo(self, db: &'db dyn Database) -> DurableFilePos<'db> {
+    pub fn lo(self, db: &dyn Database) -> DurableFilePos {
         let [lo, _] = self.lo_hi(db);
         lo
     }
 
-    pub fn hi(self, db: &'db dyn Database) -> DurableFilePos<'db> {
+    pub fn hi(self, db: &dyn Database) -> DurableFilePos {
         let [_, hi] = self.lo_hi(db);
         hi
     }
 
-    pub fn undurable(self, db: &'db dyn Database) -> UndurableSpan<'db> {
+    pub fn undurable(self, db: &dyn Database) -> UndurableSpan {
         let [lo, hi] = self.lo_hi(db);
 
         let lo = lo.undurable(db);
@@ -388,7 +376,7 @@ impl<'db> DurableSpan<'db> {
         }
     }
 
-    pub fn eq(self, db: &'db dyn Database, other: Self) -> bool {
+    pub fn eq(self, db: &dyn Database, other: Self) -> bool {
         let [lhs_lo, lhs_hi] = self.lo_hi(db);
         let [rhs_lo, rhs_hi] = other.lo_hi(db);
 
@@ -404,29 +392,29 @@ impl<'db> DurableSpan<'db> {
     }
 }
 
-pub trait HasSpan<'db> {
-    fn span(&self, s: &'db Session) -> Span<'db>;
+pub trait HasSpan {
+    fn span(&self, s: &Session) -> Span;
 }
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub enum Span<'db> {
-    Undurable(UndurableSpan<'db>),
-    Durable(DurableSpan<'db>),
+#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+pub enum Span {
+    Undurable(UndurableSpan),
+    Durable(DurableSpan),
 }
 
-impl<'db> From<UndurableSpan<'db>> for Span<'db> {
-    fn from(value: UndurableSpan<'db>) -> Self {
+impl From<UndurableSpan> for Span {
+    fn from(value: UndurableSpan) -> Self {
         Self::Undurable(value)
     }
 }
 
-impl<'db> From<DurableSpan<'db>> for Span<'db> {
-    fn from(value: DurableSpan<'db>) -> Self {
+impl From<DurableSpan> for Span {
+    fn from(value: DurableSpan) -> Self {
         Self::Durable(value)
     }
 }
 
-impl fmt::Debug for Span<'_> {
+impl fmt::Debug for Span {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Undurable(span) => span.fmt(f),
@@ -435,26 +423,26 @@ impl fmt::Debug for Span<'_> {
     }
 }
 
-impl<'db> Span<'db> {
-    pub fn dummy(db: &'db dyn Database) -> Self {
+impl Span {
+    pub fn dummy(db: &dyn Database) -> Self {
         todo!()
     }
 
-    pub fn undurable(self, db: &'db dyn Database) -> UndurableSpan<'db> {
+    pub fn undurable(self, db: &dyn Database) -> UndurableSpan {
         match self {
             Span::Undurable(undurable) => undurable,
             Span::Durable(durable) => durable.undurable(db),
         }
     }
 
-    pub fn durable(self, db: &'db dyn Database, stable_owner_id: u64) -> DurableSpan<'db> {
+    pub fn durable(self, db: &dyn Database, stable_owner_id: u64) -> DurableSpan {
         match self {
             Span::Undurable(undurable) => undurable.make_durable(db, stable_owner_id),
             Span::Durable(durable) => durable,
         }
     }
 
-    pub fn eq(self, db: &'db dyn Database, other: Self) -> bool {
+    pub fn eq(self, db: &dyn Database, other: Self) -> bool {
         match (self, other) {
             (Span::Undurable(_), _) | (_, Span::Undurable(_)) => {
                 self.undurable(db) == other.undurable(db)
@@ -463,7 +451,7 @@ impl<'db> Span<'db> {
         }
     }
 
-    pub fn fallback_if_dummy(self, db: &'db dyn Database, other: Self) -> Self {
+    pub fn fallback_if_dummy(self, db: &dyn Database, other: Self) -> Self {
         todo!()
     }
 }
@@ -478,7 +466,7 @@ macro_rules! impl_shrinkers {
             fn $name:ident = $to:expr;
         )*
     ) => {
-        impl<'db> UndurableSpan<'db> {
+        impl UndurableSpan {
             $(
                 $(#[$($attr)*])*
                 #[allow(unused)]
@@ -493,11 +481,11 @@ macro_rules! impl_shrinkers {
             )*
         }
 
-        impl<'db> DurableSpan<'db> {
+        impl DurableSpan {
             $(
                 $(#[$($attr)*])*
                 #[allow(unused)]
-                pub fn $name(self, db: &'db dyn Database) -> Self {
+                pub fn $name(self, db: &dyn Database) -> Self {
                     let $lhs_lo = || self.lo(db);
                     let $lhs_hi = || self.hi(db);
 
@@ -508,11 +496,11 @@ macro_rules! impl_shrinkers {
             )*
         }
 
-        impl<'db> Span<'db> {
+        impl Span {
             $(
                 $(#[$($attr)*])*
                 #[allow(unused)]
-                pub fn $name(self, db: &'db dyn Database) -> Self {
+                pub fn $name(self, db: &dyn Database) -> Self {
                     match self {
                         Self::Undurable(value) => value.$name().into(),
                         Self::Durable(value) => value.$name(db).into(),
@@ -535,7 +523,7 @@ macro_rules! impl_joiners {
             fn $name:ident = $to:expr;
         )*
     ) => {
-        impl<'db> UndurableSpan<'db> {
+        impl UndurableSpan {
             $(
                 $(#[$($attr)*])*
                 #[allow(unused)]
@@ -552,11 +540,11 @@ macro_rules! impl_joiners {
             )*
         }
 
-        impl<'db> DurableSpan<'db> {
+        impl DurableSpan {
             $(
                 $(#[$($attr)*])*
                 #[allow(unused)]
-                pub fn $name(self, db: &'db dyn Database, other: Self) -> Self {
+                pub fn $name(self, db: &dyn Database, other: Self) -> Self {
                     let $lhs_lo = || self.lo(db);
                     let $lhs_hi = || self.hi(db);
                     let $rhs_lo = || other.lo(db);
@@ -569,11 +557,11 @@ macro_rules! impl_joiners {
             )*
         }
 
-        impl<'db> Span<'db> {
+        impl Span {
             $(
                 $(#[$($attr)*])*
                 #[allow(unused)]
-                pub fn $name(self, db: &'db dyn Database, other: Self) -> Self {
+                pub fn $name(self, db: &dyn Database, other: Self) -> Self {
                     match (self, other) {
                         (Self::Undurable(lhs), Self::Undurable(rhs)) => lhs.$name(rhs).into(),
                         (Self::Durable(lhs), Self::Durable(rhs)) => lhs.$name(db, rhs).into(),

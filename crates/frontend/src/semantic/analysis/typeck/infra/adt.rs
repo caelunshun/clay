@@ -20,12 +20,12 @@ use hashbrown::hash_map;
 
 // TODO: Can we support late-bound ctors too?
 
-impl<'db> BodyCtxt<'db, '_, '_> {
+impl BodyCtxt< '_, '_> {
     pub fn resolve_adt_ctor(
         &mut self,
-        span: Span<'db>,
-        ctor: AdtCtorUnresolved<'db>,
-    ) -> Result<AdtCtorInstance<'db>, ErrorGuaranteed> {
+        span: Span,
+        ctor: AdtCtorUnresolved,
+    ) -> Result<AdtCtorInstance, ErrorGuaranteed> {
         let s = self.session();
 
         let import_env = self.import_env;
@@ -78,7 +78,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
         }
     }
 
-    pub fn adt_ctor_to_instance_ty(&self, ctor: AdtCtorInstance<'db>) -> Ty<'db> {
+    pub fn adt_ctor_to_instance_ty(&self, ctor: AdtCtorInstance) -> Ty {
         let s = self.session();
 
         TyKind::Adt(AdtInstance {
@@ -90,9 +90,9 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
     pub fn resolve_ty_as_adt_ctor_instance(
         &mut self,
-        span: Span<'db>,
-        ty: Ty<'db>,
-    ) -> Result<AdtCtorInstance<'db>, ErrorGuaranteed> {
+        span: Span,
+        ty: Ty,
+    ) -> Result<AdtCtorInstance, ErrorGuaranteed> {
         let s = self.session();
 
         let instance = self.resolve_ty_as_adt_instance(span, ty)?;
@@ -111,9 +111,9 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
     pub fn resolve_ty_as_adt_instance(
         &mut self,
-        span: Span<'db>,
-        ty: Ty<'db>,
-    ) -> Result<AdtInstance<'db>, ErrorGuaranteed> {
+        span: Span,
+        ty: Ty,
+    ) -> Result<AdtInstance, ErrorGuaranteed> {
         let s = self.session();
 
         match *self.ccx_mut().peel_ty_infer_var_after_poll(ty).r(s) {
@@ -144,8 +144,8 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
     pub fn check_tuple_ctor_visibilities(
         &mut self,
-        span: Span<'db>,
-        ctor: AdtCtorInstance<'db>,
+        span: Span,
+        ctor: AdtCtorInstance,
     ) -> Result<(), ErrorGuaranteed> {
         let s = self.session();
 
@@ -187,9 +187,9 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
     pub fn match_up_ctor_members<T>(
         &self,
-        ctor: Obj<'db, AdtCtor<'db>>,
-        fields: Vec<(Ident<'db>, T)>,
-        deny_missing: Option<Span<'db>>,
+        ctor: Obj< AdtCtor>,
+        fields: Vec<(Ident, T)>,
+        deny_missing: Option<Span>,
     ) -> Vec<(AdtCtorFieldIdx, T)> {
         let s = self.session();
         let name_map = ctor.r(s).syntax.unwrap_names();

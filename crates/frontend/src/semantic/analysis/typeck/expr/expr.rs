@@ -19,12 +19,12 @@ use crate::{
 };
 use balsa::{LateInit, Obj, ObjIterExt, ObjPointee as _};
 
-impl<'db> BodyCtxt<'db, '_, '_> {
+impl BodyCtxt< '_, '_> {
     pub fn check_expr_inner(
         &mut self,
-        expr: Obj<'db, HirExpr<'db>>,
-        demand_hint: Option<Ty<'db>>,
-    ) -> TyAndDivergence<'db> {
+        expr: Obj< HirExpr>,
+        demand_hint: Option<Ty>,
+    ) -> TyAndDivergence {
         let s = self.session();
         let lang_items = self.lang_items();
         let import_env = self.import_env;
@@ -229,7 +229,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
                     let unit_ty = bcx.ccx_mut().export(
                         span,
-                        TyKind::Tuple(ListIntern::new_empty(s)).intern::<Ty<'db>>(s),
+                        TyKind::Tuple(ListIntern::new_empty(s)).intern::<Ty>(s),
                     );
 
                     ThirExprKind::Loop(
@@ -262,7 +262,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                                                 ty: bcx.ccx_mut().export(
                                                     span,
                                                     TyKind::Simple(SimpleTyKind::Never)
-                                                        .intern::<Ty<'db>>(s),
+                                                        .intern::<Ty>(s),
                                                 ),
                                                 kind: LateInit::new(ThirExprKind::Break(
                                                     bcx.confirm_thir_expr_post(expr),

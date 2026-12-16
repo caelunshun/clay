@@ -10,12 +10,12 @@ use index_vec::IndexVec;
 // === ReUnifyTracker === //
 
 #[derive(Clone)]
-pub struct ReUnifyTracker<'db> {
-    universals: IndexVec<UniversalReVar, UniversalReVarSourceInfo<'db>>,
-    relations: Option<RegionRelationGraph<'db>>,
+pub struct ReUnifyTracker {
+    universals: IndexVec<UniversalReVar, UniversalReVarSourceInfo>,
+    relations: Option<RegionRelationGraph>,
 }
 
-impl<'db> ReUnifyTracker<'db> {
+impl ReUnifyTracker {
     pub fn new(mode: UnifyCxMode) -> Self {
         Self {
             universals: IndexVec::new(),
@@ -33,11 +33,11 @@ impl<'db> ReUnifyTracker<'db> {
         }
     }
 
-    pub fn fresh_universal(&mut self, src_info: UniversalReVarSourceInfo<'db>) -> UniversalReVar {
+    pub fn fresh_universal(&mut self, src_info: UniversalReVarSourceInfo) -> UniversalReVar {
         self.universals.push(src_info)
     }
 
-    pub fn lookup_universal_src_info(&self, var: UniversalReVar) -> UniversalReVarSourceInfo<'db> {
+    pub fn lookup_universal_src_info(&self, var: UniversalReVar) -> UniversalReVarSourceInfo {
         self.universals[var]
     }
 
@@ -55,7 +55,7 @@ impl<'db> ReUnifyTracker<'db> {
         mode: RelationMode,
         lhs: impl IntoIterator<Item = Re>,
         rhs: impl IntoIterator<Item = Re>,
-    ) -> Promise<'db, ReAndReUnifyError> {
+    ) -> Promise< ReAndReUnifyError> {
         let Some(relations) = &mut self.relations else {
             return Promise::trivial();
         };
@@ -77,7 +77,7 @@ impl<'db> ReUnifyTracker<'db> {
         relations.permit(mode, flags, lhs, rhs);
     }
 
-    pub fn verify(&mut self) -> PromiseResolutionQueue<'db> {
+    pub fn verify(&mut self) -> PromiseResolutionQueue {
         let mut queue = PromiseResolutionQueue::default();
 
         let Some(relations) = &mut self.relations else {
@@ -89,7 +89,7 @@ impl<'db> ReUnifyTracker<'db> {
         queue
     }
 
-    pub fn graphviz(&self, ccx: &ClauseCx<'db, '_>) -> String {
+    pub fn graphviz(&self, ccx: &ClauseCx< '_>) -> String {
         if let Some(relations) = &self.relations {
             relations.graphviz(ccx, self.universals.len())
         } else {

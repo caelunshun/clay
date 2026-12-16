@@ -9,117 +9,117 @@ use crate::{
     },
     punct, puncts, symbol,
 };
-use salsa::SalsaValue;
+use balsa::Session;
 use std::rc::Rc;
 
 // === Functions === //
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstFnDef<'db> {
-    pub span: Span<'db>,
-    pub name: Ident<'db>,
-    pub generics: Option<AstGenericParamList<'db>>,
-    pub args: Vec<AstFnArg<'db>>,
-    pub ret_ty: AstReturnTy<'db>,
-    pub body: Option<AstExpr<'db>>,
+#[derive(Debug, Clone)]
+pub struct AstFnDef {
+    pub span: Span,
+    pub name: Ident,
+    pub generics: Option<AstGenericParamList>,
+    pub args: Vec<AstFnArg>,
+    pub ret_ty: AstReturnTy,
+    pub body: Option<AstExpr>,
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstFnArg<'db> {
-    pub span: Span<'db>,
-    pub pat: Box<AstPat<'db>>,
-    pub ty: Box<AstTy<'db>>,
+#[derive(Debug, Clone)]
+pub struct AstFnArg {
+    pub span: Span,
+    pub pat: Box<AstPat>,
+    pub ty: Box<AstTy>,
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstBlock<'db> {
-    pub span: Span<'db>,
-    pub stmts: Vec<AstStmt<'db>>,
-    pub last_expr: Option<AstExpr<'db>>,
+#[derive(Debug, Clone)]
+pub struct AstBlock {
+    pub span: Span,
+    pub stmts: Vec<AstStmt>,
+    pub last_expr: Option<AstExpr>,
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstStmt<'db> {
-    pub span: Span<'db>,
-    pub kind: AstStmtKind<'db>,
+#[derive(Debug, Clone)]
+pub struct AstStmt {
+    pub span: Span,
+    pub kind: AstStmtKind,
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub enum AstStmtKind<'db> {
-    Expr(AstExpr<'db>),
-    Let(AstStmtLet<'db>),
-    Item(Box<AstItem<'db>>),
+#[derive(Debug, Clone)]
+pub enum AstStmtKind {
+    Expr(AstExpr),
+    Let(AstStmtLet),
+    Item(Box<AstItem>),
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstStmtLet<'db> {
-    pub pat: Box<AstPat<'db>>,
-    pub ascription: Option<Box<AstTy<'db>>>,
-    pub init: Option<Box<AstExpr<'db>>>,
-    pub else_clause: Option<Box<AstBlock<'db>>>,
+#[derive(Debug, Clone)]
+pub struct AstStmtLet {
+    pub pat: Box<AstPat>,
+    pub ascription: Option<Box<AstTy>>,
+    pub init: Option<Box<AstExpr>>,
+    pub else_clause: Option<Box<AstBlock>>,
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstExpr<'db> {
-    pub span: Span<'db>,
-    pub kind: AstExprKind<'db>,
+#[derive(Debug, Clone)]
+pub struct AstExpr {
+    pub span: Span,
+    pub kind: AstExprKind,
 }
 
 // Adapted from: https://github.com/rust-lang/rust/blob/2286e5d224b3413484cf4f398a9f078487e7b49d/compiler/rustc_ast/src/ast.rs#L1731
-#[derive(Debug, Clone, SalsaValue)]
-pub enum AstExprKind<'db> {
-    Array(Vec<AstExpr<'db>>),
-    Call(Box<AstExpr<'db>>, Vec<AstExpr<'db>>),
+#[derive(Debug, Clone)]
+pub enum AstExprKind {
+    Array(Vec<AstExpr>),
+    Call(Box<AstExpr>, Vec<AstExpr>),
     GenericMethodCall {
-        target: Box<AstExpr<'db>>,
-        method: Ident<'db>,
-        generics: Box<AstGenericParamList<'db>>,
-        args: Vec<AstExpr<'db>>,
+        target: Box<AstExpr>,
+        method: Ident,
+        generics: Box<AstGenericParamList>,
+        args: Vec<AstExpr>,
     },
-    Paren(Box<AstExpr<'db>>),
-    Tuple(Vec<AstExpr<'db>>),
-    Binary(AstBinOpSpanned<'db>, Box<AstExpr<'db>>, Box<AstExpr<'db>>),
-    Unary(AstUnOpKind, Box<AstExpr<'db>>),
-    Lit(AstLit<'db>),
-    Cast(Box<AstExpr<'db>>, Box<AstTy<'db>>),
-    Use(Box<AstExpr<'db>>),
-    Let(Box<AstPat<'db>>, Box<AstExpr<'db>>, Span<'db>),
+    Paren(Box<AstExpr>),
+    Tuple(Vec<AstExpr>),
+    Binary(AstBinOpSpanned, Box<AstExpr>, Box<AstExpr>),
+    Unary(AstUnOpKind, Box<AstExpr>),
+    Lit(AstLit),
+    Cast(Box<AstExpr>, Box<AstTy>),
+    Use(Box<AstExpr>),
+    Let(Box<AstPat>, Box<AstExpr>, Span),
     If {
-        cond: Box<AstExpr<'db>>,
-        truthy: Box<AstBlock<'db>>,
-        falsy: Option<Box<AstExpr<'db>>>,
+        cond: Box<AstExpr>,
+        truthy: Box<AstBlock>,
+        falsy: Option<Box<AstExpr>>,
     },
     While {
-        cond: Box<AstExpr<'db>>,
-        block: Box<AstBlock<'db>>,
-        label: Option<Lifetime<'db>>,
+        cond: Box<AstExpr>,
+        block: Box<AstBlock>,
+        label: Option<Lifetime>,
     },
     ForLoop {
-        pat: Box<AstPat<'db>>,
-        iter: Box<AstExpr<'db>>,
-        body: Box<AstBlock<'db>>,
-        label: Option<Lifetime<'db>>,
+        pat: Box<AstPat>,
+        iter: Box<AstExpr>,
+        body: Box<AstBlock>,
+        label: Option<Lifetime>,
     },
-    Loop(Box<AstBlock<'db>>, Option<Lifetime<'db>>),
-    Match(Box<AstExpr<'db>>, Vec<AstMatchArm<'db>>),
+    Loop(Box<AstBlock>, Option<Lifetime>),
+    Match(Box<AstExpr>, Vec<AstMatchArm>),
     // Closure(Box<AstClosure>),
-    Block(Box<AstBlock<'db>>, Option<Lifetime<'db>>),
-    Assign(Box<AstExpr<'db>>, Box<AstExpr<'db>>),
-    AssignOp(AstAssignOpKind, Box<AstExpr<'db>>, Box<AstExpr<'db>>),
-    Field(Box<AstExpr<'db>>, Ident<'db>),
-    Index(Box<AstExpr<'db>>, Box<AstExpr<'db>>),
-    Range(AstRangeExpr<'db>),
+    Block(Box<AstBlock>, Option<Lifetime>),
+    Assign(Box<AstExpr>, Box<AstExpr>),
+    AssignOp(AstAssignOpKind, Box<AstExpr>, Box<AstExpr>),
+    Field(Box<AstExpr>, Ident),
+    Index(Box<AstExpr>, Box<AstExpr>),
+    Range(AstRangeExpr),
     Underscore,
-    Path(AstExprPath<'db>),
-    AddrOf(AstOptMutability<'db>, Box<AstExpr<'db>>),
-    Break(Option<Lifetime<'db>>, Option<Box<AstExpr<'db>>>),
-    Continue(Option<Lifetime<'db>>),
-    Return(Option<Box<AstExpr<'db>>>),
-    Struct(AstExprPath<'db>, Vec<AstExprField<'db>>, AstStructRest<'db>),
+    Path(AstExprPath),
+    AddrOf(AstOptMutability, Box<AstExpr>),
+    Break(Option<Lifetime>, Option<Box<AstExpr>>),
+    Continue(Option<Lifetime>),
+    Return(Option<Box<AstExpr>>),
+    Struct(AstExprPath, Vec<AstExprField>, AstStructRest),
     Error(ErrorGuaranteed),
 }
 
-impl<'db> AstExprKind<'db> {
+impl AstExprKind {
     pub fn needs_semi(&self) -> bool {
         match self {
             AstExprKind::Array(..)
@@ -161,16 +161,16 @@ impl<'db> AstExprKind<'db> {
     }
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub enum AstLit<'db> {
-    Number(TokenNumLit<'db>),
-    Char(TokenCharLit<'db>),
-    String(TokenStrLit<'db>),
-    Bool(AstBoolLit<'db>),
+#[derive(Debug, Copy, Clone)]
+pub enum AstLit {
+    Number(TokenNumLit),
+    Char(TokenCharLit),
+    String(TokenStrLit),
+    Bool(AstBoolLit),
 }
 
-impl<'db> HasSpan<'db> for AstLit<'db> {
-    fn span(&self, s: &'db Session) -> Span<'db> {
+impl HasSpan for AstLit {
+    fn span(&self, _s: &Session) -> Span {
         match self {
             AstLit::Number(v) => v.span,
             AstLit::Char(v) => v.span,
@@ -180,15 +180,15 @@ impl<'db> HasSpan<'db> for AstLit<'db> {
     }
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub struct AstBoolLit<'db> {
-    pub span: Span<'db>,
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub struct AstBoolLit {
+    pub span: Span,
     pub value: bool,
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub struct AstBinOpSpanned<'db> {
-    pub span: Span<'db>,
+#[derive(Debug, Copy, Clone)]
+pub struct AstBinOpSpanned {
+    pub span: Span,
     pub kind: AstBinOpKind,
 }
 
@@ -318,10 +318,10 @@ impl AstUnOpKind {
     }
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstRangeExpr<'db> {
-    pub low: Option<Box<AstExpr<'db>>>,
-    pub high: Option<Box<AstExpr<'db>>>,
+#[derive(Debug, Clone)]
+pub struct AstRangeExpr {
+    pub low: Option<Box<AstExpr>>,
+    pub high: Option<Box<AstExpr>>,
     pub limits: AstRangeLimits,
 }
 
@@ -333,85 +333,81 @@ pub enum AstRangeLimits {
     Closed,
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstExprField<'db> {
-    pub name: Ident<'db>,
-    pub expr: Option<Box<AstExpr<'db>>>,
+#[derive(Debug, Clone)]
+pub struct AstExprField {
+    pub name: Ident,
+    pub expr: Option<Box<AstExpr>>,
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub enum AstStructRest<'db> {
+#[derive(Debug, Clone)]
+pub enum AstStructRest {
     /// `..x`.
-    Base(Box<AstExpr<'db>>),
+    Base(Box<AstExpr>),
     /// `..`.
-    Rest(Span<'db>),
+    Rest(Span),
     /// No trailing `..` or expression.
     None,
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstExprPath<'db> {
-    pub span: Span<'db>,
-    pub kind: AstExprPathKind<'db>,
+#[derive(Debug, Clone)]
+pub struct AstExprPath {
+    pub span: Span,
+    pub kind: AstExprPathKind,
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub enum AstExprPathKind<'db> {
+#[derive(Debug, Clone)]
+pub enum AstExprPathKind {
     /// A bare path with some generic parameterizations.
-    Bare(AstParamedPath<'db>),
+    Bare(AstParamedPath),
 
     /// A path starting with `Self` with an optional rest.
-    SelfTy(Span<'db>, Option<AstParamedPath<'db>>),
+    SelfTy(Span, Option<AstParamedPath>),
 
     /// A path starting with an explicit qualifier with an mandatory rest path.
-    Qualified(Box<AstQualification<'db>>, AstParamedPath<'db>),
+    Qualified(Box<AstQualification>, AstParamedPath),
 
     /// An invalid path.
     Error(ErrorGuaranteed),
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstQualification<'db> {
-    pub span: Span<'db>,
-    pub self_ty: AstTy<'db>,
-    pub as_trait: Option<AstTy<'db>>,
+#[derive(Debug, Clone)]
+pub struct AstQualification {
+    pub span: Span,
+    pub self_ty: AstTy,
+    pub as_trait: Option<AstTy>,
 }
 
 // === Patterns === //
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstPat<'db> {
-    pub span: Span<'db>,
-    pub kind: AstPatKind<'db>,
+#[derive(Debug, Clone)]
+pub struct AstPat {
+    pub span: Span,
+    pub kind: AstPatKind,
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub enum AstPatKind<'db> {
+#[derive(Debug, Clone)]
+pub enum AstPatKind {
     Hole,
     Path {
-        binding_mode: AstBindingMode<'db>,
-        path: AstExprPath<'db>,
-        and_bind: Option<Box<AstPat<'db>>>,
+        binding_mode: AstBindingMode,
+        path: AstExprPath,
+        and_bind: Option<Box<AstPat>>,
     },
-    PathAndBrace(
-        AstExprPath<'db>,
-        Vec<AstPatField<'db>>,
-        AstPatStructRest<'db>,
-    ),
-    PathAndParen(AstExprPath<'db>, Vec<AstPat<'db>>),
-    Or(Vec<AstPat<'db>>),
-    Tuple(Vec<AstPat<'db>>),
-    Ref(AstOptMutability<'db>, Box<AstPat<'db>>),
-    Slice(Vec<AstPat<'db>>),
+    PathAndBrace(AstExprPath, Vec<AstPatField>, AstPatStructRest),
+    PathAndParen(AstExprPath, Vec<AstPat>),
+    Or(Vec<AstPat>),
+    Tuple(Vec<AstPat>),
+    Ref(AstOptMutability, Box<AstPat>),
+    Slice(Vec<AstPat>),
     Rest,
-    Paren(Box<AstPat<'db>>),
-    Range(AstRangeExpr<'db>),
-    Lit(Box<AstExpr<'db>>),
+    Paren(Box<AstPat>),
+    Range(AstRangeExpr),
+    Lit(Box<AstExpr>),
     Error(ErrorGuaranteed),
 }
 
-impl<'db> AstPatKind<'db> {
-    pub fn self_token(span: Span<'db>, muta: AstOptMutability<'db>) -> Self {
+impl AstPatKind {
+    pub fn self_token(s: &Session, span: Span, muta: AstOptMutability) -> Self {
         AstPatKind::Path {
             binding_mode: AstBindingMode {
                 by_ref: AstOptMutability::Implicit,
@@ -435,7 +431,7 @@ impl<'db> AstPatKind<'db> {
         }
     }
 
-    pub fn is_self_token(&self) -> bool {
+    pub fn is_self_token(&self, s: &Session) -> bool {
         if let AstPatKind::Path {
             binding_mode:
                 AstBindingMode {
@@ -450,7 +446,7 @@ impl<'db> AstPatKind<'db> {
             and_bind: None,
         } = self
             && let [AstParamedPathSegment { part, args: None }] = &**segments
-            && part.keyword() == Some(super::AstPathPartKw::Self_)
+            && part.keyword(s) == Some(super::AstPathPartKw::Self_)
         {
             true
         } else {
@@ -459,51 +455,51 @@ impl<'db> AstPatKind<'db> {
     }
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub struct AstBindingMode<'db> {
-    pub by_ref: AstOptMutability<'db>,
-    pub local_muta: AstOptMutability<'db>,
+#[derive(Debug, Copy, Clone)]
+pub struct AstBindingMode {
+    pub by_ref: AstOptMutability,
+    pub local_muta: AstOptMutability,
 }
 
-impl<'db> AstBindingMode<'db> {
+impl AstBindingMode {
     pub fn was_specified(self) -> bool {
         self.by_ref.was_explicit() || self.local_muta.was_explicit()
     }
 }
 
-impl<'db> HasSpan<'db> for AstBindingMode<'db> {
-    fn span(&self, s: &'db Session) -> Span<'db> {
+impl HasSpan for AstBindingMode {
+    fn span(&self, s: &Session) -> Span {
         match (self.by_ref.as_explicit(), self.local_muta.as_explicit()) {
-            (Some(v), None) | (None, Some(v)) => v.span(),
-            (Some(lhs), Some(rhs)) => lhs.span().to(rhs.span()),
-            (None, None) => Span::DUMMY,
+            (Some(v), None) | (None, Some(v)) => v.span(s),
+            (Some(lhs), Some(rhs)) => lhs.span(s).to(s, rhs.span(s)),
+            (None, None) => Span::dummy(s),
         }
     }
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstPatField<'db> {
-    pub span: Span<'db>,
-    pub name: Ident<'db>,
-    pub kind: AstPatFieldKind<'db>,
+#[derive(Debug, Clone)]
+pub struct AstPatField {
+    pub span: Span,
+    pub name: Ident,
+    pub kind: AstPatFieldKind,
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub enum AstPatFieldKind<'db> {
-    Bare(AstOptMutability<'db>),
-    WithPat(Box<AstPat<'db>>),
+#[derive(Debug, Clone)]
+pub enum AstPatFieldKind {
+    Bare(AstOptMutability),
+    WithPat(Box<AstPat>),
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub enum AstPatStructRest<'db> {
-    Rest(Span<'db>),
+#[derive(Debug, Copy, Clone)]
+pub enum AstPatStructRest {
+    Rest(Span),
     None,
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstMatchArm<'db> {
-    pub span: Span<'db>,
-    pub pat: Box<AstPat<'db>>,
-    pub guard: Option<Box<AstExpr<'db>>>,
-    pub body: Box<AstExpr<'db>>,
+#[derive(Debug, Clone)]
+pub struct AstMatchArm {
+    pub span: Span,
+    pub pat: Box<AstPat>,
+    pub guard: Option<Box<AstExpr>>,
+    pub body: Box<AstExpr>,
 }

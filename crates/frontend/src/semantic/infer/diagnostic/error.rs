@@ -22,12 +22,12 @@ use smallvec::SmallVec;
 
 // === ToDebugTree === //
 
-pub trait ToDebugTree<'db>: Sized {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree;
+pub trait ToDebugTree: Sized {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree;
 }
 
-impl<'db, T: ToDebugTree<'db>> ToDebugTree<'db> for Vec<T> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl< T: ToDebugTree> ToDebugTree for Vec<T> {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new().with_sublists(self.iter().map(|v| v.to_debug_tree(pretty)))
     }
 }
@@ -35,10 +35,10 @@ impl<'db, T: ToDebugTree<'db>> ToDebugTree<'db> for Vec<T> {
 // === Spanned === //
 
 #[derive(Debug, Clone)]
-pub struct SpannedError<'db, T>(pub Span<'db>, pub T);
+pub struct SpannedError< T>(pub Span, pub T);
 
-impl<'db, T: ToDebugTree<'db>> ToDebugTree<'db> for SpannedError<'db, T> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl< T: ToDebugTree> ToDebugTree for SpannedError< T> {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         let s = pretty.session();
 
         DebugTree::new()
@@ -48,10 +48,10 @@ impl<'db, T: ToDebugTree<'db>> ToDebugTree<'db> for SpannedError<'db, T> {
 }
 
 #[derive(Debug, Clone)]
-pub struct MirSpannedError<'db, T>(pub MirSourceInfo<'db>, pub T);
+pub struct MirSpannedError< T>(pub MirSourceInfo, pub T);
 
-impl<'db, T: ToDebugTree<'db>> ToDebugTree<'db> for MirSpannedError<'db, T> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl< T: ToDebugTree> ToDebugTree for MirSpannedError< T> {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose(format!("source info: {:?}", self.0))
             .with_flat_sublist(self.1.to_debug_tree(pretty))
@@ -61,14 +61,14 @@ impl<'db, T: ToDebugTree<'db>> ToDebugTree<'db> for MirSpannedError<'db, T> {
 // === NotCoveredError === //
 
 #[derive(Debug, Clone)]
-pub struct NotCoveredError<'db> {
-    pub missing_mentions: Vec<UniversalTy<'db>>,
-    pub in_trait: Option<TraitSpec<'db>>,
-    pub in_type: Option<Ty<'db>>,
+pub struct NotCoveredError {
+    pub missing_mentions: Vec<UniversalTy>,
+    pub in_trait: Option<TraitSpec>,
+    pub in_type: Option<Ty>,
 }
 
-impl<'db> ToDebugTree<'db> for NotCoveredError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for NotCoveredError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose("missing coverings")
             .with(|cx| {
@@ -97,13 +97,13 @@ impl<'db> ToDebugTree<'db> for NotCoveredError<'db> {
 // === TraitImplError === //
 
 #[derive(Debug, Clone)]
-pub enum TraitClauseError<'db> {
-    Outlives(GeneralOutlivesError<'db>),
-    Trait(UninstantiatedTraitImplError<'db>),
+pub enum TraitClauseError {
+    Outlives(GeneralOutlivesError),
+    Trait(UninstantiatedTraitImplError),
 }
 
-impl<'db> ToDebugTree<'db> for TraitClauseError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for TraitClauseError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         match self {
             TraitClauseError::Outlives(error) => error.to_debug_tree(pretty),
             TraitClauseError::Trait(error) => error.to_debug_tree(pretty),
@@ -112,16 +112,16 @@ impl<'db> ToDebugTree<'db> for TraitClauseError<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub struct UninstantiatedTraitImplError<'db> {
-    pub lhs: Ty<'db>,
-    pub rhs: HrtbBinder<'db>,
-    pub rhs_instantiated: TraitSpec<'db>,
-    pub spec_not_met: Option<InstantiatedTraitImplError<'db>>,
-    pub rhs_hrtb_error: Option<InstantiateHrtbUniversalError<'db>>,
+pub struct UninstantiatedTraitImplError {
+    pub lhs: Ty,
+    pub rhs: HrtbBinder,
+    pub rhs_instantiated: TraitSpec,
+    pub spec_not_met: Option<InstantiatedTraitImplError>,
+    pub rhs_hrtb_error: Option<InstantiateHrtbUniversalError>,
 }
 
-impl<'db> ToDebugTree<'db> for UninstantiatedTraitImplError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for UninstantiatedTraitImplError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose("uninstantiated trait not implemented")
             .with_prose(format!("LHS: {}", pretty.wrap(self.lhs)))
@@ -150,15 +150,15 @@ impl<'db> ToDebugTree<'db> for UninstantiatedTraitImplError<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub struct InstantiatedTraitImplError<'db> {
-    pub lhs: Ty<'db>,
-    pub lhs_elab: Option<UniversalElaboration<'db>>,
-    pub rhs: TraitSpec<'db>,
-    pub kind: InstantiatedTraitImplErrorKind<'db>,
+pub struct InstantiatedTraitImplError {
+    pub lhs: Ty,
+    pub lhs_elab: Option<UniversalElaboration>,
+    pub rhs: TraitSpec,
+    pub kind: InstantiatedTraitImplErrorKind,
 }
 
-impl<'db> ToDebugTree<'db> for InstantiatedTraitImplError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for InstantiatedTraitImplError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose("instantiated trait not implemented")
             .with_prose(format!("LHS: {}", pretty.wrap(self.lhs)))
@@ -175,16 +175,16 @@ impl<'db> ToDebugTree<'db> for InstantiatedTraitImplError<'db> {
     }
 }
 
-impl<'db> ToDebugTree<'db> for UniversalElaboration<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for UniversalElaboration {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose("clauses:")
             .with_sublist(self.elaborated_clauses.to_debug_tree(pretty))
     }
 }
 
-impl<'db> ToDebugTree<'db> for ElaboratedClause<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for ElaboratedClause {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         match self {
             ElaboratedClause::NotReady {
                 instantiated,
@@ -200,17 +200,17 @@ impl<'db> ToDebugTree<'db> for ElaboratedClause<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub enum InstantiatedTraitImplErrorKind<'db> {
+pub enum InstantiatedTraitImplErrorKind {
     RecursionLimit,
     NoSuitableImpl,
-    CannotProgress(ObligationNotReady<'db>),
-    InherentUnsatisfied(InherentImplUnsatisfiedError<'db>),
-    ImplBlockUnsatisfied(BlockImplUnsatisfiedError<'db>),
-    FnDefImplUnsatisfied(FnImplUnsatisfiedError<'db>),
+    CannotProgress(ObligationNotReady),
+    InherentUnsatisfied(InherentImplUnsatisfiedError),
+    ImplBlockUnsatisfied(BlockImplUnsatisfiedError),
+    FnDefImplUnsatisfied(FnImplUnsatisfiedError),
 }
 
-impl<'db> ToDebugTree<'db> for InstantiatedTraitImplErrorKind<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for InstantiatedTraitImplErrorKind {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         match self {
             InstantiatedTraitImplErrorKind::RecursionLimit => {
                 DebugTree::new().with_prose("recursion limit met")
@@ -233,16 +233,16 @@ impl<'db> ToDebugTree<'db> for InstantiatedTraitImplErrorKind<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub struct InherentImplUnsatisfiedError<'db> {
-    pub lhs: HrtbBinder<'db>,
-    pub rhs: TraitSpec<'db>,
-    pub lhs_instantiated: TraitSpec<'db>,
-    pub lhs_instantiate_error: Option<InstantiateHrtbInferError<'db>>,
-    pub culprits: Vec<InherentImplErrorImplCulprit<'db>>,
+pub struct InherentImplUnsatisfiedError {
+    pub lhs: HrtbBinder,
+    pub rhs: TraitSpec,
+    pub lhs_instantiated: TraitSpec,
+    pub lhs_instantiate_error: Option<InstantiateHrtbInferError>,
+    pub culprits: Vec<InherentImplErrorImplCulprit>,
 }
 
-impl<'db> ToDebugTree<'db> for InherentImplUnsatisfiedError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for InherentImplUnsatisfiedError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose("inherent unsatisfied")
             .with_prose(format!("LHS: {}", pretty.wrap(self.lhs)))
@@ -271,16 +271,16 @@ impl<'db> ToDebugTree<'db> for InherentImplUnsatisfiedError<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub enum InherentImplErrorImplCulprit<'db> {
+pub enum InherentImplErrorImplCulprit {
     RegionEquate(u32, ReAndReUnifyError),
-    TyEquateRegion(u32, TyAndTyRegionUnifyError<'db>),
-    TyEquate(u32, TyAndTyUnifyError<'db>),
-    RegionMeets(u32, Vec<GeneralOutlivesError<'db>>),
-    TyMeets(u32, Vec<TraitClauseError<'db>>),
+    TyEquateRegion(u32, TyAndTyRegionUnifyError),
+    TyEquate(u32, TyAndTyUnifyError),
+    RegionMeets(u32, Vec<GeneralOutlivesError>),
+    TyMeets(u32, Vec<TraitClauseError>),
 }
 
-impl<'db> ToDebugTree<'db> for InherentImplErrorImplCulprit<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for InherentImplErrorImplCulprit {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         match self {
             InherentImplErrorImplCulprit::RegionEquate(idx, error) => DebugTree::new()
                 .with_prose(format!("idx: {idx}"))
@@ -302,13 +302,13 @@ impl<'db> ToDebugTree<'db> for InherentImplErrorImplCulprit<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub struct BlockImplUnsatisfiedError<'db> {
-    pub block: Obj<'db, ImplItem<'db>>,
-    pub culprits: Vec<BlockImplUnsatisfiedErrorCulprit<'db>>,
+pub struct BlockImplUnsatisfiedError {
+    pub block: Obj< ImplItem>,
+    pub culprits: Vec<BlockImplUnsatisfiedErrorCulprit>,
 }
 
-impl<'db> ToDebugTree<'db> for BlockImplUnsatisfiedError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for BlockImplUnsatisfiedError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         let s = pretty.session();
 
         DebugTree::new()
@@ -322,17 +322,17 @@ impl<'db> ToDebugTree<'db> for BlockImplUnsatisfiedError<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub enum BlockImplUnsatisfiedErrorCulprit<'db> {
-    BlockUnsatisfied(Box<ImplBlockSatisfyError<'db>>),
-    SelfTyUnify(Box<TyAndTyRegionUnifyError<'db>>),
+pub enum BlockImplUnsatisfiedErrorCulprit {
+    BlockUnsatisfied(Box<ImplBlockSatisfyError>),
+    SelfTyUnify(Box<TyAndTyRegionUnifyError>),
     GenericReUnify(u32, Box<ReAndReUnifyError>),
-    GenericTyUnify(u32, Box<TyAndTyRegionUnifyError<'db>>),
-    AssocTyUnify(u32, Box<TyAndTyUnifyError<'db>>),
-    AssocSpecMet(u32, Box<Vec<TraitClauseError<'db>>>),
+    GenericTyUnify(u32, Box<TyAndTyRegionUnifyError>),
+    AssocTyUnify(u32, Box<TyAndTyUnifyError>),
+    AssocSpecMet(u32, Box<Vec<TraitClauseError>>),
 }
 
-impl<'db> ToDebugTree<'db> for BlockImplUnsatisfiedErrorCulprit<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for BlockImplUnsatisfiedErrorCulprit {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         match self {
             BlockImplUnsatisfiedErrorCulprit::BlockUnsatisfied(error) => {
                 error.to_debug_tree(pretty)
@@ -355,14 +355,14 @@ impl<'db> ToDebugTree<'db> for BlockImplUnsatisfiedErrorCulprit<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub struct FnImplUnsatisfiedError<'db> {
-    pub resolve_fn: Option<Box<FnInstanceResolutionError<'db>>>,
-    pub unify_args: Option<Box<TyAndTyRegionUnifyError<'db>>>,
-    pub unify_output: Option<Box<TyAndTyRegionUnifyError<'db>>>,
+pub struct FnImplUnsatisfiedError {
+    pub resolve_fn: Option<Box<FnInstanceResolutionError>>,
+    pub unify_args: Option<Box<TyAndTyRegionUnifyError>>,
+    pub unify_output: Option<Box<TyAndTyRegionUnifyError>>,
 }
 
-impl<'db> ToDebugTree<'db> for FnImplUnsatisfiedError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for FnImplUnsatisfiedError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose("fn impl unsatisfied")
             .with(|cx| {
@@ -395,15 +395,15 @@ impl<'db> ToDebugTree<'db> for FnImplUnsatisfiedError<'db> {
 // === Outlives Error === //
 
 #[derive(Debug, Clone)]
-pub struct GeneralOutlivesError<'db> {
-    pub lhs: TyOrReList<'db>,
-    pub rhs: TyOrReList<'db>,
+pub struct GeneralOutlivesError {
+    pub lhs: TyOrReList,
+    pub rhs: TyOrReList,
     pub mode: RelationMode,
-    pub error: GeneralOutlivesErrorKind<'db>,
+    pub error: GeneralOutlivesErrorKind,
 }
 
-impl<'db> ToDebugTree<'db> for GeneralOutlivesError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for GeneralOutlivesError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         let s = pretty.session();
 
         DebugTree::new()
@@ -428,13 +428,13 @@ impl<'db> ToDebugTree<'db> for GeneralOutlivesError<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub enum GeneralOutlivesErrorKind<'db> {
-    NotReady(ObligationNotReady<'db>),
+pub enum GeneralOutlivesErrorKind {
+    NotReady(ObligationNotReady),
     Unify(ReAndReUnifyError),
 }
 
-impl<'db> ToDebugTree<'db> for GeneralOutlivesErrorKind<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for GeneralOutlivesErrorKind {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         match self {
             GeneralOutlivesErrorKind::NotReady(err) => err.to_debug_tree(pretty),
             GeneralOutlivesErrorKind::Unify(err) => err.to_debug_tree(pretty),
@@ -445,49 +445,49 @@ impl<'db> ToDebugTree<'db> for GeneralOutlivesErrorKind<'db> {
 // === Import errors === //
 
 #[derive(Debug, Clone)]
-pub enum ImportError<'db> {
+pub enum ImportError {
     Projection {
-        ty: SigProjectType<'db>,
-        error: Box<TraitSpecResolutionError<'db>>,
+        ty: SigProjectType,
+        error: Box<TraitSpecResolutionError>,
     },
     TraitFnOwner {
-        instance: TraitSpec<'db>,
-        self_ty: Ty<'db>,
+        instance: TraitSpec,
+        self_ty: Ty,
         method_idx: u32,
-        error: Box<TraitSpecResolutionError<'db>>,
+        error: Box<TraitSpecResolutionError>,
     },
     InherentBlockEnv {
-        self_ty: Ty<'db>,
-        block: Obj<'db, ImplItem<'db>>,
+        self_ty: Ty,
+        block: Obj< ImplItem>,
         method_idx: u32,
-        error: Box<InherentImplBlockSatisfyError<'db>>,
+        error: Box<InherentImplBlockSatisfyError>,
     },
     NoReflexiveImpl {
-        span: Span<'db>,
-        error: Box<TraitSpecResolutionError<'db>>,
+        span: Span,
+        error: Box<TraitSpecResolutionError>,
     },
     BadRefPointee {
-        ty: SigTy<'db>,
-        error: Box<GeneralOutlivesError<'db>>,
+        ty: SigTy,
+        error: Box<GeneralOutlivesError>,
     },
     BadGenerics {
-        binder: Obj<'db, GenericBinder<'db>>,
-        env: ClauseImportEnv<'db>,
-        args: SigGenericList<'db>,
-        error: Box<BinderParamWfBinderError<'db>>,
+        binder: Obj< GenericBinder>,
+        env: ClauseImportEnv,
+        args: SigGenericList,
+        error: Box<BinderParamWfBinderError>,
     },
     BadTraitSpec {
-        spec: SigTraitSpec<'db>,
-        error: Box<BinderParamWfBinderError<'db>>,
+        spec: SigTraitSpec,
+        error: Box<BinderParamWfBinderError>,
     },
     HrtbNotCovered {
-        binder: SigHrtbBinder<'db>,
-        error: Box<NotCoveredError<'db>>,
+        binder: SigHrtbBinder,
+        error: Box<NotCoveredError>,
     },
 }
 
-impl<'db> ToDebugTree<'db> for ImportError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for ImportError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         let s = pretty.session();
 
         match self {
@@ -555,13 +555,13 @@ impl<'db> ToDebugTree<'db> for ImportError<'db> {
 // === HRTB errors === //
 
 #[derive(Debug, Clone)]
-pub struct InstantiateHrtbUniversalError<'db> {
-    pub value: HrtbBinder<'db>,
-    pub normalize_errors: Vec<TraitSpecResolutionError<'db>>,
+pub struct InstantiateHrtbUniversalError {
+    pub value: HrtbBinder,
+    pub normalize_errors: Vec<TraitSpecResolutionError>,
 }
 
-impl<'db> ToDebugTree<'db> for InstantiateHrtbUniversalError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for InstantiateHrtbUniversalError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose("instantiate HRTB universal")
             .with_prose(format!("binder: {}", pretty.wrap(self.value)))
@@ -574,14 +574,14 @@ impl<'db> ToDebugTree<'db> for InstantiateHrtbUniversalError<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub struct InstantiateHrtbInferError<'db> {
-    pub value: HrtbBinder<'db>,
-    pub param_not_valid: Vec<HrtbInferParamNotValid<'db>>,
-    pub normalize_errors: Vec<TraitSpecResolutionError<'db>>,
+pub struct InstantiateHrtbInferError {
+    pub value: HrtbBinder,
+    pub param_not_valid: Vec<HrtbInferParamNotValid>,
+    pub normalize_errors: Vec<TraitSpecResolutionError>,
 }
 
-impl<'db> ToDebugTree<'db> for InstantiateHrtbInferError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for InstantiateHrtbInferError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose("instantiate HRTB infer")
             .with_prose(format!("value: {}", pretty.wrap(self.value)))
@@ -605,13 +605,13 @@ impl<'db> ToDebugTree<'db> for InstantiateHrtbInferError<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub struct HrtbInferParamNotValid<'db> {
+pub struct HrtbInferParamNotValid {
     pub idx: u32,
-    pub kind: HrtbInferParamNotValidKind<'db>,
+    pub kind: HrtbInferParamNotValidKind,
 }
 
-impl<'db> ToDebugTree<'db> for HrtbInferParamNotValid<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for HrtbInferParamNotValid {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose(format!("idx: {}", self.idx))
             .with_sublist(self.kind.to_debug_tree(pretty))
@@ -619,13 +619,13 @@ impl<'db> ToDebugTree<'db> for HrtbInferParamNotValid<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub enum HrtbInferParamNotValidKind<'db> {
-    RegionNotMet(Vec<GeneralOutlivesError<'db>>),
-    TyNotMet(Vec<TraitClauseError<'db>>),
+pub enum HrtbInferParamNotValidKind {
+    RegionNotMet(Vec<GeneralOutlivesError>),
+    TyNotMet(Vec<TraitClauseError>),
 }
 
-impl<'db> ToDebugTree<'db> for HrtbInferParamNotValidKind<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for HrtbInferParamNotValidKind {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         match self {
             HrtbInferParamNotValidKind::RegionNotMet(errors) => DebugTree::new()
                 .with_prose("region not met")
@@ -640,14 +640,14 @@ impl<'db> ToDebugTree<'db> for HrtbInferParamNotValidKind<'db> {
 // === Infer instantiation errors === //
 
 #[derive(Debug, Clone)]
-pub struct BinderParamWfBinderError<'db> {
-    pub binder: Obj<'db, GenericBinder<'db>>,
-    pub params: TyOrReList<'db>,
-    pub errors: Vec<BinderParamWfParamError<'db>>,
+pub struct BinderParamWfBinderError {
+    pub binder: Obj< GenericBinder>,
+    pub params: TyOrReList,
+    pub errors: Vec<BinderParamWfParamError>,
 }
 
-impl<'db> ToDebugTree<'db> for BinderParamWfBinderError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for BinderParamWfBinderError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose("binder param WF error")
             .with_sublist(self.errors.to_debug_tree(pretty))
@@ -655,13 +655,13 @@ impl<'db> ToDebugTree<'db> for BinderParamWfBinderError<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub struct BinderParamWfParamError<'db> {
+pub struct BinderParamWfParamError {
     pub idx: u32,
-    pub kind: BinderParamWfParamErrorKind<'db>,
+    pub kind: BinderParamWfParamErrorKind,
 }
 
-impl<'db> ToDebugTree<'db> for BinderParamWfParamError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for BinderParamWfParamError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose(format!("idx: {}", self.idx))
             .with_sublist(self.kind.to_debug_tree(pretty))
@@ -669,14 +669,14 @@ impl<'db> ToDebugTree<'db> for BinderParamWfParamError<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub enum BinderParamWfParamErrorKind<'db> {
-    ClauseCannotImport(Vec<ImportError<'db>>),
-    OutlivesNotMet(GeneralOutlivesError<'db>),
-    ImplNotMet(UninstantiatedTraitImplError<'db>),
+pub enum BinderParamWfParamErrorKind {
+    ClauseCannotImport(Vec<ImportError>),
+    OutlivesNotMet(GeneralOutlivesError),
+    ImplNotMet(UninstantiatedTraitImplError),
 }
 
-impl<'db> ToDebugTree<'db> for BinderParamWfParamErrorKind<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for BinderParamWfParamErrorKind {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         match self {
             BinderParamWfParamErrorKind::ClauseCannotImport(errors) => DebugTree::new()
                 .with_prose("cannot import")
@@ -688,14 +688,14 @@ impl<'db> ToDebugTree<'db> for BinderParamWfParamErrorKind<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub struct TraitSpecResolutionError<'db> {
-    pub self_ty: Ty<'db>,
-    pub spec: TraitSpec<'db>,
-    pub culprits: Vec<TraitSpecResolutionErrorCulprit<'db>>,
+pub struct TraitSpecResolutionError {
+    pub self_ty: Ty,
+    pub spec: TraitSpec,
+    pub culprits: Vec<TraitSpecResolutionErrorCulprit>,
 }
 
-impl<'db> ToDebugTree<'db> for TraitSpecResolutionError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for TraitSpecResolutionError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose("trait spec resolution error")
             .with_prose(format!("self ty: {}", pretty.wrap(self.self_ty)))
@@ -705,16 +705,16 @@ impl<'db> ToDebugTree<'db> for TraitSpecResolutionError<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub enum TraitSpecResolutionErrorCulprit<'db> {
+pub enum TraitSpecResolutionErrorCulprit {
     AssocParaNotMet {
         idx: u32,
-        error: Vec<TraitClauseError<'db>>,
+        error: Vec<TraitClauseError>,
     },
-    ImplRejected(InstantiatedTraitImplError<'db>),
+    ImplRejected(InstantiatedTraitImplError),
 }
 
-impl<'db> ToDebugTree<'db> for TraitSpecResolutionErrorCulprit<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for TraitSpecResolutionErrorCulprit {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         match self {
             TraitSpecResolutionErrorCulprit::AssocParaNotMet { idx, error } => DebugTree::new()
                 .with_prose(format!("idx: {}", idx))
@@ -725,13 +725,13 @@ impl<'db> ToDebugTree<'db> for TraitSpecResolutionErrorCulprit<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub struct InherentImplBlockSatisfyError<'db> {
-    pub block_clauses: Option<Box<ImplBlockSatisfyError<'db>>>,
-    pub self_ty_unify: Option<Box<TyAndTyUnifyError<'db>>>,
+pub struct InherentImplBlockSatisfyError {
+    pub block_clauses: Option<Box<ImplBlockSatisfyError>>,
+    pub self_ty_unify: Option<Box<TyAndTyUnifyError>>,
 }
 
-impl<'db> ToDebugTree<'db> for InherentImplBlockSatisfyError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for InherentImplBlockSatisfyError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose("inherent impl block satisfy error")
             .with(|cx| {
@@ -754,13 +754,13 @@ impl<'db> ToDebugTree<'db> for InherentImplBlockSatisfyError<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub struct ImplBlockSatisfyError<'db> {
-    pub block: Obj<'db, ImplItem<'db>>,
-    pub culprits: Vec<ImplBlockSatisfyErrorCulprit<'db>>,
+pub struct ImplBlockSatisfyError {
+    pub block: Obj< ImplItem>,
+    pub culprits: Vec<ImplBlockSatisfyErrorCulprit>,
 }
 
-impl<'db> ToDebugTree<'db> for ImplBlockSatisfyError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for ImplBlockSatisfyError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         let s = pretty.session();
 
         DebugTree::new()
@@ -774,14 +774,14 @@ impl<'db> ToDebugTree<'db> for ImplBlockSatisfyError<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub enum ImplBlockSatisfyErrorCulprit<'db> {
-    SelfTyImportError(Vec<ImportError<'db>>),
-    TargetTraitImportError(Vec<ImportError<'db>>),
-    GenericsUnsatisfied(BinderParamWfBinderError<'db>),
+pub enum ImplBlockSatisfyErrorCulprit {
+    SelfTyImportError(Vec<ImportError>),
+    TargetTraitImportError(Vec<ImportError>),
+    GenericsUnsatisfied(BinderParamWfBinderError),
 }
 
-impl<'db> ToDebugTree<'db> for ImplBlockSatisfyErrorCulprit<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for ImplBlockSatisfyErrorCulprit {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         match self {
             ImplBlockSatisfyErrorCulprit::SelfTyImportError(errors) => DebugTree::new()
                 .with_prose("self ty import")
@@ -795,13 +795,13 @@ impl<'db> ToDebugTree<'db> for ImplBlockSatisfyErrorCulprit<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub struct FnInstanceResolutionError<'db> {
-    pub instance: FnInstance<'db>,
-    pub kind: FnInstanceResolutionErrorKind<'db>,
+pub struct FnInstanceResolutionError {
+    pub instance: FnInstance,
+    pub kind: FnInstanceResolutionErrorKind,
 }
 
-impl<'db> ToDebugTree<'db> for FnInstanceResolutionError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for FnInstanceResolutionError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose("fn instance resolution error")
             .with_prose(format!("instance: {}", pretty.wrap(self.instance)))
@@ -810,29 +810,29 @@ impl<'db> ToDebugTree<'db> for FnInstanceResolutionError<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub enum FnInstanceResolutionErrorKind<'db> {
+pub enum FnInstanceResolutionErrorKind {
     Item {
-        early_args_err: Option<Box<BinderParamWfBinderError<'db>>>,
-        sig_import_err: Option<Vec<ImportError<'db>>>,
+        early_args_err: Option<Box<BinderParamWfBinderError>>,
+        sig_import_err: Option<Vec<ImportError>>,
     },
     Trait {
-        resolve_instance_err: Option<Box<TraitSpecResolutionError<'db>>>,
-        early_args_err: Option<Box<BinderParamWfBinderError<'db>>>,
-        sig_import_err: Option<Vec<ImportError<'db>>>,
+        resolve_instance_err: Option<Box<TraitSpecResolutionError>>,
+        early_args_err: Option<Box<BinderParamWfBinderError>>,
+        sig_import_err: Option<Vec<ImportError>>,
     },
     Inherent {
-        resolve_block_err: Option<Box<InherentImplBlockSatisfyError<'db>>>,
-        early_args_err: Option<Box<BinderParamWfBinderError<'db>>>,
-        sig_import_err: Option<Vec<ImportError<'db>>>,
+        resolve_block_err: Option<Box<InherentImplBlockSatisfyError>>,
+        early_args_err: Option<Box<BinderParamWfBinderError>>,
+        sig_import_err: Option<Vec<ImportError>>,
     },
     AdtCtor {
-        early_args_err: Option<Box<BinderParamWfBinderError<'db>>>,
-        sig_import_err: Option<Vec<ImportError<'db>>>,
+        early_args_err: Option<Box<BinderParamWfBinderError>>,
+        sig_import_err: Option<Vec<ImportError>>,
     },
 }
 
-impl<'db> ToDebugTree<'db> for FnInstanceResolutionErrorKind<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for FnInstanceResolutionErrorKind {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         match self {
             FnInstanceResolutionErrorKind::Item {
                 early_args_err,
@@ -941,17 +941,17 @@ impl<'db> ToDebugTree<'db> for FnInstanceResolutionErrorKind<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub enum TypeRelativeFnDefToOwnerError<'db> {
+pub enum TypeRelativeFnDefToOwnerError {
     Trait {
-        item: Obj<'db, TraitItem<'db>>,
+        item: Obj< TraitItem>,
         method_idx: u32,
-        self_ty: Ty<'db>,
-        error: Box<InstantiatedTraitImplError<'db>>,
+        self_ty: Ty,
+        error: Box<InstantiatedTraitImplError>,
     },
 }
 
-impl<'db> ToDebugTree<'db> for TypeRelativeFnDefToOwnerError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for TypeRelativeFnDefToOwnerError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         let s = pretty.session();
 
         match self {
@@ -976,15 +976,15 @@ impl<'db> ToDebugTree<'db> for TypeRelativeFnDefToOwnerError<'db> {
 // === Unification Promises === //
 
 #[derive(Debug, Clone)]
-pub struct TyAndTyUnifyError<'db> {
-    pub lhs: Ty<'db>,
-    pub rhs: Ty<'db>,
+pub struct TyAndTyUnifyError {
+    pub lhs: Ty,
+    pub rhs: Ty,
     pub mode: RelationMode,
-    pub kind: TyAndTyUnifyErrorKind<'db>,
+    pub kind: TyAndTyUnifyErrorKind,
 }
 
-impl<'db> ToDebugTree<'db> for TyAndTyUnifyError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for TyAndTyUnifyError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose("cannot unify")
             .with_prose(format!("LHS: {}", pretty.wrap(self.lhs)))
@@ -995,13 +995,13 @@ impl<'db> ToDebugTree<'db> for TyAndTyUnifyError<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub enum TyAndTyUnifyErrorKind<'db> {
-    Structural(Vec<TyAndTyUnifyCulprit<'db>>),
+pub enum TyAndTyUnifyErrorKind {
+    Structural(Vec<TyAndTyUnifyCulprit>),
     Region(Vec<ReAndReUnifyError>),
 }
 
-impl<'db> ToDebugTree<'db> for TyAndTyUnifyErrorKind<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for TyAndTyUnifyErrorKind {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         match self {
             TyAndTyUnifyErrorKind::Structural(culprits) => DebugTree::new()
                 .with_prose("structural error")
@@ -1014,15 +1014,15 @@ impl<'db> ToDebugTree<'db> for TyAndTyUnifyErrorKind<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub struct TyAndTyRegionUnifyError<'db> {
-    pub lhs: Ty<'db>,
-    pub rhs: Ty<'db>,
+pub struct TyAndTyRegionUnifyError {
+    pub lhs: Ty,
+    pub rhs: Ty,
     pub mode: RelationMode,
     pub regions: Vec<ReAndReUnifyError>,
 }
 
-impl<'db> ToDebugTree<'db> for TyAndTyRegionUnifyError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for TyAndTyRegionUnifyError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose("ty and ty region error")
             .with_prose(format!("LHS: {}", pretty.wrap(self.lhs)))
@@ -1040,8 +1040,8 @@ pub struct ReAndReUnifyError {
     pub causes: Vec<ReAndReUnifyErrorCause>,
 }
 
-impl<'db> ToDebugTree<'db> for ReAndReUnifyError {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for ReAndReUnifyError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose("re and re unify error")
             .with_prose(format!(
@@ -1069,8 +1069,8 @@ pub struct ReAndReUnifyErrorCause {
     pub to_outlive: Vec<Re>,
 }
 
-impl<'db> ToDebugTree<'db> for ReAndReUnifyErrorCause {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for ReAndReUnifyErrorCause {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose(format!("requires var: {}", pretty.wrap(self.requires_var),))
             .with_prose(format!(
@@ -1086,14 +1086,14 @@ impl<'db> ToDebugTree<'db> for ReAndReUnifyErrorCause {
 // === Unification structural errors === //
 
 #[derive(Debug, Clone)]
-pub struct TyAndTyStructuralUnifyError<'db> {
-    pub origin_lhs: Ty<'db>,
-    pub origin_rhs: Ty<'db>,
-    pub culprits: Vec<TyAndTyUnifyCulprit<'db>>,
+pub struct TyAndTyStructuralUnifyError {
+    pub origin_lhs: Ty,
+    pub origin_rhs: Ty,
+    pub culprits: Vec<TyAndTyUnifyCulprit>,
 }
 
-impl<'db> ToDebugTree<'db> for TyAndTyStructuralUnifyError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for TyAndTyStructuralUnifyError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose("ty and ty structural error")
             .with_prose(format!("LHS: {}", pretty.wrap(self.origin_lhs)))
@@ -1103,19 +1103,19 @@ impl<'db> ToDebugTree<'db> for TyAndTyStructuralUnifyError<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub enum TyAndTyUnifyCulprit<'db> {
-    Types(Ty<'db>, Ty<'db>),
-    ClauseLists(TraitClauseList<'db>, TraitClauseList<'db>),
-    Params(TraitParam<'db>, TraitParam<'db>),
-    Occurs(InferTyOccursError<'db>),
-    LeaksUniversal(InferTyLeaksUniversalError<'db>),
+pub enum TyAndTyUnifyCulprit {
+    Types(Ty, Ty),
+    ClauseLists(TraitClauseList, TraitClauseList),
+    Params(TraitParam, TraitParam),
+    Occurs(InferTyOccursError),
+    LeaksUniversal(InferTyLeaksUniversalError),
     LeaksHrtbVar(InferTyLeaksHrtbVarError),
-    NotPermittedSolid(SimpleTySet, Ty<'db>),
+    NotPermittedSolid(SimpleTySet, Ty),
     NotPermittedFloating(SimpleTySet, SimpleTySet),
 }
 
-impl<'db> ToDebugTree<'db> for TyAndTyUnifyCulprit<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for TyAndTyUnifyCulprit {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         match self {
             TyAndTyUnifyCulprit::Types(lhs, rhs) => DebugTree::new()
                 .with_prose("type mismatch")
@@ -1157,13 +1157,13 @@ impl<'db> ToDebugTree<'db> for TyAndTyUnifyCulprit<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub struct InferTyOccursError<'db> {
+pub struct InferTyOccursError {
     pub var: InferTyVar,
-    pub occurs_in: Ty<'db>,
+    pub occurs_in: Ty,
 }
 
-impl<'db> ToDebugTree<'db> for InferTyOccursError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for InferTyOccursError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose("infer ty reoccurs")
             .with_prose(format!("var: {}", pretty.wrap(self.var)))
@@ -1172,14 +1172,14 @@ impl<'db> ToDebugTree<'db> for InferTyOccursError<'db> {
 }
 
 #[derive(Debug, Clone)]
-pub struct InferTyLeaksUniversalError<'db> {
+pub struct InferTyLeaksUniversalError {
     pub var: InferTyVar,
     pub max_universe: HrtbUniverse,
-    pub leaks_universal: UniversalTy<'db>,
+    pub leaks_universal: UniversalTy,
 }
 
-impl<'db> ToDebugTree<'db> for InferTyLeaksUniversalError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for InferTyLeaksUniversalError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose("infer ty leaks universe")
             .with_prose(format!("var: {}", pretty.wrap(self.var)))
@@ -1203,8 +1203,8 @@ pub struct InferTyLeaksHrtbVarError {
     pub var: InferTyVar,
 }
 
-impl<'db> ToDebugTree<'db> for InferTyLeaksHrtbVarError {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for InferTyLeaksHrtbVarError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose("infer ty leaks HRTB var")
             .with_prose(format!("var: {}", pretty.wrap(self.var)))
@@ -1212,13 +1212,13 @@ impl<'db> ToDebugTree<'db> for InferTyLeaksHrtbVarError {
 }
 
 #[derive(Debug, Clone)]
-pub struct TyAndSimpleTySetUnifyError<'db> {
-    pub lhs: Ty<'db>,
+pub struct TyAndSimpleTySetUnifyError {
+    pub lhs: Ty,
     pub rhs: SimpleTySet,
 }
 
-impl<'db> ToDebugTree<'db> for TyAndSimpleTySetUnifyError<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for TyAndSimpleTySetUnifyError {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         DebugTree::new()
             .with_prose("ty and simple ty unify")
             .with_prose(format!("LHS: {}", pretty.wrap(self.lhs)))
@@ -1228,7 +1228,7 @@ impl<'db> ToDebugTree<'db> for TyAndSimpleTySetUnifyError<'db> {
 
 // === Obligation errors === //
 
-pub type ObligationResult<'db, T = ObligationTermination> = Result<T, ObligationNotReady<'db>>;
+pub type ObligationResult< T = ObligationTermination> = Result<T, ObligationNotReady>;
 
 #[derive(Debug)]
 pub enum ObligationTermination {
@@ -1238,18 +1238,18 @@ pub enum ObligationTermination {
 }
 
 #[derive(Debug, Clone)]
-pub enum ObligationNotReady<'db> {
+pub enum ObligationNotReady {
     UnresolvedInfer(InferTyVar),
     ElabStillResolving,
     MultipleApplicableImpls,
     CoverMissingInfer {
-        missing_mentions: Vec<UniversalTy<'db>>,
+        missing_mentions: Vec<UniversalTy>,
     },
-    RequestMissingElaboration(UniversalTy<'db>),
+    RequestMissingElaboration(UniversalTy),
 }
 
-impl<'db> ToDebugTree<'db> for ObligationNotReady<'db> {
-    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'db, '_>) -> DebugTree {
+impl ToDebugTree for ObligationNotReady {
+    fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx< '_>) -> DebugTree {
         match self {
             ObligationNotReady::UnresolvedInfer(var) => DebugTree::new()
                 .with_prose("cannot progress")

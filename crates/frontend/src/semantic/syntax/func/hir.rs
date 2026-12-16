@@ -19,35 +19,35 @@ use std::fmt;
 
 // === Pattern === //
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct HirLocal<'db> {
+#[derive(Debug, Clone)]
+pub struct HirLocal {
     pub mutability: Mutability,
-    pub name: LocalNameIdent<'db>,
+    pub name: LocalNameIdent,
 }
 
-balsa::obj_pointee!(HirLocal<'db> => [no_eq]);
+balsa::obj_pointee!(HirLocal => [no_eq]);
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub enum LocalNameIdent<'db> {
-    User(Ident<'db>),
-    SelfName(Span<'db>),
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub enum LocalNameIdent {
+    User(Ident),
+    SelfName(Span),
 }
 
-impl<'db> fmt::Display for LocalNameIdent<'db> {
+impl fmt::Display for LocalNameIdent {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.as_symbol().fmt(f)
     }
 }
 
-impl<'db> LocalNameIdent<'db> {
-    pub fn with_span(self, span: Span<'db>) -> Self {
+impl LocalNameIdent {
+    pub fn with_span(self, span: Span) -> Self {
         match self {
             LocalNameIdent::User(ident) => LocalNameIdent::User(ident.with_span(span)),
             LocalNameIdent::SelfName(_span) => LocalNameIdent::SelfName(span),
         }
     }
 
-    pub fn as_symbol(self) -> LocalNameSymbol<'db> {
+    pub fn as_symbol(self) -> LocalNameSymbol {
         match self {
             LocalNameIdent::User(ident) => LocalNameSymbol::User(ident.text),
             LocalNameIdent::SelfName(_span) => LocalNameSymbol::SelfName,
@@ -55,8 +55,8 @@ impl<'db> LocalNameIdent<'db> {
     }
 }
 
-impl<'db> HasSpan<'db> for LocalNameIdent<'db> {
-    fn span(&self, s: &'db Session) -> Span<'db> {
+impl HasSpan for LocalNameIdent {
+    fn span(&self, s: &Session) -> Span {
         match *self {
             LocalNameIdent::User(ident) => ident.span(s),
             LocalNameIdent::SelfName(span) => span,
@@ -64,13 +64,13 @@ impl<'db> HasSpan<'db> for LocalNameIdent<'db> {
     }
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub enum LocalNameSymbol<'db> {
-    User(Symbol<'db>),
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub enum LocalNameSymbol {
+    User(Symbol),
     SelfName,
 }
 
-impl<'db> fmt::Display for LocalNameSymbol<'db> {
+impl fmt::Display for LocalNameSymbol {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             LocalNameSymbol::User(symbol) => symbol.fmt(f),
@@ -79,220 +79,220 @@ impl<'db> fmt::Display for LocalNameSymbol<'db> {
     }
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct HirPat<'db> {
-    pub span: Span<'db>,
-    pub kind: HirPatKind<'db>,
+#[derive(Debug, Clone)]
+pub struct HirPat {
+    pub span: Span,
+    pub kind: HirPatKind,
 }
 
-balsa::obj_pointee!(HirPat<'db> => [no_eq]);
+balsa::obj_pointee!(HirPat => [no_eq]);
 
-#[derive(Debug, Clone, SalsaValue)]
-pub enum HirPatKind<'db> {
+#[derive(Debug, Clone)]
+pub enum HirPatKind {
     /// Ignore the destructure target.
     Hole,
 
     /// Define a new local. Only available in defining patterns.
     Binding(
-        AstOptMutability<'db>,
-        Obj<'db, HirLocal<'db>>,
-        Option<Obj<'db, HirPat<'db>>>,
+        AstOptMutability,
+        Obj< HirLocal>,
+        Option<Obj< HirPat>>,
     ),
 
     /// Match an array or slice of patterns.
-    Slice(HirPatListFrontAndTail<'db>),
+    Slice(HirPatListFrontAndTail),
 
     /// Match a tuple of patterns.
-    Tuple(HirPatListFrontAndTail<'db>),
+    Tuple(HirPatListFrontAndTail),
 
     /// Match a literal.
-    Lit(Obj<'db, HirExpr<'db>>),
+    Lit(Obj< HirExpr>),
 
     /// Match a variety of options.
-    Or(ObjPtrList<'db, HirPat<'db>>),
+    Or(ObjPtrList< HirPat>),
 
     /// Match the dereference of something.
-    Deref(Mutability, Obj<'db, HirPat<'db>>),
+    Deref(Mutability, Obj< HirPat>),
 
     /// Match a unit struct or enum variant.
-    AdtUnit(AdtCtorUnresolved<'db>),
+    AdtUnit(AdtCtorUnresolved),
 
     /// Match a tuple struct or enum variant.
-    AdtTuple(AdtCtorUnresolved<'db>, HirPatListFrontAndTail<'db>),
+    AdtTuple(AdtCtorUnresolved, HirPatListFrontAndTail),
 
     /// Match a named struct or enum variant.
     AdtNamed(
-        AdtCtorUnresolved<'db>,
-        ObjList<'db, HirPatNamedField<'db>>,
-        AstPatStructRest<'db>,
+        AdtCtorUnresolved,
+        ObjList< HirPatNamedField>,
+        AstPatStructRest,
     ),
 
     /// Bind to a target place expression. Only available in destructuring patterns.
-    PlaceExpr(Obj<'db, HirExpr<'db>>),
+    PlaceExpr(Obj< HirExpr>),
 
     /// Matches a range of scalar values.
-    Range(HirRangeExpr<'db>),
+    Range(HirRangeExpr),
 
     /// Failed to lower the pattern.
     Error(ErrorGuaranteed),
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub enum AdtCtorUnresolved<'db> {
-    ResolvedTy(SigTy<'db>),
-    ResolvedEnumVariant(Obj<'db, EnumVariantItem<'db>>, SigGenericList<'db>),
-    UnresolvedEnumVariant(SigTy<'db>, Ident<'db>),
+#[derive(Debug, Copy, Clone)]
+pub enum AdtCtorUnresolved {
+    ResolvedTy(SigTy),
+    ResolvedEnumVariant(Obj< EnumVariantItem>, SigGenericList),
+    UnresolvedEnumVariant(SigTy, Ident),
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub struct HirPatNamedField<'db> {
-    pub name: Ident<'db>,
-    pub pat: Obj<'db, HirPat<'db>>,
+#[derive(Debug, Copy, Clone)]
+pub struct HirPatNamedField {
+    pub name: Ident,
+    pub pat: Obj< HirPat>,
 }
 
-balsa::obj_pointee!(HirPatNamedField<'db> => [no_eq]);
+balsa::obj_pointee!(HirPatNamedField => [no_eq]);
 
-pub type HirPatListFrontAndTail<'db> = PatListFrontAndTail<'db, HirPat<'db>>;
+pub type HirPatListFrontAndTail = PatListFrontAndTail< HirPat>;
 
 // === Body === //
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct HirBlock<'db> {
-    pub span: Span<'db>,
-    pub stmts: Vec<HirStmt<'db>>,
-    pub last_expr: Option<Obj<'db, HirExpr<'db>>>,
+#[derive(Debug, Clone)]
+pub struct HirBlock {
+    pub span: Span,
+    pub stmts: Vec<HirStmt>,
+    pub last_expr: Option<Obj< HirExpr>>,
 }
 
-balsa::obj_pointee!(HirBlock<'db> => [no_eq]);
+balsa::obj_pointee!(HirBlock => [no_eq]);
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub enum HirStmt<'db> {
-    Expr(Obj<'db, HirExpr<'db>>),
-    Let(Obj<'db, HirLetStmt<'db>>),
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub enum HirStmt {
+    Expr(Obj< HirExpr>),
+    Let(Obj< HirLetStmt>),
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct HirLetStmt<'db> {
-    pub span: Span<'db>,
-    pub pat: Obj<'db, HirPat<'db>>,
-    pub ascription: Option<SigTy<'db>>,
-    pub init: Option<Obj<'db, HirExpr<'db>>>,
-    pub else_clause: Option<Obj<'db, HirBlock<'db>>>,
+#[derive(Debug, Clone)]
+pub struct HirLetStmt {
+    pub span: Span,
+    pub pat: Obj< HirPat>,
+    pub ascription: Option<SigTy>,
+    pub init: Option<Obj< HirExpr>>,
+    pub else_clause: Option<Obj< HirBlock>>,
 }
 
-balsa::obj_pointee!(HirLetStmt<'db> => [no_eq]);
+balsa::obj_pointee!(HirLetStmt => [no_eq]);
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct HirExpr<'db> {
-    pub span: Span<'db>,
-    pub kind: LateInit<HirExprKind<'db>>,
+#[derive(Debug, Clone)]
+pub struct HirExpr {
+    pub span: Span,
+    pub kind: LateInit<HirExprKind>,
 }
 
-balsa::obj_pointee!(HirExpr<'db> => [no_eq]);
+balsa::obj_pointee!(HirExpr => [no_eq]);
 
-#[derive(Debug, Clone, SalsaValue)]
-pub enum HirExprKind<'db> {
-    Array(ObjPtrList<'db, HirExpr<'db>>),
-    Call(Obj<'db, HirExpr<'db>>, ObjPtrList<'db, HirExpr<'db>>),
-    Tuple(ObjPtrList<'db, HirExpr<'db>>),
+#[derive(Debug, Clone)]
+pub enum HirExprKind {
+    Array(ObjPtrList< HirExpr>),
+    Call(Obj< HirExpr>, ObjPtrList< HirExpr>),
+    Tuple(ObjPtrList< HirExpr>),
     Binary(
-        AstBinOpSpanned<'db>,
-        Obj<'db, HirExpr<'db>>,
-        Obj<'db, HirExpr<'db>>,
+        AstBinOpSpanned,
+        Obj< HirExpr>,
+        Obj< HirExpr>,
     ),
-    Unary(AstUnOpKind, Obj<'db, HirExpr<'db>>),
-    Literal(AstLit<'db>),
-    AdtCtorTy(SigTy<'db>),
-    AdtCtorEnumVariant(Obj<'db, EnumVariantItem<'db>>, SigGenericList<'db>),
-    FnItemLit(Obj<'db, FnItem<'db>>, Option<SigGenericList<'db>>),
+    Unary(AstUnOpKind, Obj< HirExpr>),
+    Literal(AstLit),
+    AdtCtorTy(SigTy),
+    AdtCtorEnumVariant(Obj< EnumVariantItem>, SigGenericList),
+    FnItemLit(Obj< FnItem>, Option<SigGenericList>),
     TypeRelative {
-        self_ty: SigTy<'db>,
-        as_trait: Option<SigTraitSpec<'db>>,
-        assoc_name: Ident<'db>,
-        assoc_args: Option<SigGenericList<'db>>,
+        self_ty: SigTy,
+        as_trait: Option<SigTraitSpec>,
+        assoc_name: Ident,
+        assoc_args: Option<SigGenericList>,
     },
-    Cast(Obj<'db, HirExpr<'db>>, SigTy<'db>),
-    Use(Obj<'db, HirExpr<'db>>),
+    Cast(Obj< HirExpr>, SigTy),
+    Use(Obj< HirExpr>),
     If {
-        cond: Obj<'db, HirExpr<'db>>,
-        truthy: Obj<'db, HirExpr<'db>>,
-        falsy: Option<Obj<'db, HirExpr<'db>>>,
+        cond: Obj< HirExpr>,
+        truthy: Obj< HirExpr>,
+        falsy: Option<Obj< HirExpr>>,
     },
-    While(Obj<'db, HirExpr<'db>>, Obj<'db, HirBlock<'db>>),
-    Let(Obj<'db, HirPat<'db>>, Obj<'db, HirExpr<'db>>),
+    While(Obj< HirExpr>, Obj< HirBlock>),
+    Let(Obj< HirPat>, Obj< HirExpr>),
     ForLoop {
-        pat: Obj<'db, HirPat<'db>>,
-        iter: Obj<'db, HirExpr<'db>>,
-        body: Obj<'db, HirBlock<'db>>,
+        pat: Obj< HirPat>,
+        iter: Obj< HirExpr>,
+        body: Obj< HirBlock>,
     },
-    Loop(Obj<'db, HirBlock<'db>>),
-    Match(Obj<'db, HirExpr<'db>>, ObjPtrList<'db, HirMatchArm<'db>>),
-    Block(Obj<'db, HirBlock<'db>>),
-    Assign(Obj<'db, HirPat<'db>>, Obj<'db, HirExpr<'db>>),
+    Loop(Obj< HirBlock>),
+    Match(Obj< HirExpr>, ObjPtrList< HirMatchArm>),
+    Block(Obj< HirBlock>),
+    Assign(Obj< HirPat>, Obj< HirExpr>),
     AssignOp(
         AstAssignOpKind,
-        Obj<'db, HirExpr<'db>>,
-        Obj<'db, HirExpr<'db>>,
+        Obj< HirExpr>,
+        Obj< HirExpr>,
     ),
-    Field(Obj<'db, HirExpr<'db>>, Ident<'db>),
+    Field(Obj< HirExpr>, Ident),
     MethodCall {
-        receiver: Obj<'db, HirExpr<'db>>,
-        name: Ident<'db>,
-        generics: Option<SigGenericList<'db>>,
-        args: ObjPtrList<'db, HirExpr<'db>>,
+        receiver: Obj< HirExpr>,
+        name: Ident,
+        generics: Option<SigGenericList>,
+        args: ObjPtrList< HirExpr>,
     },
-    Index(Obj<'db, HirExpr<'db>>, Obj<'db, HirExpr<'db>>),
-    Range(HirRangeExpr<'db>),
-    Local(Obj<'db, HirLocal<'db>>),
-    AddrOf(Mutability, Obj<'db, HirExpr<'db>>),
+    Index(Obj< HirExpr>, Obj< HirExpr>),
+    Range(HirRangeExpr),
+    Local(Obj< HirLocal>),
+    AddrOf(Mutability, Obj< HirExpr>),
     Break {
-        label: HirLabelledBlock<'db>,
-        value: Option<Obj<'db, HirExpr<'db>>>,
+        label: HirLabelledBlock,
+        value: Option<Obj< HirExpr>>,
     },
-    Continue(HirLabelledBlock<'db>),
-    Return(Obj<'db, HirExpr<'db>>),
-    Struct(HirStructExpr<'db>),
+    Continue(HirLabelledBlock),
+    Return(Obj< HirExpr>),
+    Struct(HirStructExpr),
     Error(ErrorGuaranteed),
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub struct HirRangeExpr<'db> {
-    pub low: Option<Obj<'db, HirExpr<'db>>>,
-    pub high: Option<Obj<'db, HirExpr<'db>>>,
+#[derive(Debug, Copy, Clone)]
+pub struct HirRangeExpr {
+    pub low: Option<Obj< HirExpr>>,
+    pub high: Option<Obj< HirExpr>>,
     pub limits: AstRangeLimits,
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub struct HirStructExpr<'db> {
-    pub ctor_span: Span<'db>,
-    pub ctor: AdtCtorUnresolved<'db>,
-    pub fields: ObjList<'db, HirStructNamedField<'db>>,
-    pub rest: Option<Obj<'db, HirExpr<'db>>>,
+#[derive(Debug, Copy, Clone)]
+pub struct HirStructExpr {
+    pub ctor_span: Span,
+    pub ctor: AdtCtorUnresolved,
+    pub fields: ObjList< HirStructNamedField>,
+    pub rest: Option<Obj< HirExpr>>,
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub struct HirStructNamedField<'db> {
-    pub name: Ident<'db>,
-    pub init: Obj<'db, HirExpr<'db>>,
+#[derive(Debug, Copy, Clone)]
+pub struct HirStructNamedField {
+    pub name: Ident,
+    pub init: Obj< HirExpr>,
 }
 
-balsa::obj_pointee!(HirStructNamedField<'db> => [no_eq]);
+balsa::obj_pointee!(HirStructNamedField => [no_eq]);
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct HirMatchArm<'db> {
-    pub span: Span<'db>,
-    pub pat: Obj<'db, HirPat<'db>>,
-    pub guard: Option<Obj<'db, HirExpr<'db>>>,
-    pub body: Obj<'db, HirExpr<'db>>,
+#[derive(Debug, Clone)]
+pub struct HirMatchArm {
+    pub span: Span,
+    pub pat: Obj< HirPat>,
+    pub guard: Option<Obj< HirExpr>>,
+    pub body: Obj< HirExpr>,
 }
 
-balsa::obj_pointee!(HirMatchArm<'db> => [no_eq]);
+balsa::obj_pointee!(HirMatchArm => [no_eq]);
 
 // === Labels === //
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub struct HirLabelledBlock<'db> {
-    pub target: Obj<'db, HirExpr<'db>>,
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub struct HirLabelledBlock {
+    pub target: Obj< HirExpr>,
     pub kind: LabelTargetKind,
 }
 
@@ -326,7 +326,7 @@ impl LabelTargetKind {
         }
     }
 
-    pub fn what<'db>(self, s: &'db Session) -> Symbol<'db> {
+    pub fn what(self, s: &Session) -> Symbol {
         match self {
             LabelTargetKind::Loop => symbol!(s, "`loop`"),
             LabelTargetKind::While => symbol!(s, "`while` loop"),
@@ -335,7 +335,7 @@ impl LabelTargetKind {
         }
     }
 
-    pub fn a_what<'db>(self, s: &'db Session) -> Symbol<'db> {
+    pub fn a_what(self, s: &Session) -> Symbol {
         match self {
             LabelTargetKind::Loop => symbol!(s, "a `loop`"),
             LabelTargetKind::While => symbol!(s, "a `while` loop"),

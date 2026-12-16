@@ -1,23 +1,23 @@
 use crate::utils::bump::ScratchBump;
 use balsa::Session;
 use bumpalo::collections::Vec as BumpVec;
-use salsa::{HashEqLike, Lookup, SalsaValue};
+use salsa::{HashEqLike, Lookup};
 use std::hash;
 
 // === Values === //
 
-pub trait ValueIntern<'db>: 'db + Copy + hash::Hash + Eq {
-    type Value: SalsaValue + Clone + hash::Hash + Eq;
+pub trait ValueIntern: 'static + Copy + hash::Hash + Eq {
+    type Value: 'static + Clone + hash::Hash + Eq;
 
-    fn new(s: &'db Session, value: Self::Value) -> Self;
+    fn new(s: &Session, value: Self::Value) -> Self;
 
-    fn r(self, s: &'db Session) -> &'db Self::Value;
+    fn r(self, s: &Session) -> &Self::Value;
 }
 
 pub trait ValueInternExt: Sized {
-    fn intern<'db, O>(self, s: &'db Session) -> O
+    fn intern<O>(self, s: &Session) -> O
     where
-        O: ValueIntern<'db, Value = Self>,
+        O: ValueIntern<Value = Self>,
     {
         O::new(s, self)
     }
@@ -36,26 +36,26 @@ pub mod value_intern_inner {
 macro_rules! value_intern {
     ($(
         $(#[$($attr:tt)*])*
-        $vis:vis $name:ident <$lt:lifetime> = $ty:ty;
+        $vis:vis $name:ident = $ty:ty;
     )*) => {$(
         $(#[$($attr)*])*
-        #[$crate::utils::salsa::value_intern_inner::interned(debug)]
-        $vis struct $name<$lt> {
+        #[$crate::utils::salsa::value_intern_inner::interned(debug, no_lifetime)]
+        $vis struct $name {
             $vis interned: $ty,
         }
 
-        impl<$lt> $crate::utils::salsa::value_intern_inner::ValueIntern<$lt> for $name<$lt> {
+        impl $crate::utils::salsa::value_intern_inner::ValueIntern for $name {
             type Value = $ty;
 
             fn new(
-                s: &$lt $crate::utils::salsa::value_intern_inner::Session,
+                s: &$crate::utils::salsa::value_intern_inner::Session,
                 value: Self::Value,
             ) -> Self
             {
                 Self::new(s, value)
             }
 
-            fn r(self, s: &$lt $crate::utils::salsa::value_intern_inner::Session) -> &$lt Self::Value {
+            fn r(self, s: &$crate::utils::salsa::value_intern_inner::Session) -> &Self::Value {
                 self.interned(s)
             }
         }
@@ -66,26 +66,26 @@ pub use value_intern;
 
 // === Lists === //
 
-pub trait ListIntern<'db>: 'db + Copy + hash::Hash + Eq {
-    type Value: SalsaValue + Clone + hash::Hash + Eq;
+pub trait ListIntern: 'static + Copy + hash::Hash + Eq {
+    type Value: 'static + Clone + hash::Hash + Eq;
 
-    fn new<T>(s: &'db Session, values: T) -> Self
+    fn new<T>(s: &Session, values: T) -> Self
     where
         T: hash::Hash + Lookup<Vec<Self::Value>>,
         Vec<Self::Value>: HashEqLike<T>;
 
-    fn r(self, s: &'db Session) -> &'db [Self::Value];
+    fn r(self, s: &Session) -> &[Self::Value];
 
-    fn new_empty(s: &'db Session) -> Self {
+    fn new_empty(s: &Session) -> Self {
         Self::new(s, [])
     }
 
-    fn new_slice(s: &'db Session, values: &[Self::Value]) -> Self {
+    fn new_slice(s: &Session, values: &[Self::Value]) -> Self {
         // TODO: perhaps only copy if necessary?
         Self::new_iter(s, values.iter().cloned())
     }
 
-    fn new_iter(s: &'db Session, values: impl IntoIterator<Item = Self::Value>) -> Self {
+    fn new_iter(s: &Session, values: impl IntoIterator<Item = Self::Value>) -> Self {
         let scratch_bump = ScratchBump::default();
         let values = BumpVec::from_iter_in(values, &scratch_bump);
 
@@ -107,39 +107,39 @@ pub trait ListIntern<'db>: 'db + Copy + hash::Hash + Eq {
         Self::new(s, BumpVecWrapper(values))
     }
 
-    fn extend(self, s: &'db Session, extra: impl IntoIterator<Item = Self::Value>) -> Self {
+    fn extend(self, s: &Session, extra: impl IntoIterator<Item = Self::Value>) -> Self {
         Self::new_iter(
             s,
             self.r(s).iter().cloned().chain(extra).collect::<Vec<_>>(),
         )
     }
 
-    fn chain(self, s: &'db Session, other: Self) -> Self {
+    fn chain(self, s: &Session, other: Self) -> Self {
         self.extend(s, other.r(s).iter().cloned())
     }
 
-    fn truncate_to_len(self, s: &'db Session, len: usize) -> Self {
+    fn truncate_to_len(self, s: &Session, len: usize) -> Self {
         Self::new_iter(s, self.r(s).iter().cloned().take(len))
     }
 
-    fn map<O: ListIntern<'db>>(self, s: &'db Session, f: impl FnMut(Self::Value) -> O::Value) -> O {
+    fn map<O: ListIntern>(self, s: &Session, f: impl FnMut(Self::Value) -> O::Value) -> O {
         O::new_iter(s, self.r(s).iter().cloned().map(f))
     }
 }
 
 pub trait ListInternExt: Sized {
-    fn intern_iter<'db, O>(self, s: &'db Session) -> O
+    fn intern_iter<O>(self, s: &Session) -> O
     where
         Self: IntoIterator<Item = O::Value>,
-        O: ListIntern<'db>,
+        O: ListIntern,
     {
         O::new_iter(s, self)
     }
 
-    fn intern_single<'db, O>(self, s: &'db Session) -> O
+    fn intern_single<O>(self, s: &Session) -> O
     where
-        Self: SalsaValue + Clone + hash::Hash + Eq,
-        O: ListIntern<'db, Value = Self>,
+        Self: 'static + Clone + hash::Hash + Eq,
+        O: ListIntern<Value = Self>,
     {
         O::new(s, [self])
     }
@@ -159,20 +159,20 @@ pub mod list_intern_inner {
 macro_rules! list_intern {
     ($(
         $(#[$($attr:tt)*])*
-        $vis:vis $name:ident<$lt:lifetime> = $ty:ty;
+        $vis:vis $name:ident = $ty:ty;
     )*) => {$(
         $(#[$($attr)*])*
-        #[$crate::utils::salsa::list_intern_inner::interned(debug)]
-        $vis struct $name<$lt> {
+        #[$crate::utils::salsa::list_intern_inner::interned(debug, no_lifetime)]
+        $vis struct $name {
             #[returns(deref)]
             $vis elems: $crate::utils::salsa::list_intern_inner::Vec<$ty>,
         }
 
-        impl<$lt> $crate::utils::salsa::list_intern_inner::ListIntern<$lt> for $name<$lt> {
+        impl $crate::utils::salsa::list_intern_inner::ListIntern for $name {
             type Value = $ty;
 
             fn new<T>(
-                s: &$lt $crate::utils::salsa::list_intern_inner::Session,
+                s: &$crate::utils::salsa::list_intern_inner::Session,
                 values: T,
             ) -> Self
             where
@@ -184,7 +184,7 @@ macro_rules! list_intern {
                 Self::new(s, values)
             }
 
-            fn r(self, s: &$lt $crate::utils::salsa::list_intern_inner::Session) -> &$lt [Self::Value] {
+            fn r(self, s: &$crate::utils::salsa::list_intern_inner::Session) -> &[Self::Value] {
                 self.elems(s)
             }
         }

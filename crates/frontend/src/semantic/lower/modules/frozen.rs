@@ -13,14 +13,14 @@ use clay_core::FastHashSet;
 // === Visibility Resolver === //
 
 #[derive(Debug, Clone)]
-pub struct FrozenVisibilityResolver<'db>(pub &'db Session);
+pub struct FrozenVisibilityResolver(pub &Session);
 
-impl<'db> VisibilityResolver<'db> for FrozenVisibilityResolver<'db> {}
+impl VisibilityResolver for FrozenVisibilityResolver {}
 
-impl<'db> PathResolver<'db> for FrozenVisibilityResolver<'db> {
-    type Item = Obj<'db, Item<'db>>;
+impl PathResolver for FrozenVisibilityResolver {
+    type Item = Obj< Item>;
 
-    fn session(&self) -> &'db Session {
+    fn session(&self) -> &Session {
         self.0
     }
 
@@ -36,7 +36,7 @@ impl<'db> PathResolver<'db> for FrozenVisibilityResolver<'db> {
         Some(*def.r(self.0).krate.r(self.0).prelude)
     }
 
-    fn path(&self, def: Self::Item) -> ItemPathFmt<'db> {
+    fn path(&self, def: Self::Item) -> ItemPathFmt {
         let s = self.0;
 
         def.r(s).display_path(s)
@@ -46,7 +46,7 @@ impl<'db> PathResolver<'db> for FrozenVisibilityResolver<'db> {
         0
     }
 
-    fn global_use_span(&mut self, _curr: Self::Item, _use_idx: u32) -> Span<'db> {
+    fn global_use_span(&mut self, _curr: Self::Item, _use_idx: u32) -> Span {
         unreachable!()
     }
 
@@ -63,7 +63,7 @@ impl<'db> PathResolver<'db> for FrozenVisibilityResolver<'db> {
         &mut self,
         _vis_ctxt: Self::Item,
         curr: Self::Item,
-        name: Symbol<'db>,
+        name: Symbol,
     ) -> Result<Self::Item, StepLookupError> {
         match curr.r(self.0).direct_uses.get(&name) {
             Some(child) if child.is_direct_child => Ok(child.target),
@@ -75,12 +75,12 @@ impl<'db> PathResolver<'db> for FrozenVisibilityResolver<'db> {
 // === Module Resolver === //
 
 #[derive(Debug, Clone)]
-pub struct FrozenModuleResolver<'db>(pub &'db Session);
+pub struct FrozenModuleResolver(pub &Session);
 
-impl<'db> PathResolver<'db> for FrozenModuleResolver<'db> {
-    type Item = Obj<'db, Item<'db>>;
+impl PathResolver for FrozenModuleResolver {
+    type Item = Obj< Item>;
 
-    fn session(&self) -> &'db Session {
+    fn session(&self) -> &Session {
         self.0
     }
 
@@ -96,7 +96,7 @@ impl<'db> PathResolver<'db> for FrozenModuleResolver<'db> {
         Some(*def.r(self.0).krate.r(self.0).prelude)
     }
 
-    fn path(&self, def: Self::Item) -> ItemPathFmt<'db> {
+    fn path(&self, def: Self::Item) -> ItemPathFmt {
         let s = self.0;
         def.r(s).display_path(s)
     }
@@ -105,7 +105,7 @@ impl<'db> PathResolver<'db> for FrozenModuleResolver<'db> {
         curr.r(self.0).glob_uses.len() as u32
     }
 
-    fn global_use_span(&mut self, curr: Self::Item, use_idx: u32) -> Span<'db> {
+    fn global_use_span(&mut self, curr: Self::Item, use_idx: u32) -> Span {
         curr.r(self.0).glob_uses[use_idx as usize].span
     }
 
@@ -129,7 +129,7 @@ impl<'db> PathResolver<'db> for FrozenModuleResolver<'db> {
         &mut self,
         vis_ctxt: Self::Item,
         curr: Self::Item,
-        name: Symbol<'db>,
+        name: Symbol,
     ) -> Result<Self::Item, StepLookupError> {
         let Some(direct_use) = &curr.r(self.0).direct_uses.get(&name) else {
             return Err(StepLookupError::NotFound);
@@ -145,10 +145,10 @@ impl<'db> PathResolver<'db> for FrozenModuleResolver<'db> {
 
 // === Trait Enumeration === //
 
-pub fn traits_in_single_scope<'db>(
-    s: &'db Session,
-    root: Obj<'db, Item<'db>>,
-) -> &'db FastHashSet<Obj<'db, TraitItem<'db>>> {
+pub fn traits_in_single_scope(
+    s: &Session,
+    root: Obj< Item>,
+) -> &FastHashSet<Obj< TraitItem>> {
     if let Some(cached) = LateInit::get(&root.r(s).traits_in_scope) {
         return cached;
     }

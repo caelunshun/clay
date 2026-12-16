@@ -26,12 +26,12 @@ use salsa::SalsaValue;
 // === Universal === //
 
 /// Machinery
-impl<'db> ClauseCx<'db, '_> {
+impl ClauseCx< '_> {
     fn universal_binder_to_init_vars(
         &mut self,
-        binder_parent_env: &ClauseImportEnv<'db>,
-        binder: Obj<'db, GenericBinder<'db>>,
-    ) -> TyOrReList<'db> {
+        binder_parent_env: &ClauseImportEnv,
+        binder: Obj< GenericBinder>,
+    ) -> TyOrReList {
         let substs = self.universal_binder_to_uninit_vars(binder);
         self.universal_init_vars_for_binder(binder_parent_env, binder, substs);
         substs
@@ -39,8 +39,8 @@ impl<'db> ClauseCx<'db, '_> {
 
     fn universal_binder_to_uninit_vars(
         &mut self,
-        binder: Obj<'db, GenericBinder<'db>>,
-    ) -> TyOrReList<'db> {
+        binder: Obj< GenericBinder>,
+    ) -> TyOrReList {
         let s = self.session();
 
         binder
@@ -61,9 +61,9 @@ impl<'db> ClauseCx<'db, '_> {
 
     fn universal_init_vars_for_binder(
         &mut self,
-        binder_parent_env: &ClauseImportEnv<'db>,
-        target_binder: Obj<'db, GenericBinder<'db>>,
-        target_vars: TyOrReList<'db>,
+        binder_parent_env: &ClauseImportEnv,
+        target_binder: Obj< GenericBinder>,
+        target_vars: TyOrReList,
     ) {
         let s = self.session();
 
@@ -107,11 +107,11 @@ impl<'db> ClauseCx<'db, '_> {
 }
 
 /// Specialized
-impl<'db> ClauseCx<'db, '_> {
+impl ClauseCx< '_> {
     pub fn universal_env_for_trait_def(
         &mut self,
-        def: Obj<'db, TraitItem<'db>>,
-    ) -> ClauseImportEnv<'db> {
+        def: Obj< TraitItem>,
+    ) -> ClauseImportEnv {
         let s = self.session();
 
         // Create a universal variable representing `Self`
@@ -149,8 +149,8 @@ impl<'db> ClauseCx<'db, '_> {
 
     pub fn universal_env_for_adt_def(
         &mut self,
-        def: Obj<'db, AdtItem<'db>>,
-    ) -> ClauseImportEnv<'db> {
+        def: Obj< AdtItem>,
+    ) -> ClauseImportEnv {
         let s = self.session();
 
         // Create universal parameters.
@@ -178,8 +178,8 @@ impl<'db> ClauseCx<'db, '_> {
 
     pub fn universal_env_for_impl_block(
         &mut self,
-        def: Obj<'db, ImplItem<'db>>,
-    ) -> ClauseImportEnv<'db> {
+        def: Obj< ImplItem>,
+    ) -> ClauseImportEnv {
         let s = self.session();
 
         // Create universal parameters.
@@ -207,7 +207,7 @@ impl<'db> ClauseCx<'db, '_> {
         )
     }
 
-    pub fn universal_env_for_fn_def(&mut self, def: Obj<'db, FnDef<'db>>) -> ClauseImportEnv<'db> {
+    pub fn universal_env_for_fn_def(&mut self, def: Obj< FnDef>) -> ClauseImportEnv {
         let s = self.session();
 
         // Get parent environment
@@ -225,8 +225,8 @@ impl<'db> ClauseCx<'db, '_> {
 
     pub fn universal_env_for_type_alias_def(
         &mut self,
-        def: Obj<'db, TypeAliasItem<'db>>,
-    ) -> ClauseImportEnv<'db> {
+        def: Obj< TypeAliasItem>,
+    ) -> ClauseImportEnv {
         let s = self.session();
 
         let substs =
@@ -239,17 +239,17 @@ impl<'db> ClauseCx<'db, '_> {
 // === Inference === //
 
 /// Machinery
-impl<'db, 'a> ClauseCx<'db, 'a> {
+impl< 'a> ClauseCx< 'a> {
     pub fn fresh_binder_to_unconstrained_infer_params(
         &mut self,
         universe: &HrtbUniverse,
-        binder: Obj<'db, GenericBinder<'db>>,
+        binder: Obj< GenericBinder>,
         mut create_info: impl FnMut(
-            &mut ClauseCx<'db, 'a>,
+            &mut ClauseCx< 'a>,
             usize,
-            Obj<'db, TypeGeneric<'db>>,
-        ) -> InferTyVarSourceInfo<'db>,
-    ) -> TyOrReList<'db> {
+            Obj< TypeGeneric>,
+        ) -> InferTyVarSourceInfo,
+    ) -> TyOrReList {
         let s = self.session();
 
         binder
@@ -272,11 +272,11 @@ impl<'db, 'a> ClauseCx<'db, 'a> {
         &mut self,
         fuel: ClauseFuel,
         universe: &HrtbUniverse,
-        binder: Obj<'db, GenericBinder<'db>>,
-        binder_env: ClauseImportEnv<'db>,
+        binder: Obj< GenericBinder>,
+        binder_env: ClauseImportEnv,
         verify_first_n: Option<u32>,
-        params: TyOrReList<'db>,
-    ) -> Promise<'db, BinderParamWfBinderError<'db>> {
+        params: TyOrReList,
+    ) -> Promise< BinderParamWfBinderError> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
@@ -375,16 +375,16 @@ impl<'db, 'a> ClauseCx<'db, 'a> {
 }
 
 /// Full resolution
-impl<'db> ClauseCx<'db, '_> {
+impl ClauseCx< '_> {
     /// Resolves all the projected types of a `TraitSpec` applying to a specified `self_ty`,
     /// returning a complete `TraitInstance`.
     pub fn resolve_trait_spec(
         &mut self,
         fuel: ClauseFuel,
         universe: &HrtbUniverse,
-        self_ty: Ty<'db>,
-        spec: TraitSpec<'db>,
-    ) -> PromiseValue<'db, TraitInstance<'db>, TraitSpecResolutionError<'db>> {
+        self_ty: Ty,
+        spec: TraitSpec,
+    ) -> PromiseValue< TraitInstance, TraitSpecResolutionError> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
@@ -450,9 +450,9 @@ impl<'db> ClauseCx<'db, '_> {
         &mut self,
         fuel: ClauseFuel,
         universe: &HrtbUniverse,
-        block: Obj<'db, ImplItem<'db>>,
-        self_ty: Ty<'db>,
-    ) -> PromiseValue<'db, InstantiatedImplBlock<'db>, InherentImplBlockSatisfyError<'db>> {
+        block: Obj< ImplItem>,
+        self_ty: Ty,
+    ) -> PromiseValue< InstantiatedImplBlock, InherentImplBlockSatisfyError> {
         let PromiseValue {
             value: instantiation,
             promise: block_clauses_promise,
@@ -479,8 +479,8 @@ impl<'db> ClauseCx<'db, '_> {
         &mut self,
         fuel: ClauseFuel,
         universe: &HrtbUniverse,
-        fn_instance: FnInstance<'db>,
-    ) -> PromiseValue<'db, InstantiatedFnSig<'db>, FnInstanceResolutionError<'db>> {
+        fn_instance: FnInstance,
+    ) -> PromiseValue< InstantiatedFnSig, FnInstanceResolutionError> {
         let s = self.session();
 
         match fn_instance.r(s).owner {
@@ -707,10 +707,10 @@ impl<'db> ClauseCx<'db, '_> {
         &mut self,
         fuel: ClauseFuel,
         universe: &HrtbUniverse,
-        fn_instance: FnInstance<'db>,
-        parent_env: ClauseImportEnv<'db>,
-        binder: Obj<'db, GenericBinder<'db>>,
-    ) -> PromiseValue<'db, TyOrReList<'db>, BinderParamWfBinderError<'db>> {
+        fn_instance: FnInstance,
+        parent_env: ClauseImportEnv,
+        binder: Obj< GenericBinder>,
+    ) -> PromiseValue< TyOrReList, BinderParamWfBinderError> {
         let s = self.session();
 
         if let Some(provided) = fn_instance.r(s).early_args {
@@ -736,9 +736,9 @@ impl<'db> ClauseCx<'db, '_> {
         &mut self,
         fuel: ClauseFuel,
         universe: &HrtbUniverse,
-        def: Obj<'db, FnDef<'db>>,
-        env: ClauseImportEnv<'db>,
-    ) -> MultiPromiseValue<'db, InstantiatedFnSig<'db>, ImportError<'db>> {
+        def: Obj< FnDef>,
+        env: ClauseImportEnv,
+    ) -> MultiPromiseValue< InstantiatedFnSig, ImportError> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
@@ -775,24 +775,24 @@ impl<'db> ClauseCx<'db, '_> {
     }
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct InstantiatedImplBlock<'db> {
-    pub env: ClauseImportEnv<'db>,
-    pub params: TyOrReList<'db>,
-    pub target_ty: Ty<'db>,
-    pub target_trait: Option<TraitInstance<'db>>,
+#[derive(Debug, Clone)]
+pub struct InstantiatedImplBlock {
+    pub env: ClauseImportEnv,
+    pub params: TyOrReList,
+    pub target_ty: Ty,
+    pub target_trait: Option<TraitInstance>,
 }
 
 #[derive(Debug, Clone)]
 pub struct SignatureMismatchError;
 
 /// Instantiation.
-impl<'db> ClauseCx<'db, '_> {
+impl ClauseCx< '_> {
     fn fresh_trait_item_to_unconstrained_trait_spec(
         &mut self,
         universe: &HrtbUniverse,
-        item: Obj<'db, TraitItem<'db>>,
-    ) -> TraitSpec<'db> {
+        item: Obj< TraitItem>,
+    ) -> TraitSpec {
         let s = self.session();
 
         let params = item
@@ -829,9 +829,9 @@ impl<'db> ClauseCx<'db, '_> {
         &mut self,
         fuel: ClauseFuel,
         universe: &HrtbUniverse,
-        self_ty: Ty<'db>,
-        def: Obj<'db, FnDef<'db>>,
-    ) -> PromiseValue<'db, FnOwner<'db>, TypeRelativeFnDefToOwnerError<'db>> {
+        self_ty: Ty,
+        def: Obj< FnDef>,
+    ) -> PromiseValue< FnOwner, TypeRelativeFnDefToOwnerError> {
         let s = self.session();
 
         match *def.r(s).owner {
@@ -866,8 +866,8 @@ impl<'db> ClauseCx<'db, '_> {
         &mut self,
         fuel: ClauseFuel,
         universe: &HrtbUniverse,
-        block: Obj<'db, ImplItem<'db>>,
-    ) -> PromiseValue<'db, InstantiatedImplBlock<'db>, ImplBlockSatisfyError<'db>> {
+        block: Obj< ImplItem>,
+    ) -> PromiseValue< InstantiatedImplBlock, ImplBlockSatisfyError> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();

@@ -19,14 +19,14 @@ use crate::{
 };
 use balsa::{LateInit, Obj, ObjPointee as _, ObjPtrList};
 
-impl<'db> BodyCtxt<'db, '_, '_> {
+impl BodyCtxt< '_, '_> {
     pub fn check_expr_inner_call(
         &mut self,
-        expr: Obj<'db, HirExpr<'db>>,
-        callee_expr: Obj<'db, HirExpr<'db>>,
-        actual_args: ObjPtrList<'db, HirExpr<'db>>,
+        expr: Obj< HirExpr>,
+        callee_expr: Obj< HirExpr>,
+        actual_args: ObjPtrList< HirExpr>,
         divergence: &mut Divergence,
-    ) -> ThirExprConfirmedWithTy<'db> {
+    ) -> ThirExprConfirmedWithTy {
         let s = self.session();
         let lang_items = self.lang_items();
 
@@ -100,13 +100,13 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
     pub fn check_expr_inner_method_call(
         &mut self,
-        expr: Obj<'db, HirExpr<'db>>,
-        receiver_expr: Obj<'db, HirExpr<'db>>,
-        name: Ident<'db>,
-        generics: Option<SigGenericList<'db>>,
-        args: ObjPtrList<'db, HirExpr<'db>>,
+        expr: Obj< HirExpr>,
+        receiver_expr: Obj< HirExpr>,
+        name: Ident,
+        generics: Option<SigGenericList>,
+        args: ObjPtrList< HirExpr>,
         divergence: &mut Divergence,
-    ) -> ThirExprConfirmedWithTy<'db> {
+    ) -> ThirExprConfirmedWithTy {
         let s = self.session();
 
         let receiver_span = receiver_expr.r(s).span;
@@ -202,7 +202,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
                     span: expr.r(s).span,
                     ty: bcx
                         .ccx_mut()
-                        .export(expr.r(s).span, TyKind::FnDef(instance).intern::<Ty<'db>>(s)),
+                        .export(expr.r(s).span, TyKind::FnDef(instance).intern::<Ty>(s)),
                     kind: LateInit::new(ThirExprKind::CreateZst),
                 }
                 .alloc_obj(builder),
@@ -219,11 +219,11 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
     pub fn check_expr_inner_field(
         &mut self,
-        expr: Obj<'db, HirExpr<'db>>,
-        receiver_expr: Obj<'db, HirExpr<'db>>,
-        name: Ident<'db>,
+        expr: Obj< HirExpr>,
+        receiver_expr: Obj< HirExpr>,
+        name: Ident,
         divergence: &mut Divergence,
-    ) -> ThirExprConfirmedWithTy<'db> {
+    ) -> ThirExprConfirmedWithTy {
         let receiver = self.check_expr(receiver_expr, None).and_do(divergence);
 
         match self.lookup_field(receiver_expr, receiver, name) {

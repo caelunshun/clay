@@ -143,10 +143,10 @@ impl DropScheduler {
         next
     }
 
-    pub fn request_unwind<'db>(
+    pub fn request_unwind(
         &mut self,
         mut all_after: DropNodeIdx,
-        body: &mut MirBody<'db>,
+        body: &mut MirBody,
     ) -> MirBlockIdx {
         // Values which don't need drop should not result in the creation of a new basic block.
         loop {
@@ -197,12 +197,12 @@ impl DropScheduler {
             .or_insert_with(|| body.cfg.create_block())
     }
 
-    pub fn request_jump<'db>(
+    pub fn request_jump(
         &mut self,
         to_block: JumpTarget,
         all_after: DropNodeIdx,
         until_scope: MirScopeIdx,
-        body: &mut MirBody<'db>,
+        body: &mut MirBody,
     ) -> MirBlockIdx {
         *self
             .jump_routines
@@ -215,10 +215,10 @@ impl DropScheduler {
             .or_insert_with(|| body.cfg.create_block())
     }
 
-    pub fn finish<'db>(
+    pub fn finish(
         mut self,
-        s: &'db Session,
-        body: &mut MirBody<'db>,
+        s: &Session,
+        body: &mut MirBody,
         can_omit_return_drop: CanOmitDrop,
     ) {
         // Freeze all scopes.

@@ -22,19 +22,19 @@ use std::slice;
 
 // === ImplCache === //
 
-#[derive(Debug, Default, SalsaValue)]
-pub struct ImplCache<'db> {
-    by_shape: TyShapeMap<'db, ImplCacheEntry<'db>>,
+#[derive(Debug, Default)]
+pub struct ImplCache {
+    by_shape: TyShapeMap<ImplCacheEntry>,
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub enum ImplCacheEntry<'db> {
-    TraitImpl(Obj<'db, ImplItem<'db>>),
-    InherentMethod(Obj<'db, FnDef<'db>>),
+#[derive(Debug, Copy, Clone)]
+pub enum ImplCacheEntry {
+    TraitImpl(Obj<ImplItem>),
+    InherentMethod(Obj<FnDef>),
 }
 
-impl<'db> ImplCache<'db> {
-    pub fn populate(&mut self, s: &'db Session, krate: Obj<'db, Crate<'db>>) {
+impl ImplCache {
+    pub fn populate(&mut self, s: &Session, krate: Obj<Crate>) {
         for &item in &**krate.r(s).items {
             let Some(item) = item.r(s).kind.as_impl() else {
                 continue;
@@ -97,10 +97,10 @@ impl<'db> ImplCache<'db> {
 
     pub fn gather_inherent_impl_method_candidates<'a>(
         &'a self,
-        ccx: &'a ClauseCx<'db, 'a>,
-        receiver: Ty<'db>,
-        name: Symbol<'db>,
-    ) -> impl Iterator<Item = Obj<'db, FnDef<'db>>> + 'a {
+        ccx: &'a ClauseCx<'a>,
+        receiver: Ty,
+        name: Symbol,
+    ) -> impl Iterator<Item = Obj<FnDef>> + 'a {
         let s = ccx.session();
         let eraser = ImportedShapeEraser { ccx };
 
@@ -117,10 +117,10 @@ impl<'db> ImplCache<'db> {
 
     pub fn gather_inherent_impl_function_candidates<'a>(
         &'a self,
-        ccx: &'_ ClauseCx<'db, '_>,
-        self_ty: Ty<'db>,
-        name: Symbol<'db>,
-    ) -> impl Iterator<Item = Obj<'db, FnDef<'db>>> + use<'db, 'a> {
+        ccx: &'_ ClauseCx<'_>,
+        self_ty: Ty,
+        name: Symbol,
+    ) -> impl Iterator<Item = Obj<FnDef>> + use<'a> {
         let s = ccx.session();
         let eraser = ImportedShapeEraser { ccx };
 
@@ -137,10 +137,10 @@ impl<'db> ImplCache<'db> {
 
     pub fn gather_trait_impl_candidates<'a>(
         &'a self,
-        ccx: &'a ClauseCx<'db, '_>,
-        lhs: Ty<'db>,
-        rhs: TraitSpec<'db>,
-    ) -> impl Iterator<Item = Obj<'db, ImplItem<'db>>> + 'a {
+        ccx: &'a ClauseCx<'_>,
+        lhs: Ty,
+        rhs: TraitSpec,
+    ) -> impl Iterator<Item = Obj<ImplItem>> + 'a {
         let s = ccx.session();
         let eraser = ImportedShapeEraser { ccx };
 
@@ -171,18 +171,18 @@ impl<'db> ImplCache<'db> {
 
 // === Type Erasure === //
 
-pub struct SigShapeEraser<'db> {
-    pub session: &'db Session,
-    pub self_ty: Option<TyShape<'db>>,
+pub struct SigShapeEraser {
+    pub session: &Session,
+    pub self_ty: Option<TyShape>,
 }
 
-impl<'db> SigShapeEraser<'db> {
+impl SigShapeEraser {
     pub fn shape_of_trait_impl(
         &self,
-        def: Obj<'db, TraitItem<'db>>,
-        args: &[SigTyOrRe<'db>],
-        target: SigTy<'db>,
-    ) -> TyShape<'db> {
+        def: Obj<TraitItem>,
+        args: &[SigTyOrRe],
+        target: SigTy,
+    ) -> TyShape {
         let s = self.session;
 
         debug_assert_eq!(args.len(), *def.r(s).regular_generic_count as usize);
@@ -200,11 +200,7 @@ impl<'db> SigShapeEraser<'db> {
         })
     }
 
-    pub fn shape_of_inherent_method(
-        &self,
-        receiver: SigTy<'db>,
-        name: Symbol<'db>,
-    ) -> TyShape<'db> {
+    pub fn shape_of_inherent_method(&self, receiver: SigTy, name: Symbol) -> TyShape {
         let s = self.session;
 
         TyShape::Solid(SolidTyShape {
@@ -213,7 +209,7 @@ impl<'db> SigShapeEraser<'db> {
         })
     }
 
-    pub fn shape_of_inherent_function(&self, name: Symbol<'db>) -> TyShape<'db> {
+    pub fn shape_of_inherent_function(&self, name: Symbol) -> TyShape {
         let s = self.session;
 
         TyShape::Solid(SolidTyShape {
@@ -222,7 +218,7 @@ impl<'db> SigShapeEraser<'db> {
         })
     }
 
-    pub fn shape_of_ty(&self, ty: SigTy<'db>) -> TyShape<'db> {
+    pub fn shape_of_ty(&self, ty: SigTy) -> TyShape {
         let s = self.session;
 
         match ty.r(s).kind {
@@ -269,17 +265,12 @@ impl<'db> SigShapeEraser<'db> {
     }
 }
 
-pub struct ImportedShapeEraser<'db, 'a> {
-    pub ccx: &'a ClauseCx<'db, 'a>,
+pub struct ImportedShapeEraser<'a> {
+    pub ccx: &'a ClauseCx<'a>,
 }
 
-impl<'db> ImportedShapeEraser<'db, '_> {
-    pub fn shape_of_trait_impl(
-        &self,
-        def: Obj<'db, TraitItem<'db>>,
-        args: &[TyOrRe<'db>],
-        target: Ty<'db>,
-    ) -> TyShape<'db> {
+impl ImportedShapeEraser<'_> {
+    pub fn shape_of_trait_impl(&self, def: Obj<TraitItem>, args: &[TyOrRe], target: Ty) -> TyShape {
         let s = self.ccx.session();
 
         debug_assert_eq!(args.len(), *def.r(s).regular_generic_count as usize);
@@ -297,7 +288,7 @@ impl<'db> ImportedShapeEraser<'db, '_> {
         })
     }
 
-    pub fn shape_of_inherent_method(&self, receiver: Ty<'db>, name: Symbol<'db>) -> TyShape<'db> {
+    pub fn shape_of_inherent_method(&self, receiver: Ty, name: Symbol) -> TyShape {
         let s = self.ccx.session();
 
         TyShape::Solid(SolidTyShape {
@@ -306,7 +297,7 @@ impl<'db> ImportedShapeEraser<'db, '_> {
         })
     }
 
-    pub fn shape_of_inherent_function(&self, self_ty: Ty<'db>, name: Symbol<'db>) -> TyShape<'db> {
+    pub fn shape_of_inherent_function(&self, self_ty: Ty, name: Symbol) -> TyShape {
         let s = self.ccx.session();
 
         TyShape::Solid(SolidTyShape {
@@ -315,7 +306,7 @@ impl<'db> ImportedShapeEraser<'db, '_> {
         })
     }
 
-    pub fn shape_of_ty(&self, ty: Ty<'db>) -> TyShape<'db> {
+    pub fn shape_of_ty(&self, ty: Ty) -> TyShape {
         let s = self.ccx.session();
 
         match *self.ccx.peel_ty_infer_var_without_poll(ty).r(s) {
@@ -361,20 +352,18 @@ impl<'db> ImportedShapeEraser<'db, '_> {
 
 #[derive(Debug)]
 #[derive_where(Default)]
-#[derive(SalsaValue)]
-pub struct TyShapeMap<'db, T> {
-    #[salsa_value(unsafe(prove(T: SalsaValue)))]
+pub struct TyShapeMap<T> {
     entries: IndexVec<EntryIdx, T>,
-    root_layer: MapLayer<'db>,
+    root_layer: MapLayer,
 }
 
-impl<'db, T> TyShapeMap<'db, T> {
-    pub fn insert(&mut self, s: &'db Session, ty: TyShape<'db>, entry: T) {
+impl<T> TyShapeMap<T> {
+    pub fn insert(&mut self, s: &Session, ty: TyShape, entry: T) {
         let index = self.entries.push(entry);
         self.root_layer.insert(s, ty, index);
     }
 
-    pub fn lookup(&self, s: &'db Session, ty: TyShape<'db>) -> TyShapeMapIter<'_, T> {
+    pub fn lookup(&self, s: &Session, ty: TyShape) -> TyShapeMapIter<'_, T> {
         let mut set = UnionIsectBuilder::default();
 
         self.root_layer.lookup(s, ty, &mut set);
@@ -399,28 +388,24 @@ impl<'a, T> Iterator for TyShapeMapIter<'a, T> {
     }
 }
 
-#[derive(Debug, Clone, Default, SalsaValue)]
-struct MapLayer<'db> {
+#[derive(Debug, Clone, Default)]
+struct MapLayer {
     universally_matched_by: Vec<EntryIdx>,
-    #[salsa_value(unsafe(prove(
-        SolidTyShapeKind<'db>: SalsaValue,
-        ConditionalMatcher<'db>: SalsaValue,
-    )))]
-    conditionally_matched_by: FastHashMap<SolidTyShapeKind<'db>, ConditionalMatcher<'db>>,
+    conditionally_matched_by: FastHashMap<SolidTyShapeKind, ConditionalMatcher>,
 }
 
 define_index_type! {
     struct EntryIdx = u32;
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-enum ConditionalMatcher<'db> {
+#[derive(Debug, Clone)]
+enum ConditionalMatcher {
     Terminal(Vec<EntryIdx>),
-    RequiresChildren(Box<[MapLayer<'db>]>),
+    RequiresChildren(Box<[MapLayer]>),
 }
 
-impl<'db> MapLayer<'db> {
-    fn insert(&mut self, s: &'db Session, ty: TyShape<'db>, index: EntryIdx) {
+impl MapLayer {
+    fn insert(&mut self, s: &Session, ty: TyShape, index: EntryIdx) {
         match ty {
             TyShape::Hole => {
                 self.universally_matched_by.push(index);
@@ -461,8 +446,8 @@ impl<'db> MapLayer<'db> {
 
     fn lookup<'a>(
         &'a self,
-        s: &'db Session,
-        ty: TyShape<'db>,
+        s: &Session,
+        ty: TyShape,
         set: &mut UnionIsectBuilder<slice::Iter<'a, EntryIdx>>,
     ) {
         set.push_op(UnionIsectOp::Union);

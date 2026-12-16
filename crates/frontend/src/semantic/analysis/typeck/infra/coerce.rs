@@ -17,12 +17,12 @@ use std::cmp::Ordering;
 
 // === BodyCtxt === //
 
-impl<'db> BodyCtxt<'db, '_, '_> {
+impl BodyCtxt< '_, '_> {
     pub fn check_expr(
         &mut self,
-        expr: Obj<'db, HirExpr<'db>>,
-        demand: Option<Ty<'db>>,
-    ) -> TyAndDivergence<'db> {
+        expr: Obj< HirExpr>,
+        demand: Option<Ty>,
+    ) -> TyAndDivergence {
         match demand {
             Some(demand) => self.check_expr_demand(expr, demand),
             None => self.check_expr_inner(expr, None),
@@ -31,9 +31,9 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
     pub fn check_exprs_equate(
         &mut self,
-        exprs: impl IntoIterator<Item = Obj<'db, HirExpr<'db>>>,
+        exprs: impl IntoIterator<Item = Obj< HirExpr>>,
         join: DivergenceJoin,
-    ) -> TyAndDivergence<'db> {
+    ) -> TyAndDivergence {
         let mut divergence = join.default_divergence();
 
         let exprs = exprs
@@ -66,9 +66,9 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
     pub fn check_expr_demand(
         &mut self,
-        expr: Obj<'db, HirExpr<'db>>,
-        demand: Ty<'db>,
-    ) -> TyAndDivergence<'db> {
+        expr: Obj< HirExpr>,
+        demand: Ty,
+    ) -> TyAndDivergence {
         let s = self.session();
         let mut divergence = Divergence::MayDiverge;
 
@@ -92,9 +92,9 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
     fn apply_coercions(
         &mut self,
-        exprs: &[(Obj<'db, HirExpr<'db>>, Ty<'db>)],
-        target: CoercionResolution<'db>,
-    ) -> Ty<'db> {
+        exprs: &[(Obj< HirExpr>, Ty)],
+        target: CoercionResolution,
+    ) -> Ty {
         let s = self.session();
         let lang_items = self.lang_items();
 
@@ -231,15 +231,15 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
 // === CoercionTarget === //
 
-#[derive(Debug, Clone, SalsaValue)]
-enum CoercionPossibility<'db> {
-    Solid(Ty<'db>),
-    ThinReference(SmallVec<[Ty<'db>; 2]>),
-    WideReference(Ty<'db>),
+#[derive(Debug, Clone)]
+enum CoercionPossibility {
+    Solid(Ty),
+    ThinReference(SmallVec<[Ty; 2]>),
+    WideReference(Ty),
 }
 
-impl<'db> CoercionPossibility<'db> {
-    fn new(bcx: &mut BodyCtxt<'db, '_, '_>, ty: Ty<'db>) -> Self {
+impl CoercionPossibility {
+    fn new(bcx: &mut BodyCtxt< '_, '_>, ty: Ty) -> Self {
         let s = bcx.session();
 
         let ty = bcx.ccx_mut().peel_ty_infer_var_after_poll(ty);
@@ -270,7 +270,7 @@ impl<'db> CoercionPossibility<'db> {
         }
     }
 
-    fn merge(&mut self, other: CoercionPossibility<'db>) {
+    fn merge(&mut self, other: CoercionPossibility) {
         match self.level().cmp(&other.level()) {
             Ordering::Less => {
                 *self = other;
@@ -294,7 +294,7 @@ impl<'db> CoercionPossibility<'db> {
         }
     }
 
-    fn resolve(self, bcx: &BodyCtxt<'db, '_, '_>) -> CoercionResolution<'db> {
+    fn resolve(self, bcx: &BodyCtxt< '_, '_>) -> CoercionResolution {
         let s = bcx.session();
 
         match self {
@@ -336,13 +336,13 @@ impl<'db> CoercionPossibility<'db> {
 
 // === Deref Chains === //
 
-fn compute_deref_glb<'db>(ccx: &ClauseCx<'db, '_>, pointees: &[Ty<'db>]) -> Vec<u32> {
+fn compute_deref_glb(ccx: &ClauseCx< '_>, pointees: &[Ty]) -> Vec<u32> {
     compute_deref_glb_clobber_obligations(&mut ccx.clone(), pointees)
 }
 
-fn compute_deref_glb_clobber_obligations<'db>(
-    ccx: &mut ClauseCx<'db, '_>,
-    pointees: &[Ty<'db>],
+fn compute_deref_glb_clobber_obligations(
+    ccx: &mut ClauseCx< '_>,
+    pointees: &[Ty],
 ) -> Vec<u32> {
     let chains = pointees
         .iter()
@@ -390,10 +390,10 @@ fn compute_deref_glb_clobber_obligations<'db>(
         .collect::<Vec<_>>()
 }
 
-fn compute_deref_chain_clobber_obligations<'db>(
-    ccx: &mut ClauseCx<'db, '_>,
-    mut curr: Ty<'db>,
-) -> SmallVec<[Ty<'db>; 2]> {
+fn compute_deref_chain_clobber_obligations(
+    ccx: &mut ClauseCx< '_>,
+    mut curr: Ty,
+) -> SmallVec<[Ty; 2]> {
     let mut accum = smallvec![curr];
 
     while let Some(next) = attempt_deref_clobber_obligations(ccx, curr) {
@@ -404,15 +404,15 @@ fn compute_deref_chain_clobber_obligations<'db>(
     accum
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-enum CoercionResolution<'db> {
-    Solid(Ty<'db>),
+#[derive(Debug, Clone)]
+enum CoercionResolution {
+    Solid(Ty),
     ThinReference {
         to_muta: Mutability,
         deref_steps: Vec<u32>,
     },
     WideReference {
         to_muta: Mutability,
-        to_clauses: TraitClauseList<'db>,
+        to_clauses: TraitClauseList,
     },
 }

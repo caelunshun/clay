@@ -16,40 +16,40 @@ use std::{
 
 // === FnItem === //
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct FnItem<'db> {
-    pub item: Obj<'db, Item<'db>>,
-    pub def: LateInit<Obj<'db, FnDef<'db>>>,
+#[derive(Debug, Clone)]
+pub struct FnItem {
+    pub item: Obj<Item>,
+    pub def: LateInit<Obj<FnDef>>,
 }
 
-balsa::obj_pointee!(FnItem<'db> => [no_eq]);
+balsa::obj_pointee!(FnItem => [no_eq]);
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct FnDef<'db> {
-    pub span: Span<'db>,
-    pub owner: LateInit<FnDefOwner<'db>>,
-    pub name: Ident<'db>,
-    pub impl_vis: Option<Visibility<'db>>,
-    pub generics: Obj<'db, GenericBinder<'db>>,
+#[derive(Debug, Clone)]
+pub struct FnDef {
+    pub span: Span,
+    pub owner: LateInit<FnDefOwner>,
+    pub name: Ident,
+    pub impl_vis: Option<Visibility>,
+    pub generics: Obj<GenericBinder>,
     pub has_self_param: LateInit<bool>,
-    pub args: LateInit<ObjList<'db, FnArg<'db>>>,
-    pub ret_ty: LateInit<SigTy<'db>>,
-    pub hir_body: LateInit<Option<Obj<'db, HirExpr<'db>>>>,
-    pub thir_body: LateInit<Option<ThirBody<'db>>>,
-    pub mir_body: LateInit<Option<MirBody<'db>>>,
+    pub args: LateInit<ObjList<FnArg>>,
+    pub ret_ty: LateInit<SigTy>,
+    pub hir_body: LateInit<Option<Obj<HirExpr>>>,
+    pub thir_body: LateInit<Option<ThirBody>>,
+    pub mir_body: LateInit<Option<MirBody>>,
 }
 
-balsa::obj_pointee!(FnDef<'db> => [no_eq]);
+balsa::obj_pointee!(FnDef => [no_eq]);
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub enum FnDefOwner<'db> {
-    Item(Obj<'db, FnItem<'db>>),
-    TraitMethod(Obj<'db, TraitItem<'db>>, u32),
-    ImplMethod(Obj<'db, ImplItem<'db>>, u32),
+#[derive(Debug, Copy, Clone)]
+pub enum FnDefOwner {
+    Item(Obj<FnItem>),
+    TraitMethod(Obj<TraitItem>, u32),
+    ImplMethod(Obj<ImplItem>, u32),
 }
 
-impl<'db> FnDefOwner<'db> {
-    pub fn as_item(self, s: &'db Session) -> Obj<'db, Item<'db>> {
+impl FnDefOwner {
+    pub fn as_item(self, s: &Session) -> Obj<Item> {
         match self {
             FnDefOwner::Item(def) => def.r(s).item,
             FnDefOwner::TraitMethod(def, _) => def.r(s).item,
@@ -58,14 +58,14 @@ impl<'db> FnDefOwner<'db> {
     }
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct FnArg<'db> {
-    pub span: Span<'db>,
-    pub pat: Obj<'db, HirPat<'db>>,
-    pub ty: SigTy<'db>,
+#[derive(Debug, Clone)]
+pub struct FnArg {
+    pub span: Span,
+    pub pat: Obj<HirPat>,
+    pub ty: SigTy,
 }
 
-balsa::obj_pointee!(FnArg<'db> => [no_eq]);
+balsa::obj_pointee!(FnArg => [no_eq]);
 
 // === Divergence === //
 
@@ -144,7 +144,7 @@ impl Divergence {
     }
 }
 
-pub type TyAndDivergence<'db> = DivergenceAnd<Ty<'db>>;
+pub type TyAndDivergence = DivergenceAnd<Ty>;
 
 #[derive(Debug, Copy, Clone)]
 #[must_use]
@@ -180,15 +180,15 @@ impl<T> DivergenceAnd<T> {
 
 // === PatListFrontAndTail === //
 
-#[derive(Debug, SalsaValue)]
+#[derive(Debug)]
 #[derive_where(Copy, Clone)]
-pub struct PatListFrontAndTail<'db, T: ObjPointee<'db>> {
-    pub front: ObjPtrList<'db, T>,
-    pub tail: Option<ObjPtrList<'db, T>>,
+pub struct PatListFrontAndTail<T: ObjPointee> {
+    pub front: ObjPtrList<T>,
+    pub tail: Option<ObjPtrList<T>>,
 }
 
-impl<'db, T: ObjPointee<'db>> PatListFrontAndTail<'db, T> {
-    pub fn len(self, s: &'db Session) -> PatListFrontAndTailLen {
+impl<T: ObjPointee> PatListFrontAndTail<T> {
+    pub fn len(self, s: &Session) -> PatListFrontAndTailLen {
         if let Some(tail) = self.tail {
             PatListFrontAndTailLen::AtLeast(self.front.r(s).len() as u32 + tail.r(s).len() as u32)
         } else {
@@ -196,7 +196,7 @@ impl<'db, T: ObjPointee<'db>> PatListFrontAndTail<'db, T> {
         }
     }
 
-    pub fn all_elems(self, s: &'db Session) -> impl 'db + Iterator<Item = Obj<'db, T>> {
+    pub fn all_elems(self, s: &Session) -> impl 'db + Iterator<Item = Obj<T>> {
         self.front
             .r(s)
             .iter()
@@ -204,7 +204,7 @@ impl<'db, T: ObjPointee<'db>> PatListFrontAndTail<'db, T> {
             .copied()
     }
 
-    pub fn zip<I>(self, iter: I, s: &'db Session) -> PatListFrontAndTailIter<'db, T, I::IntoIter>
+    pub fn zip<I>(self, iter: I, s: &Session) -> PatListFrontAndTailIter<T, I::IntoIter>
     where
         I: IntoIterator<IntoIter: DoubleEndedIterator>,
     {
@@ -225,30 +225,29 @@ pub enum PatListFrontAndTailLen {
     AtLeast(u32),
 }
 
-#[derive(SalsaValue)]
-pub struct PatListFrontAndTailIter<'db, T, V>
+pub struct PatListFrontAndTailIter<T, V>
 where
-    T: ObjPointee<'db>,
+    T: ObjPointee,
     V: DoubleEndedIterator,
 {
-    front: slice::Iter<'db, Obj<'db, T>>,
-    back: slice::Iter<'db, Obj<'db, T>>,
+    front: slice::Iter<Obj<T>>,
+    back: slice::Iter<Obj<T>>,
     iter: V,
 }
 
-impl<'db, T, V> ExactSizeIterator for PatListFrontAndTailIter<'db, T, V>
+impl<T, V> ExactSizeIterator for PatListFrontAndTailIter<T, V>
 where
-    T: ObjPointee<'db>,
+    T: ObjPointee,
     V: DoubleEndedIterator,
 {
 }
 
-impl<'db, T, V> Iterator for PatListFrontAndTailIter<'db, T, V>
+impl<T, V> Iterator for PatListFrontAndTailIter<T, V>
 where
-    T: ObjPointee<'db>,
+    T: ObjPointee,
     V: DoubleEndedIterator,
 {
-    type Item = (Obj<'db, T>, V::Item);
+    type Item = (Obj<T>, V::Item);
 
     fn next(&mut self) -> Option<Self::Item> {
         if let Some(&front) = self.front.next() {
@@ -271,8 +270,8 @@ where
 
 // === FieldIdx === //
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub enum ResolvedFieldIdx<'db> {
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub enum ResolvedFieldIdx {
     Tuple { field_idx: u32, max_elems: u32 },
-    Adt(Obj<'db, AdtCtor<'db>>, AdtCtorFieldIdx),
+    Adt(Obj<AdtCtor>, AdtCtorFieldIdx),
 }

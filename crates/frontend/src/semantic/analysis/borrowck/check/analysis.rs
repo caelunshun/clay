@@ -12,16 +12,16 @@ use balsa::Session;
 
 // === LivenessAnalysis === //
 
-pub struct LivenessAnalysis<'db, 'g> {
-    pub session: &'db Session,
-    pub body: &'g MirBody<'db>,
-    pub place_numbering: &'g PlaceNumbering<'db>,
+pub struct LivenessAnalysis<'g> {
+    pub session: &Session,
+    pub body: &'g MirBody,
+    pub place_numbering: &'g PlaceNumbering,
 }
 
-impl<'db, 'g> BackwardsDataflowAnalysis<'db, 'g> for LivenessAnalysis<'db, 'g> {
+impl<'g> BackwardsDataflowAnalysis<'g> for LivenessAnalysis<'g> {
     type Lattice = PlaceSet;
 
-    fn body(&self) -> &'g MirBody<'db> {
+    fn body(&self) -> &'g MirBody {
         self.body
     }
 
@@ -31,7 +31,7 @@ impl<'db, 'g> BackwardsDataflowAnalysis<'db, 'g> for LivenessAnalysis<'db, 'g> {
 
     fn trans_stmt(
         &mut self,
-        stmt: MirStmtRef<'db, 'g>,
+        stmt: MirStmtRef<'g>,
         input: &Self::Lattice,
         output: &mut DataflowOutput<Self::Lattice>,
     ) {
@@ -59,7 +59,7 @@ impl<'db, 'g> BackwardsDataflowAnalysis<'db, 'g> for LivenessAnalysis<'db, 'g> {
 
     fn trans_terminator(
         &mut self,
-        block: MirBlockRef<'db, 'g>,
+        block: MirBlockRef<'g>,
         inputs: &[&Self::Lattice],
         output: &mut DataflowOutput<Self::Lattice>,
     ) {
@@ -98,10 +98,10 @@ impl<'db, 'g> BackwardsDataflowAnalysis<'db, 'g> for LivenessAnalysis<'db, 'g> {
 
 // === OccupancyAnalysis === //
 
-pub struct OccupancyAnalysis<'db, 'g> {
-    pub session: &'db Session,
-    pub body: &'g MirBody<'db>,
-    pub place_numbering: &'g PlaceNumbering<'db>,
+pub struct OccupancyAnalysis<'g> {
+    pub session: &Session,
+    pub body: &'g MirBody,
+    pub place_numbering: &'g PlaceNumbering,
     pub mode: OccupancyAnalysisMode,
 }
 
@@ -111,10 +111,10 @@ pub enum OccupancyAnalysisMode {
     May,
 }
 
-impl<'db, 'g> ForwardsDataflowAnalysis<'db, 'g> for OccupancyAnalysis<'db, 'g> {
+impl<'g> ForwardsDataflowAnalysis<'g> for OccupancyAnalysis<'g> {
     type Lattice = PlaceSet;
 
-    fn body(&self) -> &'g MirBody<'db> {
+    fn body(&self) -> &'g MirBody {
         self.body
     }
 
@@ -159,7 +159,7 @@ impl<'db, 'g> ForwardsDataflowAnalysis<'db, 'g> for OccupancyAnalysis<'db, 'g> {
 
     fn trans_stmt(
         &mut self,
-        stmt: MirStmtRef<'db, 'g>,
+        stmt: MirStmtRef<'g>,
         input: &Self::Lattice,
         output: &mut Self::Lattice,
     ) {
@@ -184,7 +184,7 @@ impl<'db, 'g> ForwardsDataflowAnalysis<'db, 'g> for OccupancyAnalysis<'db, 'g> {
 
     fn trans_terminator(
         &mut self,
-        block: MirBlockRef<'db, 'g>,
+        block: MirBlockRef<'g>,
         input: &Self::Lattice,
         outputs: &mut [&mut DataflowOutput<Self::Lattice>],
     ) {

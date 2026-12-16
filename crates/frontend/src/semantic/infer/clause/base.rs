@@ -33,30 +33,30 @@ use std::{
 // === Obligation Definitions === //
 
 #[derive(Debug, Clone)]
-pub enum ClauseObligation<'db> {
+pub enum ClauseObligation {
     TyMeetsTrait {
-        handle: PromiseHandle<'db, InstantiatedTraitImplError<'db>>,
+        handle: PromiseHandle< InstantiatedTraitImplError>,
         fuel: ClauseFuel,
         universe: HrtbUniverse,
-        lhs: Ty<'db>,
-        rhs: TraitSpec<'db>,
+        lhs: Ty,
+        rhs: TraitSpec,
     },
     Outlives {
-        handle: Option<PromiseHandle<'db, GeneralOutlivesError<'db>>>,
+        handle: Option<PromiseHandle< GeneralOutlivesError>>,
         order: ReConstraintOrder,
         mode: RelationMode,
         flags_if_applicable: RePermissionFlags,
-        lhs: TyOrReList<'db>,
-        rhs: TyOrReList<'db>,
+        lhs: TyOrReList,
+        rhs: TyOrReList,
     },
     Covered {
-        handle: PromiseHandle<'db, NotCoveredError<'db>>,
-        must_mention: Rc<FastHashMap<UniversalTy<'db>, u32>>,
-        in_type: Option<Ty<'db>>,
-        in_trait: Option<TraitSpec<'db>>,
+        handle: PromiseHandle< NotCoveredError>,
+        must_mention: Rc<FastHashMap<UniversalTy, u32>>,
+        in_type: Option<Ty>,
+        in_trait: Option<TraitSpec>,
     },
     PollElaboration {
-        universal: UniversalTy<'db>,
+        universal: UniversalTy,
     },
 }
 
@@ -141,37 +141,37 @@ impl ClauseFuel {
 /// Note that, if there are no type inference variables involved in your seed queries (e.g. when
 /// WF-checking traits), you can immediately skip to region aware checking.
 #[derive(Clone)]
-pub struct ClauseCx<'db, 'a> {
-    tcx: &'a TyCtxt<'db, 'a>,
-    ucx: UnifyCx<'db>,
-    pending_obligations: Vec<ClauseObligationState<'db>>,
-    promise_resolutions: PromiseResolutionQueue<'db>,
+pub struct ClauseCx< 'a> {
+    tcx: &'a TyCtxt< 'a>,
+    ucx: UnifyCx,
+    pending_obligations: Vec<ClauseObligationState>,
+    promise_resolutions: PromiseResolutionQueue,
     promise_mode: PromiseMode,
-    universal_roots: IndexVec<UniversalTyRoot, UniversalTyRootDescriptor<'db>>,
-    universal_projs: IndexVec<UniversalTyProjIdx, UniversalTyProjDescriptor<'db>>,
+    universal_roots: IndexVec<UniversalTyRoot, UniversalTyRootDescriptor>,
+    universal_projs: IndexVec<UniversalTyProjIdx, UniversalTyProjDescriptor>,
     re_constraint_gen: ReConstraintOrder,
 }
 
 #[derive(Clone)]
-struct ClauseObligationState<'db> {
-    kind: ClauseObligation<'db>,
-    not_ready: Option<ObligationNotReady<'db>>,
+struct ClauseObligationState {
+    kind: ClauseObligation,
+    not_ready: Option<ObligationNotReady>,
 }
 
 #[derive(Clone)]
-struct UniversalTyRootDescriptor<'db> {
-    direct_clauses: Option<TraitClauseList<'db>>,
-    elaboration: Option<UniversalElaboration<'db>>,
+struct UniversalTyRootDescriptor {
+    direct_clauses: Option<TraitClauseList>,
+    elaboration: Option<UniversalElaboration>,
 }
 
 #[derive(Clone)]
-struct UniversalTyProjDescriptor<'db> {
-    direct_clauses: Option<TraitClauseList<'db>>,
-    elaboration: Option<UniversalElaboration<'db>>,
+struct UniversalTyProjDescriptor {
+    direct_clauses: Option<TraitClauseList>,
+    elaboration: Option<UniversalElaboration>,
 }
 
-impl<'db, 'a> ClauseCx<'db, 'a> {
-    pub fn new(tcx: &'a TyCtxt<'db, 'a>, mode: UnifyCxMode) -> Self {
+impl< 'a> ClauseCx< 'a> {
+    pub fn new(tcx: &'a TyCtxt< 'a>, mode: UnifyCxMode) -> Self {
         Self {
             tcx,
             ucx: UnifyCx::new(tcx.session(), mode),
@@ -184,27 +184,27 @@ impl<'db, 'a> ClauseCx<'db, 'a> {
         }
     }
 
-    pub fn tcx(&self) -> &'a TyCtxt<'db, 'a> {
+    pub fn tcx(&self) -> &'a TyCtxt< 'a> {
         self.tcx
     }
 
-    pub fn session(&self) -> &'db Session {
+    pub fn session(&self) -> &Session {
         self.ucx.session()
     }
 
-    pub fn impl_cache(&self) -> &'a ImplCache<'db> {
+    pub fn impl_cache(&self) -> &'a ImplCache {
         self.tcx.impl_cache
     }
 
-    pub fn lang_items(&self) -> &'a LangItems<'db> {
+    pub fn lang_items(&self) -> &'a LangItems {
         self.tcx.lang_items
     }
 
-    pub fn ucx(&self) -> &UnifyCx<'db> {
+    pub fn ucx(&self) -> &UnifyCx {
         &self.ucx
     }
 
-    pub fn ucx_mut(&mut self) -> &mut UnifyCx<'db> {
+    pub fn ucx_mut(&mut self) -> &mut UnifyCx {
         &mut self.ucx
     }
 
@@ -234,8 +234,8 @@ impl<'db, 'a> ClauseCx<'db, 'a> {
 
 // === Obligation Runner === //
 
-impl<'db> ClauseCx<'db, '_> {
-    pub(super) fn push_obligation(&mut self, kind: ClauseObligation<'db>) {
+impl ClauseCx< '_> {
+    pub(super) fn push_obligation(&mut self, kind: ClauseObligation) {
         self.pending_obligations.push(ClauseObligationState {
             kind,
             not_ready: None,
@@ -348,7 +348,7 @@ impl<'db> ClauseCx<'db, '_> {
     }
 
     fn kill_obligations_with_id(&mut self, kill_id: ClauseFuelKillId) {
-        let mut to_accept = Vec::<Box<dyn AnyPromiseHandle<'db>>>::new();
+        let mut to_accept = Vec::<Box<dyn AnyPromiseHandle>>::new();
 
         self.pending_obligations.retain(|obligation| {
             let other_kill_id = match obligation.kind {
@@ -471,11 +471,11 @@ impl<'db> ClauseCx<'db, '_> {
 
 // === Basic operations === //
 
-impl<'db> ClauseCx<'db, '_> {
+impl ClauseCx< '_> {
     pub fn fresh_ty_infer_var_restricted(
         &mut self,
         max_universe: HrtbUniverse,
-        source_info: InferTyVarSourceInfo<'db>,
+        source_info: InferTyVarSourceInfo,
         perm_set: SimpleTySet,
     ) -> InferTyVar {
         self.ucx_mut()
@@ -485,9 +485,9 @@ impl<'db> ClauseCx<'db, '_> {
     pub fn fresh_ty_infer_restricted(
         &mut self,
         max_universe: HrtbUniverse,
-        source_info: InferTyVarSourceInfo<'db>,
+        source_info: InferTyVarSourceInfo,
         perm_set: SimpleTySet,
-    ) -> Ty<'db> {
+    ) -> Ty {
         let s = self.session();
 
         TyKind::InferVar(self.fresh_ty_infer_var_restricted(max_universe, source_info, perm_set))
@@ -497,7 +497,7 @@ impl<'db> ClauseCx<'db, '_> {
     pub fn fresh_ty_infer_var(
         &mut self,
         max_universe: HrtbUniverse,
-        source_info: InferTyVarSourceInfo<'db>,
+        source_info: InferTyVarSourceInfo,
     ) -> InferTyVar {
         self.fresh_ty_infer_var_restricted(max_universe, source_info, SimpleTySet::all())
     }
@@ -505,8 +505,8 @@ impl<'db> ClauseCx<'db, '_> {
     pub fn fresh_ty_infer(
         &mut self,
         max_universe: HrtbUniverse,
-        source_info: InferTyVarSourceInfo<'db>,
-    ) -> Ty<'db> {
+        source_info: InferTyVarSourceInfo,
+    ) -> Ty {
         self.fresh_ty_infer_restricted(max_universe, source_info, SimpleTySet::all())
     }
 
@@ -517,23 +517,23 @@ impl<'db> ClauseCx<'db, '_> {
     pub fn lookup_ty_infer_var_without_poll(
         &self,
         var: InferTyVar,
-    ) -> Result<Ty<'db>, FloatingInferVar<'_>> {
+    ) -> Result<Ty, FloatingInferVar<'_>> {
         self.ucx().lookup_ty_infer_var(var)
     }
 
     pub fn lookup_ty_infer_var_after_poll(
         &mut self,
         var: InferTyVar,
-    ) -> Result<Ty<'db>, FloatingInferVar<'_>> {
+    ) -> Result<Ty, FloatingInferVar<'_>> {
         self.poll_obligations();
         self.lookup_ty_infer_var_without_poll(var)
     }
 
-    pub fn peel_ty_infer_var_without_poll(&self, ty: Ty<'db>) -> Ty<'db> {
+    pub fn peel_ty_infer_var_without_poll(&self, ty: Ty) -> Ty {
         self.ucx().peel_ty_infer_var(ty)
     }
 
-    pub fn peel_ty_infer_var_after_poll(&mut self, ty: Ty<'db>) -> Ty<'db> {
+    pub fn peel_ty_infer_var_after_poll(&mut self, ty: Ty) -> Ty {
         self.poll_obligations();
         self.peel_ty_infer_var_without_poll(ty)
     }
@@ -542,14 +542,14 @@ impl<'db> ClauseCx<'db, '_> {
         self.ucx_mut().fresh_re_infer()
     }
 
-    pub fn fresh_re_universal(&mut self, src_info: UniversalReVarSourceInfo<'db>) -> Re {
+    pub fn fresh_re_universal(&mut self, src_info: UniversalReVarSourceInfo) -> Re {
         self.ucx_mut().fresh_re_universal(src_info)
     }
 
     pub fn lookup_universal_re_src_info(
         &self,
         var: UniversalReVar,
-    ) -> UniversalReVarSourceInfo<'db> {
+    ) -> UniversalReVarSourceInfo {
         self.ucx().lookup_universal_re_src_info(var)
     }
 
@@ -563,7 +563,7 @@ impl<'db> ClauseCx<'db, '_> {
         self.ucx_mut().permit_re_and_re(mode, flags, lhs, rhs);
     }
 
-    pub fn init_re_universal_var_direct_clauses(&mut self, var: Re, clauses: TraitClauseList<'db>) {
+    pub fn init_re_universal_var_direct_clauses(&mut self, var: Re, clauses: TraitClauseList) {
         let s = self.session();
 
         for clause in clauses.r(s) {
@@ -580,16 +580,16 @@ impl<'db> ClauseCx<'db, '_> {
         }
     }
 
-    pub fn lookup_infer_ty_src_info(&self, var: InferTyVar) -> InferTyVarSourceInfo<'db> {
+    pub fn lookup_infer_ty_src_info(&self, var: InferTyVar) -> InferTyVarSourceInfo {
         self.ucx().lookup_infer_ty_src_info(var)
     }
 
     pub fn oblige_ty_unifies_ty(
         &mut self,
         mode: RelationMode,
-        lhs: Ty<'db>,
-        rhs: Ty<'db>,
-    ) -> Promise<'db, TyAndTyUnifyError<'db>> {
+        lhs: Ty,
+        rhs: Ty,
+    ) -> Promise< TyAndTyUnifyError> {
         match self.unify_ty_and_ty(mode, lhs, rhs) {
             Ok(promise) => promise.map(move |_ccx, error| TyAndTyUnifyError {
                 lhs,
@@ -618,9 +618,9 @@ impl<'db> ClauseCx<'db, '_> {
     pub fn unify_ty_and_ty(
         &mut self,
         mode: RelationMode,
-        lhs: Ty<'db>,
-        rhs: Ty<'db>,
-    ) -> Result<Promise<'db, TyAndTyRegionUnifyError<'db>>, Box<TyAndTyStructuralUnifyError<'db>>>
+        lhs: Ty,
+        rhs: Ty,
+    ) -> Result<Promise< TyAndTyRegionUnifyError>, Box<TyAndTyStructuralUnifyError>>
     {
         let order = self.next_re_constraint();
         self.ucx_mut().unify_ty_and_ty(order, mode, lhs, rhs)
@@ -628,9 +628,9 @@ impl<'db> ClauseCx<'db, '_> {
 
     pub fn unify_ty_and_simple_set(
         &mut self,
-        lhs: Ty<'db>,
+        lhs: Ty,
         rhs: SimpleTySet,
-    ) -> Result<(), TyAndSimpleTySetUnifyError<'db>> {
+    ) -> Result<(), TyAndSimpleTySetUnifyError> {
         self.ucx_mut().unify_ty_and_simple_set(lhs, rhs)
     }
 
@@ -639,7 +639,7 @@ impl<'db> ClauseCx<'db, '_> {
         mode: RelationMode,
         lhs: impl IntoIterator<Item = Re>,
         rhs: impl IntoIterator<Item = Re>,
-    ) -> Promise<'db, ReAndReUnifyError> {
+    ) -> Promise< ReAndReUnifyError> {
         let order = self.next_re_constraint();
 
         self.ucx_mut().unify_re_and_re(order, mode, lhs, rhs)
@@ -648,8 +648,8 @@ impl<'db> ClauseCx<'db, '_> {
     pub fn oblige_re_meets_clauses(
         &mut self,
         lhs: Re,
-        rhs: TraitClauseList<'db>,
-    ) -> MultiPromise<'db, GeneralOutlivesError<'db>> {
+        rhs: TraitClauseList,
+    ) -> MultiPromise< GeneralOutlivesError> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
@@ -672,11 +672,11 @@ impl<'db> ClauseCx<'db, '_> {
 
 // === Universal Management === //
 
-impl<'db> ClauseCx<'db, '_> {
+impl ClauseCx< '_> {
     pub fn fresh_ty_universal_root_idx(
         &mut self,
         in_universe: HrtbUniverse,
-        src_info: UniversalTyRootSourceInfo<'db>,
+        src_info: UniversalTyRootSourceInfo,
     ) -> UniversalTyRoot {
         let var = self
             .ucx_mut()
@@ -694,8 +694,8 @@ impl<'db> ClauseCx<'db, '_> {
     pub fn fresh_ty_universal_root(
         &mut self,
         in_universe: HrtbUniverse,
-        src_info: UniversalTyRootSourceInfo<'db>,
-    ) -> Ty<'db> {
+        src_info: UniversalTyRootSourceInfo,
+    ) -> Ty {
         let s = self.session();
 
         TyKind::Universal(UniversalTy::Root(
@@ -706,10 +706,10 @@ impl<'db> ClauseCx<'db, '_> {
 
     pub fn fresh_ty_universal_proj_unwrapped(
         &mut self,
-        target: UniversalTy<'db>,
-        as_spec: TraitSpec<'db>,
+        target: UniversalTy,
+        as_spec: TraitSpec,
         assoc_idx: u32,
-    ) -> UniversalTyProj<'db> {
+    ) -> UniversalTyProj {
         let s = self.session();
 
         let cache_idx = self.universal_projs.push(UniversalTyProjDescriptor {
@@ -746,17 +746,17 @@ impl<'db> ClauseCx<'db, '_> {
 
     pub fn fresh_ty_universal_proj(
         &mut self,
-        target: UniversalTy<'db>,
-        as_spec: TraitSpec<'db>,
+        target: UniversalTy,
+        as_spec: TraitSpec,
         assoc_idx: u32,
-    ) -> UniversalTy<'db> {
+    ) -> UniversalTy {
         UniversalTy::Projection(self.fresh_ty_universal_proj_unwrapped(target, as_spec, assoc_idx))
     }
 
     pub fn init_any_universal_direct_clauses(
         &mut self,
-        var: TyOrRe<'db>,
-        clauses: TraitClauseList<'db>,
+        var: TyOrRe,
+        clauses: TraitClauseList,
     ) {
         let s = self.session();
 
@@ -774,8 +774,8 @@ impl<'db> ClauseCx<'db, '_> {
 
     pub fn init_ty_universal_direct_clauses(
         &mut self,
-        universal: UniversalTy<'db>,
-        clauses: TraitClauseList<'db>,
+        universal: UniversalTy,
+        clauses: TraitClauseList,
     ) {
         let s = self.session();
 
@@ -797,8 +797,8 @@ impl<'db> ClauseCx<'db, '_> {
 
     pub fn direct_ty_universal_clauses_possibly_floating(
         &self,
-        universal: UniversalTy<'db>,
-    ) -> TraitClauseList<'db> {
+        universal: UniversalTy,
+    ) -> TraitClauseList {
         let s = self.session();
 
         match universal {
@@ -812,18 +812,18 @@ impl<'db> ClauseCx<'db, '_> {
     pub fn lookup_universal_ty_root_src_info(
         &self,
         idx: UniversalTyRoot,
-    ) -> UniversalTyRootSourceInfo<'db> {
+    ) -> UniversalTyRootSourceInfo {
         self.ucx().lookup_universal_ty_root_src_info(idx)
     }
 
-    pub fn lookup_universal_ty_hrtb_universe(&self, universal: UniversalTy<'db>) -> &HrtbUniverse {
+    pub fn lookup_universal_ty_hrtb_universe(&self, universal: UniversalTy) -> &HrtbUniverse {
         self.ucx().lookup_universal_ty_hrtb_universe(universal)
     }
 
     pub(super) fn universal_ty_elaboration_state(
         &self,
-        universal: UniversalTy<'db>,
-    ) -> Option<&UniversalElaboration<'db>> {
+        universal: UniversalTy,
+    ) -> Option<&UniversalElaboration> {
         let s = self.session();
 
         match universal {
@@ -836,8 +836,8 @@ impl<'db> ClauseCx<'db, '_> {
 
     pub(super) fn universal_ty_elaboration_state_mut(
         &mut self,
-        universal: UniversalTy<'db>,
-    ) -> &mut Option<UniversalElaboration<'db>> {
+        universal: UniversalTy,
+    ) -> &mut Option<UniversalElaboration> {
         let s = self.session();
 
         match universal {

@@ -15,7 +15,7 @@ use std::{collections::VecDeque, marker::PhantomData, mem};
 pub trait ForwardsDataflowAnalysis<'db: 'g, 'g> {
     type Lattice;
 
-    fn body(&self) -> &'g MirBody<'db>;
+    fn body(&self) -> &'g MirBody;
 
     fn init_effect(&mut self, is_entry: bool) -> Self::Lattice;
 
@@ -23,14 +23,14 @@ pub trait ForwardsDataflowAnalysis<'db: 'g, 'g> {
 
     fn trans_stmt(
         &mut self,
-        stmt: MirStmtRef<'db, 'g>,
+        stmt: MirStmtRef< 'g>,
         input: &Self::Lattice,
         output: &mut Self::Lattice,
     );
 
     fn trans_terminator(
         &mut self,
-        block: MirBlockRef<'db, 'g>,
+        block: MirBlockRef< 'g>,
         input: &Self::Lattice,
         outputs: &mut [&mut DataflowOutput<Self::Lattice>],
     );
@@ -214,20 +214,20 @@ pub trait ForwardsDataflowAnalysis<'db: 'g, 'g> {
 pub trait BackwardsDataflowAnalysis<'db: 'g, 'g> {
     type Lattice;
 
-    fn body(&self) -> &'g MirBody<'db>;
+    fn body(&self) -> &'g MirBody;
 
     fn init_effect(&mut self) -> Self::Lattice;
 
     fn trans_stmt(
         &mut self,
-        stmt: MirStmtRef<'db, 'g>,
+        stmt: MirStmtRef< 'g>,
         input: &Self::Lattice,
         output: &mut DataflowOutput<Self::Lattice>,
     );
 
     fn trans_terminator(
         &mut self,
-        block: MirBlockRef<'db, 'g>,
+        block: MirBlockRef< 'g>,
         inputs: &[&Self::Lattice],
         output: &mut DataflowOutput<Self::Lattice>,
     );
@@ -394,10 +394,10 @@ pub trait BackwardsDataflowAnalysis<'db: 'g, 'g> {
 
 // === DataflowView === //
 
-pub struct DataflowView<'db, 'a, T> {
+pub struct DataflowView< 'a, T> {
     direction: MirBodyDirection,
-    analysis: &'a mut dyn AnyDataflowAnalysis<'db, Lattice = T>,
-    body: &'a MirBody<'db>,
+    analysis: &'a mut dyn AnyDataflowAnalysis< Lattice = T>,
+    body: &'a MirBody,
     scratch: &'a mut DataflowScratch<T>,
     seek_state: Option<DataflowViewSeekState>,
 }
@@ -408,7 +408,7 @@ struct DataflowViewSeekState {
     out_in_b: bool,
 }
 
-trait AnyDataflowAnalysis<'db> {
+trait AnyDataflowAnalysis {
     type Lattice;
 
     fn trans_stmt(
@@ -422,14 +422,14 @@ trait AnyDataflowAnalysis<'db> {
 #[derive(TransparentWrapper)]
 #[repr(transparent)]
 #[transparent(T)]
-struct ForwardsDataflowAnalysisWrapper<'db, 'g, T: ?Sized> {
-    _ty: PhantomData<fn(&'db (), &'g ()) -> (&'db (), &'g ())>,
+struct ForwardsDataflowAnalysisWrapper< 'g, T: ?Sized> {
+    _ty: PhantomData<fn(&(), &'g ()) -> (&(), &'g ())>,
     inner: T,
 }
 
-impl<'db: 'g, 'g, T> AnyDataflowAnalysis<'db> for ForwardsDataflowAnalysisWrapper<'db, 'g, T>
+impl<'db: 'g, 'g, T> AnyDataflowAnalysis for ForwardsDataflowAnalysisWrapper< 'g, T>
 where
-    T: ?Sized + ForwardsDataflowAnalysis<'db, 'g>,
+    T: ?Sized + ForwardsDataflowAnalysis< 'g>,
 {
     type Lattice = T::Lattice;
 
@@ -450,14 +450,14 @@ where
 #[derive(TransparentWrapper)]
 #[repr(transparent)]
 #[transparent(T)]
-struct BackwardsDataflowAnalysisWrapper<'db, 'g, T: ?Sized> {
-    _ty: PhantomData<fn(&'db (), &'g ()) -> (&'db (), &'g ())>,
+struct BackwardsDataflowAnalysisWrapper< 'g, T: ?Sized> {
+    _ty: PhantomData<fn(&(), &'g ()) -> (&(), &'g ())>,
     inner: T,
 }
 
-impl<'db: 'g, 'g, T> AnyDataflowAnalysis<'db> for BackwardsDataflowAnalysisWrapper<'db, 'g, T>
+impl<'db: 'g, 'g, T> AnyDataflowAnalysis for BackwardsDataflowAnalysisWrapper< 'g, T>
 where
-    T: ?Sized + BackwardsDataflowAnalysis<'db, 'g>,
+    T: ?Sized + BackwardsDataflowAnalysis< 'g>,
 {
     type Lattice = T::Lattice;
 
@@ -472,9 +472,9 @@ where
     }
 }
 
-impl<'db, 'a, T> DataflowView<'db, 'a, T> {
+impl< 'a, T> DataflowView< 'a, T> {
     pub fn new_forwards<'g>(
-        analysis: &'a mut impl ForwardsDataflowAnalysis<'db, 'g, Lattice = T>,
+        analysis: &'a mut impl ForwardsDataflowAnalysis< 'g, Lattice = T>,
         scratch: &'a mut DataflowScratch<T>,
     ) -> Self
     where
@@ -493,7 +493,7 @@ impl<'db, 'a, T> DataflowView<'db, 'a, T> {
     }
 
     pub fn new_backwards<'g>(
-        analysis: &'a mut impl BackwardsDataflowAnalysis<'db, 'g, Lattice = T>,
+        analysis: &'a mut impl BackwardsDataflowAnalysis< 'g, Lattice = T>,
         scratch: &'a mut DataflowScratch<T>,
     ) -> Self
     where
@@ -511,7 +511,7 @@ impl<'db, 'a, T> DataflowView<'db, 'a, T> {
         }
     }
 
-    pub fn body(&self) -> &'a MirBody<'db> {
+    pub fn body(&self) -> &'a MirBody {
         self.body
     }
 

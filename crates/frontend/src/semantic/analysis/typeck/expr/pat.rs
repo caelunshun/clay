@@ -21,13 +21,13 @@ use crate::{
 use balsa::{LateInit, Obj, ObjIterExt, ObjList, ObjPointee as _};
 use salsa::SalsaValue;
 
-#[derive(Debug, SalsaValue)]
-pub struct PatLvalueState<'db> {
+#[derive(Debug)]
+pub struct PatLvalueState {
     pub divergence: Divergence,
-    pub temporaries: Vec<PatLvalueTemp<'db>>,
+    pub temporaries: Vec<PatLvalueTemp>,
 }
 
-impl<'db> Default for PatLvalueState<'db> {
+impl Default for PatLvalueState {
     fn default() -> Self {
         Self {
             divergence: Divergence::MayDiverge,
@@ -36,20 +36,20 @@ impl<'db> Default for PatLvalueState<'db> {
     }
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub struct PatLvalueTemp<'db> {
-    pub stash: Obj<'db, HirLocal<'db>>,
-    pub place: Obj<'db, HirExpr<'db>>,
+#[derive(Debug, Copy, Clone)]
+pub struct PatLvalueTemp {
+    pub stash: Obj< HirLocal>,
+    pub place: Obj< HirExpr>,
 }
 
-impl<'db> BodyCtxt<'db, '_, '_> {
+impl BodyCtxt< '_, '_> {
     pub fn check_expr_inner_assign(
         &mut self,
-        expr: Obj<'db, HirExpr<'db>>,
-        lhs: Obj<'db, HirPat<'db>>,
-        rhs: Obj<'db, HirExpr<'db>>,
+        expr: Obj< HirExpr>,
+        lhs: Obj< HirPat>,
+        rhs: Obj< HirExpr>,
         divergence: &mut Divergence,
-    ) -> ThirExprConfirmedWithTy<'db> {
+    ) -> ThirExprConfirmedWithTy {
         let s = self.session();
 
         let mut pat_lvalue_state = PatLvalueState::default();
@@ -70,15 +70,15 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
     fn create_assign_expr(
         &mut self,
-        span: Span<'db>,
-        lhs: Obj<'db, HirPat<'db>>,
-        rhs: Obj<'db, HirExpr<'db>>,
-        pat_lvalue_state: PatLvalueState<'db>,
-    ) -> ThirExprKind<'db> {
+        span: Span,
+        lhs: Obj< HirPat>,
+        rhs: Obj< HirExpr>,
+        pat_lvalue_state: PatLvalueState,
+    ) -> ThirExprKind {
         let s = self.session();
         let builder = self.thir_builder();
 
-        let unit_ty = TyKind::Tuple(ListIntern::new_empty(s)).intern::<Ty<'db>>(s);
+        let unit_ty = TyKind::Tuple(ListIntern::new_empty(s)).intern::<Ty>(s);
         let unit_ty_exp = self.ccx_mut().export(span, unit_ty);
 
         let stmts =
@@ -123,9 +123,9 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
     pub fn check_pat_infer(
         &mut self,
-        pat: Obj<'db, HirPat<'db>>,
-        lvalue: Option<&mut PatLvalueState<'db>>,
-    ) -> Ty<'db> {
+        pat: Obj< HirPat>,
+        lvalue: Option<&mut PatLvalueState>,
+    ) -> Ty {
         let s = self.session();
         let infer = self.ccx_mut().fresh_ty_infer(
             HrtbUniverse::ROOT,
@@ -140,19 +140,19 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
     pub fn check_pat_demand(
         &mut self,
-        pat: Obj<'db, HirPat<'db>>,
-        demand: Ty<'db>,
-        lvalue: Option<&mut PatLvalueState<'db>>,
+        pat: Obj< HirPat>,
+        demand: Ty,
+        lvalue: Option<&mut PatLvalueState>,
     ) {
         self.check_pat_inner(pat, demand, None, lvalue)
     }
 
     fn check_pat_inner(
         &mut self,
-        pat: Obj<'db, HirPat<'db>>,
-        mut demand: Ty<'db>,
+        pat: Obj< HirPat>,
+        mut demand: Ty,
         mut default_by_ref: Option<Mutability>,
-        mut lvalues: Option<&mut PatLvalueState<'db>>,
+        mut lvalues: Option<&mut PatLvalueState>,
     ) {
         let s = self.session();
 
@@ -607,13 +607,13 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
     fn check_pat_ctor(
         &mut self,
-        pat: Obj<'db, HirPat<'db>>,
-        instance_span: Span<'db>,
-        instance: AdtCtorUnresolved<'db>,
+        pat: Obj< HirPat>,
+        instance_span: Span,
+        instance: AdtCtorUnresolved,
         expected_syntax: AdtCtorSyntaxStyle,
-        demand: &mut Ty<'db>,
+        demand: &mut Ty,
         default_by_ref: &mut Option<Mutability>,
-    ) -> Result<AdtCtorInstance<'db>, ErrorGuaranteed> {
+    ) -> Result<AdtCtorInstance, ErrorGuaranteed> {
         let s = self.session();
 
         let ctor = self.resolve_adt_ctor(instance_span, instance)?;
@@ -651,8 +651,8 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
     fn peel_references_from_demand_and_normalize(
         &mut self,
-        pat: Obj<'db, HirPat<'db>>,
-        demand: &mut Ty<'db>,
+        pat: Obj< HirPat>,
+        demand: &mut Ty,
         default_by_ref: &mut Option<Mutability>,
     ) {
         let s = self.session();

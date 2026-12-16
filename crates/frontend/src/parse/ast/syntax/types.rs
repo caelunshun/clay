@@ -5,36 +5,37 @@ use crate::{
         token::{Ident, Lifetime},
     },
 };
+use balsa::Session;
 
 // === Clauses === //
 
 /// A path with some generic parameters (e.g. `MyStruct<'a, B, C>`, `MyTrait<'a, B, C = D, E: F>`).
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstNamedSpec<'db> {
-    pub span: Span<'db>,
-    pub path: AstBarePath<'db>,
-    pub params: Option<AstGenericParamList<'db>>,
+#[derive(Debug, Clone)]
+pub struct AstNamedSpec {
+    pub span: Span,
+    pub path: AstBarePath,
+    pub params: Option<AstGenericParamList>,
 }
 
 /// A list of trait clauses (e.g. `'a + MyImplClause + for<'b> MyOtherClause<'b>`).
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstTraitClauseList<'db> {
-    pub span: Span<'db>,
-    pub clauses: Vec<Result<AstTraitClause<'db>, ErrorGuaranteed>>,
+#[derive(Debug, Clone)]
+pub struct AstTraitClauseList {
+    pub span: Span,
+    pub clauses: Vec<Result<AstTraitClause, ErrorGuaranteed>>,
 }
 
 /// A singular trait clause (e.g. `'a`, `MyImplClause`, `for<'b> MyOtherClause<'b>`).
-#[derive(Debug, Clone, SalsaValue)]
-pub enum AstTraitClause<'db> {
-    Outlives(AstTraitOutlivesClause<'db>),
-    Trait(AstTraitImplClause<'db>),
+#[derive(Debug, Clone)]
+pub enum AstTraitClause {
+    Outlives(AstTraitOutlivesClause),
+    Trait(AstTraitImplClause),
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstTraitOutlivesClause<'db> {
-    pub span: Span<'db>,
+#[derive(Debug, Clone)]
+pub struct AstTraitOutlivesClause {
+    pub span: Span,
     pub kind: OutlivesKind,
-    pub other: AstTyOrRe<'db>,
+    pub other: AstTyOrRe,
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
@@ -44,67 +45,67 @@ pub enum OutlivesKind {
 }
 
 /// A trait clause with an optional HRTB binder.
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstTraitImplClause<'db> {
-    pub span: Span<'db>,
-    pub binder: Option<AstHrtbBinder<'db>>,
-    pub spec: AstNamedSpec<'db>,
+#[derive(Debug, Clone)]
+pub struct AstTraitImplClause {
+    pub span: Span,
+    pub binder: Option<AstHrtbBinder>,
+    pub spec: AstNamedSpec,
 }
 
 /// An HRTB binder (e.g. `for<'a, 'b: 'a, T: Spec>`).
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstHrtbBinder<'db> {
-    pub span: Span<'db>,
-    pub params: AstGenericParamList<'db>,
+#[derive(Debug, Clone)]
+pub struct AstHrtbBinder {
+    pub span: Span,
+    pub params: AstGenericParamList,
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstGenericParamList<'db> {
-    pub span: Span<'db>,
-    pub list: Vec<AstGenericParam<'db>>,
+#[derive(Debug, Clone)]
+pub struct AstGenericParamList {
+    pub span: Span,
+    pub list: Vec<AstGenericParam>,
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstGenericParam<'db> {
-    pub span: Span<'db>,
-    pub kind: AstGenericParamKind<'db>,
+#[derive(Debug, Clone)]
+pub struct AstGenericParam {
+    pub span: Span,
+    pub kind: AstGenericParamKind,
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub enum AstGenericParamKind<'db> {
+#[derive(Debug, Clone)]
+pub enum AstGenericParamKind {
     /// A bare type (e.g. `u32`, `(u32, &'a i32)?`).
-    PositionalTy(AstTy<'db>),
+    PositionalTy(AstTy),
 
     /// A bare region (e.g. `'a`, `'_`)
-    PositionalRe(Lifetime<'db>),
+    PositionalRe(Lifetime),
 
     /// A name with a clause list (e.g. `MyAssoc: Foo + Bar`, `T: 'gc`).
-    InheritTy(Ident<'db>, AstTraitClauseList<'db>),
+    InheritTy(Ident, AstTraitClauseList),
 
     /// A region with a clause list (e.g. `'a: 'b + 'c`).
-    InheritRe(Lifetime<'db>, AstTraitClauseList<'db>),
+    InheritRe(Lifetime, AstTraitClauseList),
 
     /// A name with an equality to a type (e.g. `MyAssoc = u32`).
-    TyEquals(Ident<'db>, AstTy<'db>),
+    TyEquals(Ident, AstTy),
 }
 
 #[derive(Debug, Copy, Clone)]
-pub enum AstGenericDef<'db, 'a> {
-    Ty(Ident<'db>, Option<&'a AstTraitClauseList<'db>>),
-    Re(Lifetime<'db>, Option<&'a AstTraitClauseList<'db>>),
+pub enum AstGenericDef<'a> {
+    Ty(Ident, Option<&'a AstTraitClauseList>),
+    Re(Lifetime, Option<&'a AstTraitClauseList>),
 }
 
 #[derive(Debug, Copy, Clone)]
-pub enum AstGenericPositional<'db, 'a> {
-    Ty(&'a AstTy<'db>),
-    Re(&'a Lifetime<'db>),
+pub enum AstGenericPositional<'a> {
+    Ty(&'a AstTy),
+    Re(&'a Lifetime),
 }
 
-impl<'db> AstGenericParamKind<'db> {
-    pub fn as_generic_def(&self) -> Option<AstGenericDef<'db, '_>> {
+impl AstGenericParamKind {
+    pub fn as_generic_def(&self, s: &Session) -> Option<AstGenericDef<'_>> {
         match self {
             AstGenericParamKind::PositionalTy(ty) => {
-                ty.as_ident().map(|ident| AstGenericDef::Ty(ident, None))
+                ty.as_ident(s).map(|ident| AstGenericDef::Ty(ident, None))
             }
             AstGenericParamKind::PositionalRe(re) => Some(AstGenericDef::Re(*re, None)),
             AstGenericParamKind::InheritTy(ident, clauses) => {
@@ -117,7 +118,7 @@ impl<'db> AstGenericParamKind<'db> {
         }
     }
 
-    pub fn as_positional(&self) -> Option<AstGenericPositional<'db, '_>> {
+    pub fn as_positional(&self) -> Option<AstGenericPositional<'_>> {
         match self {
             AstGenericParamKind::PositionalTy(ty) => Some(AstGenericPositional::Ty(ty)),
             AstGenericParamKind::PositionalRe(re) => Some(AstGenericPositional::Re(re)),
@@ -130,14 +131,14 @@ impl<'db> AstGenericParamKind<'db> {
 
 // === Types === //
 
-#[derive(Debug, Clone, SalsaValue)]
-pub enum AstTyOrRe<'db> {
-    Re(Lifetime<'db>),
-    Ty(AstTy<'db>),
+#[derive(Debug, Clone)]
+pub enum AstTyOrRe {
+    Re(Lifetime),
+    Ty(AstTy),
 }
 
-impl<'db> HasSpan<'db> for AstTyOrRe<'db> {
-    fn span(&self, s: &'db Session) -> Span<'db> {
+impl HasSpan for AstTyOrRe {
+    fn span(&self, _s: &Session) -> Span {
         match self {
             AstTyOrRe::Re(v) => v.span,
             AstTyOrRe::Ty(v) => v.span,
@@ -145,37 +146,29 @@ impl<'db> HasSpan<'db> for AstTyOrRe<'db> {
     }
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstTy<'db> {
-    pub span: Span<'db>,
-    pub kind: AstTyKind<'db>,
+#[derive(Debug, Clone)]
+pub struct AstTy {
+    pub span: Span,
+    pub kind: AstTyKind,
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub enum AstTyKind<'db> {
+#[derive(Debug, Clone)]
+pub enum AstTyKind {
     This,
-    Name(AstBarePath<'db>, Option<AstGenericParamList<'db>>),
-    Reference(
-        Option<Lifetime<'db>>,
-        AstOptMutability<'db>,
-        Box<AstTy<'db>>,
-    ),
-    Trait(
-        Option<Lifetime<'db>>,
-        AstOptMutability<'db>,
-        AstTraitClauseList<'db>,
-    ),
-    Paren(Box<AstTy<'db>>),
-    Tuple(Vec<AstTy<'db>>),
-    Project(Box<AstTy<'db>>, Box<AstNamedSpec<'db>>, Ident<'db>),
+    Name(AstBarePath, Option<AstGenericParamList>),
+    Reference(Option<Lifetime>, AstOptMutability, Box<AstTy>),
+    Trait(Option<Lifetime>, AstOptMutability, AstTraitClauseList),
+    Paren(Box<AstTy>),
+    Tuple(Vec<AstTy>),
+    Project(Box<AstTy>, Box<AstNamedSpec>, Ident),
     Infer,
     Error(ErrorGuaranteed),
 }
 
-impl<'db> AstTy<'db> {
-    pub fn as_ident(&self) -> Option<Ident<'db>> {
+impl AstTy {
+    pub fn as_ident(&self, s: &Session) -> Option<Ident> {
         match &self.kind {
-            AstTyKind::Name(path, list) if list.is_none() => path.as_ident(),
+            AstTyKind::Name(path, list) if list.is_none() => path.as_ident(s),
             _ => None,
         }
     }
@@ -185,8 +178,8 @@ impl<'db> AstTy<'db> {
     }
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub enum AstReturnTy<'db> {
+#[derive(Debug, Clone)]
+pub enum AstReturnTy {
     Omitted,
-    Present(AstTy<'db>),
+    Present(AstTy),
 }

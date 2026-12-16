@@ -17,24 +17,24 @@ use std::{cell::Cell, fmt, mem};
 // === Fork Resolution === //
 
 #[derive(Debug)]
-pub struct PatLocalBranchResolver<'db, 'a> {
-    hir_builder: &'a ObjBuilder<'db>,
-    locals: &'a mut FastHashMap<LocalNameSymbol<'db>, PatLocal<'db>>,
-    case_mention_stack: &'a mut Vec<LocalNameSymbol<'db>>,
+pub struct PatLocalBranchResolver< 'a> {
+    hir_builder: &'a ObjBuilder,
+    locals: &'a mut FastHashMap<LocalNameSymbol, PatLocal>,
+    case_mention_stack: &'a mut Vec<LocalNameSymbol>,
     should_use_case_mention_stack: bool,
 }
 
-#[derive(Debug, SalsaValue)]
-struct PatLocal<'db> {
-    currently_bound_at: Option<Span<'db>>,
-    original_binder_span: Span<'db>,
-    local: Obj<'db, HirLocal<'db>>,
+#[derive(Debug)]
+struct PatLocal {
+    currently_bound_at: Option<Span>,
+    original_binder_span: Span,
+    local: Obj< HirLocal>,
 }
 
-impl<'db, 'a> PatLocalBranchResolver<'db, 'a> {
+impl< 'a> PatLocalBranchResolver< 'a> {
     pub fn start<R>(
-        hir_builder: &'a ObjBuilder<'db>,
-        f: impl FnOnce(&mut PatLocalBranchResolver<'db, '_>) -> R,
+        hir_builder: &'a ObjBuilder,
+        f: impl FnOnce(&mut PatLocalBranchResolver< '_>) -> R,
     ) -> R {
         f(&mut PatLocalBranchResolver {
             hir_builder,
@@ -46,7 +46,7 @@ impl<'db, 'a> PatLocalBranchResolver<'db, 'a> {
 
     pub fn fork<R>(
         &mut self,
-        f: impl FnOnce(&mut PatLocalForkResolver<'db, '_>) -> R,
+        f: impl FnOnce(&mut PatLocalForkResolver< '_>) -> R,
     ) -> Result<R, ErrorGuaranteed> {
         let mut resolver = PatLocalForkResolver {
             hir_builder: self.hir_builder,
@@ -90,10 +90,10 @@ impl<'db, 'a> PatLocalBranchResolver<'db, 'a> {
 
     pub fn resolve(
         &mut self,
-        s: &'db Session,
-        name: LocalNameIdent<'db>,
+        s: &Session,
+        name: LocalNameIdent,
         mutability: Mutability,
-    ) -> Result<Obj<'db, HirLocal<'db>>, ErrorGuaranteed> {
+    ) -> Result<Obj< HirLocal>, ErrorGuaranteed> {
         let builder = self.hir_builder;
         let local = match self.locals.entry(name.as_symbol()) {
             hashbrown::hash_map::Entry::Vacant(entry) => {
@@ -151,27 +151,27 @@ impl<'db, 'a> PatLocalBranchResolver<'db, 'a> {
 }
 
 #[derive(Debug)]
-pub struct PatLocalForkResolver<'db, 'a> {
-    hir_builder: &'a ObjBuilder<'db>,
-    locals: &'a mut FastHashMap<LocalNameSymbol<'db>, PatLocal<'db>>,
-    case_mention_stack: &'a mut Vec<LocalNameSymbol<'db>>,
-    fork_locals: FastHashMap<LocalNameSymbol<'db>, ForkLocalState<'db>>,
-    fork_spans: Vec<Span<'db>>,
+pub struct PatLocalForkResolver< 'a> {
+    hir_builder: &'a ObjBuilder,
+    locals: &'a mut FastHashMap<LocalNameSymbol, PatLocal>,
+    case_mention_stack: &'a mut Vec<LocalNameSymbol>,
+    fork_locals: FastHashMap<LocalNameSymbol, ForkLocalState>,
+    fork_spans: Vec<Span>,
     fork_had_errors: bool,
 }
 
-#[derive(Debug, SalsaValue)]
-struct ForkLocalState<'db> {
-    first_bound_in: Span<'db>,
+#[derive(Debug)]
+struct ForkLocalState {
+    first_bound_in: Span,
     tmp_bound_in_curr_fork: bool,
     missing_in: Option<Vec<u32>>,
 }
 
-impl<'db> PatLocalForkResolver<'db, '_> {
+impl PatLocalForkResolver< '_> {
     pub fn case<R>(
         &mut self,
-        span: Span<'db>,
-        f: impl FnOnce(&mut PatLocalBranchResolver<'db, '_>) -> R,
+        span: Span,
+        f: impl FnOnce(&mut PatLocalBranchResolver< '_>) -> R,
     ) -> R {
         let fork_idx = self.fork_spans.len() as u32;
         self.fork_spans.push(span);
@@ -250,8 +250,8 @@ impl PatLowerContext<'_> {
     }
 }
 
-impl<'db> IntraItemLowerCtxt<'db, '_> {
-    pub fn lower_pat(&mut self, ast: &AstPat<'db>) -> Obj<'db, HirPat<'db>> {
+impl IntraItemLowerCtxt< '_> {
+    pub fn lower_pat(&mut self, ast: &AstPat) -> Obj< HirPat> {
         PatLocalBranchResolver::start(self.hir_builder, |locals| {
             self.lower_pat_inner(ast, locals, PatLowerContext::Body)
         })
@@ -259,10 +259,10 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn lower_pat_inner(
         &mut self,
-        ast: &AstPat<'db>,
-        locals: &mut PatLocalBranchResolver<'db, '_>,
+        ast: &AstPat,
+        locals: &mut PatLocalBranchResolver< '_>,
         cx: PatLowerContext,
-    ) -> Obj<'db, HirPat<'db>> {
+    ) -> Obj< HirPat> {
         let s = self.session;
         let builder = self.hir_builder;
 
@@ -480,8 +480,8 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
         &mut self,
         kind_name: impl fmt::Display,
         list: impl IntoIterator<Item = T>,
-        mut lower: impl FnMut(&mut Self, T) -> PatOrRest<'db>,
-    ) -> HirPatListFrontAndTail<'db> {
+        mut lower: impl FnMut(&mut Self, T) -> PatOrRest,
+    ) -> HirPatListFrontAndTail {
         let s = self.session;
         let builder = self.hir_builder;
 
@@ -526,10 +526,10 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
     pub fn lower_pat_list_front_and_tail(
         &mut self,
         kind_name: impl fmt::Display,
-        asts: &[AstPat<'db>],
-        locals: &mut PatLocalBranchResolver<'db, '_>,
+        asts: &[AstPat],
+        locals: &mut PatLocalBranchResolver< '_>,
         cx: PatLowerContext,
-    ) -> HirPatListFrontAndTail<'db> {
+    ) -> HirPatListFrontAndTail {
         self.lower_pat_list_front_and_tail_generic(kind_name, asts, |this, ast| match &ast.kind {
             AstPatKind::Rest => PatOrRest::Rest(ast.span),
             _ => PatOrRest::Pat(this.lower_pat_inner(ast, locals, cx.move_inwards())),
@@ -537,8 +537,8 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
     }
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub enum PatOrRest<'db> {
-    Pat(Obj<'db, HirPat<'db>>),
-    Rest(Span<'db>),
+#[derive(Debug, Copy, Clone)]
+pub enum PatOrRest {
+    Pat(Obj< HirPat>),
+    Rest(Span),
 }

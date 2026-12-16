@@ -13,19 +13,19 @@ use std::{
 // === Parser Core === //
 
 #[derive(Debug)]
-pub struct Parser<'db, I> {
+pub struct Parser<I> {
     /// The raw cursor to the stream we're parsing.
-    cursor: Cursor<'db, I>,
+    cursor: Cursor<I>,
 
     /// The set of items we could expect at a given position.
-    expected: Vec<Expectation<'db>>,
+    expected: Vec<Expectation>,
 
     /// The set of hint diagnostics to emit if we get stuck on the current parse element.
-    stuck_hints: Vec<LeafDiag<'db>>,
+    stuck_hints: Vec<LeafDiag>,
 
     /// What we would parse if we met an expectation specified in a block with this set. The `u64`
     /// represents the position of the cursor at which this expectation was set.
-    to_parse: Option<(Symbol<'db>, u64)>,
+    to_parse: Option<(Symbol, u64)>,
 
     /// Whether we've encountered an error that still needs to recovered from by realigning the
     /// parser with a sensible portion of the input stream.
@@ -38,12 +38,12 @@ pub struct Parser<'db, I> {
 }
 
 #[derive(Debug, Copy, Clone)]
-struct Expectation<'db> {
-    what: Symbol<'db>,
-    to_parse: Option<Symbol<'db>>,
+struct Expectation {
+    what: Symbol,
+    to_parse: Option<Symbol>,
 }
 
-impl<'db, I: CursorIter> Parser<'db, I> {
+impl<I: CursorIter> Parser<I> {
     pub fn new(raw: impl Into<I>) -> Self {
         Self {
             cursor: Cursor::new(raw.into()),
@@ -69,8 +69,8 @@ impl<'db, I: CursorIter> Parser<'db, I> {
     pub fn expect_covert_hinted<R>(
         &mut self,
         visible: bool,
-        what: Symbol<'db>,
-        f: impl FnOnce(&mut Cursor<'db, I>, &mut StuckHinter<'db, '_>) -> R,
+        what: Symbol,
+        f: impl FnOnce(&mut Cursor<I>, &mut StuckHinter<'_>) -> R,
     ) -> R
     where
         R: LookaheadResult + DefaultReject,
@@ -108,8 +108,8 @@ impl<'db, I: CursorIter> Parser<'db, I> {
     pub fn expect_covert<R>(
         &mut self,
         visible: bool,
-        what: Symbol<'db>,
-        f: impl FnOnce(&mut Cursor<'db, I>) -> R,
+        what: Symbol,
+        f: impl FnOnce(&mut Cursor<I>) -> R,
     ) -> R
     where
         R: LookaheadResult + DefaultReject,
@@ -121,8 +121,8 @@ impl<'db, I: CursorIter> Parser<'db, I> {
     #[track_caller]
     pub fn expect_hinted<R>(
         &mut self,
-        what: Symbol<'db>,
-        f: impl FnOnce(&mut Cursor<'db, I>, &mut StuckHinter<'db, '_>) -> R,
+        what: Symbol,
+        f: impl FnOnce(&mut Cursor<I>, &mut StuckHinter<'_>) -> R,
     ) -> R
     where
         R: LookaheadResult + DefaultReject,
@@ -132,44 +132,41 @@ impl<'db, I: CursorIter> Parser<'db, I> {
 
     #[must_use]
     #[track_caller]
-    pub fn expect<R>(&mut self, what: Symbol<'db>, f: impl FnOnce(&mut Cursor<'db, I>) -> R) -> R
+    pub fn expect<R>(&mut self, what: Symbol, f: impl FnOnce(&mut Cursor<I>) -> R) -> R
     where
         R: LookaheadResult + DefaultReject,
     {
         self.expect_covert_hinted(true, what, |c, _hinter| f(c))
     }
 
-    pub fn next_span(&self) -> Span<'db> {
+    pub fn next_span(&self) -> Span {
         self.cursor.next_span()
     }
 
-    pub fn next_span_not_eos(&self) -> Option<Span<'db>> {
+    pub fn next_span_not_eos(&self) -> Option<Span> {
         self.cursor.next_span_not_eos()
     }
 
-    pub fn prev_span(&self) -> Span<'db> {
+    pub fn prev_span(&self) -> Span {
         self.cursor.prev_span()
     }
 
-    pub fn prev_span_not_sof(&self) -> Option<Span<'db>> {
+    pub fn prev_span_not_sof(&self) -> Option<Span> {
         self.cursor.prev_span_not_sof()
     }
 
-    pub fn to_parse_guard(&mut self, what: Symbol<'db>) -> ParserGuard<'db, '_, I> {
+    pub fn to_parse_guard(&mut self, what: Symbol) -> ParserGuard<'_, I> {
         ParserGuard {
             old_to_parse: self.to_parse.replace((what, self.cursor.position)),
             parser: self,
         }
     }
 
-    pub fn to_parse<R>(&mut self, what: Symbol<'db>, f: impl FnOnce(&mut Self) -> R) -> R {
+    pub fn to_parse<R>(&mut self, what: Symbol, f: impl FnOnce(&mut Self) -> R) -> R {
         f(&mut self.to_parse_guard(what))
     }
 
-    pub fn hint_syntactic(
-        &mut self,
-        f: impl FnOnce(&mut Cursor<'db, I>, &mut StuckHinter<'db, '_>),
-    ) {
+    pub fn hint_syntactic(&mut self, f: impl FnOnce(&mut Cursor<I>, &mut StuckHinter<'_>)) {
         f(
             &mut self.cursor.clone(),
             &mut StuckHinter(Some(&mut self.stuck_hints)),
@@ -178,8 +175,8 @@ impl<'db, I: CursorIter> Parser<'db, I> {
 
     pub fn hint_if_passes<R>(
         &mut self,
-        parse: impl FnOnce(&mut Cursor<'db, I>, &mut StuckHinter<'db, '_>) -> R,
-        gen_diag: impl FnOnce(Span<'db>, R) -> LeafDiag<'db>,
+        parse: impl FnOnce(&mut Cursor<I>, &mut StuckHinter<'_>) -> R,
+        gen_diag: impl FnOnce(Span, R) -> LeafDiag,
     ) where
         R: LookaheadResult,
     {
@@ -196,9 +193,9 @@ impl<'db, I: CursorIter> Parser<'db, I> {
     pub fn expect_or_hint<R>(
         &mut self,
         is_expected: bool,
-        what: Symbol<'db>,
-        parse: impl FnOnce(&mut Cursor<'db, I>, &mut StuckHinter<'db, '_>) -> R,
-        gen_diag: impl FnOnce(Span<'db>, R) -> LeafDiag<'db>,
+        what: Symbol,
+        parse: impl FnOnce(&mut Cursor<I>, &mut StuckHinter<'_>) -> R,
+        gen_diag: impl FnOnce(Span, R) -> LeafDiag,
     ) -> R
     where
         R: LookaheadResult + DefaultReject,
@@ -215,8 +212,8 @@ impl<'db, I: CursorIter> Parser<'db, I> {
     pub fn maybe_expect<R>(
         &mut self,
         is_expected: bool,
-        what: Symbol<'db>,
-        f: impl FnOnce(&mut Cursor<'db, I>, &mut StuckHinter<'db, '_>) -> R,
+        what: Symbol,
+        f: impl FnOnce(&mut Cursor<I>, &mut StuckHinter<'_>) -> R,
     ) -> R
     where
         R: LookaheadResult + DefaultReject,
@@ -228,7 +225,7 @@ impl<'db, I: CursorIter> Parser<'db, I> {
         }
     }
 
-    pub fn hint(&mut self, diag: LeafDiag<'db>) {
+    pub fn hint(&mut self, diag: LeafDiag) {
         self.stuck_hints.push(diag);
     }
 
@@ -344,7 +341,7 @@ impl<'db, I: CursorIter> Parser<'db, I> {
         StuckResult::RefutedAll(diag.emit())
     }
 
-    pub fn stuck_custom(&mut self, diag: HardDiag<'db>) -> StuckResult {
+    pub fn stuck_custom(&mut self, diag: HardDiag) -> StuckResult {
         self.moved_forwards();
 
         if self.needs_recovery {
@@ -364,7 +361,7 @@ impl<'db, I: CursorIter> Parser<'db, I> {
         self.needs_recovery
     }
 
-    pub fn recover(&mut self, f: impl FnOnce(&mut Cursor<'db, I>) -> RecoveryOutcome) {
+    pub fn recover(&mut self, f: impl FnOnce(&mut Cursor<I>) -> RecoveryOutcome) {
         if !self.needs_recovery {
             return;
         }
@@ -387,7 +384,7 @@ impl<'db, I: CursorIter> Parser<'db, I> {
 
     pub fn recover_until<R: LookaheadResult + DefaultReject>(
         &mut self,
-        f: impl FnMut(&mut Cursor<'db, I>) -> R,
+        f: impl FnMut(&mut Cursor<I>) -> R,
     ) {
         self.recover(|c| {
             c.eat();
@@ -404,18 +401,18 @@ impl<'db, I: CursorIter> Parser<'db, I> {
 
     pub fn stuck_immediate_recover(
         &mut self,
-        f: impl FnOnce(&mut Cursor<'db, I>) -> RecoveryOutcome,
+        f: impl FnOnce(&mut Cursor<I>) -> RecoveryOutcome,
     ) -> StuckResult {
         let err = self.stuck();
         self.recover(f);
         err
     }
 
-    pub fn cursor_unsafe(&self) -> &Cursor<'db, I> {
+    pub fn cursor_unsafe(&self) -> &Cursor<I> {
         &self.cursor
     }
 
-    pub fn cursor_unsafe_mut(&mut self) -> &mut Cursor<'db, I> {
+    pub fn cursor_unsafe_mut(&mut self) -> &mut Cursor<I> {
         &mut self.cursor
     }
 }
@@ -463,40 +460,40 @@ impl RecoveryOutcome {
 }
 
 #[derive(Debug)]
-pub struct ParserGuard<'db, 'a, I> {
-    parser: &'a mut Parser<'db, I>,
-    old_to_parse: Option<(Symbol<'db>, u64)>,
+pub struct ParserGuard<'a, I> {
+    parser: &'a mut Parser<I>,
+    old_to_parse: Option<(Symbol, u64)>,
 }
 
-impl<'db, I> Deref for ParserGuard<'db, '_, I> {
-    type Target = Parser<'db, I>;
+impl<I> Deref for ParserGuard<'_, I> {
+    type Target = Parser<I>;
 
     fn deref(&self) -> &Self::Target {
         self.parser
     }
 }
 
-impl<'db, I> DerefMut for ParserGuard<'db, '_, I> {
+impl<I> DerefMut for ParserGuard<'_, I> {
     fn deref_mut(&mut self) -> &mut Self::Target {
         self.parser
     }
 }
 
-impl<'db, I> Drop for ParserGuard<'db, '_, I> {
+impl<I> Drop for ParserGuard<'_, I> {
     fn drop(&mut self) {
         self.parser.to_parse = self.old_to_parse;
     }
 }
 
 #[derive(Debug)]
-pub struct StuckHinter<'db, 'a>(pub Option<&'a mut Vec<LeafDiag<'db>>>);
+pub struct StuckHinter<'a>(pub Option<&'a mut Vec<LeafDiag>>);
 
-impl<'db> StuckHinter<'db, '_> {
+impl StuckHinter<'_> {
     pub const fn new_dummy() -> Self {
         Self(None)
     }
 
-    pub fn hint(&mut self, diag: LeafDiag<'db>) -> &mut Self {
+    pub fn hint(&mut self, diag: LeafDiag) -> &mut Self {
         if let Some(inner) = &mut self.0 {
             inner.push(diag);
         }
@@ -522,8 +519,8 @@ pub trait ParserLike: Sized {
     fn expect_covert_hinted<R>(
         &mut self,
         visible: bool,
-        what: Symbol<'db>,
-        f: impl FnOnce(&mut Cursor<'db, Self::Cursor>, &mut StuckHinter<'db, '_>) -> R,
+        what: Symbol,
+        f: impl FnOnce(&mut Cursor<Self::Cursor>, &mut StuckHinter<'_>) -> R,
     ) -> R
     where
         R: LookaheadResult + DefaultReject;
@@ -533,8 +530,8 @@ pub trait ParserLike: Sized {
     fn expect_covert<R>(
         &mut self,
         visible: bool,
-        what: Symbol<'db>,
-        f: impl FnOnce(&mut Cursor<'db, Self::Cursor>) -> R,
+        what: Symbol,
+        f: impl FnOnce(&mut Cursor<Self::Cursor>) -> R,
     ) -> R
     where
         R: LookaheadResult + DefaultReject;
@@ -543,43 +540,36 @@ pub trait ParserLike: Sized {
     #[track_caller]
     fn expect_hinted<R>(
         &mut self,
-        what: Symbol<'db>,
-        f: impl FnOnce(&mut Cursor<'db, Self::Cursor>, &mut StuckHinter<'db, '_>) -> R,
+        what: Symbol,
+        f: impl FnOnce(&mut Cursor<Self::Cursor>, &mut StuckHinter<'_>) -> R,
     ) -> R
     where
         R: LookaheadResult + DefaultReject;
 
     #[must_use]
     #[track_caller]
-    fn expect<R>(
-        &mut self,
-        what: Symbol<'db>,
-        f: impl FnOnce(&mut Cursor<'db, Self::Cursor>) -> R,
-    ) -> R
+    fn expect<R>(&mut self, what: Symbol, f: impl FnOnce(&mut Cursor<Self::Cursor>) -> R) -> R
     where
         R: LookaheadResult + DefaultReject;
 
-    fn next_span(&self) -> Span<'db>;
+    fn next_span(&self) -> Span;
 
-    fn next_span_not_eos(&self) -> Option<Span<'db>>;
+    fn next_span_not_eos(&self) -> Option<Span>;
 
-    fn prev_span(&self) -> Span<'db>;
+    fn prev_span(&self) -> Span;
 
-    fn prev_span_not_sof(&self) -> Option<Span<'db>>;
+    fn prev_span_not_sof(&self) -> Option<Span>;
 
-    fn to_parse_guard(&mut self, what: Symbol<'db>) -> Self::ParserGuard<'_>;
+    fn to_parse_guard(&mut self, what: Symbol) -> Self::ParserGuard<'_>;
 
-    fn to_parse<R>(&mut self, what: Symbol<'db>, f: impl FnOnce(&mut Self) -> R) -> R;
+    fn to_parse<R>(&mut self, what: Symbol, f: impl FnOnce(&mut Self) -> R) -> R;
 
-    fn hint_syntactic(
-        &mut self,
-        f: impl FnOnce(&mut Cursor<'db, Self::Cursor>, &mut StuckHinter<'db, '_>),
-    );
+    fn hint_syntactic(&mut self, f: impl FnOnce(&mut Cursor<Self::Cursor>, &mut StuckHinter<'_>));
 
     fn hint_if_passes<R>(
         &mut self,
-        parse: impl FnOnce(&mut Cursor<'db, Self::Cursor>, &mut StuckHinter<'db, '_>) -> R,
-        gen_diag: impl FnOnce(Span<'db>, R) -> LeafDiag<'db>,
+        parse: impl FnOnce(&mut Cursor<Self::Cursor>, &mut StuckHinter<'_>) -> R,
+        gen_diag: impl FnOnce(Span, R) -> LeafDiag,
     ) where
         R: LookaheadResult;
 
@@ -587,9 +577,9 @@ pub trait ParserLike: Sized {
     fn expect_or_hint<R>(
         &mut self,
         is_expected: bool,
-        what: Symbol<'db>,
-        parse: impl FnOnce(&mut Cursor<'db, Self::Cursor>, &mut StuckHinter<'db, '_>) -> R,
-        gen_diag: impl FnOnce(Span<'db>, R) -> LeafDiag<'db>,
+        what: Symbol,
+        parse: impl FnOnce(&mut Cursor<Self::Cursor>, &mut StuckHinter<'_>) -> R,
+        gen_diag: impl FnOnce(Span, R) -> LeafDiag,
     ) -> R
     where
         R: LookaheadResult + DefaultReject;
@@ -598,23 +588,23 @@ pub trait ParserLike: Sized {
     fn maybe_expect<R>(
         &mut self,
         is_expected: bool,
-        what: Symbol<'db>,
-        f: impl FnOnce(&mut Cursor<'db, Self::Cursor>, &mut StuckHinter<'db, '_>) -> R,
+        what: Symbol,
+        f: impl FnOnce(&mut Cursor<Self::Cursor>, &mut StuckHinter<'_>) -> R,
     ) -> R
     where
         R: LookaheadResult + DefaultReject;
 
-    fn hint(&mut self, diag: LeafDiag<'db>);
+    fn hint(&mut self, diag: LeafDiag);
 
-    fn cursor_unsafe(&self) -> &Cursor<'db, Self::Cursor>;
+    fn cursor_unsafe(&self) -> &Cursor<Self::Cursor>;
 
-    fn cursor_unsafe_mut(&mut self) -> &mut Cursor<'db, Self::Cursor>;
+    fn cursor_unsafe_mut(&mut self) -> &mut Cursor<Self::Cursor>;
 }
 
-impl<'db, I: CursorIter> ParserLike for Parser<'db, I> {
+impl<I: CursorIter> ParserLike for Parser<I> {
     type Cursor = I;
     type ParserGuard<'a>
-        = ParserGuard<'db, 'a, I>
+        = ParserGuard<'a, I>
     where
         Self: 'a;
 
@@ -629,8 +619,8 @@ impl<'db, I: CursorIter> ParserLike for Parser<'db, I> {
     fn expect_covert_hinted<R>(
         &mut self,
         visible: bool,
-        what: Symbol<'db>,
-        f: impl FnOnce(&mut Cursor<'db, Self::Cursor>, &mut StuckHinter<'db, '_>) -> R,
+        what: Symbol,
+        f: impl FnOnce(&mut Cursor<Self::Cursor>, &mut StuckHinter<'_>) -> R,
     ) -> R
     where
         R: LookaheadResult + DefaultReject,
@@ -641,8 +631,8 @@ impl<'db, I: CursorIter> ParserLike for Parser<'db, I> {
     fn expect_covert<R>(
         &mut self,
         visible: bool,
-        what: Symbol<'db>,
-        f: impl FnOnce(&mut Cursor<'db, Self::Cursor>) -> R,
+        what: Symbol,
+        f: impl FnOnce(&mut Cursor<Self::Cursor>) -> R,
     ) -> R
     where
         R: LookaheadResult + DefaultReject,
@@ -652,8 +642,8 @@ impl<'db, I: CursorIter> ParserLike for Parser<'db, I> {
 
     fn expect_hinted<R>(
         &mut self,
-        what: Symbol<'db>,
-        f: impl FnOnce(&mut Cursor<'db, Self::Cursor>, &mut StuckHinter<'db, '_>) -> R,
+        what: Symbol,
+        f: impl FnOnce(&mut Cursor<Self::Cursor>, &mut StuckHinter<'_>) -> R,
     ) -> R
     where
         R: LookaheadResult + DefaultReject,
@@ -661,52 +651,45 @@ impl<'db, I: CursorIter> ParserLike for Parser<'db, I> {
         self.expect_hinted(what, f)
     }
 
-    fn expect<R>(
-        &mut self,
-        what: Symbol<'db>,
-        f: impl FnOnce(&mut Cursor<'db, Self::Cursor>) -> R,
-    ) -> R
+    fn expect<R>(&mut self, what: Symbol, f: impl FnOnce(&mut Cursor<Self::Cursor>) -> R) -> R
     where
         R: LookaheadResult + DefaultReject,
     {
         self.expect(what, f)
     }
 
-    fn next_span(&self) -> Span<'db> {
+    fn next_span(&self) -> Span {
         self.next_span()
     }
 
-    fn next_span_not_eos(&self) -> Option<Span<'db>> {
+    fn next_span_not_eos(&self) -> Option<Span> {
         self.next_span_not_eos()
     }
 
-    fn prev_span(&self) -> Span<'db> {
+    fn prev_span(&self) -> Span {
         self.prev_span()
     }
 
-    fn prev_span_not_sof(&self) -> Option<Span<'db>> {
+    fn prev_span_not_sof(&self) -> Option<Span> {
         self.prev_span_not_sof()
     }
 
-    fn to_parse_guard(&mut self, what: Symbol<'db>) -> Self::ParserGuard<'_> {
+    fn to_parse_guard(&mut self, what: Symbol) -> Self::ParserGuard<'_> {
         self.to_parse_guard(what)
     }
 
-    fn to_parse<R>(&mut self, what: Symbol<'db>, f: impl FnOnce(&mut Self) -> R) -> R {
+    fn to_parse<R>(&mut self, what: Symbol, f: impl FnOnce(&mut Self) -> R) -> R {
         self.to_parse(what, f)
     }
 
-    fn hint_syntactic(
-        &mut self,
-        f: impl FnOnce(&mut Cursor<'db, Self::Cursor>, &mut StuckHinter<'db, '_>),
-    ) {
+    fn hint_syntactic(&mut self, f: impl FnOnce(&mut Cursor<Self::Cursor>, &mut StuckHinter<'_>)) {
         self.hint_syntactic(f);
     }
 
     fn hint_if_passes<R>(
         &mut self,
-        parse: impl FnOnce(&mut Cursor<'db, Self::Cursor>, &mut StuckHinter<'db, '_>) -> R,
-        gen_diag: impl FnOnce(Span<'db>, R) -> LeafDiag<'db>,
+        parse: impl FnOnce(&mut Cursor<Self::Cursor>, &mut StuckHinter<'_>) -> R,
+        gen_diag: impl FnOnce(Span, R) -> LeafDiag,
     ) where
         R: LookaheadResult,
     {
@@ -716,9 +699,9 @@ impl<'db, I: CursorIter> ParserLike for Parser<'db, I> {
     fn expect_or_hint<R>(
         &mut self,
         is_expected: bool,
-        what: Symbol<'db>,
-        parse: impl FnOnce(&mut Cursor<'db, Self::Cursor>, &mut StuckHinter<'db, '_>) -> R,
-        gen_diag: impl FnOnce(Span<'db>, R) -> LeafDiag<'db>,
+        what: Symbol,
+        parse: impl FnOnce(&mut Cursor<Self::Cursor>, &mut StuckHinter<'_>) -> R,
+        gen_diag: impl FnOnce(Span, R) -> LeafDiag,
     ) -> R
     where
         R: LookaheadResult + DefaultReject,
@@ -729,8 +712,8 @@ impl<'db, I: CursorIter> ParserLike for Parser<'db, I> {
     fn maybe_expect<R>(
         &mut self,
         is_expected: bool,
-        what: Symbol<'db>,
-        f: impl FnOnce(&mut Cursor<'db, Self::Cursor>, &mut StuckHinter<'db, '_>) -> R,
+        what: Symbol,
+        f: impl FnOnce(&mut Cursor<Self::Cursor>, &mut StuckHinter<'_>) -> R,
     ) -> R
     where
         R: LookaheadResult + DefaultReject,
@@ -738,24 +721,24 @@ impl<'db, I: CursorIter> ParserLike for Parser<'db, I> {
         self.maybe_expect(is_expected, what, f)
     }
 
-    fn hint(&mut self, diag: LeafDiag<'db>) {
+    fn hint(&mut self, diag: LeafDiag) {
         self.hint(diag);
     }
 
-    fn cursor_unsafe(&self) -> &Cursor<'db, Self::Cursor> {
+    fn cursor_unsafe(&self) -> &Cursor<Self::Cursor> {
         self.cursor_unsafe()
     }
 
-    fn cursor_unsafe_mut(&mut self) -> &mut Cursor<'db, Self::Cursor> {
+    fn cursor_unsafe_mut(&mut self) -> &mut Cursor<Self::Cursor> {
         self.cursor_unsafe_mut()
     }
 }
 
-impl<'db, I: CursorIter> ParserLike for Cursor<'db, I> {
+impl<I: CursorIter> ParserLike for Cursor<I> {
     type Cursor = I;
 
     type ParserGuard<'a>
-        = &'a mut Cursor<'db, I>
+        = &'a mut Cursor<I>
     where
         Self: 'a;
 
@@ -770,8 +753,8 @@ impl<'db, I: CursorIter> ParserLike for Cursor<'db, I> {
     fn expect_covert_hinted<R>(
         &mut self,
         _visible: bool,
-        _what: Symbol<'db>,
-        f: impl FnOnce(&mut Cursor<'db, Self::Cursor>, &mut StuckHinter<'db, '_>) -> R,
+        _what: Symbol,
+        f: impl FnOnce(&mut Cursor<Self::Cursor>, &mut StuckHinter<'_>) -> R,
     ) -> R
     where
         R: LookaheadResult + DefaultReject,
@@ -782,8 +765,8 @@ impl<'db, I: CursorIter> ParserLike for Cursor<'db, I> {
     fn expect_covert<R>(
         &mut self,
         visible: bool,
-        what: Symbol<'db>,
-        f: impl FnOnce(&mut Cursor<'db, Self::Cursor>) -> R,
+        what: Symbol,
+        f: impl FnOnce(&mut Cursor<Self::Cursor>) -> R,
     ) -> R
     where
         R: LookaheadResult + DefaultReject,
@@ -793,8 +776,8 @@ impl<'db, I: CursorIter> ParserLike for Cursor<'db, I> {
 
     fn expect_hinted<R>(
         &mut self,
-        what: Symbol<'db>,
-        f: impl FnOnce(&mut Cursor<'db, Self::Cursor>, &mut StuckHinter<'db, '_>) -> R,
+        what: Symbol,
+        f: impl FnOnce(&mut Cursor<Self::Cursor>, &mut StuckHinter<'_>) -> R,
     ) -> R
     where
         R: LookaheadResult + DefaultReject,
@@ -802,52 +785,45 @@ impl<'db, I: CursorIter> ParserLike for Cursor<'db, I> {
         self.expect_covert_hinted(true, what, f)
     }
 
-    fn expect<R>(
-        &mut self,
-        what: Symbol<'db>,
-        f: impl FnOnce(&mut Cursor<'db, Self::Cursor>) -> R,
-    ) -> R
+    fn expect<R>(&mut self, what: Symbol, f: impl FnOnce(&mut Cursor<Self::Cursor>) -> R) -> R
     where
         R: LookaheadResult + DefaultReject,
     {
         self.expect_covert_hinted(true, what, |c, _h| f(c))
     }
 
-    fn next_span(&self) -> Span<'db> {
+    fn next_span(&self) -> Span {
         self.next_span()
     }
 
-    fn next_span_not_eos(&self) -> Option<Span<'db>> {
+    fn next_span_not_eos(&self) -> Option<Span> {
         self.next_span_not_eos()
     }
 
-    fn prev_span(&self) -> Span<'db> {
+    fn prev_span(&self) -> Span {
         self.prev_span()
     }
 
-    fn prev_span_not_sof(&self) -> Option<Span<'db>> {
+    fn prev_span_not_sof(&self) -> Option<Span> {
         self.prev_span_not_sof()
     }
 
-    fn to_parse_guard(&mut self, _what: Symbol<'db>) -> Self::ParserGuard<'_> {
+    fn to_parse_guard(&mut self, _what: Symbol) -> Self::ParserGuard<'_> {
         self
     }
 
-    fn to_parse<R>(&mut self, _what: Symbol<'db>, f: impl FnOnce(&mut Self) -> R) -> R {
+    fn to_parse<R>(&mut self, _what: Symbol, f: impl FnOnce(&mut Self) -> R) -> R {
         f(self)
     }
 
-    fn hint_syntactic(
-        &mut self,
-        _f: impl FnOnce(&mut Cursor<'db, Self::Cursor>, &mut StuckHinter<'db, '_>),
-    ) {
+    fn hint_syntactic(&mut self, _f: impl FnOnce(&mut Cursor<Self::Cursor>, &mut StuckHinter<'_>)) {
         // (no-op)
     }
 
     fn hint_if_passes<R>(
         &mut self,
-        _parse: impl FnOnce(&mut Cursor<'db, Self::Cursor>, &mut StuckHinter<'db, '_>) -> R,
-        _gen_diag: impl FnOnce(Span<'db>, R) -> LeafDiag<'db>,
+        _parse: impl FnOnce(&mut Cursor<Self::Cursor>, &mut StuckHinter<'_>) -> R,
+        _gen_diag: impl FnOnce(Span, R) -> LeafDiag,
     ) where
         R: LookaheadResult,
     {
@@ -857,9 +833,9 @@ impl<'db, I: CursorIter> ParserLike for Cursor<'db, I> {
     fn expect_or_hint<R>(
         &mut self,
         is_expected: bool,
-        what: Symbol<'db>,
-        parse: impl FnOnce(&mut Cursor<'db, Self::Cursor>, &mut StuckHinter<'db, '_>) -> R,
-        _gen_diag: impl FnOnce(Span<'db>, R) -> LeafDiag<'db>,
+        what: Symbol,
+        parse: impl FnOnce(&mut Cursor<Self::Cursor>, &mut StuckHinter<'_>) -> R,
+        _gen_diag: impl FnOnce(Span, R) -> LeafDiag,
     ) -> R
     where
         R: LookaheadResult + DefaultReject,
@@ -874,8 +850,8 @@ impl<'db, I: CursorIter> ParserLike for Cursor<'db, I> {
     fn maybe_expect<R>(
         &mut self,
         is_expected: bool,
-        what: Symbol<'db>,
-        f: impl FnOnce(&mut Cursor<'db, Self::Cursor>, &mut StuckHinter<'db, '_>) -> R,
+        what: Symbol,
+        f: impl FnOnce(&mut Cursor<Self::Cursor>, &mut StuckHinter<'_>) -> R,
     ) -> R
     where
         R: LookaheadResult + DefaultReject,
@@ -887,36 +863,36 @@ impl<'db, I: CursorIter> ParserLike for Cursor<'db, I> {
         }
     }
 
-    fn hint(&mut self, _diag: LeafDiag<'db>) {
+    fn hint(&mut self, _diag: LeafDiag) {
         // (no-op)
     }
 
-    fn cursor_unsafe(&self) -> &Cursor<'db, Self::Cursor> {
+    fn cursor_unsafe(&self) -> &Cursor<Self::Cursor> {
         self
     }
 
-    fn cursor_unsafe_mut(&mut self) -> &mut Cursor<'db, Self::Cursor> {
+    fn cursor_unsafe_mut(&mut self) -> &mut Cursor<Self::Cursor> {
         self
     }
 }
 
 pub trait Matcher<I: CursorIter> {
-    type Handler: Fn(&mut Cursor<'db, I>, &mut StuckHinter<'db, '_>) -> Self::Output;
+    type Handler: Fn(&mut Cursor<I>, &mut StuckHinter<'_>) -> Self::Output;
     type Output: LookaheadResult;
 
-    fn expectation(&self) -> Symbol<'db>;
+    fn expectation(&self) -> Symbol;
 
     fn matcher(&self) -> &Self::Handler;
 
-    fn consume(&self, c: &mut Cursor<'db, I>) -> Self::Output {
+    fn consume(&self, c: &mut Cursor<I>) -> Self::Output {
         c.lookahead(|c| self.matcher()(c, &mut StuckHinter::new_dummy()))
     }
 
-    fn peek(&self, c: &Cursor<'db, I>) -> Self::Output {
+    fn peek(&self, c: &Cursor<I>) -> Self::Output {
         self.matcher()(&mut c.clone(), &mut StuckHinter::new_dummy())
     }
 
-    fn did_consume(&self, c: &mut Cursor<'db, I>) -> bool {
+    fn did_consume(&self, c: &mut Cursor<I>) -> bool {
         self.consume(c).is_ok()
     }
 
@@ -929,11 +905,7 @@ pub trait Matcher<I: CursorIter> {
     }
 
     #[track_caller]
-    fn expect_to_parse(
-        &self,
-        p: &mut impl ParserLike<Cursor = I>,
-        to_parse: Symbol<'db>,
-    ) -> Self::Output
+    fn expect_to_parse(&self, p: &mut impl ParserLike<Cursor = I>, to_parse: Symbol) -> Self::Output
     where
         Self::Output: DefaultReject,
     {
@@ -952,7 +924,7 @@ pub trait Matcher<I: CursorIter> {
     fn hint_if_match(
         &self,
         p: &mut impl ParserLike<Cursor = I>,
-        gen_diag: impl FnOnce(Span<'db>, Self::Output) -> LeafDiag<'db>,
+        gen_diag: impl FnOnce(Span, Self::Output) -> LeafDiag,
     ) {
         p.hint_if_passes(self.matcher(), gen_diag);
     }
@@ -962,7 +934,7 @@ pub trait Matcher<I: CursorIter> {
         &mut self,
         p: &mut impl ParserLike<Cursor = I>,
         is_expected: bool,
-        gen_diag: impl FnOnce(Span<'db>, Self::Output) -> LeafDiag<'db>,
+        gen_diag: impl FnOnce(Span, Self::Output) -> LeafDiag,
     ) -> Self::Output
     where
         Self::Output: DefaultReject,
@@ -983,16 +955,16 @@ pub trait Matcher<I: CursorIter> {
     }
 }
 
-impl<'db, C, F, O> Matcher<C> for (Symbol<'db>, F)
+impl<C, F, O> Matcher<C> for (Symbol, F)
 where
-    F: Fn(&mut Cursor<'db, C>, &mut StuckHinter<'db, '_>) -> O,
+    F: Fn(&mut Cursor<C>, &mut StuckHinter<'_>) -> O,
     O: LookaheadResult,
     C: CursorIter,
 {
     type Handler = F;
     type Output = O;
 
-    fn expectation(&self) -> Symbol<'db> {
+    fn expectation(&self) -> Symbol {
         self.0
     }
 
@@ -1004,13 +976,13 @@ where
 // === Cursor === //
 
 #[derive(Debug, Clone)]
-pub struct Cursor<'db, I> {
+pub struct Cursor<I> {
     pub iter: I,
-    pub prev_span: Span<'db>,
+    pub prev_span: Span,
     pub position: u64,
 }
 
-impl<'db, I: CursorIter> Cursor<'db, I> {
+impl<I: CursorIter> Cursor<I> {
     pub fn new(raw: I) -> Self {
         Self {
             prev_span: raw.start_span(),
@@ -1040,19 +1012,19 @@ impl<'db, I: CursorIter> Cursor<'db, I> {
         self.peek_full().simplify()
     }
 
-    pub fn next_span(&self) -> Span<'db> {
+    pub fn next_span(&self) -> Span {
         self.peek_full().span()
     }
 
-    pub fn next_span_not_eos(&self) -> Option<Span<'db>> {
+    pub fn next_span_not_eos(&self) -> Option<Span> {
         (!self.peek_full().is_eos()).then(|| self.next_span())
     }
 
-    pub fn prev_span(&self) -> Span<'db> {
+    pub fn prev_span(&self) -> Span {
         self.prev_span
     }
 
-    pub fn prev_span_not_sof(&self) -> Option<Span<'db>> {
+    pub fn prev_span_not_sof(&self) -> Option<Span> {
         (self.position > 0).then_some(self.prev_span)
     }
 
@@ -1144,9 +1116,9 @@ pub trait AtomSimplify {
 }
 
 pub trait Delimited {
-    fn start_span(&self) -> Span<'db>;
+    fn start_span(&self) -> Span;
 
-    fn end_span(&self) -> Span<'db>;
+    fn end_span(&self) -> Span;
 }
 
 pub trait CursorIter:
@@ -1165,17 +1137,17 @@ where
 
 // === Standard Cursors === //
 
-pub type CharParser<'db, 'ch> = Parser<'db, RawCharCursor<'db, 'ch>>;
-pub type CharCursor<'db, 'ch> = Cursor<'db, RawCharCursor<'db, 'ch>>;
+pub type CharParser<'ch> = Parser<RawCharCursor<'ch>>;
+pub type CharCursor<'ch> = Cursor<RawCharCursor<'ch>>;
 
 #[derive(Debug, Clone)]
-pub struct RawCharCursor<'db, 'a> {
-    span: Span<'db>,
+pub struct RawCharCursor<'a> {
+    span: Span,
     iter: std::str::CharIndices<'a>,
 }
 
-impl<'db, 'a> RawCharCursor<'db, 'a> {
-    pub fn new(span: Span<'db>, contents: &'a str) -> Self {
+impl<'a> RawCharCursor<'a> {
+    pub fn new(span: Span, contents: &'a str) -> Self {
         Self {
             span,
             iter: contents.char_indices(),
@@ -1187,18 +1159,18 @@ impl<'db, 'a> RawCharCursor<'db, 'a> {
     }
 }
 
-impl<'db> Delimited for RawCharCursor<'db, '_> {
-    fn start_span(&self) -> Span<'db> {
+impl Delimited for RawCharCursor<'_> {
+    fn start_span(&self) -> Span {
         self.span.shrink_to_lo()
     }
 
-    fn end_span(&self) -> Span<'db> {
+    fn end_span(&self) -> Span {
         self.span.shrink_to_hi()
     }
 }
 
-impl<'db> Iterator for RawCharCursor<'db, '_> {
-    type Item = SpannedChar<'db>;
+impl Iterator for RawCharCursor<'_> {
+    type Item = SpannedChar;
 
     fn next(&mut self) -> Option<Self::Item> {
         let Some((pos, ch)) = self.iter.next() else {
@@ -1216,12 +1188,12 @@ impl<'db> Iterator for RawCharCursor<'db, '_> {
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct SpannedChar<'db> {
+pub struct SpannedChar {
     pub ch: Option<char>,
-    pub span: Span<'db>,
+    pub span: Span,
 }
 
-impl<'db> AtomSimplify for SpannedChar<'db> {
+impl AtomSimplify for SpannedChar {
     type Simplified = Option<char>;
 
     fn simplify(self) -> Self::Simplified {
@@ -1233,19 +1205,19 @@ impl<'db> AtomSimplify for SpannedChar<'db> {
     }
 }
 
-impl<'db> HasSpan<'db> for SpannedChar<'db> {
-    fn span(&self, s: &'db Session) -> Span<'db> {
+impl HasSpan for SpannedChar {
+    fn span(&self, s: &Session) -> Span {
         self.span
     }
 }
 
-pub trait SpanCharMatcher: for<'a> Matcher<RawCharCursor<'db, 'a>> {}
+pub trait SpanCharMatcher: for<'a> Matcher<RawCharCursor<'a>> {}
 
-impl<T> SpanCharMatcher for T where T: for<'a> Matcher<RawCharCursor<'db, 'a>> {}
+impl<T> SpanCharMatcher for T where T: for<'a> Matcher<RawCharCursor<'a>> {}
 
-pub fn span_char_matcher<F, R>(name: Symbol<'db>, matcher: F) -> (Symbol<'db>, F)
+pub fn span_char_matcher<F, R>(name: Symbol, matcher: F) -> (Symbol, F)
 where
-    F: Fn(&mut Cursor<'db, RawCharCursor<'db>>, &mut StuckHinter<'db, '_>) -> R,
+    F: Fn(&mut Cursor<RawCharCursor>, &mut StuckHinter<'_>) -> R,
     R: LookaheadResult,
 {
     (name, matcher)

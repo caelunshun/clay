@@ -23,14 +23,14 @@ use std::{collections::VecDeque, convert::Infallible, num::NonZeroU32, ops::Cont
 // === Driver === //
 
 #[derive(Debug, Clone)]
-pub struct UniversalElaboration<'db> {
+pub struct UniversalElaboration {
     pub re_representative: Re,
-    pub hrtb_universals: FastHashMap<UniversalTyOrReRoot, HrtbDebruijnDef<'db>>,
-    pub elaborated_clauses: Vec<ElaboratedClause<'db>>,
+    pub hrtb_universals: FastHashMap<UniversalTyOrReRoot, HrtbDebruijnDef>,
+    pub elaborated_clauses: Vec<ElaboratedClause>,
 }
 
 #[derive(Debug, Clone, Hash, Eq, PartialEq)]
-pub enum ElaboratedClause<'db> {
+pub enum ElaboratedClause {
     /// A clause which hasn't yet finished the elaboration process. If this clause is accepted, the
     /// selection fork must be rejected and the obligation must be deferred until the clause becomes
     /// `Ready`.
@@ -41,7 +41,7 @@ pub enum ElaboratedClause<'db> {
         /// - may contain inference variables which haven't yet been solved
         /// - may contain temporary universals to fill in for HRTB variables; see `hrtb_universals`
         ///
-        instantiated: TraitSpec<'db>,
+        instantiated: TraitSpec,
 
         /// Associated types without equality constraints are instantiated to inference variables
         /// during elaboration so super-traits can have their parent inferences. These are unified
@@ -58,14 +58,14 @@ pub enum ElaboratedClause<'db> {
     ///
     /// The only job of the user is to instantiate `Unspecified` parameters and ensure that their
     /// direct clauses include the trait's base clauses.
-    Ready(HrtbBinder<'db>),
+    Ready(HrtbBinder),
 }
 
-impl<'db> ClauseCx<'db, '_> {
+impl ClauseCx< '_> {
     pub fn elaborate_universal_or_request(
         &mut self,
-        universal: UniversalTy<'db>,
-    ) -> ObligationResult<'db, UniversalElaboration<'db>> {
+        universal: UniversalTy,
+    ) -> ObligationResult< UniversalElaboration> {
         if let Some(cached) = self.universal_ty_elaboration_state(universal).cloned() {
             Ok(cached)
         } else {
@@ -75,8 +75,8 @@ impl<'db> ClauseCx<'db, '_> {
 
     pub fn elaborate_universal_immediately(
         &mut self,
-        universal: UniversalTy<'db>,
-    ) -> UniversalElaboration<'db> {
+        universal: UniversalTy,
+    ) -> UniversalElaboration {
         let s = self.session();
 
         // See whether this universal variable has been elaborated yet.
@@ -253,12 +253,12 @@ impl<'db> ClauseCx<'db, '_> {
 
     pub(super) fn run_poll_elaboration(
         &mut self,
-        universal: UniversalTy<'db>,
-    ) -> ObligationResult<'db> {
-        fn elaborated_clauses<'db, 'a>(
-            ccx: &'a mut ClauseCx<'db, '_>,
-            universal: UniversalTy<'db>,
-        ) -> &'a mut Vec<ElaboratedClause<'db>> {
+        universal: UniversalTy,
+    ) -> ObligationResult {
+        fn elaborated_clauses< 'a>(
+            ccx: &'a mut ClauseCx< '_>,
+            universal: UniversalTy,
+        ) -> &'a mut Vec<ElaboratedClause> {
             let Some(UniversalElaboration {
                 re_representative: _,
                 hrtb_universals: _,
@@ -485,13 +485,13 @@ impl<'db> ClauseCx<'db, '_> {
 
 // === HRTB universals to binder === //
 
-impl<'db> ClauseCx<'db, '_> {
+impl ClauseCx< '_> {
     pub fn hrtb_binder_from_elaboration_universals(
         &mut self,
         universe: HrtbUniverse,
-        universal: UniversalTy<'db>,
-        instantiated: TraitSpec<'db>,
-    ) -> HrtbBinder<'db> {
+        universal: UniversalTy,
+        instantiated: TraitSpec,
+    ) -> HrtbBinder {
         let s = self.session();
 
         let mut folder = HrtbReverseTranscriptase {
@@ -513,7 +513,7 @@ impl<'db> ClauseCx<'db, '_> {
         }
     }
 
-    pub fn is_hrtb_binder_from_elab_universals_covered(&self, binder: HrtbBinder<'db>) -> bool {
+    pub fn is_hrtb_binder_from_elab_universals_covered(&self, binder: HrtbBinder) -> bool {
         let s = self.session();
 
         let mut cover_visitor = HrtbCoverChecker {
@@ -531,9 +531,9 @@ impl<'db> ClauseCx<'db, '_> {
         &mut self,
         fuel: ClauseFuel,
         universe: &HrtbUniverse,
-        universal: UniversalTy<'db>,
-        spec: TraitSpec<'db>,
-    ) -> TraitInstance<'db> {
+        universal: UniversalTy,
+        spec: TraitSpec,
+    ) -> TraitInstance {
         let s = self.session();
 
         let instance = TraitInstance {
@@ -600,16 +600,16 @@ impl<'db> ClauseCx<'db, '_> {
     }
 }
 
-struct HrtbReverseTranscriptase<'db, 'a, 'b> {
-    ccx: &'a mut ClauseCx<'db, 'b>,
+struct HrtbReverseTranscriptase< 'a, 'b> {
+    ccx: &'a mut ClauseCx< 'b>,
     universe: HrtbUniverse,
-    universal: UniversalTy<'db>,
+    universal: UniversalTy,
     infer_remapping: FastHashMap<InferTyVar, InferTyVar>,
     universal_root_to_debruijn: FastHashMap<UniversalTyOrReRoot, u32>,
-    debruijn_defs_backward: Vec<HrtbDebruijnDef<'db>>,
+    debruijn_defs_backward: Vec<HrtbDebruijnDef>,
 }
 
-impl<'db> HrtbReverseTranscriptase<'db, '_, '_> {
+impl HrtbReverseTranscriptase< '_, '_> {
     fn universal_to_hrtb_if_was_instantiated(
         &mut self,
         var: UniversalTyOrReRoot,
@@ -648,10 +648,10 @@ impl<'db> HrtbReverseTranscriptase<'db, '_, '_> {
     }
 }
 
-impl<'db> TyFolder<'db> for HrtbReverseTranscriptase<'db, '_, '_> {
+impl TyFolder for HrtbReverseTranscriptase< '_, '_> {
     type Error = Infallible;
 
-    fn session(&self) -> &'db Session {
+    fn session(&self) -> &Session {
         self.ccx.session()
     }
 
@@ -670,7 +670,7 @@ impl<'db> TyFolder<'db> for HrtbReverseTranscriptase<'db, '_, '_> {
         Ok(Re::HrtbVar(debruijn))
     }
 
-    fn fold_ty(&mut self, ty: Ty<'db>) -> Result<Ty<'db>, Self::Error> {
+    fn fold_ty(&mut self, ty: Ty) -> Result<Ty, Self::Error> {
         let s = self.session();
 
         let ty = self.ccx.peel_ty_infer_var_without_poll(ty);
@@ -726,20 +726,20 @@ impl<'db> TyFolder<'db> for HrtbReverseTranscriptase<'db, '_, '_> {
         }
     }
 
-    fn fold_universal(&mut self, _ty: UniversalTy<'db>) -> Result<UniversalTy<'db>, Self::Error> {
+    fn fold_universal(&mut self, _ty: UniversalTy) -> Result<UniversalTy, Self::Error> {
         unreachable!()
     }
 
     fn fold_universal_proj(
         &mut self,
-        _projection: UniversalTyProj<'db>,
-    ) -> Result<UniversalTyProj<'db>, Self::Error> {
+        _projection: UniversalTyProj,
+    ) -> Result<UniversalTyProj, Self::Error> {
         unreachable!()
     }
 }
 
-struct HrtbCoverChecker<'db, 'a> {
-    ccx: &'a ClauseCx<'db, 'a>,
+struct HrtbCoverChecker< 'a> {
+    ccx: &'a ClauseCx< 'a>,
     was_covered: Vec<bool>,
     top: DebruijnTop,
 }
@@ -755,14 +755,14 @@ impl HrtbCoverChecker<'_, '_> {
     }
 }
 
-impl<'db> TyVisitor<'db> for HrtbCoverChecker<'db, '_> {
+impl TyVisitor for HrtbCoverChecker< '_> {
     type Break = Infallible;
 
-    fn session(&self) -> &'db Session {
+    fn session(&self) -> &Session {
         self.ccx.session()
     }
 
-    fn visit_hrtb_binder(&mut self, binder: HrtbBinder<'db>) -> ControlFlow<Self::Break> {
+    fn visit_hrtb_binder(&mut self, binder: HrtbBinder) -> ControlFlow<Self::Break> {
         let s = self.session();
 
         let range = self.top.move_inwards_by(binder.defs.r(s).len());
@@ -780,7 +780,7 @@ impl<'db> TyVisitor<'db> for HrtbCoverChecker<'db, '_> {
         ControlFlow::Continue(())
     }
 
-    fn visit_ty(&mut self, ty: Ty<'db>) -> ControlFlow<Self::Break> {
+    fn visit_ty(&mut self, ty: Ty) -> ControlFlow<Self::Break> {
         let s = self.session();
         let ty = self.ccx.peel_ty_infer_var_without_poll(ty);
 
@@ -795,7 +795,7 @@ impl<'db> TyVisitor<'db> for HrtbCoverChecker<'db, '_> {
 
     fn visit_hrtb_projection(
         &mut self,
-        _projection: HrtbProjection<'db>,
+        _projection: HrtbProjection,
     ) -> ControlFlow<Self::Break> {
         // (ignore `projection` since it doesn't contribute to cover)
 

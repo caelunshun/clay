@@ -13,8 +13,8 @@ use crate::{
 };
 use balsa::{Obj, ObjPointee as _};
 
-impl<'db> BodyCtxt<'db, '_, '_> {
-    pub fn check_block_no_trailing(&mut self, block: Obj<'db, HirBlock<'db>>) -> Divergence {
+impl BodyCtxt< '_, '_> {
+    pub fn check_block_no_trailing(&mut self, block: Obj< HirBlock>) -> Divergence {
         let s = self.session();
 
         let mut divergence = Divergence::MayDiverge;
@@ -33,8 +33,8 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
     pub fn create_thir_block_no_trailing(
         &mut self,
-        block: Obj<'db, HirBlock<'db>>,
-    ) -> Obj<'db, ThirBlock<'db>> {
+        block: Obj< HirBlock>,
+    ) -> Obj< ThirBlock> {
         let s = self.session();
         let builder = self.thir_builder();
 
@@ -48,11 +48,11 @@ impl<'db> BodyCtxt<'db, '_, '_> {
 
     pub fn check_block_expr(
         &mut self,
-        expr: Obj<'db, HirExpr<'db>>,
-        block: Obj<'db, HirBlock<'db>>,
-        demand_hint: Option<Ty<'db>>,
+        expr: Obj< HirExpr>,
+        block: Obj< HirBlock>,
+        demand_hint: Option<Ty>,
         divergence: &mut Divergence,
-    ) -> ThirExprConfirmedWithTy<'db> {
+    ) -> ThirExprConfirmedWithTy {
         let s = self.session();
 
         let label = HirLabelledBlock {
@@ -121,7 +121,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
         })
     }
 
-    fn check_block_stmts(&mut self, stmts: &[HirStmt<'db>], divergence: &mut Divergence) {
+    fn check_block_stmts(&mut self, stmts: &[HirStmt], divergence: &mut Divergence) {
         let s = self.session();
 
         for stmt in stmts {
@@ -166,7 +166,7 @@ impl<'db> BodyCtxt<'db, '_, '_> {
         }
     }
 
-    pub fn create_thir_block_stmts(&mut self, hir: Obj<'db, HirBlock<'db>>) -> Vec<ThirStmt<'db>> {
+    pub fn create_thir_block_stmts(&mut self, hir: Obj< HirBlock>) -> Vec<ThirStmt> {
         let s = self.session();
         let builder = self.thir_builder();
 

@@ -8,134 +8,134 @@ use crate::{
     punct,
     semantic::syntax::Mutability,
 };
-use salsa::SalsaValue;
+use balsa::Session;
 use std::rc::Rc;
 
 // === Attributes === //
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstAttribute<'db> {
-    pub span: Span<'db>,
+#[derive(Debug, Clone)]
+pub struct AstAttribute {
+    pub span: Span,
     pub is_inner: bool,
-    pub path: AstBarePath<'db>,
-    pub params: TokenGroup<'db>,
+    pub path: AstBarePath,
+    pub params: TokenGroup,
 }
 
 // === Paths === //
 
 // Bare
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstBarePath<'db> {
-    pub span: Span<'db>,
-    pub parts: Rc<[AstPathPart<'db>]>,
+#[derive(Debug, Clone)]
+pub struct AstBarePath {
+    pub span: Span,
+    pub parts: Rc<[AstPathPart]>,
 }
 
-impl<'db> AstBarePath<'db> {
-    pub fn as_singleton(&self) -> Option<AstPathPart<'db>> {
+impl AstBarePath {
+    pub fn as_singleton(&self) -> Option<AstPathPart> {
         self.parts
             .first()
             .copied()
             .filter(|_| self.parts.len() == 1)
     }
 
-    pub fn as_ident(&self) -> Option<Ident<'db>> {
-        self.as_singleton().and_then(|v| v.ident())
+    pub fn as_ident(&self, s: &Session) -> Option<Ident> {
+        self.as_singleton().and_then(|v| v.ident(s))
     }
 
-    pub fn as_symbol(&self) -> Option<Symbol<'db>> {
-        self.as_ident().map(|v| v.text)
+    pub fn as_symbol(&self, s: &Session) -> Option<Symbol> {
+        self.as_ident(s).map(|v| v.text)
     }
 }
 
 // Tree
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstTreePath<'db> {
-    pub span: Span<'db>,
-    pub base: Rc<[AstPathPart<'db>]>,
-    pub kind: AstTreePathKind<'db>,
+#[derive(Debug, Clone)]
+pub struct AstTreePath {
+    pub span: Span,
+    pub base: Rc<[AstPathPart]>,
+    pub kind: AstTreePathKind,
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub enum AstTreePathKind<'db> {
-    Direct(Option<Ident<'db>>),
-    Wild(Span<'db>),
-    Tree(Vec<AstTreePath<'db>>),
+#[derive(Debug, Clone)]
+pub enum AstTreePathKind {
+    Direct(Option<Ident>),
+    Wild(Span),
+    Tree(Vec<AstTreePath>),
 }
 
 // Paramed
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstParamedPath<'db> {
-    pub span: Span<'db>,
-    pub segments: Rc<[AstParamedPathSegment<'db>]>,
+#[derive(Debug, Clone)]
+pub struct AstParamedPath {
+    pub span: Span,
+    pub segments: Rc<[AstParamedPathSegment]>,
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstParamedPathSegment<'db> {
-    pub part: AstPathPart<'db>,
-    pub args: Option<Box<AstGenericParamList<'db>>>,
+#[derive(Debug, Clone)]
+pub struct AstParamedPathSegment {
+    pub part: AstPathPart,
+    pub args: Option<Box<AstGenericParamList>>,
 }
 
 // Part
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub struct AstPathPart<'db> {
-    raw: Ident<'db>,
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub struct AstPathPart {
+    raw: Ident,
 }
 
-impl<'db> HasSpan<'db> for AstPathPart<'db> {
-    fn span(&self, s: &'db Session) -> Span<'db> {
+impl HasSpan for AstPathPart {
+    fn span(&self, _s: &Session) -> Span {
         self.raw.span
     }
 }
 
-impl<'db> AstPathPart<'db> {
-    pub fn wrap_raw(raw: Ident<'db>) -> Self {
+impl AstPathPart {
+    pub fn wrap_raw(raw: Ident) -> Self {
         Self { raw }
     }
 
-    pub fn new_ident(mut ident: Ident<'db>) -> Self {
-        if Self::wrap_raw(ident).keyword().is_some() {
+    pub fn new_ident(s: &Session, mut ident: Ident) -> Self {
+        if Self::wrap_raw(ident).keyword(s).is_some() {
             ident.raw = true;
         }
 
         Self::wrap_raw(ident)
     }
 
-    pub fn raw(self) -> Ident<'db> {
+    pub fn raw(self) -> Ident {
         self.raw
     }
 
-    pub fn kind(self) -> AstPathPartKind<'db> {
-        if self.raw.matches_kw(kw!("crate")) {
+    pub fn kind(self, s: &Session) -> AstPathPartKind {
+        if self.raw.matches_kw(s, kw!("crate")) {
             return AstPathPartKind::Keyword(self.raw.span, AstPathPartKw::Crate);
         }
 
-        if self.raw.matches_kw(kw!("super")) {
+        if self.raw.matches_kw(s, kw!("super")) {
             return AstPathPartKind::Keyword(self.raw.span, AstPathPartKw::Super);
         }
 
-        if self.raw.matches_kw(kw!("self")) {
+        if self.raw.matches_kw(s, kw!("self")) {
             return AstPathPartKind::Keyword(self.raw.span, AstPathPartKw::Self_);
         }
 
         AstPathPartKind::Regular(self.raw)
     }
 
-    pub fn keyword(self) -> Option<AstPathPartKw> {
-        self.kind().as_keyword()
+    pub fn keyword(self, s: &Session) -> Option<AstPathPartKw> {
+        self.kind(s).as_keyword()
     }
 
-    pub fn ident(self) -> Option<Ident<'db>> {
-        self.kind().as_regular()
+    pub fn ident(self, s: &Session) -> Option<Ident> {
+        self.kind(s).as_regular()
     }
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub enum AstPathPartKind<'db> {
-    Keyword(Span<'db>, AstPathPartKw),
-    Regular(Ident<'db>),
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub enum AstPathPartKind {
+    Keyword(Span, AstPathPartKw),
+    Regular(Ident),
 }
 
-impl<'db> AstPathPartKind<'db> {
+impl AstPathPartKind {
     pub fn as_keyword(self) -> Option<AstPathPartKw> {
         match self {
             AstPathPartKind::Keyword(_, kw) => Some(kw),
@@ -143,7 +143,7 @@ impl<'db> AstPathPartKind<'db> {
         }
     }
 
-    pub fn as_regular(self) -> Option<Ident<'db>> {
+    pub fn as_regular(self) -> Option<Ident> {
         match self {
             AstPathPartKind::Regular(ident) => Some(ident),
             _ => None,
@@ -170,13 +170,13 @@ impl AstPathPartKw {
 
 // === Mutability === //
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub enum AstMutability<'db> {
-    Mut(Span<'db>),
-    Ref(Span<'db>),
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub enum AstMutability {
+    Mut(Span),
+    Ref(Span),
 }
 
-impl<'db> AstMutability<'db> {
+impl AstMutability {
     pub fn strip_span(self) -> Mutability {
         match self {
             AstMutability::Mut(..) => Mutability::Mut,
@@ -185,22 +185,22 @@ impl<'db> AstMutability<'db> {
     }
 }
 
-impl<'db> HasSpan<'db> for AstMutability<'db> {
-    fn span(&self, s: &'db Session) -> Span<'db> {
+impl HasSpan for AstMutability {
+    fn span(&self, _s: &Session) -> Span {
         let (AstMutability::Mut(span) | AstMutability::Ref(span)) = *self;
         span
     }
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub enum AstOptMutability<'db> {
-    Mut(Span<'db>),
-    Ref(Span<'db>),
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub enum AstOptMutability {
+    Mut(Span),
+    Ref(Span),
     Implicit,
 }
 
-impl<'db> From<Option<AstMutability<'db>>> for AstOptMutability<'db> {
-    fn from(value: Option<AstMutability<'db>>) -> Self {
+impl From<Option<AstMutability>> for AstOptMutability {
+    fn from(value: Option<AstMutability>) -> Self {
         match value {
             Some(AstMutability::Mut(span)) => AstOptMutability::Mut(span),
             Some(AstMutability::Ref(span)) => AstOptMutability::Ref(span),
@@ -209,8 +209,8 @@ impl<'db> From<Option<AstMutability<'db>>> for AstOptMutability<'db> {
     }
 }
 
-impl<'db> AstOptMutability<'db> {
-    pub fn as_explicit(self) -> Option<AstMutability<'db>> {
+impl AstOptMutability {
+    pub fn as_explicit(self) -> Option<AstMutability> {
         match self {
             AstOptMutability::Mut(span) => Some(AstMutability::Mut(span)),
             AstOptMutability::Ref(span) => Some(AstMutability::Ref(span)),
@@ -232,21 +232,21 @@ impl<'db> AstOptMutability<'db> {
 
 // === Visibility === //
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct AstVisibility<'db> {
-    pub span: Span<'db>,
-    pub kind: AstVisibilityKind<'db>,
+#[derive(Debug, Clone)]
+pub struct AstVisibility {
+    pub span: Span,
+    pub kind: AstVisibilityKind,
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub enum AstVisibilityKind<'db> {
+#[derive(Debug, Clone)]
+pub enum AstVisibilityKind {
     Implicit,
     Priv,
     Pub,
-    PubIn(AstBarePath<'db>),
+    PubIn(AstBarePath),
 }
 
-impl<'db> AstVisibilityKind<'db> {
+impl AstVisibilityKind {
     pub fn is_omitted(&self) -> bool {
         matches!(self, Self::Implicit)
     }
@@ -254,10 +254,10 @@ impl<'db> AstVisibilityKind<'db> {
 
 // === Reference Prefix === //
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub struct AstRefPrefix<'db> {
+#[derive(Debug, Copy, Clone)]
+pub struct AstRefPrefix {
     pub kind: AstRefPrefixKind,
-    pub lifetime: Option<Lifetime<'db>>,
+    pub lifetime: Option<Lifetime>,
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
@@ -274,7 +274,7 @@ impl AstRefPrefixKind {
         }
     }
 
-    pub fn expectation_name(self) -> Symbol<'db> {
-        self.punct().expectation_name()
+    pub fn expectation_name(self, s: &Session) -> Symbol {
+        self.punct().expectation_name(s)
     }
 }

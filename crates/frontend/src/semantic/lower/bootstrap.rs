@@ -15,7 +15,7 @@ use crate::{
 };
 use balsa::{LateInit, Obj, ObjBuilder, ObjPointee as _};
 
-pub fn synthesize_bootstrap_crate<'db>(hir_builder: &ObjBuilder<'db>) -> Obj<'db, Crate<'db>> {
+pub fn synthesize_bootstrap_crate(hir_builder: &ObjBuilder) -> Obj< Crate> {
     let s = hir_builder.session();
 
     // Prepare crate data
@@ -132,7 +132,7 @@ pub fn synthesize_bootstrap_crate<'db>(hir_builder: &ObjBuilder<'db>) -> Obj<'db
     krate
 }
 
-pub fn lower_synthetic_module<'db>(hir_builder: &ObjBuilder<'db>, item: Obj<'db, Item<'db>>) {
+pub fn lower_synthetic_module(hir_builder: &ObjBuilder, item: Obj< Item>) {
     let s = hir_builder.session();
 
     LateInit::init(

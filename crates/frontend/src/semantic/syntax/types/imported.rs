@@ -18,16 +18,16 @@ use std::fmt;
 // === Type === //
 
 list_intern! {
-    pub TyOrReList<'db> = TyOrRe<'db>;
+    pub TyOrReList = TyOrRe;
 }
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub enum TyOrRe<'db> {
+#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+pub enum TyOrRe {
     Re(Re),
-    Ty(Ty<'db>),
+    Ty(Ty),
 }
 
-impl<'db> fmt::Debug for TyOrRe<'db> {
+impl fmt::Debug for TyOrRe {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             TyOrRe::Re(re) => re.fmt(f),
@@ -36,7 +36,7 @@ impl<'db> fmt::Debug for TyOrRe<'db> {
     }
 }
 
-impl<'db> TyOrRe<'db> {
+impl TyOrRe {
     pub fn kind(self) -> TyOrReKind {
         match self {
             TyOrRe::Re(_) => TyOrReKind::Re,
@@ -51,7 +51,7 @@ impl<'db> TyOrRe<'db> {
         }
     }
 
-    pub fn as_ty(self) -> Option<Ty<'db>> {
+    pub fn as_ty(self) -> Option<Ty> {
         match self {
             TyOrRe::Ty(v) => Some(v),
             TyOrRe::Re(_) => None,
@@ -62,18 +62,18 @@ impl<'db> TyOrRe<'db> {
         self.as_re().unwrap()
     }
 
-    pub fn unwrap_ty(self) -> Ty<'db> {
+    pub fn unwrap_ty(self) -> Ty {
         self.as_ty().unwrap()
     }
 }
 
-impl<'db> From<Ty<'db>> for TyOrRe<'db> {
-    fn from(value: Ty<'db>) -> Self {
+impl From<Ty> for TyOrRe {
+    fn from(value: Ty) -> Self {
         TyOrRe::Ty(value)
     }
 }
 
-impl<'db> From<Re> for TyOrRe<'db> {
+impl From<Re> for TyOrRe {
     fn from(value: Re) -> Self {
         TyOrRe::Re(value)
     }
@@ -109,32 +109,32 @@ impl Re {
 }
 
 value_intern! {
-    pub Ty<'db> = TyKind<'db>;
+    pub Ty = TyKind;
 }
 
 list_intern! {
-    pub TyList<'db> = Ty<'db>;
+    pub TyList = Ty;
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub enum TyKind<'db> {
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub enum TyKind {
     /// A simple primitive non-composite type living for `'gc`.
     Simple(SimpleTyKind),
 
     /// A reference type.
-    Reference(Re, Mutability, Ty<'db>),
+    Reference(Re, Mutability, Ty),
 
     /// An instantiation of an ADT.
-    Adt(AdtInstance<'db>),
+    Adt(AdtInstance),
 
     /// A `&'re dyn Trait` object.
-    Trait(Re, Mutability, TraitClauseList<'db>),
+    Trait(Re, Mutability, TraitClauseList),
 
     /// A tuple.
-    Tuple(TyList<'db>),
+    Tuple(TyList),
 
     /// A statically-known function type. This can be coerced into a functional interface.
-    FnDef(FnInstance<'db>),
+    FnDef(FnInstance),
 
     /// An generic type variable within an HRTB binder (e.g. the `T` in the type
     /// `Foo<T>` in the clause `for<T> Foo<T>`).
@@ -147,23 +147,23 @@ pub enum TyKind<'db> {
     HrtbVar(HrtbDebruijn),
 
     /// An unresolved projection within an HRTB binder.
-    HrtbProjection(HrtbProjection<'db>),
+    HrtbProjection(HrtbProjection),
 
     /// An inference variable.
     InferVar(InferTyVar),
 
     /// An universal type.
-    Universal(UniversalTy<'db>),
+    Universal(UniversalTy),
 
     Error(ErrorGuaranteed),
 }
 
 // === Universals === //
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub enum UniversalTy<'db> {
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub enum UniversalTy {
     Root(UniversalTyRoot),
-    Projection(UniversalTyProj<'db>),
+    Projection(UniversalTyProj),
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
@@ -184,10 +184,10 @@ define_index_type! {
     pub struct DynSiteIdx = u32;
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub enum UniversalTyRootSourceInfo<'db> {
+#[derive(Debug, Copy, Clone)]
+pub enum UniversalTyRootSourceInfo {
     /// A universal derived from a generic parameter.
-    Root(Obj<'db, TypeGeneric<'db>>),
+    Root(Obj< TypeGeneric>),
 
     /// A universal derived from the process of `.use`'ing a `dyn Trait`-object. It is the
     /// responsibility of the borrow-checker using the inference context to ensure that no code may
@@ -197,10 +197,10 @@ pub enum UniversalTyRootSourceInfo<'db> {
     /// isomorphically to as if we had forced each `.use` expression to call a higher-ranked
     /// function generic over all possible of a given `dyn Trait`'s underlying types, making it
     /// sound.
-    UsedDyn { span: Span<'db>, site: DynSiteIdx },
+    UsedDyn { span: Span, site: DynSiteIdx },
 
     /// A universally instantiated HRTB variable for use in solving.
-    InstantiatedHrtb(Symbol<'db>),
+    InstantiatedHrtb(Symbol),
 
     /// A `Self` type for well-formedness checking.
     WfTraitSelf,
@@ -208,32 +208,32 @@ pub enum UniversalTyRootSourceInfo<'db> {
     /// An instantiation of a universal reflexively implementing all the traits in a
     /// `SigTraitClause` list for the purposes of WF-checking such a list.
     WfReflexive {
-        clauses: SigTraitClauseListInner<'db>,
+        clauses: SigTraitClauseListInner,
     },
 
     /// A universal instantiation of an HRTB parameter for the purposes of WF-checking an HRTB
     /// binder.
     WfHrtbUniversal {
-        binder: SigHrtbBinder<'db>,
+        binder: SigHrtbBinder,
         idx: u32,
     },
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub enum UniversalReVarSourceInfo<'db> {
-    Root(Obj<'db, RegionGeneric<'db>>),
-    UniversalTyRepr(UniversalTy<'db>),
+#[derive(Debug, Copy, Clone)]
+pub enum UniversalReVarSourceInfo {
+    Root(Obj< RegionGeneric>),
+    UniversalTyRepr(UniversalTy),
     InstantiatedHrtbVar,
     HrtbWf {
-        binder: SigHrtbBinder<'db>,
+        binder: SigHrtbBinder,
         idx: u32,
     },
-    MirPlace(MirPlace<'db>),
+    MirPlace(MirPlace),
     UnitTest(&'static str),
 }
 
 value_intern! {
-    pub UniversalTyProj<'db> = UniversalTyProjInner<'db>;
+    pub UniversalTyProj = UniversalTyProjInner;
 }
 
 define_index_type! {
@@ -291,18 +291,18 @@ define_index_type! {
 ///     b) make it impossible to create universal projections with direct clauses that point to
 ///        themself.
 ///
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub struct UniversalTyProjInner<'db> {
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub struct UniversalTyProjInner {
     /// The base universal out of which we're projecting this universal.
     ///
     /// This field must be updated in tandem with `cache_idx`.
-    pub target: UniversalTy<'db>,
+    pub target: UniversalTy,
 
     /// The specification as which this projection was instantiated. All associated parameters are
     /// expected to be left `Unspecified`.
     ///
     /// This field must be updated in tandem with `cache_idx`.
-    pub as_spec: TraitSpec<'db>,
+    pub as_spec: TraitSpec,
 
     /// The index of the associated type we're projecting.
     ///
@@ -315,70 +315,70 @@ pub struct UniversalTyProjInner<'db> {
     pub cache_idx: UniversalTyProjIdx,
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub struct AdtInstance<'db> {
-    pub def: Obj<'db, AdtItem<'db>>,
-    pub params: TyOrReList<'db>,
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub struct AdtInstance {
+    pub def: Obj< AdtItem>,
+    pub params: TyOrReList,
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub struct HrtbProjection<'db> {
-    pub target: Ty<'db>,
-    pub spec: TraitSpec<'db>,
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub struct HrtbProjection {
+    pub target: Ty,
+    pub spec: TraitSpec,
     pub assoc_idx: u32,
 }
 
 // === Trait === //
 
 list_intern! {
-    pub ListOfTraitClauseList<'db> = TraitClauseList<'db>;
+    pub ListOfTraitClauseList = TraitClauseList;
 
     /// A trait clause with multiple parts (e.g. `'a + Foo<u32> + Bar<Item = Baz>`).
-    pub TraitClauseList<'db> = TraitClause<'db>;
+    pub TraitClauseList = TraitClause;
 }
 
 /// A single trait clause (e.g. `'a` or `Trait<'re1, Ty1, Ty2, AssocA = Ty3, AssocC = Ty4>`).
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub enum TraitClause<'db> {
-    Outlives(RelationDirection, TyOrRe<'db>),
-    Trait(HrtbBinder<'db>),
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub enum TraitClause {
+    Outlives(RelationDirection, TyOrRe),
+    Trait(HrtbBinder),
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub struct HrtbBinder<'db> {
-    pub defs: HrtbDebruijnDefList<'db>,
-    pub inner: TraitSpec<'db>,
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub struct HrtbBinder {
+    pub defs: HrtbDebruijnDefList,
+    pub inner: TraitSpec,
 }
 
 list_intern! {
-    pub HrtbDebruijnDefList<'db> = HrtbDebruijnDef<'db>;
+    pub HrtbDebruijnDefList = HrtbDebruijnDef;
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub struct HrtbDebruijnDef<'db> {
-    pub span: Span<'db>,
-    pub name: Symbol<'db>,
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub struct HrtbDebruijnDef {
+    pub span: Span,
+    pub name: Symbol,
     pub kind: TyOrReKind,
-    pub clauses: TraitClauseList<'db>,
+    pub clauses: TraitClauseList,
 }
 
 list_intern! {
-    pub TraitParamList<'db> = TraitParam<'db>;
+    pub TraitParamList = TraitParam;
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub enum TraitParam<'db> {
-    Equals(TyOrRe<'db>),
-    Unspecified(TraitClauseList<'db>),
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub enum TraitParam {
+    Equals(TyOrRe),
+    Unspecified(TraitClauseList),
 }
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub struct TraitSpec<'db> {
-    pub def: Obj<'db, TraitItem<'db>>,
-    pub params: TraitParamList<'db>,
+#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+pub struct TraitSpec {
+    pub def: Obj< TraitItem>,
+    pub params: TraitParamList,
 }
 
-impl<'db> fmt::Debug for TraitSpec<'db> {
+impl fmt::Debug for TraitSpec {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         Session::with_attached(|s| {
             f.debug_struct("TraitSpec")
@@ -392,13 +392,13 @@ impl<'db> fmt::Debug for TraitSpec<'db> {
     }
 }
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub struct TraitInstance<'db> {
-    pub def: Obj<'db, TraitItem<'db>>,
-    pub params: TyOrReList<'db>,
+#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+pub struct TraitInstance {
+    pub def: Obj< TraitItem>,
+    pub params: TyOrReList,
 }
 
-impl<'db> fmt::Debug for TraitInstance<'db> {
+impl fmt::Debug for TraitInstance {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         Session::with_attached(|s| {
             f.debug_struct("TraitInstance")
@@ -412,8 +412,8 @@ impl<'db> fmt::Debug for TraitInstance<'db> {
     }
 }
 
-impl<'db> TraitInstance<'db> {
-    pub fn to_spec(self, s: &'db Session) -> TraitSpec<'db> {
+impl TraitInstance {
+    pub fn to_spec(self, s: &Session) -> TraitSpec {
         TraitSpec {
             def: self.def,
             params: self.params.map(s, TraitParam::Equals),
@@ -424,39 +424,39 @@ impl<'db> TraitInstance<'db> {
 // === FnInstance === //
 
 value_intern! {
-    pub FnInstance<'db> = FnInstanceInner<'db>;
+    pub FnInstance = FnInstanceInner;
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub struct FnInstanceInner<'db> {
-    pub owner: FnOwner<'db>,
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub struct FnInstanceInner {
+    pub owner: FnOwner,
 
     /// If the user provides an explicit set of generic arguments to a function, this will be
     /// `Some`. Otherwise, the function is allowed to range over all generic instantiations of that
     /// function.
-    pub early_args: Option<TyOrReList<'db>>,
+    pub early_args: Option<TyOrReList>,
 }
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub enum FnOwner<'db> {
-    Item(Obj<'db, FnItem<'db>>),
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub enum FnOwner {
+    Item(Obj< FnItem>),
     Trait {
-        instance: TraitSpec<'db>,
-        self_ty: Ty<'db>,
+        instance: TraitSpec,
+        self_ty: Ty,
         method_idx: u32,
     },
     Inherent {
-        self_ty: Ty<'db>,
-        block: Obj<'db, ImplItem<'db>>,
+        self_ty: Ty,
+        block: Obj< ImplItem>,
         method_idx: u32,
     },
-    AdtCtor(Obj<'db, AdtCtor<'db>>),
+    AdtCtor(Obj< AdtCtor>),
 }
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub struct InstantiatedFnSig<'db> {
-    pub args: TyList<'db>,
-    pub ret_ty: Ty<'db>,
+#[derive(Debug, Copy, Clone)]
+pub struct InstantiatedFnSig {
+    pub args: TyList,
+    pub ret_ty: Ty,
 }
 
 // === Infer Var === //
@@ -475,71 +475,71 @@ define_index_type! {
     pub struct InferTyVar = u32;
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub enum InferTyVarSourceInfo<'db> {
+#[derive(Debug, Clone)]
+pub enum InferTyVarSourceInfo {
     LateAssocElabPlaceholder,
     HrtbLhsInstantiation {
-        span: Span<'db>,
-        clauses: LateInit<TraitClauseList<'db>>,
+        span: Span,
+        clauses: LateInit<TraitClauseList>,
     },
     Projection {
-        self_ty: Ty<'db>,
-        spec: TraitSpec<'db>,
+        self_ty: Ty,
+        spec: TraitSpec,
         idx: u32,
     },
     DirectlyImported {
-        span: Span<'db>,
+        span: Span,
     },
     TraitParam {
-        trait_: Obj<'db, TraitItem<'db>>,
+        trait_: Obj< TraitItem>,
         idx: u32,
     },
     ImplBlockParam {
-        block: Obj<'db, ImplItem<'db>>,
+        block: Obj< ImplItem>,
         idx: u32,
     },
     LateBoundFnGeneric {
-        instance: FnInstance<'db>,
+        instance: FnInstance,
         idx: u32,
     },
     Local {
-        name: LocalNameIdent<'db>,
+        name: LocalNameIdent,
     },
     FunctionArgs {
-        span: Span<'db>,
+        span: Span,
     },
     FunctionRetVal {
-        span: Span<'db>,
+        span: Span,
     },
     MethodReceiver {
-        span: Span<'db>,
+        span: Span,
     },
     OverloadedResult {
-        span: Span<'db>,
+        span: Span,
     },
     Literal {
-        span: Span<'db>,
+        span: Span,
     },
     ForLoopElem {
-        span: Span<'db>,
+        span: Span,
     },
     IndexInput {
-        span: Span<'db>,
+        span: Span,
     },
     IndexOutput {
-        span: Span<'db>,
+        span: Span,
     },
     LoopDemand {
-        span: Span<'db>,
+        span: Span,
     },
     HoleInfer {
-        span: Span<'db>,
+        span: Span,
     },
     PatType {
-        span: Span<'db>,
+        span: Span,
     },
     EmptyArrayElem {
-        span: Span<'db>,
+        span: Span,
     },
     UnifyHelper,
     DerefHelper,
@@ -583,7 +583,7 @@ bitflags::bitflags! {
 }
 
 impl SimpleTySet {
-    pub fn names<'db>(self, s: &'db Session) -> Vec<Symbol<'db>> {
+    pub fn names(self, s: &Session) -> Vec<Symbol> {
         let mut names = Vec::new();
         let mut bits = self.bits();
 
@@ -615,7 +615,7 @@ impl SimpleTySet {
         names
     }
 
-    pub fn can_accept_type<'db>(self, s: &'db Session, ty: Ty<'db>) -> bool {
+    pub fn can_accept_type(self, s: &Session, ty: Ty) -> bool {
         match *ty.r(s) {
             TyKind::Simple(SimpleTyKind::Uint(IntKind::S8)) => self.contains(SimpleTySet::U8),
             TyKind::Simple(SimpleTyKind::Uint(IntKind::S16)) => self.contains(SimpleTySet::U16),
@@ -645,7 +645,7 @@ impl SimpleTySet {
         }
     }
 
-    pub fn to_unique_type<'db>(self, s: &'db Session) -> Option<Ty<'db>> {
+    pub fn to_unique_type(self, s: &Session) -> Option<Ty> {
         if self.bits().count_ones() != 1 {
             return None;
         }
@@ -671,7 +671,7 @@ impl SimpleTySet {
         Some(TyKind::Simple(kind).intern(s))
     }
 
-    pub fn to_infer_fallback<'db>(self, s: &'db Session) -> Option<Ty<'db>> {
+    pub fn to_infer_fallback(self, s: &Session) -> Option<Ty> {
         if self.intersects(SimpleTySet::I32) {
             return Some(TyKind::Simple(SimpleTyKind::Int(IntKind::S32)).intern(s));
         }

@@ -13,20 +13,20 @@ use disjoint::DisjointSetVec;
 use index_vec::IndexVec;
 
 #[derive(Debug, Clone)]
-pub struct TyUnifyTracker<'db> {
-    disjoint: DisjointSetVec<DisjointTyInferNode<'db>>,
-    universals: IndexVec<UniversalTyRoot, UniversalTyVarDescriptor<'db>>,
+pub struct TyUnifyTracker {
+    disjoint: DisjointSetVec<DisjointTyInferNode>,
+    universals: IndexVec<UniversalTyRoot, UniversalTyVarDescriptor>,
 }
 
 #[derive(Debug, Clone)]
-struct DisjointTyInferNode<'db> {
-    root: Option<DisjointTyInferRoot<'db>>,
-    source_info: InferTyVarSourceInfo<'db>,
+struct DisjointTyInferNode {
+    root: Option<DisjointTyInferRoot>,
+    source_info: InferTyVarSourceInfo,
 }
 
 #[derive(Debug, Clone)]
-enum DisjointTyInferRoot<'db> {
-    Known(Ty<'db>),
+enum DisjointTyInferRoot {
+    Known(Ty),
     Floating {
         max_universe: HrtbUniverse,
         perm_set: SimpleTySet,
@@ -34,12 +34,12 @@ enum DisjointTyInferRoot<'db> {
 }
 
 #[derive(Debug, Clone)]
-struct UniversalTyVarDescriptor<'db> {
+struct UniversalTyVarDescriptor {
     in_universe: HrtbUniverse,
-    source_info: UniversalTyRootSourceInfo<'db>,
+    source_info: UniversalTyRootSourceInfo,
 }
 
-impl<'db> Default for TyUnifyTracker<'db> {
+impl Default for TyUnifyTracker {
     fn default() -> Self {
         Self {
             disjoint: DisjointSetVec::new(),
@@ -48,11 +48,11 @@ impl<'db> Default for TyUnifyTracker<'db> {
     }
 }
 
-impl<'db> TyUnifyTracker<'db> {
+impl TyUnifyTracker {
     pub fn fresh_infer(
         &mut self,
         max_universe: HrtbUniverse,
-        source_info: InferTyVarSourceInfo<'db>,
+        source_info: InferTyVarSourceInfo,
         perm_set: SimpleTySet,
     ) -> InferTyVar {
         let var = self.next_infer();
@@ -73,7 +73,7 @@ impl<'db> TyUnifyTracker<'db> {
     pub fn fresh_universal(
         &mut self,
         in_universe: HrtbUniverse,
-        source_info: UniversalTyRootSourceInfo<'db>,
+        source_info: UniversalTyRootSourceInfo,
     ) -> UniversalTyRoot {
         self.universals.push(UniversalTyVarDescriptor {
             in_universe,
@@ -84,18 +84,18 @@ impl<'db> TyUnifyTracker<'db> {
     pub fn lookup_universal_root_src_info(
         &self,
         idx: UniversalTyRoot,
-    ) -> UniversalTyRootSourceInfo<'db> {
+    ) -> UniversalTyRootSourceInfo {
         self.universals[idx].source_info
     }
 
-    pub fn lookup_infer_src_info(&self, var: InferTyVar) -> InferTyVarSourceInfo<'db> {
+    pub fn lookup_infer_src_info(&self, var: InferTyVar) -> InferTyVarSourceInfo {
         self.disjoint[var.index()].source_info.clone()
     }
 
     pub fn lookup_universal_hrtb_universe(
         &self,
-        s: &'db Session,
-        ty: UniversalTy<'db>,
+        s: &Session,
+        ty: UniversalTy,
     ) -> &HrtbUniverse {
         match ty {
             UniversalTy::Root(var) => &self.universals[var].in_universe,
@@ -105,7 +105,7 @@ impl<'db> TyUnifyTracker<'db> {
         }
     }
 
-    pub fn lookup_infer(&self, var: InferTyVar) -> Result<Ty<'db>, FloatingInferVar<'_>> {
+    pub fn lookup_infer(&self, var: InferTyVar) -> Result<Ty, FloatingInferVar<'_>> {
         let root_var = self.disjoint.root_of(var.index());
 
         match self.disjoint[root_var].root.as_ref().unwrap() {
@@ -135,7 +135,7 @@ impl<'db> TyUnifyTracker<'db> {
         *max_universe = max_universe.min(other).clone();
     }
 
-    pub fn assign_floating_infer_to_non_var(&mut self, var: InferTyVar, ty: Ty<'db>) {
+    pub fn assign_floating_infer_to_non_var(&mut self, var: InferTyVar, ty: Ty) {
         let root_idx = self.disjoint.root_of(var.index());
         let root = self.disjoint[root_idx].root.as_mut().unwrap();
 
@@ -152,7 +152,7 @@ impl<'db> TyUnifyTracker<'db> {
 
     pub fn union_unrelated_infer_floating(
         &mut self,
-        s: &'db Session,
+        s: &Session,
         lhs: InferTyVar,
         rhs: InferTyVar,
     ) {
@@ -202,7 +202,7 @@ impl<'db> TyUnifyTracker<'db> {
 
     pub fn restrict_perm_set_of_floating(
         &mut self,
-        s: &'db Session,
+        s: &Session,
         lhs: InferTyVar,
         rhs: SimpleTySet,
     ) {

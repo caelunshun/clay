@@ -10,8 +10,8 @@ use clay_core::FastHashMap;
 
 // === Driver === //
 
-impl<'db> TyCtxt<'db, '_> {
-    pub fn type_check_function(&self, def: Obj<'db, FnDef<'db>>) {
+impl TyCtxt< '_> {
+    pub fn type_check_function(&self, def: Obj< FnDef>) {
         let s = self.session();
 
         // Setup a `ClauseCx` for signature validation.
@@ -82,23 +82,23 @@ impl<'db> TyCtxt<'db, '_> {
 
 // === BodyCtxt === //
 
-pub(super) struct BodyCtxt<'db, 'a, 'b> {
-    pub ccx: &'a mut ClauseCx<'db, 'b>,
-    pub def: Obj<'db, FnDef<'db>>,
-    pub import_env: &'a ClauseImportEnv<'db>,
-    pub local_types: FastHashMap<Obj<'db, HirLocal<'db>>, Ty<'db>>,
-    pub block_break_demands: FastHashMap<HirLabelledBlock<'db>, Option<Ty<'db>>>,
-    pub confirm_state: BodyCtxtConfirmState<'db, 'a, 'b>,
-    pub thir_builder: &'a ObjBuilder<'db>,
-    pub return_ty: Ty<'db>,
+pub(super) struct BodyCtxt< 'a, 'b> {
+    pub ccx: &'a mut ClauseCx< 'b>,
+    pub def: Obj< FnDef>,
+    pub import_env: &'a ClauseImportEnv,
+    pub local_types: FastHashMap<Obj< HirLocal>, Ty>,
+    pub block_break_demands: FastHashMap<HirLabelledBlock, Option<Ty>>,
+    pub confirm_state: BodyCtxtConfirmState< 'a, 'b>,
+    pub thir_builder: &'a ObjBuilder,
+    pub return_ty: Ty,
 }
 
-impl<'db, 'a, 'b> BodyCtxt<'db, 'a, 'b> {
+impl< 'a, 'b> BodyCtxt< 'a, 'b> {
     pub fn new(
-        ccx: &'a mut ClauseCx<'db, 'b>,
-        def: Obj<'db, FnDef<'db>>,
-        import_env: &'a ClauseImportEnv<'db>,
-        thir_builder: &'a ObjBuilder<'db>,
+        ccx: &'a mut ClauseCx< 'b>,
+        def: Obj< FnDef>,
+        import_env: &'a ClauseImportEnv,
+        thir_builder: &'a ObjBuilder,
     ) -> Self {
         let s = ccx.session();
 
@@ -116,32 +116,32 @@ impl<'db, 'a, 'b> BodyCtxt<'db, 'a, 'b> {
         }
     }
 
-    pub fn session(&self) -> &'db Session {
+    pub fn session(&self) -> &Session {
         self.ccx.session()
     }
 
-    pub fn lang_items(&self) -> &'b LangItems<'db> {
+    pub fn lang_items(&self) -> &'b LangItems {
         self.ccx().lang_items()
     }
 
-    pub fn thir_builder(&self) -> &'a ObjBuilder<'db> {
+    pub fn thir_builder(&self) -> &'a ObjBuilder {
         self.thir_builder
     }
 
-    pub fn item(&self) -> Obj<'db, Item<'db>> {
+    pub fn item(&self) -> Obj< Item> {
         let s = self.session();
         self.def.r(s).owner.as_item(s)
     }
 
-    pub fn ccx(&self) -> &ClauseCx<'db, 'b> {
+    pub fn ccx(&self) -> &ClauseCx< 'b> {
         self.ccx
     }
 
-    pub fn ccx_mut(&mut self) -> &mut ClauseCx<'db, 'b> {
+    pub fn ccx_mut(&mut self) -> &mut ClauseCx< 'b> {
         self.ccx
     }
 
-    pub fn type_of_local(&mut self, local: Obj<'db, HirLocal<'db>>) -> Ty<'db> {
+    pub fn type_of_local(&mut self, local: Obj< HirLocal>) -> Ty {
         let s = self.session();
 
         *self.local_types.entry(local).or_insert_with(|| {

@@ -21,10 +21,10 @@ use std::mem;
 
 // === Handles === //
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, SalsaValue)]
-pub enum AnyItemId<'db> {
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub enum AnyItemId {
     Local(BuilderItemId),
-    Extern(Obj<'db, Item<'db>>),
+    Extern(Obj< Item>),
 }
 
 define_index_type! {
@@ -38,48 +38,48 @@ impl BuilderItemId {
 
 // === BuilderModuleTree === //
 
-pub struct BuilderModuleTree<'db> {
-    session: &'db Session,
-    items: IndexVec<BuilderItemId, BuilderItem<'db>>,
+pub struct BuilderModuleTree {
+    session: &Session,
+    items: IndexVec<BuilderItemId, BuilderItem>,
 }
 
-struct BuilderItem<'db> {
+struct BuilderItem {
     direct_parent: Option<BuilderItemId>,
     category: ItemCategory,
-    name: Option<Ident<'db>>,
-    public_path: Option<Symbol<'db>>,
-    glob_uses: Vec<BuilderGlobUse<'db>>,
-    direct_uses: FastIndexMap<Symbol<'db>, BuilderDirectUse<'db>>,
+    name: Option<Ident>,
+    public_path: Option<Symbol>,
+    glob_uses: Vec<BuilderGlobUse>,
+    direct_uses: FastIndexMap<Symbol, BuilderDirectUse>,
 }
 
-struct BuilderGlobUse<'db> {
-    span: Span<'db>,
-    visibility: BuilderVisibility<'db>,
-    target: CachedPath<'db>,
+struct BuilderGlobUse {
+    span: Span,
+    visibility: BuilderVisibility,
+    target: CachedPath,
 }
 
-struct BuilderDirectUse<'db> {
-    name: Ident<'db>,
-    visibility: BuilderVisibility<'db>,
-    target: CachedPath<'db>,
+struct BuilderDirectUse {
+    name: Ident,
+    visibility: BuilderVisibility,
+    target: CachedPath,
     is_direct_child: bool,
 }
 
-enum CachedPath<'db> {
+enum CachedPath {
     Ignore,
-    Unresolved(AstBarePath<'db>),
-    Resolved(AnyItemId<'db>),
+    Unresolved(AstBarePath),
+    Resolved(AnyItemId),
 }
 
 #[derive(Clone)]
-enum BuilderVisibility<'db> {
+enum BuilderVisibility {
     Pub,
     PubInResolved(BuilderItemId),
-    PubInUnresolved(AstBarePath<'db>),
+    PubInUnresolved(AstBarePath),
 }
 
-impl<'db> BuilderModuleTree<'db> {
-    pub fn new(s: &'db Session) -> Self {
+impl BuilderModuleTree {
+    pub fn new(s: &Session) -> Self {
         Self {
             session: s,
             items: IndexVec::from_iter([
@@ -103,11 +103,11 @@ impl<'db> BuilderModuleTree<'db> {
         }
     }
 
-    pub fn session(&self) -> &'db Session {
+    pub fn session(&self) -> &Session {
         self.session
     }
 
-    fn push_direct_use(&mut self, target: BuilderItemId, direct: BuilderDirectUse<'db>) {
+    fn push_direct_use(&mut self, target: BuilderItemId, direct: BuilderDirectUse) {
         let s = self.session();
         let target_category = self.items[target].category;
 
@@ -136,9 +136,9 @@ impl<'db> BuilderModuleTree<'db> {
     pub fn push_named_item(
         &mut self,
         parent: BuilderItemId,
-        visibility: AstVisibility<'db>,
+        visibility: AstVisibility,
         category: ItemCategory,
-        name: Ident<'db>,
+        name: Ident,
     ) -> BuilderItemId {
         let child = self.items.push(BuilderItem {
             direct_parent: Some(parent),
@@ -166,7 +166,7 @@ impl<'db> BuilderModuleTree<'db> {
         &mut self,
         parent: BuilderItemId,
         category: ItemCategory,
-        name: Option<Ident<'db>>,
+        name: Option<Ident>,
     ) -> BuilderItemId {
         self.items.push(BuilderItem {
             direct_parent: Some(parent),
@@ -181,8 +181,8 @@ impl<'db> BuilderModuleTree<'db> {
     pub fn push_glob_use(
         &mut self,
         parent: BuilderItemId,
-        visibility: AstVisibility<'db>,
-        path: AstBarePath<'db>,
+        visibility: AstVisibility,
+        path: AstBarePath,
     ) {
         self.items[parent].glob_uses.push(BuilderGlobUse {
             span: path.span,
@@ -194,9 +194,9 @@ impl<'db> BuilderModuleTree<'db> {
     pub fn push_glob_external_use(
         &mut self,
         parent: BuilderItemId,
-        span: Span<'db>,
-        visibility: AstVisibility<'db>,
-        target: Obj<'db, Item<'db>>,
+        span: Span,
+        visibility: AstVisibility,
+        target: Obj< Item>,
     ) {
         self.items[parent].glob_uses.push(BuilderGlobUse {
             span,
@@ -208,9 +208,9 @@ impl<'db> BuilderModuleTree<'db> {
     pub fn push_single_use(
         &mut self,
         parent: BuilderItemId,
-        visibility: AstVisibility<'db>,
-        name: Ident<'db>,
-        path: AstBarePath<'db>,
+        visibility: AstVisibility,
+        name: Ident,
+        path: AstBarePath,
     ) {
         self.push_direct_use(
             parent,
@@ -226,9 +226,9 @@ impl<'db> BuilderModuleTree<'db> {
     pub fn push_single_external_use(
         &mut self,
         parent: BuilderItemId,
-        visibility: AstVisibility<'db>,
-        name: Ident<'db>,
-        target: Obj<'db, Item<'db>>,
+        visibility: AstVisibility,
+        name: Ident,
+        target: Obj< Item>,
     ) {
         self.push_direct_use(
             parent,
@@ -243,9 +243,9 @@ impl<'db> BuilderModuleTree<'db> {
 
     pub fn freeze_and_check(
         mut self,
-        hir_builder: &ObjBuilder<'db>,
-        krate: Obj<'db, Crate<'db>>,
-    ) -> IndexVec<BuilderItemId, Obj<'db, Item<'db>>> {
+        hir_builder: &ObjBuilder,
+        krate: Obj< Crate>,
+    ) -> IndexVec<BuilderItemId, Obj< Item>> {
         let s = self.session();
 
         // Determine public paths for each module.
@@ -273,10 +273,10 @@ impl<'db> BuilderModuleTree<'db> {
 
         // Normalize all visibilities.
         for item_id in self.items.indices() {
-            fn resolve_visibility<'db>(
-                tree: &mut BuilderModuleTree<'db>,
+            fn resolve_visibility(
+                tree: &mut BuilderModuleTree,
                 within: BuilderItemId,
-                fetch: impl for<'a> Fn(&'a mut BuilderModuleTree<'db>) -> &'a mut BuilderVisibility<'db>,
+                fetch: impl for<'a> Fn(&'a mut BuilderModuleTree) -> &'a mut BuilderVisibility,
             ) {
                 let vis = fetch(tree);
 
@@ -425,7 +425,7 @@ impl<'db> BuilderModuleTree<'db> {
         out_items
     }
 
-    fn path(&self, prefix: Symbol<'db>, target: BuilderItemId) -> ItemPathFmt<'db> {
+    fn path(&self, prefix: Symbol, target: BuilderItemId) -> ItemPathFmt {
         ItemPathFmt {
             prefix,
             main_part: self.items[target].public_path.unwrap(),
@@ -433,10 +433,10 @@ impl<'db> BuilderModuleTree<'db> {
     }
 }
 
-fn convert_visibility<'db>(
+fn convert_visibility(
     self_mod: BuilderItemId,
-    ast: AstVisibility<'db>,
-) -> BuilderVisibility<'db> {
+    ast: AstVisibility,
+) -> BuilderVisibility {
     match ast.kind {
         AstVisibilityKind::Implicit | AstVisibilityKind::Priv => {
             BuilderVisibility::PubInResolved(self_mod)
@@ -447,14 +447,14 @@ fn convert_visibility<'db>(
 }
 
 #[derive(Copy, Clone)]
-struct ModuleTreeVisibilityCx<'db, 'a>(&'a BuilderModuleTree<'db>);
+struct ModuleTreeVisibilityCx< 'a>(&'a BuilderModuleTree);
 
-impl<'db> VisibilityResolver<'db> for ModuleTreeVisibilityCx<'db, '_> {}
+impl VisibilityResolver for ModuleTreeVisibilityCx< '_> {}
 
-impl<'db> PathResolver<'db> for ModuleTreeVisibilityCx<'db, '_> {
+impl PathResolver for ModuleTreeVisibilityCx< '_> {
     type Item = BuilderItemId;
 
-    fn session(&self) -> &'db Session {
+    fn session(&self) -> &Session {
         self.0.session()
     }
 
@@ -470,7 +470,7 @@ impl<'db> PathResolver<'db> for ModuleTreeVisibilityCx<'db, '_> {
         Some(BuilderItemId::PRELUDE)
     }
 
-    fn path(&self, def: Self::Item) -> ItemPathFmt<'db> {
+    fn path(&self, def: Self::Item) -> ItemPathFmt {
         let s = self.session();
         self.0.path(symbol!(s, "crate"), def)
     }
@@ -479,7 +479,7 @@ impl<'db> PathResolver<'db> for ModuleTreeVisibilityCx<'db, '_> {
         0
     }
 
-    fn global_use_span(&mut self, _curr: Self::Item, _use_idx: u32) -> Span<'db> {
+    fn global_use_span(&mut self, _curr: Self::Item, _use_idx: u32) -> Span {
         unreachable!()
     }
 
@@ -496,7 +496,7 @@ impl<'db> PathResolver<'db> for ModuleTreeVisibilityCx<'db, '_> {
         &mut self,
         _vis_ctxt: Self::Item,
         curr: Self::Item,
-        name: Symbol<'db>,
+        name: Symbol,
     ) -> Result<Self::Item, StepLookupError> {
         match self.0.items[curr].direct_uses[&name].target {
             CachedPath::Resolved(AnyItemId::Local(target)) => Ok(target),
@@ -505,15 +505,15 @@ impl<'db> PathResolver<'db> for ModuleTreeVisibilityCx<'db, '_> {
     }
 }
 
-struct ModuleTreeSolverCx<'db, 'a> {
-    builder: &'a mut BuilderModuleTree<'db>,
-    wip_root: Obj<'db, Item<'db>>,
+struct ModuleTreeSolverCx< 'a> {
+    builder: &'a mut BuilderModuleTree,
+    wip_root: Obj< Item>,
 }
 
-impl<'db> PathResolver<'db> for ModuleTreeSolverCx<'db, '_> {
-    type Item = AnyItemId<'db>;
+impl PathResolver for ModuleTreeSolverCx< '_> {
+    type Item = AnyItemId;
 
-    fn session(&self) -> &'db Session {
+    fn session(&self) -> &Session {
         self.builder.session()
     }
 
@@ -542,7 +542,7 @@ impl<'db> PathResolver<'db> for ModuleTreeSolverCx<'db, '_> {
         }
     }
 
-    fn path(&self, def: Self::Item) -> ItemPathFmt<'db> {
+    fn path(&self, def: Self::Item) -> ItemPathFmt {
         let s = self.session();
 
         match def {
@@ -560,7 +560,7 @@ impl<'db> PathResolver<'db> for ModuleTreeSolverCx<'db, '_> {
         }
     }
 
-    fn global_use_span(&mut self, curr: Self::Item, use_idx: u32) -> Span<'db> {
+    fn global_use_span(&mut self, curr: Self::Item, use_idx: u32) -> Span {
         match curr {
             AnyItemId::Local(curr) => self.builder.items[curr].glob_uses[use_idx as usize].span,
             AnyItemId::Extern(curr) => {
@@ -613,7 +613,7 @@ impl<'db> PathResolver<'db> for ModuleTreeSolverCx<'db, '_> {
         &mut self,
         vis_ctxt: Self::Item,
         curr: Self::Item,
-        name: Symbol<'db>,
+        name: Symbol,
     ) -> Result<Self::Item, StepLookupError> {
         let curr = match curr {
             AnyItemId::Local(curr) => curr,
@@ -655,13 +655,13 @@ impl<'db> PathResolver<'db> for ModuleTreeSolverCx<'db, '_> {
     }
 }
 
-impl<'db> ModuleTreeSolverCx<'db, '_> {
+impl ModuleTreeSolverCx< '_> {
     fn stash_path(
         &mut self,
         path_owner: BuilderItemId,
-        fetch: impl Fn(&mut Self) -> &mut CachedPath<'db>,
+        fetch: impl Fn(&mut Self) -> &mut CachedPath,
         for_use: Option<ItemPurpose>,
-    ) -> Option<AnyItemId<'db>> {
+    ) -> Option<AnyItemId> {
         let path = fetch(self);
 
         match path {

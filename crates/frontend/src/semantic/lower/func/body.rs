@@ -27,12 +27,12 @@ use std::{fmt, mem};
 
 // === Body lowering === //
 
-impl<'db> IntraItemLowerCtxt<'db, '_> {
+impl IntraItemLowerCtxt< '_> {
     pub fn lookup_label(
         &mut self,
-        expr_span: Span<'db>,
-        label: Option<Lifetime<'db>>,
-    ) -> Result<HirLabelledBlock<'db>, ErrorGuaranteed> {
+        expr_span: Span,
+        label: Option<Lifetime>,
+    ) -> Result<HirLabelledBlock, ErrorGuaranteed> {
         let s = self.session;
 
         let Some(label) = label else {
@@ -53,10 +53,10 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn lower_block_with_label(
         &mut self,
-        owner: HirLabelledBlock<'db>,
-        label: Option<Lifetime<'db>>,
-        block: &AstBlock<'db>,
-    ) -> Obj<'db, HirBlock<'db>> {
+        owner: HirLabelledBlock,
+        label: Option<Lifetime>,
+        block: &AstBlock,
+    ) -> Obj< HirBlock> {
         self.scoped(|this| {
             if let Some(label) = label {
                 this.block_label_names.define(label.name, owner);
@@ -85,16 +85,16 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn lower_opt_block(
         &mut self,
-        block: Option<&AstBlock<'db>>,
-    ) -> Option<Obj<'db, HirBlock<'db>>> {
+        block: Option<&AstBlock>,
+    ) -> Option<Obj< HirBlock>> {
         block.map(|block| self.lower_block(block))
     }
 
-    pub fn lower_block(&mut self, block: &AstBlock<'db>) -> Obj<'db, HirBlock<'db>> {
+    pub fn lower_block(&mut self, block: &AstBlock) -> Obj< HirBlock> {
         self.scoped(|this| this.lower_block_inner(block))
     }
 
-    fn lower_block_inner(&mut self, block: &AstBlock<'db>) -> Obj<'db, HirBlock<'db>> {
+    fn lower_block_inner(&mut self, block: &AstBlock) -> Obj< HirBlock> {
         let builder = self.hir_builder;
 
         let stmts = block
@@ -113,7 +113,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
         .alloc_obj(builder)
     }
 
-    pub fn lower_block_as_expr(&mut self, block: &AstBlock<'db>) -> Obj<'db, HirExpr<'db>> {
+    pub fn lower_block_as_expr(&mut self, block: &AstBlock) -> Obj< HirExpr> {
         let s = self.session;
         let builder = self.hir_builder;
 
@@ -126,7 +126,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
         .alloc_obj(builder)
     }
 
-    pub fn lower_stmt(&mut self, stmt: &AstStmt<'db>) -> Option<HirStmt<'db>> {
+    pub fn lower_stmt(&mut self, stmt: &AstStmt) -> Option<HirStmt> {
         let s = self.session;
         let builder = self.hir_builder;
 
@@ -160,7 +160,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
         }
     }
 
-    pub fn lower_exprs(&mut self, exprs: &[AstExpr<'db>]) -> ObjPtrList<'db, HirExpr<'db>> {
+    pub fn lower_exprs(&mut self, exprs: &[AstExpr]) -> ObjPtrList< HirExpr> {
         let builder = self.hir_builder;
 
         exprs
@@ -171,16 +171,16 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn lower_opt_expr(
         &mut self,
-        expr: Option<&AstExpr<'db>>,
-    ) -> Option<Obj<'db, HirExpr<'db>>> {
+        expr: Option<&AstExpr>,
+    ) -> Option<Obj< HirExpr>> {
         expr.map(|v| self.lower_expr(v))
     }
 
     pub fn lower_opt_expr_or_unit(
         &mut self,
-        parent_span: Span<'db>,
-        expr: Option<&AstExpr<'db>>,
-    ) -> Obj<'db, HirExpr<'db>> {
+        parent_span: Span,
+        expr: Option<&AstExpr>,
+    ) -> Obj< HirExpr> {
         let builder = self.hir_builder;
 
         match expr {
@@ -193,7 +193,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
         }
     }
 
-    pub fn lower_expr(&mut self, ast: &AstExpr<'db>) -> Obj<'db, HirExpr<'db>> {
+    pub fn lower_expr(&mut self, ast: &AstExpr) -> Obj< HirExpr> {
         let s = self.session;
         let builder = self.hir_builder;
 
@@ -530,9 +530,9 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn lower_range_expr(
         &mut self,
-        span: Span<'db>,
-        ast: &AstRangeExpr<'db>,
-    ) -> HirRangeExpr<'db> {
+        span: Span,
+        ast: &AstRangeExpr,
+    ) -> HirRangeExpr {
         let mut limits = ast.limits;
 
         if ast.low.is_none() && ast.high.is_none() && ast.limits == AstRangeLimits::Closed {
@@ -547,13 +547,13 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
         }
     }
 
-    pub fn lower_let_chain(&mut self, expr: &AstExpr<'db>) -> Obj<'db, HirExpr<'db>> {
+    pub fn lower_let_chain(&mut self, expr: &AstExpr) -> Obj< HirExpr> {
         let s = self.session;
         let builder = self.hir_builder;
 
-        #[derive(Debug, Copy, Clone, SalsaValue)]
-        enum BrokenOutViolation<'db> {
-            NotYetReported(AstBinOpSpanned<'db>),
+        #[derive(Debug, Copy, Clone)]
+        enum BrokenOutViolation {
+            NotYetReported(AstBinOpSpanned),
             AlreadyReported(ErrorGuaranteed),
         }
 
@@ -626,7 +626,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
         self.recombine_right_associative_bin_op_chain(parts)
     }
 
-    pub fn lower_match_arm(&mut self, arm: &AstMatchArm<'db>) -> Obj<'db, HirMatchArm<'db>> {
+    pub fn lower_match_arm(&mut self, arm: &AstMatchArm) -> Obj< HirMatchArm> {
         self.scoped(|this| {
             let builder = this.hir_builder;
             let pat = this.lower_pat(&arm.pat);
@@ -643,7 +643,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
         })
     }
 
-    pub fn lower_lvalue(&mut self, expr: &AstExpr<'db>) -> Obj<'db, HirPat<'db>> {
+    pub fn lower_lvalue(&mut self, expr: &AstExpr) -> Obj< HirPat> {
         let s = self.session;
         let builder = self.hir_builder;
 
@@ -853,8 +853,8 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn lower_lvalue_list<'a>(
         &mut self,
-        exprs: impl IntoIterator<Item = &'a AstExpr<'db>, IntoIter: ExactSizeIterator>,
-    ) -> ObjPtrList<'db, HirPat<'db>>
+        exprs: impl IntoIterator<Item = &'a AstExpr, IntoIter: ExactSizeIterator>,
+    ) -> ObjPtrList< HirPat>
     where
         'db: 'a,
     {
@@ -869,8 +869,8 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
     pub fn lower_lvalue_list_front_and_tail<'a>(
         &mut self,
         kind_name: impl fmt::Display,
-        exprs: impl IntoIterator<Item = &'a AstExpr<'db>>,
-    ) -> HirPatListFrontAndTail<'db>
+        exprs: impl IntoIterator<Item = &'a AstExpr>,
+    ) -> HirPatListFrontAndTail
     where
         'db: 'a,
     {
@@ -887,12 +887,12 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
 // === Utils === //
 
-impl<'db> IntraItemLowerCtxt<'db, '_> {
+impl IntraItemLowerCtxt< '_> {
     pub fn flatten_right_associative_bin_op_chain<'ast>(
         &mut self,
-        expr: &'ast AstExpr<'db>,
+        expr: &'ast AstExpr,
         mut filter_op: impl FnMut(AstBinOpKind) -> bool,
-    ) -> Vec<(Option<AstBinOpSpanned<'db>>, &'ast AstExpr<'db>)> {
+    ) -> Vec<(Option<AstBinOpSpanned>, &'ast AstExpr)> {
         let mut accum = Vec::new();
         let mut finger = expr;
 
@@ -915,8 +915,8 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn recombine_right_associative_bin_op_chain(
         &mut self,
-        parts: impl IntoIterator<Item = (Option<AstBinOpSpanned<'db>>, Obj<'db, HirExpr<'db>>)>,
-    ) -> Obj<'db, HirExpr<'db>> {
+        parts: impl IntoIterator<Item = (Option<AstBinOpSpanned>, Obj< HirExpr>)>,
+    ) -> Obj< HirExpr> {
         let s = self.session;
         let builder = self.hir_builder;
 

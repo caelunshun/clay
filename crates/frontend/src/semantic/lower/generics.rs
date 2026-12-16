@@ -32,11 +32,11 @@ use std::iter;
 
 // === Generic definition lowering === //
 
-fn lower_generic_defs<'db, 'ast>(
-    builder: &ObjBuilder<'db>,
-    binder: &mut GenericBinder<'db>,
-    ast: &'ast AstGenericParamList<'db>,
-    generic_clause_lists: &mut Vec<Option<&'ast AstTraitClauseList<'db>>>,
+fn lower_generic_defs< 'ast>(
+    builder: &ObjBuilder,
+    binder: &mut GenericBinder,
+    ast: &'ast AstGenericParamList,
+    generic_clause_lists: &mut Vec<Option<&'ast AstTraitClauseList>>,
 ) {
     for def in &ast.list {
         let Some(def_kind) = def.kind.as_generic_def() else {
@@ -75,7 +75,7 @@ fn lower_generic_defs<'db, 'ast>(
     }
 }
 
-fn check_generic_defs_for_duplicates<'db>(defs: impl IntoIterator<Item = AnyGenericIdent<'db>>) {
+fn check_generic_defs_for_duplicates(defs: impl IntoIterator<Item = AnyGenericIdent>) {
     let mut bound_re_names = FastHashMap::default();
     let mut bound_ty_names = FastHashMap::default();
 
@@ -105,20 +105,20 @@ fn check_generic_defs_for_duplicates<'db>(defs: impl IntoIterator<Item = AnyGene
     }
 }
 
-impl<'db, 'ast> InterItemLowerCtxt<'db, '_, '_, 'ast> {
+impl< 'ast> InterItemLowerCtxt< '_, '_, 'ast> {
     pub fn lower_generic_defs(
         &mut self,
-        binder: &mut GenericBinder<'db>,
-        ast: &'ast AstGenericParamList<'db>,
-        generic_clause_lists: &mut Vec<Option<&'ast AstTraitClauseList<'db>>>,
+        binder: &mut GenericBinder,
+        ast: &'ast AstGenericParamList,
+        generic_clause_lists: &mut Vec<Option<&'ast AstTraitClauseList>>,
     ) {
         lower_generic_defs(self.hir_builder, binder, ast, generic_clause_lists);
     }
 
     pub fn seal_generic_binder_with_checks(
         &mut self,
-        binder: GenericBinder<'db>,
-    ) -> Obj<'db, GenericBinder<'db>> {
+        binder: GenericBinder,
+    ) -> Obj< GenericBinder> {
         let s = self.session;
         let builder = self.hir_builder;
 
@@ -128,11 +128,11 @@ impl<'db, 'ast> InterItemLowerCtxt<'db, '_, '_, 'ast> {
     }
 }
 
-impl<'db> IntraItemLowerCtxt<'db, '_> {
+impl IntraItemLowerCtxt< '_> {
     pub fn lower_simple_generic_defs(
         &mut self,
-        ast: Option<&AstGenericParamList<'db>>,
-    ) -> Obj<'db, GenericBinder<'db>> {
+        ast: Option<&AstGenericParamList>,
+    ) -> Obj< GenericBinder> {
         let s = self.session;
         let builder = self.hir_builder;
 
@@ -155,7 +155,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
         binder
     }
 
-    pub fn define_generics_in_binder(&mut self, binder: Obj<'db, GenericBinder<'db>>) {
+    pub fn define_generics_in_binder(&mut self, binder: Obj< GenericBinder>) {
         let s = self.session;
 
         for generic in &binder.r(s).defs {
@@ -174,8 +174,8 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn lower_generic_def_clauses(
         &mut self,
-        generics: Obj<'db, GenericBinder<'db>>,
-        clause_lists: &[Option<&AstTraitClauseList<'db>>],
+        generics: Obj< GenericBinder>,
+        clause_lists: &[Option<&AstTraitClauseList>],
     ) {
         let s = self.session;
 
@@ -191,7 +191,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
         }
     }
 
-    pub fn define_hrtb_defs_for_ast(&mut self, ast: Option<&AstGenericParamList<'db>>) {
+    pub fn define_hrtb_defs_for_ast(&mut self, ast: Option<&AstGenericParamList>) {
         let Some(ast) = ast else {
             return;
         };
@@ -221,7 +221,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
         }
     }
 
-    pub fn check_hrtb_def_ast_for_duplicates(&mut self, ast: Option<&AstGenericParamList<'db>>) {
+    pub fn check_hrtb_def_ast_for_duplicates(&mut self, ast: Option<&AstGenericParamList>) {
         let Some(ast) = ast else {
             return;
         };
@@ -236,8 +236,8 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn lower_hrtb_def_clauses(
         &mut self,
-        ast: Option<&AstGenericParamList<'db>>,
-    ) -> SigHrtbDebruijnDefList<'db> {
+        ast: Option<&AstGenericParamList>,
+    ) -> SigHrtbDebruijnDefList {
         let s = self.session;
 
         let Some(ast) = ast else {
@@ -275,11 +275,11 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
 // === Complete generic lowering routines === //
 
-impl<'db> IntraItemLowerCtxt<'db, '_> {
+impl IntraItemLowerCtxt< '_> {
     pub fn lower_type_relative_generics(
         &mut self,
-        args: Option<&AstGenericParamList<'db>>,
-    ) -> Option<SigGenericList<'db>> {
+        args: Option<&AstGenericParamList>,
+    ) -> Option<SigGenericList> {
         let s = self.session;
 
         args.as_ref().map(|args| {
@@ -302,11 +302,11 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn lower_generics_of_entirely_positional(
         &mut self,
-        owner: Obj<'db, Item<'db>>,
-        binder: Obj<'db, GenericBinder<'db>>,
-        segment_span: Span<'db>,
-        generics: &[AstGenericParam<'db>],
-    ) -> SigGenericList<'db> {
+        owner: Obj< Item>,
+        binder: Obj< GenericBinder>,
+        segment_span: Span,
+        generics: &[AstGenericParam],
+    ) -> SigGenericList {
         let s = self.session;
 
         let (positional, associated) = self.lower_generic_params_syntactic(generics);
@@ -330,10 +330,10 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn lower_generics_of_trait_instance_in_fn(
         &mut self,
-        def: Obj<'db, TraitItem<'db>>,
-        segment_span: Span<'db>,
-        generics: Option<&AstGenericParamList<'db>>,
-    ) -> SigGenericList<'db> {
+        def: Obj< TraitItem>,
+        segment_span: Span,
+        generics: Option<&AstGenericParamList>,
+    ) -> SigGenericList {
         let s = self.session;
 
         let Some(generics) = generics else {
@@ -365,10 +365,10 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn lower_generics_of_trait_spec_in_fn(
         &mut self,
-        def: Obj<'db, TraitItem<'db>>,
-        segment_span: Span<'db>,
-        generics: Option<&AstGenericParamList<'db>>,
-    ) -> SigTraitParamList<'db> {
+        def: Obj< TraitItem>,
+        segment_span: Span,
+        generics: Option<&AstGenericParamList>,
+    ) -> SigTraitParamList {
         let s = self.session;
 
         let Some(generics) = generics else {
@@ -403,9 +403,9 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn lower_trait_instance_of_impl_block(
         &mut self,
-        for_trait: &AstTy<'db>,
-        body: &AstImplLikeBody<'db>,
-    ) -> Result<SigTraitInstance<'db>, ErrorGuaranteed> {
+        for_trait: &AstTy,
+        body: &AstImplLikeBody,
+    ) -> Result<SigTraitInstance, ErrorGuaranteed> {
         let s = self.session;
 
         // Lower target item.
@@ -527,18 +527,18 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
 // === Generic parameter lowering helpers === //
 
-#[derive(Debug, Copy, Clone, SalsaValue)]
-pub struct LoweredAssocConstraint<'db> {
-    pub span: Span<'db>,
-    pub name: Ident<'db>,
-    pub param: SigTraitParam<'db>,
+#[derive(Debug, Copy, Clone)]
+pub struct LoweredAssocConstraint {
+    pub span: Span,
+    pub name: Ident,
+    pub param: SigTraitParam,
 }
 
-impl<'db> IntraItemLowerCtxt<'db, '_> {
+impl IntraItemLowerCtxt< '_> {
     pub fn lower_generic_params_syntactic(
         &mut self,
-        params: &[AstGenericParam<'db>],
-    ) -> (Vec<SigTyOrRe<'db>>, Vec<LoweredAssocConstraint<'db>>) {
+        params: &[AstGenericParam],
+    ) -> (Vec<SigTyOrRe>, Vec<LoweredAssocConstraint>) {
         let s = self.session;
 
         let mut positional = Vec::<SigTyOrRe>::new();
@@ -546,7 +546,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
         let mut printed_ordering_err = false;
         let mut check_ordering =
-            |positional_span: Span<'db>, associated: &[LoweredAssocConstraint<'db>]| {
+            |positional_span: Span, associated: &[LoweredAssocConstraint]| {
                 if !printed_ordering_err && let Some(associated) = associated.first() {
                     Diag::anon_err("generic arguments must come before the first constraint")
                         .primary(positional_span, "generic argument")
@@ -558,7 +558,7 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
             };
 
         let mut mentioned_associations = FastHashMap::<Symbol, Span>::default();
-        let mut check_mention = |name: Ident<'db>| -> bool {
+        let mut check_mention = |name: Ident| -> bool {
             match mentioned_associations.entry(name.text) {
                 hash_map::Entry::Vacant(entry) => {
                     entry.insert(name.span);
@@ -625,11 +625,11 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn normalize_positional_generic_arity(
         &mut self,
-        binder: Obj<'db, GenericBinder<'db>>,
+        binder: Obj< GenericBinder>,
         binder_len_override: Option<u32>,
-        segment_span: Span<'db>,
-        orig_params: &[SigTyOrRe<'db>],
-    ) -> SigGenericList<'db> {
+        segment_span: Span,
+        orig_params: &[SigTyOrRe],
+    ) -> SigGenericList {
         normalize_positional_generic_arity(
             self.session,
             binder,
@@ -641,10 +641,10 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn synthesize_inferred_generics_for_elision(
         &self,
-        binder: Obj<'db, GenericBinder<'db>>,
+        binder: Obj< GenericBinder>,
         binder_len_override: Option<u32>,
-        segment_span: Span<'db>,
-    ) -> SigGenericList<'db> {
+        segment_span: Span,
+    ) -> SigGenericList {
         let s = self.session;
 
         let binder_len = binder_len_override.map_or(binder.r(s).defs.len(), |v| v as usize);
@@ -663,9 +663,9 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn construct_trait_spec_from_positionals(
         &mut self,
-        def: Obj<'db, TraitItem<'db>>,
-        params: SigGenericList<'db>,
-    ) -> Vec<SigTraitParam<'db>> {
+        def: Obj< TraitItem>,
+        params: SigGenericList,
+    ) -> Vec<SigTraitParam> {
         let s = self.session;
 
         debug_assert_eq!(
@@ -691,9 +691,9 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn construct_trait_instance_from_positionals(
         &mut self,
-        def: Obj<'db, TraitItem<'db>>,
-        params: SigGenericList<'db>,
-    ) -> SigGenericList<'db> {
+        def: Obj< TraitItem>,
+        params: SigGenericList,
+    ) -> SigGenericList {
         let s = self.session;
 
         debug_assert_eq!(
@@ -718,9 +718,9 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
     pub fn lower_associated_type_generic_params(
         &mut self,
-        def: Obj<'db, TraitItem<'db>>,
-        params: &mut [SigTraitParam<'db>],
-        associated: &[LoweredAssocConstraint<'db>],
+        def: Obj< TraitItem>,
+        params: &mut [SigTraitParam],
+        associated: &[LoweredAssocConstraint],
     ) {
         let s = self.session;
 
@@ -748,13 +748,13 @@ impl<'db> IntraItemLowerCtxt<'db, '_> {
 
 // === Cross-phase === //
 
-pub fn normalize_positional_generic_arity<'db>(
-    s: &'db Session,
-    binder: Obj<'db, GenericBinder<'db>>,
+pub fn normalize_positional_generic_arity(
+    s: &Session,
+    binder: Obj< GenericBinder>,
     binder_len_override: Option<u32>,
-    segment_span: Span<'db>,
-    orig_params: &[SigTyOrRe<'db>],
-) -> SigGenericList<'db> {
+    segment_span: Span,
+    orig_params: &[SigTyOrRe],
+) -> SigGenericList {
     let binder_len = binder_len_override.map_or(binder.r(s).defs.len(), |v| v as usize);
 
     let mut errored_out_missing = None;

@@ -13,18 +13,18 @@ use crate::{
 };
 use balsa::{Obj, Session};
 
-pub struct TyCtxt<'db, 'a> {
-    pub session: &'db Session,
-    pub impl_cache: &'a ImplCache<'db>,
-    pub lang_items: &'a LangItems<'db>,
+pub struct TyCtxt< 'a> {
+    pub session: &Session,
+    pub impl_cache: &'a ImplCache,
+    pub lang_items: &'a LangItems,
 }
 
-impl<'db, 'a> TyCtxt<'db, 'a> {
-    pub fn session(&self) -> &'db Session {
+impl< 'a> TyCtxt< 'a> {
+    pub fn session(&self) -> &Session {
         self.session
     }
 
-    pub fn check_crate(&self, krate: Obj<'db, Crate<'db>>) {
+    pub fn check_crate(&self, krate: Obj< Crate>) {
         let s = self.session();
 
         for &item in &**krate.r(s).items {
@@ -54,7 +54,7 @@ impl<'db, 'a> TyCtxt<'db, 'a> {
         }
     }
 
-    pub fn check_trait(&self, def: Obj<'db, TraitItem<'db>>) {
+    pub fn check_trait(&self, def: Obj< TraitItem>) {
         let s = self.session();
 
         let TraitItem {
@@ -85,7 +85,7 @@ impl<'db, 'a> TyCtxt<'db, 'a> {
         ccx.verify();
     }
 
-    pub fn visit_impl(&self, item: Obj<'db, ImplItem<'db>>) {
+    pub fn visit_impl(&self, item: Obj< ImplItem>) {
         let s = self.session();
 
         let ImplItem {
@@ -150,7 +150,7 @@ impl<'db, 'a> TyCtxt<'db, 'a> {
         ccx.verify();
     }
 
-    pub fn visit_adt(&self, def: Obj<'db, AdtItem<'db>>) {
+    pub fn visit_adt(&self, def: Obj< AdtItem>) {
         let s = self.session();
 
         // Setup a `ClauseCx` with our environment in mind.
@@ -177,9 +177,9 @@ impl<'db, 'a> TyCtxt<'db, 'a> {
 
     fn visit_adt_ctor(
         &self,
-        ccx: &mut ClauseCx<'db, '_>,
-        env: &ClauseImportEnv<'db>,
-        ctor: Obj<'db, AdtCtor<'db>>,
+        ccx: &mut ClauseCx< '_>,
+        env: &ClauseImportEnv,
+        ctor: Obj< AdtCtor>,
     ) {
         let s = self.session();
 
@@ -188,13 +188,13 @@ impl<'db, 'a> TyCtxt<'db, 'a> {
         }
     }
 
-    pub fn visit_fn_item(&self, def: Obj<'db, FnItem<'db>>) {
+    pub fn visit_fn_item(&self, def: Obj< FnItem>) {
         let s = self.session();
 
         self.visit_fn_def(*def.r(s).def);
     }
 
-    pub fn visit_type_alias_item(&self, def: Obj<'db, TypeAliasItem<'db>>) {
+    pub fn visit_type_alias_item(&self, def: Obj< TypeAliasItem>) {
         let s = self.session();
 
         // Setup a `ClauseCx` with our environment in mind.
@@ -212,9 +212,9 @@ impl<'db, 'a> TyCtxt<'db, 'a> {
 
     pub fn visit_generic_binder(
         &self,
-        ccx: &mut ClauseCx<'db, '_>,
-        env: &ClauseImportEnv<'db>,
-        generics: Obj<'db, GenericBinder<'db>>,
+        ccx: &mut ClauseCx< '_>,
+        env: &ClauseImportEnv,
+        generics: Obj< GenericBinder>,
     ) {
         let s = self.session();
 
@@ -228,7 +228,7 @@ impl<'db, 'a> TyCtxt<'db, 'a> {
         }
     }
 
-    pub fn visit_fn_def(&self, def: Obj<'db, FnDef<'db>>) {
+    pub fn visit_fn_def(&self, def: Obj< FnDef>) {
         self.type_check_function(def);
         self.build_function_mir(def);
         self.run_borrow_check(def);

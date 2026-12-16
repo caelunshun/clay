@@ -20,7 +20,7 @@ pub enum ItemPurpose {
 }
 
 impl ItemPurpose {
-    pub fn as_a_what<'db>(self, s: &'db Session) -> Symbol<'db> {
+    pub fn as_a_what(self, s: &Session) -> Symbol {
         match self {
             ItemPurpose::VisibilityTarget => symbol!(s, "a visibility target"),
             ItemPurpose::GlobUseTarget => symbol!(s, "a glob-use target"),
@@ -41,7 +41,7 @@ pub enum ItemCategory {
 }
 
 impl ItemCategory {
-    pub fn bare_what<'db>(self, s: &'db Session) -> Symbol<'db> {
+    pub fn bare_what(self, s: &Session) -> Symbol {
         match self {
             ItemCategory::Module => symbol!(s, "module"),
             ItemCategory::Impl => symbol!(s, "impl"),
@@ -54,7 +54,7 @@ impl ItemCategory {
         }
     }
 
-    pub fn a_what<'db>(self, s: &'db Session) -> Symbol<'db> {
+    pub fn a_what(self, s: &Session) -> Symbol {
         match self {
             ItemCategory::Module => symbol!(s, "a module"),
             ItemCategory::Impl => symbol!(s, "an impl"),
@@ -126,18 +126,18 @@ pub enum StepLookupError {
     NotVisible,
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub enum StepResolveError<'db, T> {
+#[derive(Debug, Clone)]
+pub enum StepResolveError< T> {
     CannotSuperInRoot,
     CannotKeywordOnNonModule(AstPathPartKw),
     DeniedVisibility,
-    Ambiguous([(T, Span<'db>); 2]),
+    Ambiguous([(T, Span); 2]),
     NotFound,
 }
 
-impl<'db, T: Handle> StepResolveError<'db, T> {
+impl< T: Handle> StepResolveError< T> {
     #[must_use]
-    pub fn bind(self, curr: T, part: AstPathPart<'db>) -> PathResolveError<'db, T> {
+    pub fn bind(self, curr: T, part: AstPathPart) -> PathResolveError< T> {
         PathResolveError {
             error: self,
             curr,
@@ -147,9 +147,9 @@ impl<'db, T: Handle> StepResolveError<'db, T> {
 
     pub fn emit(
         self,
-        resolver: &(impl ?Sized + PathResolver<'db, Item = T>),
+        resolver: &(impl ?Sized + PathResolver< Item = T>),
         curr: T,
-        part: AstPathPart<'db>,
+        part: AstPathPart,
     ) -> ErrorGuaranteed {
         let s = resolver.session();
 
@@ -199,26 +199,26 @@ impl<'db, T: Handle> StepResolveError<'db, T> {
     }
 }
 
-#[derive(Debug, Clone, SalsaValue)]
-pub struct PathResolveError<'db, T: Handle> {
-    pub error: StepResolveError<'db, T>,
+#[derive(Debug, Clone)]
+pub struct PathResolveError< T: Handle> {
+    pub error: StepResolveError< T>,
     pub curr: T,
-    pub part: AstPathPart<'db>,
+    pub part: AstPathPart,
 }
 
-impl<'db, T: Handle> PathResolveError<'db, T> {
-    pub fn emit(self, resolver: &(impl ?Sized + PathResolver<'db, Item = T>)) -> ErrorGuaranteed {
+impl< T: Handle> PathResolveError< T> {
+    pub fn emit(self, resolver: &(impl ?Sized + PathResolver< Item = T>)) -> ErrorGuaranteed {
         self.error.emit(resolver, self.curr, self.part)
     }
 }
 
-#[derive(Copy, Clone, SalsaValue)]
-pub struct ItemPathFmt<'db> {
-    pub prefix: Symbol<'db>,
-    pub main_part: Symbol<'db>,
+#[derive(Copy, Clone)]
+pub struct ItemPathFmt {
+    pub prefix: Symbol,
+    pub main_part: Symbol,
 }
 
-impl<'db> fmt::Display for ItemPathFmt<'db> {
+impl fmt::Display for ItemPathFmt {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         Session::with_attached(|s| {
             f.write_str(self.prefix.text(s))?;
@@ -241,10 +241,10 @@ bool_enum! {
     }
 }
 
-pub trait PathResolver<'db> {
+pub trait PathResolver {
     type Item: Handle;
 
-    fn session(&self) -> &'db Session;
+    fn session(&self) -> &Session;
 
     fn categorize(&self, def: Self::Item) -> ItemCategory;
 
@@ -252,11 +252,11 @@ pub trait PathResolver<'db> {
 
     fn scope_prelude(&self, def: Self::Item) -> Option<Self::Item>;
 
-    fn path(&self, def: Self::Item) -> ItemPathFmt<'db>;
+    fn path(&self, def: Self::Item) -> ItemPathFmt;
 
     fn global_use_count(&mut self, curr: Self::Item) -> u32;
 
-    fn global_use_span(&mut self, curr: Self::Item, use_idx: u32) -> Span<'db>;
+    fn global_use_span(&mut self, curr: Self::Item, use_idx: u32) -> Span;
 
     fn global_use_target(
         &mut self,
@@ -269,7 +269,7 @@ pub trait PathResolver<'db> {
         &mut self,
         vis_ctxt: Self::Item,
         curr: Self::Item,
-        name: Symbol<'db>,
+        name: Symbol,
     ) -> Result<Self::Item, StepLookupError>;
 
     fn is_descendant(&self, mut descendant: Self::Item, ancestor: Self::Item) -> bool {
@@ -337,8 +337,8 @@ pub trait PathResolver<'db> {
         local_crate_root: Self::Item,
         vis_ctxt: Self::Item,
         finger: Self::Item,
-        part: AstPathPart<'db>,
-    ) -> Result<Self::Item, StepResolveError<'db, Self::Item>> {
+        part: AstPathPart,
+    ) -> Result<Self::Item, StepResolveError< Self::Item>> {
         if is_root.is_truthy() {
             *is_root = IsSearchRoot::No;
 
@@ -360,8 +360,8 @@ pub trait PathResolver<'db> {
         local_crate_root: Self::Item,
         vis_ctxt: Self::Item,
         finger: Self::Item,
-        part: AstPathPart<'db>,
-    ) -> Result<Self::Item, StepResolveError<'db, Self::Item>> {
+        part: AstPathPart,
+    ) -> Result<Self::Item, StepResolveError< Self::Item>> {
         resolve_step_inner(
             self,
             local_crate_root,
@@ -376,8 +376,8 @@ pub trait PathResolver<'db> {
         &mut self,
         local_crate_root: Self::Item,
         origin: Self::Item,
-        path: &AstBarePath<'db>,
-    ) -> Result<Self::Item, PathResolveError<'db, Self::Item>> {
+        path: &AstBarePath,
+    ) -> Result<Self::Item, PathResolveError< Self::Item>> {
         let mut finger = origin;
 
         let mut is_root = IsSearchRoot::Yes;
@@ -399,7 +399,7 @@ pub trait PathResolver<'db> {
         &mut self,
         local_crate_root: Self::Item,
         origin: Self::Item,
-        path: &AstBarePath<'db>,
+        path: &AstBarePath,
     ) -> Result<Self::Item, ErrorGuaranteed> {
         self.try_resolve_bare_path(local_crate_root, origin, path)
             .map_err(|err| err.emit(self))
@@ -409,7 +409,7 @@ pub trait PathResolver<'db> {
         &mut self,
         local_crate_root: Self::Item,
         origin: Self::Item,
-        path: &AstBarePath<'db>,
+        path: &AstBarePath,
         purpose: Option<ItemPurpose>,
     ) -> Result<Self::Item, ErrorGuaranteed> {
         let s = self.session();
@@ -434,12 +434,12 @@ pub trait PathResolver<'db> {
     }
 }
 
-pub trait VisibilityResolver<'db>: PathResolver<'db> {
+pub trait VisibilityResolver: PathResolver {
     fn resolve_visibility_target(
         &mut self,
         local_crate_root: Self::Item,
         origin: Self::Item,
-        path: &AstBarePath<'db>,
+        path: &AstBarePath,
     ) -> Result<Self::Item, ErrorGuaranteed> {
         let target = self.resolve_bare_path_for_purpose(
             local_crate_root,
@@ -464,16 +464,16 @@ pub trait VisibilityResolver<'db>: PathResolver<'db> {
     }
 }
 
-fn resolve_step_inner<'db, R>(
+fn resolve_step_inner< R>(
     resolver: &mut R,
     local_crate_root: R::Item,
     vis_ctxt: R::Item,
     finger: R::Item,
-    part: AstPathPart<'db>,
+    part: AstPathPart,
     reentrant_glob_lookups: &mut FastHashSet<R::Item>,
-) -> Result<R::Item, StepResolveError<'db, R::Item>>
+) -> Result<R::Item, StepResolveError< R::Item>>
 where
-    R: ?Sized + PathResolver<'db>,
+    R: ?Sized + PathResolver,
 {
     // Handle special path parts.
     let part = match part.kind() {
@@ -522,7 +522,7 @@ where
         }
 
         // Collect resolutions
-        let mut first_resolution = None::<(R::Item, Span<'db>)>;
+        let mut first_resolution = None::<(R::Item, Span)>;
 
         for use_idx in 0..resolver.global_use_count(finger) {
             let target = match resolver.global_use_target(vis_ctxt, finger, use_idx) {
