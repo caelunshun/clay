@@ -947,7 +947,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 [[package]]
 name = "salsa"
 version = "0.28.7"
-source = "git+https://github.com/Radbuglet/salsa.git?branch=expose-curr-query-id#bb00fc8b3c86b1db4d556a1953e507be2e2d9089"
+source = "git+https://github.com/Radbuglet/salsa.git?branch=make-db-optional#c3878a3b671d77a5af35f39891acbd7bb5b43a21"
 dependencies = [
  "boxcar",
  "crossbeam-queue",
@@ -971,12 +971,12 @@ dependencies = [
 [[package]]
 name = "salsa-macro-rules"
 version = "0.28.7"
-source = "git+https://github.com/Radbuglet/salsa.git?branch=expose-curr-query-id#bb00fc8b3c86b1db4d556a1953e507be2e2d9089"
+source = "git+https://github.com/Radbuglet/salsa.git?branch=make-db-optional#c3878a3b671d77a5af35f39891acbd7bb5b43a21"
 
 [[package]]
 name = "salsa-macros"
 version = "0.28.7"
-source = "git+https://github.com/Radbuglet/salsa.git?branch=expose-curr-query-id#bb00fc8b3c86b1db4d556a1953e507be2e2d9089"
+source = "git+https://github.com/Radbuglet/salsa.git?branch=make-db-optional#c3878a3b671d77a5af35f39891acbd7bb5b43a21"
 dependencies = [
  "proc-macro2",
  "quote",

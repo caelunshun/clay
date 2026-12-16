@@ -15,8 +15,7 @@ pub(crate) struct BuilderInner {
 }
 
 pub(crate) struct BuilderEntry {
-    pub(crate) specify_fn:
-        unsafe fn(db: *const dyn Database, owner: salsa::Id, values: &[*const ()]),
+    pub(crate) specify_fn: unsafe fn(db: &dyn Database, owner: salsa::Id, values: &[*const ()]),
     pub(crate) values: Vec<*const ()>,
 }
 
@@ -48,21 +47,12 @@ impl<'db> ObjBuilder<'db> {
         self.session
     }
 
-    pub fn owner(&self) -> ObjOwner<'db> {
+    pub fn owner(&self) -> ObjOwner {
         ObjOwner::from_raw_id(self.inner.owner)
     }
 
-    pub fn alloc<K>(&self, value: K::Value) -> KeyedObj<'db, K::Value, K>
-    where
-        K: ObjKey<'db>,
-    {
-        unsafe fn specify_fn<'db, K: ObjKey<'db>>(
-            db: *const dyn Database,
-            owner: salsa::Id,
-            values: &[*const ()],
-        ) {
-            let db = unsafe { &*db };
-
+    pub fn alloc<K: ObjKey>(&self, value: K::Value) -> KeyedObj<K::Value, K> {
+        unsafe fn specify_fn<K: ObjKey>(db: &dyn Database, owner: salsa::Id, values: &[*const ()]) {
             let values = values
                 .iter()
                 .map(|&value| unsafe {

@@ -1,20 +1,19 @@
 use balsa::{
     LateInit, Obj, ObjBuilder, ObjIterExt, ObjPointee, ObjPtrIterExt as _, Session, obj_pointee,
-    salsa_value_type,
 };
-use salsa::{Database, DatabaseImpl, SalsaValue};
+use salsa::{Database, DatabaseImpl};
 
-#[derive(Debug, SalsaValue)]
-pub struct Foo<'db> {
-    bar: Option<Obj<'db, Foo<'db>>>,
+#[derive(Debug)]
+pub struct Foo {
+    bar: Option<Obj<Foo>>,
     baz: LateInit<u32>,
 }
 
-obj_pointee!(Foo<'db> => [no_eq]);
+obj_pointee!(Foo => [no_eq]);
 
 #[salsa::tracked]
-fn make_obj<'db>(db: &'db dyn Database) -> Obj<'db, Foo<'db>> {
-    Session::acquire(db, salsa_value_type!(obj<'db> Foo<'db>), |s| {
+fn make_obj(db: &dyn Database) -> Obj<Foo> {
+    Session::acquire(db, |s| {
         let builder = ObjBuilder::new(s, "my values", 0);
 
         let obj = Foo {
@@ -40,14 +39,14 @@ fn make_obj<'db>(db: &'db dyn Database) -> Obj<'db, Foo<'db>> {
     })
 }
 
-#[salsa::interned]
-pub struct UseObj<'db> {
-    ptr: Obj<'db, Foo<'db>>,
+#[salsa::interned(no_lifetime)]
+pub struct UseObj {
+    ptr: Obj<Foo>,
 }
 
 #[salsa::tracked]
-fn use_obj<'db>(db: &'db dyn Database, input: UseObj<'db>) {
-    Session::acquire(db, salsa_value_type!(()), |s| {
+fn use_obj(db: &dyn Database, input: UseObj) {
+    Session::acquire(db, |s| {
         dbg!(&input.ptr(s).r(s).bar);
     })
 }
@@ -56,16 +55,16 @@ fn main() {
     let db = DatabaseImpl::new();
 
     db.attach(|db| {
-        Session::acquire(db, salsa_value_type!(()), |db| {
-            let obj = make_obj(db);
-            dbg!(&obj.r(db).bar);
-            dbg!(&obj.r(db).bar as *const _);
+        Session::acquire(db, |s| {
+            let obj = make_obj(s);
+            dbg!(&obj.r(s).bar);
+            dbg!(&obj.r(s).bar as *const _);
 
-            let obj = make_obj(db);
-            dbg!(&obj.r(db).bar);
-            dbg!(&obj.r(db).bar as *const _);
+            let obj = make_obj(s);
+            dbg!(&obj.r(s).bar);
+            dbg!(&obj.r(s).bar as *const _);
 
-            use_obj(db, UseObj::new(db, obj));
+            use_obj(s, UseObj::new(s, obj));
         });
     });
 }

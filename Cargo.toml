@@ -50,7 +50,9 @@ z3 = "0.23.0"
 [workspace.dependencies.salsa]
 version = "0.28.7"
 git = "https://github.com/Radbuglet/salsa.git"
-branch = "expose-curr-query-id"
+# rev: `c3878a3b671d77a5af35f39891acbd7bb5b43a21`
+branch = "make-db-optional"
+# path = "../salsa"
 
 [workspace.dependencies.bumpalo]
 version = "3.20.3"

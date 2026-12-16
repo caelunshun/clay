@@ -1,4 +1,4 @@
-use crate::{SalsaValueType, builder::BuilderInner};
+use crate::builder::BuilderInner;
 use foldhash::HashMap;
 use salsa::{
     Database, DatabaseKeyIndex,
@@ -33,14 +33,7 @@ impl fmt::Debug for Session {
 }
 
 impl Session {
-    pub fn acquire<'db, R>(
-        db: &'db dyn Database,
-        ret_ty: R,
-        f: impl for<'s> FnOnce(&'s Session) -> R::WithLt<'s>,
-    ) -> R::WithLt<'db>
-    where
-        R: SalsaValueType,
-    {
+    pub fn acquire<R>(db: &dyn Database, f: impl FnOnce(&Session) -> R) -> R {
         let session = Session {
             db: NonNull::from(db),
             query_key: db.active_query_key(),
@@ -53,7 +46,7 @@ impl Session {
             SESSION_TLS.set(old);
         });
 
-        unsafe { ret_ty.upcast_lt(f(&session)) }
+        f(&session)
     }
 
     pub fn with_opt_attached<R>(f: impl FnOnce(Option<&Session>) -> R) -> R {
