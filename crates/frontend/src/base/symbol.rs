@@ -1,4 +1,5 @@
 use crate::utils::salsa::{debug_fmt_salsa_id, with_attached_database_assert};
+use balsa::Session;
 use compact_str::{CompactString, ToCompactString as _};
 use salsa::Database;
 use std::fmt::{self, Write};
@@ -31,7 +32,7 @@ struct SymbolInner {
 }
 
 impl Symbol {
-    pub fn new(db: &dyn Database, text: &str) -> Self {
+    pub fn new(text: &str) -> Self {
         #[derive(Hash)]
         struct Meow<'a>(&'a str);
 
@@ -47,9 +48,9 @@ impl Symbol {
             }
         }
 
-        Self {
-            inner: SymbolInner::new(db, Meow(text)),
-        }
+        Session::with_attached(|s| Self {
+            inner: SymbolInner::new(s, Meow(text)),
+        })
     }
 
     pub fn text(self, db: &dyn Database) -> &str {
@@ -57,18 +58,10 @@ impl Symbol {
     }
 }
 
-#[doc(hidden)]
-pub mod symbol_internals {
-    pub use super::symbol;
-    pub use balsa::Session;
-}
-
 #[macro_export]
 macro_rules! symbol {
     ($text:expr) => {
-        $crate::base::symbol_internals::Session::with_attached(|s| {
-            $crate::base::Symbol::new(s, const { $text })
-        })
+        $crate::base::Symbol::new(const { $text })
     };
 }
 

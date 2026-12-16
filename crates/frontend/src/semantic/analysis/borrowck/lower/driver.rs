@@ -35,21 +35,21 @@ impl TyCtxt<'_> {
     }
 }
 
-pub struct MirFromThirCtx<'db> {
-    pub tcx: &'db TyCtxt<'db>,
+pub struct MirFromThirCtx<'sess> {
+    pub tcx: &'sess TyCtxt<'sess>,
     pub def: Obj<FnDef>,
-    pub raw_builder: RawMirScopedBuilder<'db>,
-    pub trait_cache: TraitCache<'db>,
+    pub raw_builder: RawMirScopedBuilder<'sess>,
+    pub trait_cache: TraitCache<'sess>,
     pub labelled_scopes: FastHashMap<Obj<ThirExpr>, LabelledScope>,
     pub thir_locals: FastHashMap<Obj<ThirLocal>, MirLocalIdx>,
 }
 
-impl<'db> MirScopedBuilder<'db> for MirFromThirCtx<'db> {
-    fn raw_builder(&mut self) -> &mut RawMirScopedBuilder<'db> {
+impl<'sess> MirScopedBuilder<'sess> for MirFromThirCtx<'sess> {
+    fn raw_builder(&mut self) -> &mut RawMirScopedBuilder<'sess> {
         &mut self.raw_builder
     }
 
-    fn trait_cache(&mut self) -> &mut TraitCache<'db> {
+    fn trait_cache(&mut self) -> &mut TraitCache<'sess> {
         &mut self.trait_cache
     }
 }

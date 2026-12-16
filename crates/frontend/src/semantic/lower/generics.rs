@@ -21,19 +21,18 @@ use crate::{
     symbol,
     utils::{
         format::{SimpleListFormatGlue, format_list},
-        salsa::{ListIntern, ListInternExt},
+        salsa::{ListIntern, ListInternExt as _},
     },
 };
 use balsa::{LateInit, Obj, ObjBuilder, ObjPointee as _, Session};
 use clay_core::FastHashMap;
 use hashbrown::hash_map;
-use salsa::SalsaValue;
 use std::iter;
 
 // === Generic definition lowering === //
 
 fn lower_generic_defs<'ast>(
-    builder: &ObjBuilder,
+    builder: &ObjBuilder<'_>,
     binder: &mut GenericBinder,
     ast: &'ast AstGenericParamList,
     generic_clause_lists: &mut Vec<Option<&'ast AstTraitClauseList>>,
@@ -105,7 +104,7 @@ fn check_generic_defs_for_duplicates(defs: impl IntoIterator<Item = AnyGenericId
     }
 }
 
-impl<'ast> InterItemLowerCtxt<'_, '_, 'ast> {
+impl<'ast> InterItemLowerCtxt<'_, 'ast> {
     pub fn lower_generic_defs(
         &mut self,
         binder: &mut GenericBinder,
@@ -257,11 +256,11 @@ impl IntraItemLowerCtxt<'_> {
                     clauses: self.lower_clauses(clauses),
                 },
                 None => SigHrtbDebruijnDef {
-                    span: Span::dummy(s),
+                    span: Span::dummy(),
                     name: symbol!("error"),
                     kind: TyOrReKind::Ty,
                     clauses: SigTraitClauseList {
-                        span: Span::dummy(s),
+                        span: Span::dummy(),
                         elems: ListIntern::new_empty(s),
                     },
                 },

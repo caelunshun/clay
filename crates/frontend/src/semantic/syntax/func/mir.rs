@@ -12,7 +12,6 @@ use crate::{
 };
 use balsa::{Obj, Session};
 use index_vec::{IndexVec, define_index_type};
-use salsa::SalsaValue;
 use slotmap::{SecondaryMap, SlotMap, new_key_type};
 use smallvec::SmallVec;
 use std::{
@@ -1345,7 +1344,7 @@ pub enum MirPlaceElem {
 
 #[derive(Copy, Clone)]
 pub struct MirPrettyFmt<'a> {
-    pub session: &Session,
+    pub session: &'a Session,
     pub body: &'a MirBody,
     pub hooks: &'a (dyn 'a + MirPrettyFmtHooks),
 }
@@ -1373,15 +1372,15 @@ pub trait MirPrettyFmtHooks {
 }
 
 impl<'a> MirPrettyFmt<'a> {
-    pub const NO_HOOKS: &'static dyn for<'db2> MirPrettyFmtHooks<'db2> = {
+    pub const NO_HOOKS: &'static dyn MirPrettyFmtHooks = {
         struct Impl;
 
-        impl MirPrettyFmtHooks<'_> for Impl {}
+        impl MirPrettyFmtHooks for Impl {}
 
         &Impl
     };
 
-    pub fn new(session: &Session, body: &'a MirBody) -> Self {
+    pub fn new(session: &'a Session, body: &'a MirBody) -> Self {
         Self {
             session,
             body,
@@ -1389,7 +1388,7 @@ impl<'a> MirPrettyFmt<'a> {
         }
     }
 
-    pub fn session(&self) -> &Session {
+    pub fn session(&self) -> &'a Session {
         self.session
     }
 
@@ -1539,7 +1538,7 @@ impl<'a> MirPrettyFmt<'a> {
                     )?;
                 }
                 MirRvalue::Ref(muta, place) => {
-                    write!(f, "&{}{}", muta.opt_space_qual(s), self.place(*place))?;
+                    write!(f, "&{}{}", muta.opt_space_qual(), self.place(*place))?;
                 }
                 MirRvalue::Zst(ty) => {
                     write!(f, "zst({})", self.ty(*ty))?;
@@ -1552,7 +1551,7 @@ impl<'a> MirPrettyFmt<'a> {
                         f,
                         "{} {} {}",
                         self.operand(operands.0),
-                        kind.to_ast().punct().bare_name(s),
+                        kind.to_ast().punct().bare_name(),
                         self.operand(operands.1)
                     )?;
                 }
@@ -1560,7 +1559,7 @@ impl<'a> MirPrettyFmt<'a> {
                     write!(
                         f,
                         "{}{}",
-                        kind.to_ast().punct().bare_name(s),
+                        kind.to_ast().punct().bare_name(),
                         self.operand(*operand)
                     )?;
                 }

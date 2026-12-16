@@ -392,7 +392,7 @@ impl DurableSpan {
 }
 
 pub trait HasSpan {
-    fn span(&self, s: &Session) -> Span;
+    fn span(&self) -> Span;
 }
 
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]

@@ -4,7 +4,6 @@ use crate::{
     semantic::syntax::{AdtItem, Mutability, SimpleTyKind, TraitItem},
 };
 use balsa::Obj;
-use salsa::SalsaValue;
 
 list_intern! {
     pub TyShapeList = TyShape;
@@ -32,7 +31,7 @@ pub enum SolidTyShapeKind {
     /// - The remaining `trait_def.regular_generic_count` child types (minus the number of region
     ///   generics) represent the trait arguments.
     ///
-    TraitImpl(Obj< TraitItem>),
+    TraitImpl(Obj<TraitItem>),
 
     /// A top-level impl-cache type indicating the implementation of a specific method in an inherent
     /// `impl` block. This type has exactly one child type indicating the *receiver target*.
@@ -45,7 +44,7 @@ pub enum SolidTyShapeKind {
 
     Simple(SimpleTyKind),
     Reference(Mutability),
-    Adt(Obj< AdtItem>),
+    Adt(Obj<AdtItem>),
     Trait,
     Tuple(u32),
 

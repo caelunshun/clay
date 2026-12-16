@@ -42,8 +42,8 @@ use std::{cell::RefCell, fmt};
 //  - Consider avoiding `import_here` in type-checker entirely.
 // TODO: region-aware copy checks
 // TODO: mutability analysis
-impl TyCtxt< '_> {
-    pub fn run_borrow_check(&self, def: Obj< FnDef>) {
+impl TyCtxt<'_> {
+    pub fn run_borrow_check(&self, def: Obj<FnDef>) {
         let s = self.session();
 
         let Some(body) = &*def.r(s).mir_body else {
@@ -112,16 +112,16 @@ impl TyCtxt< '_> {
         let fmt_cx = MirPrettyFmt::new(s, body);
 
         if flags::should_print_mir_dataflow() {
-            pub struct FmtHooks< 'r, 'a> {
-                liveness_iter: RefCell<&'r mut DataflowView< 'a, PlaceSet>>,
-                occupancy_iter: RefCell<&'r mut DataflowView< 'a, PlaceSet>>,
+            pub struct FmtHooks<'r, 'a> {
+                liveness_iter: RefCell<&'r mut DataflowView<'a, PlaceSet>>,
+                occupancy_iter: RefCell<&'r mut DataflowView<'a, PlaceSet>>,
                 place_numbering: &'r PlaceNumbering,
             }
 
-            impl FmtHooks< '_, '_> {
+            impl FmtHooks<'_, '_> {
                 fn print_at(
                     &self,
-                    cx: &MirPrettyFmt< '_>,
+                    cx: &MirPrettyFmt<'_>,
                     f: &mut fmt::Formatter,
                     place: MirLocationAfter,
                 ) -> fmt::Result {
@@ -140,10 +140,10 @@ impl TyCtxt< '_> {
                 }
             }
 
-            impl< 'r, 'a> MirPrettyFmtHooks for FmtHooks< 'r, 'a> {
+            impl<'r, 'a> MirPrettyFmtHooks for FmtHooks<'r, 'a> {
                 fn start_of_block(
                     &self,
-                    cx: &MirPrettyFmt< '_>,
+                    cx: &MirPrettyFmt<'_>,
                     f: &mut fmt::Formatter<'_>,
                     block: MirBlockIdx,
                 ) -> fmt::Result {
@@ -152,7 +152,7 @@ impl TyCtxt< '_> {
 
                 fn after_stmt(
                     &self,
-                    cx: &MirPrettyFmt< '_>,
+                    cx: &MirPrettyFmt<'_>,
                     f: &mut fmt::Formatter<'_>,
                     stmt: MirStmtIdx,
                 ) -> fmt::Result {
@@ -382,8 +382,8 @@ impl TyCtxt< '_> {
     }
 }
 
-struct RegionTyCheckCx< 'a, 'b> {
-    ccx: &'a mut ClauseCx< 'b>,
+struct RegionTyCheckCx<'a, 'sess> {
+    ccx: &'a mut ClauseCx<'sess>,
     place_numbering: &'a PlaceNumbering,
     env: ClauseImportEnv,
     atomic_place_universals: &'a IndexVec<AtomicPlaceIdx, Re>,
@@ -391,8 +391,8 @@ struct RegionTyCheckCx< 'a, 'b> {
     body: &'a MirBody,
 }
 
-impl< 'a, 'b> RegionTyCheckCx< 'a, 'b> {
-    fn session(&self) -> &Session {
+impl<'a, 'sess> RegionTyCheckCx<'a, 'sess> {
+    fn session(&self) -> &'sess Session {
         self.ccx.session()
     }
 
@@ -521,12 +521,7 @@ impl< 'a, 'b> RegionTyCheckCx< 'a, 'b> {
         ty
     }
 
-    fn check_assign(
-        &mut self,
-        source_info: MirSourceInfo,
-        lhs: Ty,
-        rvalue: &MirRvalue,
-    ) {
+    fn check_assign(&mut self, source_info: MirSourceInfo, lhs: Ty, rvalue: &MirRvalue) {
         let s = self.session();
 
         match rvalue {

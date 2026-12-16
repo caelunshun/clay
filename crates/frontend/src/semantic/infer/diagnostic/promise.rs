@@ -30,15 +30,15 @@ impl PromiseProbe {
     }
 }
 
-pub type MultiPromise< E> = Promise< Vec<E>>;
+pub type MultiPromise<'sess, E> = Promise<'sess, Vec<E>>;
 
 #[must_use]
-pub struct Promise< E: 'db> {
-    builder: Rc<dyn 'db + PromiseNodeBuilder< Error = E>>,
+pub struct Promise<'sess, E: 'sess> {
+    builder: Rc<dyn 'sess + PromiseNodeBuilder<'sess, Error = E>>,
 }
 
-impl< E: 'db> Promise< E> {
-    pub fn new() -> (Self, PromiseHandle< E>) {
+impl<'sess, E: 'sess> Promise<'sess, E> {
+    pub fn new() -> (Self, PromiseHandle<'sess, E>) {
         let node = Rc::new(PromiseNodeOrigin::default());
 
         let promise = Promise {
@@ -55,10 +55,10 @@ impl< E: 'db> Promise< E> {
         }
     }
 
-    pub fn filter_map<E2, F>(self, f: F) -> Promise< E2>
+    pub fn filter_map<E2, F>(self, f: F) -> Promise<'sess, E2>
     where
-        E2: 
-        F: 'db + FnOnce(&mut ClauseCx< '_>, E) -> Result<E2, ErrorGuaranteed>,
+        E2: 'sess,
+        F: 'sess + FnOnce(&mut ClauseCx<'sess>, E) -> Result<E2, ErrorGuaranteed>,
     {
         let node = Rc::new(PromiseNodeFilterMapper::<E, E2, F> {
             _ty: PhantomData,
@@ -74,11 +74,11 @@ impl< E: 'db> Promise< E> {
     }
 
     // TODO: Use proper reporting machinery
-    pub fn filter_delay_bug<E2, F>(self, f: F) -> Promise< E2>
+    pub fn filter_delay_bug<E2, F>(self, f: F) -> Promise<'sess, E2>
     where
         E: fmt::Debug,
-        E2: 
-        F: 'db + FnOnce(&mut ClauseCx< '_>, E) -> Result<E2, E>,
+        E2: 'sess,
+        F: 'sess + FnOnce(&mut ClauseCx<'sess>, E) -> Result<E2, E>,
     {
         self.filter_map(move |ccx, err| match f(ccx, err) {
             Ok(mapped) => Ok(mapped),
@@ -88,17 +88,17 @@ impl< E: 'db> Promise< E> {
         })
     }
 
-    pub fn map<E2, F>(self, f: F) -> Promise< E2>
+    pub fn map<E2, F>(self, f: F) -> Promise<'sess, E2>
     where
-        E2: 
-        F: 'db + FnOnce(&mut ClauseCx< '_>, E) -> E2,
+        E2: 'sess,
+        F: 'sess + FnOnce(&mut ClauseCx<'sess>, E) -> E2,
     {
         self.filter_map(move |ccx, err| Ok(f(ccx, err)))
     }
 
     pub fn remediate<F>(self, f: F) -> Self
     where
-        F: 'db + FnOnce(&mut ClauseCx< '_>, &mut E),
+        F: 'sess + FnOnce(&mut ClauseCx<'sess>, &mut E),
     {
         self.map(move |ccx, mut error| {
             f(ccx, &mut error);
@@ -106,13 +106,13 @@ impl< E: 'db> Promise< E> {
         })
     }
 
-    pub fn join(self, builder: &mut impl JoinablePromise< E>) {
+    pub fn join(self, builder: &mut impl JoinablePromise<'sess, E>) {
         builder.push(self);
     }
 
     pub fn report_with<F>(self, f: F)
     where
-        F: 'db + FnOnce(&mut ClauseCx< '_>, E) -> ErrorGuaranteed,
+        F: 'sess + FnOnce(&mut ClauseCx<'sess>, E) -> ErrorGuaranteed,
     {
         self.builder.set_target(BoundPromiseNodeTarget::new(
             Rc::new(PromiseNodeReportSink::<E, F> {
@@ -182,39 +182,39 @@ impl< E: 'db> Promise< E> {
         ));
     }
 
-    pub fn forward(self, ccx: &mut ClauseCx< '_>, handle: PromiseHandle< E>) {
+    pub fn forward(self, ccx: &mut ClauseCx<'sess>, handle: PromiseHandle<'sess, E>) {
         if self.builder.already_accepted_during_build() {
             handle.accept_now(ccx);
             return;
         }
 
         self.builder.set_target(BoundPromiseNodeTarget::new(
-            Rc::new(PromiseNodeForwardSink::< E> { handle }),
+            Rc::new(PromiseNodeForwardSink::<'sess, E> { handle }),
             0,
         ));
     }
 
-    pub fn and_value<T>(self, value: T) -> PromiseValue< T, E> {
+    pub fn and_value<T>(self, value: T) -> PromiseValue<'sess, T, E> {
         PromiseValue::new(value, self)
     }
 }
 
-impl< E: 'db> MultiPromise< E> {
-    pub fn flat_join(self, builder: &mut MultiPromiseBuilder< E>) {
+impl<'sess, E: 'sess> MultiPromise<'sess, E> {
+    pub fn flat_join(self, builder: &mut MultiPromiseBuilder<'sess, E>) {
         builder.push_flat(self);
     }
 }
 
-pub type MultiPromiseValue< T, E> = PromiseValue< T, Vec<E>>;
+pub type MultiPromiseValue<'sess, T, E> = PromiseValue<'sess, T, Vec<E>>;
 
 #[must_use]
-pub struct PromiseValue< T, E: 'db> {
+pub struct PromiseValue<'sess, T, E: 'sess> {
     pub value: T,
-    pub promise: Promise< E>,
+    pub promise: Promise<'sess, E>,
 }
 
-impl< T, E: 'db> PromiseValue< T, E> {
-    pub fn new(value: T, promise: Promise< E>) -> Self {
+impl<'sess, T, E: 'sess> PromiseValue<'sess, T, E> {
+    pub fn new(value: T, promise: Promise<'sess, E>) -> Self {
         Self { value, promise }
     }
 
@@ -225,68 +225,68 @@ impl< T, E: 'db> PromiseValue< T, E> {
         }
     }
 
-    pub fn map_value<V>(self, f: impl FnOnce(T) -> V) -> PromiseValue< V, E> {
+    pub fn map_value<V>(self, f: impl FnOnce(T) -> V) -> PromiseValue<'sess, V, E> {
         PromiseValue {
             value: f(self.value),
             promise: self.promise,
         }
     }
 
-    pub fn map_promise<E2: 'db>(
+    pub fn map_promise<E2: 'sess>(
         self,
-        f: impl FnOnce(Promise< E>) -> Promise< E2>,
-    ) -> PromiseValue< T, E2> {
+        f: impl FnOnce(Promise<'sess, E>) -> Promise<'sess, E2>,
+    ) -> PromiseValue<'sess, T, E2> {
         PromiseValue {
             value: self.value,
             promise: f(self.promise),
         }
     }
 
-    pub fn finish_promise(self, f: impl FnOnce(Promise< E>)) -> T {
+    pub fn finish_promise(self, f: impl FnOnce(Promise<'sess, E>)) -> T {
         f(self.promise);
         self.value
     }
 
     // Forwards
-    pub fn filter_map<E2, F>(self, f: F) -> PromiseValue< T, E2>
+    pub fn filter_map<E2, F>(self, f: F) -> PromiseValue<'sess, T, E2>
     where
-        E2: 
-        F: 'db + FnOnce(&mut ClauseCx< '_>, E) -> Result<E2, ErrorGuaranteed>,
+        E2: 'sess,
+        F: 'sess + FnOnce(&mut ClauseCx<'sess>, E) -> Result<E2, ErrorGuaranteed>,
     {
         self.map_promise(|p| p.filter_map(f))
     }
 
-    pub fn filter_delay_bug<E2, F>(self, f: F) -> PromiseValue< T, E2>
+    pub fn filter_delay_bug<E2, F>(self, f: F) -> PromiseValue<'sess, T, E2>
     where
         E: fmt::Debug,
-        E2: 
-        F: 'db + FnOnce(&mut ClauseCx< '_>, E) -> Result<E2, E>,
+        E2: 'sess,
+        F: 'sess + FnOnce(&mut ClauseCx<'sess>, E) -> Result<E2, E>,
     {
         self.map_promise(|p| p.filter_delay_bug(f))
     }
 
-    pub fn map<E2, F>(self, f: F) -> PromiseValue< T, E2>
+    pub fn map<E2, F>(self, f: F) -> PromiseValue<'sess, T, E2>
     where
-        E2: 
-        F: 'db + FnOnce(&mut ClauseCx< '_>, E) -> E2,
+        E2: 'sess,
+        F: 'sess + FnOnce(&mut ClauseCx<'sess>, E) -> E2,
     {
         self.map_promise(|p| p.map(f))
     }
 
     pub fn remediate<F>(self, f: F) -> Self
     where
-        F: 'db + FnOnce(&mut ClauseCx< '_>, &mut E),
+        F: 'sess + FnOnce(&mut ClauseCx<'sess>, &mut E),
     {
         self.map_promise(|p| p.remediate(f))
     }
 
-    pub fn join(self, builder: &mut impl JoinablePromise< E>) -> T {
+    pub fn join(self, builder: &mut impl JoinablePromise<'sess, E>) -> T {
         self.finish_promise(|p| p.join(builder))
     }
 
     pub fn report_with<F>(self, f: F) -> T
     where
-        F: 'db + FnOnce(&mut ClauseCx< '_>, E) -> ErrorGuaranteed,
+        F: 'sess + FnOnce(&mut ClauseCx<'sess>, E) -> ErrorGuaranteed,
     {
         self.finish_promise(|p| p.report_with(f))
     }
@@ -324,13 +324,13 @@ impl< T, E: 'db> PromiseValue< T, E> {
         self.finish_promise(|p| p.probe(probe))
     }
 
-    pub fn forward(self, ccx: &mut ClauseCx< '_>, handle: PromiseHandle< E>) -> T {
+    pub fn forward(self, ccx: &mut ClauseCx<'sess>, handle: PromiseHandle<'sess, E>) -> T {
         self.finish_promise(|p| p.forward(ccx, handle))
     }
 }
 
-impl< T, E: 'db> MultiPromiseValue< T, E> {
-    pub fn flat_join(self, builder: &mut MultiPromiseBuilder< E>) -> T {
+impl<'sess, T, E: 'sess> MultiPromiseValue<'sess, T, E> {
+    pub fn flat_join(self, builder: &mut MultiPromiseBuilder<'sess, E>) -> T {
         self.finish_promise(|p| p.flat_join(builder))
     }
 }
@@ -356,18 +356,18 @@ impl PromiseMode {
 }
 
 #[derive_where(Clone)]
-pub struct PromiseHandle< E: 'db> {
-    promise: Rc<PromiseNodeOrigin< E>>,
+pub struct PromiseHandle<'sess, E: 'sess> {
+    promise: Rc<PromiseNodeOrigin<'sess, E>>,
 }
 
-impl< E: 'db> fmt::Debug for PromiseHandle< E> {
+impl<'sess, E: 'sess> fmt::Debug for PromiseHandle<'sess, E> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("PromiseHandle").finish_non_exhaustive()
     }
 }
 
-impl< E: 'db> PromiseHandle< E> {
-    pub fn accept_now(&self, ccx: &mut ClauseCx< '_>) {
+impl<'sess, E: 'sess> PromiseHandle<'sess, E> {
+    pub fn accept_now(&self, ccx: &mut ClauseCx<'sess>) {
         match ccx.promise_mode() {
             PromiseMode::RootContext => self.promise.accept_on_root(ccx),
             PromiseMode::ProbeContext => {
@@ -376,14 +376,14 @@ impl< E: 'db> PromiseHandle< E> {
         }
     }
 
-    pub fn reject_now(&self, ccx: &mut ClauseCx< '_>, error: E) {
+    pub fn reject_now(&self, ccx: &mut ClauseCx<'sess>, error: E) {
         match ccx.promise_mode() {
             PromiseMode::RootContext => self.promise.reject_on_root(ccx, error),
             PromiseMode::ProbeContext => self.promise.reject_on_fork(),
         }
     }
 
-    pub fn accept_now_if_not_rejected(&self, ccx: &mut ClauseCx< '_>) {
+    pub fn accept_now_if_not_rejected(&self, ccx: &mut ClauseCx<'sess>) {
         match ccx.promise_mode() {
             PromiseMode::RootContext => {
                 if !self.promise.already_report_resolved.get() {
@@ -396,11 +396,11 @@ impl< E: 'db> PromiseHandle< E> {
         }
     }
 
-    pub fn queue_accept(&self, queue: &mut PromiseResolutionQueue) {
+    pub fn queue_accept(&self, queue: &mut PromiseResolutionQueue<'sess>) {
         queue.queue_accept(self.clone());
     }
 
-    pub fn queue_reject(&self, queue: &mut PromiseResolutionQueue, error: E)
+    pub fn queue_reject(&self, queue: &mut PromiseResolutionQueue<'sess>, error: E)
     where
         E: Clone,
     {
@@ -408,49 +408,49 @@ impl< E: 'db> PromiseHandle< E> {
     }
 }
 
-pub trait AnyPromiseHandle {
-    fn accept(&self, ccx: &mut ClauseCx< '_>);
+pub trait AnyPromiseHandle<'sess> {
+    fn accept(&self, ccx: &mut ClauseCx<'sess>);
 }
 
-impl< E: 'db> AnyPromiseHandle for PromiseHandle< E> {
-    fn accept(&self, ccx: &mut ClauseCx< '_>) {
+impl<'sess, E: 'sess> AnyPromiseHandle<'sess> for PromiseHandle<'sess, E> {
+    fn accept(&self, ccx: &mut ClauseCx<'sess>) {
         self.accept_now(ccx);
     }
 }
 
 // === Promise Joiners === //
 
-pub trait JoinablePromise< E: 'db>: Sized {
-    fn push(&mut self, promise: Promise< E>);
+pub trait JoinablePromise<'sess, E: 'sess>: Sized {
+    fn push(&mut self, promise: Promise<'sess, E>);
 
-    fn push_handle(&mut self) -> PromiseHandle< E> {
+    fn push_handle(&mut self) -> PromiseHandle<'sess, E> {
         let (promise, handle) = Promise::new();
         self.push(promise);
         handle
     }
 
-    fn with(mut self, promise: Promise< E>) -> Self {
+    fn with(mut self, promise: Promise<'sess, E>) -> Self {
         self.push(promise);
         self
     }
 
-    fn extend(&mut self, promises: impl IntoIterator<Item = Promise< E>>) {
+    fn extend(&mut self, promises: impl IntoIterator<Item = Promise<'sess, E>>) {
         for promise in promises {
             self.push(promise);
         }
     }
 
-    fn with_many(mut self, promises: impl IntoIterator<Item = Promise< E>>) -> Self {
+    fn with_many(mut self, promises: impl IntoIterator<Item = Promise<'sess, E>>) -> Self {
         self.extend(promises);
         self
     }
 }
 
-pub struct RawMultiPromiseBuilder< A: 'db> {
-    node: Rc<PromiseNodeJoiner< A>>,
+pub struct RawMultiPromiseBuilder<'sess, A: 'sess> {
+    node: Rc<PromiseNodeJoiner<'sess, A>>,
 }
 
-impl< A: 'db> Default for RawMultiPromiseBuilder< A> {
+impl<'sess, A: 'sess> Default for RawMultiPromiseBuilder<'sess, A> {
     fn default() -> Self {
         let node = Rc::new(PromiseNodeJoiner {
             target: LateBoundPromiseNodeTarget::default(),
@@ -464,14 +464,14 @@ impl< A: 'db> Default for RawMultiPromiseBuilder< A> {
     }
 }
 
-impl< A: 'db> RawMultiPromiseBuilder< A> {
+impl<'sess, A: 'sess> RawMultiPromiseBuilder<'sess, A> {
     pub fn new() -> Self {
         Self::default()
     }
 
-    pub fn push<E, F>(&mut self, target: Promise< E>, userdata: u32, initializer: F)
+    pub fn push<E, F>(&mut self, target: Promise<'sess, E>, userdata: u32, initializer: F)
     where
-        E: 
+        E: 'sess,
         F: 'static + Copy + Fn(&mut A, E, u32),
     {
         if !target.builder.already_accepted_during_build() {
@@ -484,16 +484,16 @@ impl< A: 'db> RawMultiPromiseBuilder< A> {
         ));
     }
 
-    pub fn with<E, F>(mut self, target: Promise< E>, userdata: u32, initializer: F) -> Self
+    pub fn with<E, F>(mut self, target: Promise<'sess, E>, userdata: u32, initializer: F) -> Self
     where
-        E: 
+        E: 'sess,
         F: 'static + Copy + Fn(&mut A, E, u32),
     {
         self.push(target, userdata, initializer);
         self
     }
 
-    pub fn finish(self, err_resolutions: A) -> Promise< A> {
+    pub fn finish(self, err_resolutions: A) -> Promise<'sess, A> {
         self.node.err_resolutions.set(Some(err_resolutions));
 
         Promise { builder: self.node }
@@ -501,28 +501,28 @@ impl< A: 'db> RawMultiPromiseBuilder< A> {
 }
 
 #[derive_where(Default)]
-pub struct MultiPromiseBuilder< E: 'db> {
-    builder: RawMultiPromiseBuilder< Vec<E>>,
+pub struct MultiPromiseBuilder<'sess, E: 'sess> {
+    builder: RawMultiPromiseBuilder<'sess, Vec<E>>,
 }
 
-impl< E: 'db> MultiPromiseBuilder< E> {
+impl<'sess, E: 'sess> MultiPromiseBuilder<'sess, E> {
     pub fn new() -> Self {
         Self::default()
     }
 
-    pub fn push_flat(&mut self, promise: MultiPromise< E>) {
+    pub fn push_flat(&mut self, promise: MultiPromise<'sess, E>) {
         self.builder.push(promise, 0, |aggregate, errors, _idx| {
             aggregate.extend(errors);
         });
     }
 
-    pub fn finish(self) -> MultiPromise< E> {
+    pub fn finish(self) -> MultiPromise<'sess, E> {
         self.builder.finish(Vec::new())
     }
 }
 
-impl< E: 'db> JoinablePromise< E> for MultiPromiseBuilder< E> {
-    fn push(&mut self, promise: Promise< E>) {
+impl<'sess, E: 'sess> JoinablePromise<'sess, E> for MultiPromiseBuilder<'sess, E> {
+    fn push(&mut self, promise: Promise<'sess, E>) {
         self.builder.push(promise, 0, |aggregate, error, _idx| {
             aggregate.push(error);
         });
@@ -530,23 +530,23 @@ impl< E: 'db> JoinablePromise< E> for MultiPromiseBuilder< E> {
 }
 
 #[derive_where(Default)]
-pub struct FixedMultiPromiseBuilder< E: 'db> {
-    builder: RawMultiPromiseBuilder< Vec<Option<E>>>,
+pub struct FixedMultiPromiseBuilder<'sess, E: 'sess> {
+    builder: RawMultiPromiseBuilder<'sess, Vec<Option<E>>>,
     len: u32,
 }
 
-impl< E: 'db> FixedMultiPromiseBuilder< E> {
+impl<'sess, E: 'sess> FixedMultiPromiseBuilder<'sess, E> {
     pub fn new() -> Self {
         Self::default()
     }
 
-    pub fn finish(self) -> Promise< Vec<Option<E>>> {
+    pub fn finish(self) -> Promise<'sess, Vec<Option<E>>> {
         self.builder.finish((0..self.len).map(|_| None).collect())
     }
 }
 
-impl< E: 'db> JoinablePromise< E> for FixedMultiPromiseBuilder< E> {
-    fn push(&mut self, promise: Promise< E>) {
+impl<'sess, E: 'sess> JoinablePromise<'sess, E> for FixedMultiPromiseBuilder<'sess, E> {
+    fn push(&mut self, promise: Promise<'sess, E>) {
         let idx = self.len;
         self.len += 1;
 
@@ -561,7 +561,9 @@ pub mod typed_joiner_internals {
     use super::RawMultiPromiseBuilder;
     pub use std::option::Option;
 
-    pub fn new_raw_builder_with_hint< A: 'db>(_f: fn() -> A) -> RawMultiPromiseBuilder< A> {
+    pub fn new_raw_builder_with_hint<'sess, A: 'sess>(
+        _f: fn() -> A,
+    ) -> RawMultiPromiseBuilder<'sess, A> {
         RawMultiPromiseBuilder::new()
     }
 }
@@ -597,26 +599,26 @@ macro_rules! typed_joiner {
 
 // === Promise Nodes === //
 
-trait PromiseNodeBuilder {
+trait PromiseNodeBuilder<'sess> {
     type Error: Sized;
 
-    fn set_target(&self, target: BoundPromiseNodeTarget< Self::Error>);
+    fn set_target(&self, target: BoundPromiseNodeTarget<'sess, Self::Error>);
 
     fn already_accepted_during_build(&self) -> bool;
 }
 
-trait PromiseNodeTarget {
+trait PromiseNodeTarget<'sess> {
     type Error: Sized;
 
     /// Resolves the promise and its downstream promises as accepted, potentially producing a
     /// report. This method assumes the promise has been connected to a sink. This method can only
     /// be called once.
-    fn accept_on_root(&self, ccx: &mut ClauseCx< '_>, userdata: u32);
+    fn accept_on_root(&self, ccx: &mut ClauseCx<'sess>, userdata: u32);
 
     /// Resolves the promise and its downstream promises as rejected, potentially producing a
     /// report. This method assumes the promise has been connected to a sink. This method can only
     /// be called once.
-    fn reject_on_root(&self, ccx: &mut ClauseCx< '_>, error: Self::Error, userdata: u32);
+    fn reject_on_root(&self, ccx: &mut ClauseCx<'sess>, error: Self::Error, userdata: u32);
 
     /// Resolves the promise and its downstream promises as rejected if the sink is sink is a probe.
     /// This method can (well, technically, should) only be called once.
@@ -624,35 +626,38 @@ trait PromiseNodeTarget {
 }
 
 #[derive_where(Default)]
-struct LateBoundPromiseNodeTarget< E> {
-    target: OnceCell<BoundPromiseNodeTarget< E>>,
+struct LateBoundPromiseNodeTarget<'sess, E> {
+    target: OnceCell<BoundPromiseNodeTarget<'sess, E>>,
 }
 
-impl< E> LateBoundPromiseNodeTarget< E> {
-    fn bind(&self, target: BoundPromiseNodeTarget< E>) {
+impl<'sess, E> LateBoundPromiseNodeTarget<'sess, E> {
+    fn bind(&self, target: BoundPromiseNodeTarget<'sess, E>) {
         self.target.set(target).ok().expect("bound more than once")
     }
 
-    fn get(&self) -> &BoundPromiseNodeTarget< E> {
+    fn get(&self) -> &BoundPromiseNodeTarget<'sess, E> {
         self.target.get().expect("incomplete promise")
     }
 }
 
-struct BoundPromiseNodeTarget< E> {
-    receiver: Rc<dyn 'db + PromiseNodeTarget< Error = E>>,
+struct BoundPromiseNodeTarget<'sess, E> {
+    receiver: Rc<dyn 'sess + PromiseNodeTarget<'sess, Error = E>>,
     userdata: u32,
 }
 
-impl< E> BoundPromiseNodeTarget< E> {
-    pub fn new(receiver: Rc<dyn 'db + PromiseNodeTarget< Error = E>>, userdata: u32) -> Self {
+impl<'sess, E> BoundPromiseNodeTarget<'sess, E> {
+    pub fn new(
+        receiver: Rc<dyn 'sess + PromiseNodeTarget<'sess, Error = E>>,
+        userdata: u32,
+    ) -> Self {
         Self { receiver, userdata }
     }
 
-    pub fn accept_on_root(&self, ccx: &mut ClauseCx< '_>) {
+    pub fn accept_on_root(&self, ccx: &mut ClauseCx<'sess>) {
         self.receiver.accept_on_root(ccx, self.userdata);
     }
 
-    pub fn reject_on_root(&self, ccx: &mut ClauseCx< '_>, error: E) {
+    pub fn reject_on_root(&self, ccx: &mut ClauseCx<'sess>, error: E) {
         self.receiver.reject_on_root(ccx, error, self.userdata);
     }
 
@@ -662,16 +667,16 @@ impl< E> BoundPromiseNodeTarget< E> {
 }
 
 #[derive_where(Default)]
-struct PromiseNodeOrigin< E> {
-    target: LateBoundPromiseNodeTarget< E>,
+struct PromiseNodeOrigin<'sess, E> {
+    target: LateBoundPromiseNodeTarget<'sess, E>,
     already_report_resolved: Cell<bool>,
     already_probe_resolved: Cell<bool>,
 }
 
-impl< E> PromiseNodeBuilder for PromiseNodeOrigin< E> {
+impl<'sess, E> PromiseNodeBuilder<'sess> for PromiseNodeOrigin<'sess, E> {
     type Error = E;
 
-    fn set_target(&self, target: BoundPromiseNodeTarget< Self::Error>) {
+    fn set_target(&self, target: BoundPromiseNodeTarget<'sess, Self::Error>) {
         self.target.bind(target);
     }
 
@@ -680,8 +685,8 @@ impl< E> PromiseNodeBuilder for PromiseNodeOrigin< E> {
     }
 }
 
-impl< E> PromiseNodeOrigin< E> {
-    fn accept_on_root(&self, ccx: &mut ClauseCx< '_>) {
+impl<'sess, E> PromiseNodeOrigin<'sess, E> {
+    fn accept_on_root(&self, ccx: &mut ClauseCx<'sess>) {
         assert!(
             !self.already_report_resolved.replace(true),
             "cannot report-resolve promise more than once"
@@ -690,7 +695,7 @@ impl< E> PromiseNodeOrigin< E> {
         self.target.get().accept_on_root(ccx)
     }
 
-    fn reject_on_root(&self, ccx: &mut ClauseCx< '_>, error: E) {
+    fn reject_on_root(&self, ccx: &mut ClauseCx<'sess>, error: E) {
         assert!(
             !self.already_report_resolved.replace(true),
             "cannot report-resolve promise more than once"
@@ -709,14 +714,14 @@ impl< E> PromiseNodeOrigin< E> {
 }
 
 #[derive_where(Default)]
-struct PromiseNodeTrivial< E> {
-    _ty: PhantomData<fn(&(), E) -> (&(), E)>,
+struct PromiseNodeTrivial<'sess, E> {
+    _ty: PhantomData<fn(&'sess (), E) -> (&'sess (), E)>,
 }
 
-impl< E> PromiseNodeBuilder for PromiseNodeTrivial< E> {
+impl<'sess, E> PromiseNodeBuilder<'sess> for PromiseNodeTrivial<'sess, E> {
     type Error = E;
 
-    fn set_target(&self, _target: BoundPromiseNodeTarget< Self::Error>) {
+    fn set_target(&self, _target: BoundPromiseNodeTarget<'sess, Self::Error>) {
         // (no-op)
     }
 
@@ -725,17 +730,17 @@ impl< E> PromiseNodeBuilder for PromiseNodeTrivial< E> {
     }
 }
 
-struct PromiseNodeJoiner< A> {
-    target: LateBoundPromiseNodeTarget< A>,
+struct PromiseNodeJoiner<'sess, A> {
+    target: LateBoundPromiseNodeTarget<'sess, A>,
     err_resolutions: Cell<Option<A>>,
     all_resolutions_remaining: Cell<u32>,
     poisoned_with_err: Cell<bool>,
 }
 
-impl< A> PromiseNodeBuilder for PromiseNodeJoiner< A> {
+impl<'sess, A> PromiseNodeBuilder<'sess> for PromiseNodeJoiner<'sess, A> {
     type Error = A;
 
-    fn set_target(&self, target: BoundPromiseNodeTarget< Self::Error>) {
+    fn set_target(&self, target: BoundPromiseNodeTarget<'sess, Self::Error>) {
         self.target.bind(target);
     }
 
@@ -744,40 +749,35 @@ impl< A> PromiseNodeBuilder for PromiseNodeJoiner< A> {
     }
 }
 
-impl< A> PromiseNodeJoiner< A> {
+impl<'sess, A> PromiseNodeJoiner<'sess, A> {
     fn target<E, F>(
         self: Rc<Self>,
         initializer: F,
-    ) -> Rc<dyn 'db + PromiseNodeTarget< Error = E>>
+    ) -> Rc<dyn 'sess + PromiseNodeTarget<'sess, Error = E>>
     where
-        A: 
-        E: 
+        A: 'sess,
+        E: 'sess,
         F: 'static + Copy + Fn(&mut A, E, u32),
     {
         #[derive(TransparentWrapper)]
         #[repr(transparent)]
-        #[transparent(PromiseNodeJoiner< A>)]
-        struct NodeTarget< A, E, F> {
+        #[transparent(PromiseNodeJoiner<'sess, A>)]
+        struct NodeTarget<'sess, A, E, F> {
             _ty: PhantomData<fn(E, F) -> (E, F)>,
-            inner: PromiseNodeJoiner< A>,
+            inner: PromiseNodeJoiner<'sess, A>,
         }
 
-        impl< A, E, F> PromiseNodeTarget for NodeTarget< A, E, F>
+        impl<'sess, A, E, F> PromiseNodeTarget<'sess> for NodeTarget<'sess, A, E, F>
         where
             F: 'static + Copy + Fn(&mut A, E, u32),
         {
             type Error = E;
 
-            fn accept_on_root(&self, ccx: &mut ClauseCx< '_>, userdata: u32) {
+            fn accept_on_root(&self, ccx: &mut ClauseCx<'sess>, userdata: u32) {
                 self.resolve_child(ccx, userdata, None);
             }
 
-            fn reject_on_root(
-                &self,
-                ccx: &mut ClauseCx< '_>,
-                error: Self::Error,
-                userdata: u32,
-            ) {
+            fn reject_on_root(&self, ccx: &mut ClauseCx<'sess>, error: Self::Error, userdata: u32) {
                 self.resolve_child(ccx, userdata, Some(error));
             }
 
@@ -786,11 +786,11 @@ impl< A> PromiseNodeJoiner< A> {
             }
         }
 
-        impl< A, E, F> NodeTarget< A, E, F>
+        impl<'sess, A, E, F> NodeTarget<'sess, A, E, F>
         where
             F: 'static + Copy + Fn(&mut A, E, u32),
         {
-            fn resolve_child(&self, ccx: &mut ClauseCx< '_>, idx: u32, resolution: Option<E>) {
+            fn resolve_child(&self, ccx: &mut ClauseCx<'sess>, idx: u32, resolution: Option<E>) {
                 if resolution.is_some() {
                     self.inner.poisoned_with_err.set(true);
                 }
@@ -833,23 +833,23 @@ impl< A> PromiseNodeJoiner< A> {
     }
 }
 
-struct PromiseNodeFilterMapper< E1, E2, F>
+struct PromiseNodeFilterMapper<'sess, E1, E2, F>
 where
-    F: FnOnce(&mut ClauseCx< '_>, E1) -> Result<E2, ErrorGuaranteed>,
+    F: FnOnce(&mut ClauseCx<'sess>, E1) -> Result<E2, ErrorGuaranteed>,
 {
     _ty: PhantomData<fn(E1) -> E1>,
-    target: LateBoundPromiseNodeTarget< E2>,
+    target: LateBoundPromiseNodeTarget<'sess, E2>,
     mapper: Cell<Option<F>>,
     already_accepted_during_build: bool,
 }
 
-impl< E1, E2, F> PromiseNodeBuilder for PromiseNodeFilterMapper< E1, E2, F>
+impl<'sess, E1, E2, F> PromiseNodeBuilder<'sess> for PromiseNodeFilterMapper<'sess, E1, E2, F>
 where
-    F: FnOnce(&mut ClauseCx< '_>, E1) -> Result<E2, ErrorGuaranteed>,
+    F: FnOnce(&mut ClauseCx<'sess>, E1) -> Result<E2, ErrorGuaranteed>,
 {
     type Error = E2;
 
-    fn set_target(&self, target: BoundPromiseNodeTarget< Self::Error>) {
+    fn set_target(&self, target: BoundPromiseNodeTarget<'sess, Self::Error>) {
         self.target.bind(target);
     }
 
@@ -858,17 +858,17 @@ where
     }
 }
 
-impl< E1, E2, F> PromiseNodeTarget for PromiseNodeFilterMapper< E1, E2, F>
+impl<'sess, E1, E2, F> PromiseNodeTarget<'sess> for PromiseNodeFilterMapper<'sess, E1, E2, F>
 where
-    F: FnOnce(&mut ClauseCx< '_>, E1) -> Result<E2, ErrorGuaranteed>,
+    F: FnOnce(&mut ClauseCx<'sess>, E1) -> Result<E2, ErrorGuaranteed>,
 {
     type Error = E1;
 
-    fn accept_on_root(&self, ccx: &mut ClauseCx< '_>, _userdata: u32) {
+    fn accept_on_root(&self, ccx: &mut ClauseCx<'sess>, _userdata: u32) {
         self.target.get().accept_on_root(ccx);
     }
 
-    fn reject_on_root(&self, ccx: &mut ClauseCx< '_>, error: Self::Error, _userdata: u32) {
+    fn reject_on_root(&self, ccx: &mut ClauseCx<'sess>, error: Self::Error, _userdata: u32) {
         match self.mapper.take().unwrap()(ccx, error) {
             Ok(error) => self.target.get().reject_on_root(ccx, error),
             Err(ErrorGuaranteed) => self.target.get().accept_on_root(ccx),
@@ -880,25 +880,25 @@ where
     }
 }
 
-struct PromiseNodeReportSink< E, F>
+struct PromiseNodeReportSink<'sess, E, F>
 where
-    F: FnOnce(&mut ClauseCx< '_>, E) -> ErrorGuaranteed,
+    F: FnOnce(&mut ClauseCx<'sess>, E) -> ErrorGuaranteed,
 {
-    _ty: PhantomData<fn(&(), E) -> (&(), E)>,
+    _ty: PhantomData<fn(&'sess (), E) -> (&'sess (), E)>,
     reporter: Cell<Option<F>>,
 }
 
-impl< E, F> PromiseNodeTarget for PromiseNodeReportSink< E, F>
+impl<'sess, E, F> PromiseNodeTarget<'sess> for PromiseNodeReportSink<'sess, E, F>
 where
-    F: FnOnce(&mut ClauseCx< '_>, E) -> ErrorGuaranteed,
+    F: FnOnce(&mut ClauseCx<'sess>, E) -> ErrorGuaranteed,
 {
     type Error = E;
 
-    fn accept_on_root(&self, _ccx: &mut ClauseCx< '_>, _userdata: u32) {
+    fn accept_on_root(&self, _ccx: &mut ClauseCx<'sess>, _userdata: u32) {
         // (no-op)
     }
 
-    fn reject_on_root(&self, ccx: &mut ClauseCx< '_>, error: Self::Error, _userdata: u32) {
+    fn reject_on_root(&self, ccx: &mut ClauseCx<'sess>, error: Self::Error, _userdata: u32) {
         self.reporter.take().expect("already rejected")(ccx, error);
     }
 
@@ -912,14 +912,14 @@ struct PromiseNodeProbeSink<E> {
     probe: PromiseProbe,
 }
 
-impl< E> PromiseNodeTarget for PromiseNodeProbeSink<E> {
+impl<'sess, E> PromiseNodeTarget<'sess> for PromiseNodeProbeSink<E> {
     type Error = E;
 
-    fn accept_on_root(&self, _ccx: &mut ClauseCx< '_>, _userdata: u32) {
+    fn accept_on_root(&self, _ccx: &mut ClauseCx<'sess>, _userdata: u32) {
         // (no-op)
     }
 
-    fn reject_on_root(&self, _ccx: &mut ClauseCx< '_>, _error: Self::Error, _userdata: u32) {
+    fn reject_on_root(&self, _ccx: &mut ClauseCx<'sess>, _error: Self::Error, _userdata: u32) {
         // (no-op)
     }
 
@@ -928,18 +928,18 @@ impl< E> PromiseNodeTarget for PromiseNodeProbeSink<E> {
     }
 }
 
-struct PromiseNodeForwardSink< E> {
-    handle: PromiseHandle< E>,
+struct PromiseNodeForwardSink<'sess, E> {
+    handle: PromiseHandle<'sess, E>,
 }
 
-impl< E> PromiseNodeTarget for PromiseNodeForwardSink< E> {
+impl<'sess, E> PromiseNodeTarget<'sess> for PromiseNodeForwardSink<'sess, E> {
     type Error = E;
 
-    fn accept_on_root(&self, ccx: &mut ClauseCx< '_>, _userdata: u32) {
+    fn accept_on_root(&self, ccx: &mut ClauseCx<'sess>, _userdata: u32) {
         self.handle.promise.accept_on_root(ccx);
     }
 
-    fn reject_on_root(&self, ccx: &mut ClauseCx< '_>, error: Self::Error, _userdata: u32) {
+    fn reject_on_root(&self, ccx: &mut ClauseCx<'sess>, error: Self::Error, _userdata: u32) {
         self.handle.promise.reject_on_root(ccx, error);
     }
 
@@ -952,14 +952,14 @@ impl< E> PromiseNodeTarget for PromiseNodeForwardSink< E> {
 
 #[derive(Default)]
 #[must_use]
-pub struct PromiseResolutionQueue {
-    resolutions: Vec<Box<dyn 'db + AnyPromiseResolution>>,
+pub struct PromiseResolutionQueue<'sess> {
+    resolutions: Vec<Box<dyn 'sess + AnyPromiseResolution<'sess>>>,
 }
 
-trait AnyPromiseResolution {
-    fn clone_boxed(&self) -> Box<dyn 'db + AnyPromiseResolution>;
+trait AnyPromiseResolution<'sess> {
+    fn clone_boxed(&self) -> Box<dyn 'sess + AnyPromiseResolution<'sess>>;
 
-    fn resolve(self: Box<Self>, ccx: &mut ClauseCx< '_>);
+    fn resolve(self: Box<Self>, ccx: &mut ClauseCx<'sess>);
 }
 
 impl Clone for PromiseResolutionQueue<'_> {
@@ -970,19 +970,19 @@ impl Clone for PromiseResolutionQueue<'_> {
     }
 }
 
-impl PromiseResolutionQueue {
-    pub fn queue_accept<E: 'db>(&mut self, handle: PromiseHandle< E>) {
+impl<'sess> PromiseResolutionQueue<'sess> {
+    pub fn queue_accept<E: 'sess>(&mut self, handle: PromiseHandle<'sess, E>) {
         #[derive_where(Clone)]
-        struct Resolution< E> {
-            handle: PromiseHandle< E>,
+        struct Resolution<'sess, E> {
+            handle: PromiseHandle<'sess, E>,
         }
 
-        impl< E: 'db> AnyPromiseResolution for Resolution< E> {
-            fn clone_boxed(&self) -> Box<dyn 'db + AnyPromiseResolution> {
+        impl<'sess, E: 'sess> AnyPromiseResolution<'sess> for Resolution<'sess, E> {
+            fn clone_boxed(&self) -> Box<dyn 'sess + AnyPromiseResolution<'sess>> {
                 Box::new((*self).clone())
             }
 
-            fn resolve(self: Box<Self>, ccx: &mut ClauseCx< '_>) {
+            fn resolve(self: Box<Self>, ccx: &mut ClauseCx<'sess>) {
                 self.handle.accept_now(ccx);
             }
         }
@@ -990,19 +990,19 @@ impl PromiseResolutionQueue {
         self.resolutions.push(Box::new(Resolution { handle }));
     }
 
-    pub fn queue_reject<E: 'db + Clone>(&mut self, handle: PromiseHandle< E>, error: E) {
+    pub fn queue_reject<E: 'sess + Clone>(&mut self, handle: PromiseHandle<'sess, E>, error: E) {
         #[derive(Clone)]
-        struct Resolution< E: 'db> {
-            handle: PromiseHandle< E>,
+        struct Resolution<'sess, E: 'sess> {
+            handle: PromiseHandle<'sess, E>,
             error: E,
         }
 
-        impl< E: 'db + Clone> AnyPromiseResolution for Resolution< E> {
-            fn clone_boxed(&self) -> Box<dyn 'db + AnyPromiseResolution> {
+        impl<'sess, E: 'sess + Clone> AnyPromiseResolution<'sess> for Resolution<'sess, E> {
+            fn clone_boxed(&self) -> Box<dyn 'sess + AnyPromiseResolution<'sess>> {
                 Box::new((*self).clone())
             }
 
-            fn resolve(self: Box<Self>, ccx: &mut ClauseCx< '_>) {
+            fn resolve(self: Box<Self>, ccx: &mut ClauseCx<'sess>) {
                 self.handle.reject_now(ccx, self.error);
             }
         }
@@ -1011,7 +1011,7 @@ impl PromiseResolutionQueue {
             .push(Box::new(Resolution { handle, error }));
     }
 
-    pub fn flush(self, ccx: &mut ClauseCx< '_>) {
+    pub fn flush(self, ccx: &mut ClauseCx<'sess>) {
         for resolution in self.resolutions {
             resolution.resolve(ccx);
         }

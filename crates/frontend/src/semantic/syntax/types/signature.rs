@@ -9,7 +9,6 @@ use crate::{
     value_intern,
 };
 use balsa::{Obj, Session};
-use salsa::SalsaValue;
 use std::fmt;
 
 // === Type === //
@@ -99,7 +98,7 @@ pub enum SigReKind {
     Infer,
 
     /// An instantiated generic lifetime parameter.
-    Generic(Obj< RegionGeneric>),
+    Generic(Obj<RegionGeneric>),
 
     Error(ErrorGuaranteed),
 }
@@ -130,7 +129,7 @@ pub enum SigTyKind {
     SelfTy,
 
     /// A reference to a type-generic.
-    Generic(Obj< TypeGeneric>),
+    Generic(Obj<TypeGeneric>),
 
     /// A universal obtained by calling `.use` on a `dyn Trait`-object. The actual universals are
     /// spawned by the consumer of the inference context and passed as part of the import
@@ -143,7 +142,7 @@ pub enum SigTyKind {
     Infer,
 
     /// A request to expand a type alias.
-    Alias(Obj< TypeAliasItem>, SigGenericList),
+    Alias(Obj<TypeAliasItem>, SigGenericList),
 
     /// A request to expand a projection of a trait.
     Project(SigProjectType),
@@ -181,7 +180,7 @@ impl SigTyKind {
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct SigAdtInstance {
-    pub def: Obj< AdtItem>,
+    pub def: Obj<AdtItem>,
     pub params: SigGenericList,
 }
 
@@ -194,7 +193,7 @@ pub struct SigFnInstance {
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum SigFnOwner {
-    Item(Obj< FnItem>),
+    Item(Obj<FnItem>),
     Trait {
         instance: SigTraitSpec,
         self_ty: SigTy,
@@ -202,10 +201,10 @@ pub enum SigFnOwner {
     },
     Inherent {
         self_ty: SigTy,
-        block: Obj< ImplItem>,
+        block: Obj<ImplItem>,
         method_idx: u32,
     },
-    AdtCtor(Obj< AdtCtor>),
+    AdtCtor(Obj<AdtCtor>),
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
@@ -286,7 +285,7 @@ impl SigTraitParamKind {
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
 pub struct SigTraitSpec {
     pub span: Span,
-    pub def: Obj< TraitItem>,
+    pub def: Obj<TraitItem>,
     pub params: SigTraitParamList,
 }
 
@@ -294,10 +293,7 @@ impl fmt::Debug for SigTraitSpec {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         Session::with_attached(|s| {
             f.debug_struct("TraitSpec")
-                .field(
-                    "def",
-                    &self.def.downcast_lt().r(s).item.r(s).name.unwrap().text,
-                )
+                .field("def", &self.def.r(s).item.r(s).name.unwrap().text)
                 .field("params", &self.params)
                 .finish()
         })
@@ -307,7 +303,7 @@ impl fmt::Debug for SigTraitSpec {
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
 pub struct SigTraitInstance {
     pub span: Span,
-    pub def: Obj< TraitItem>,
+    pub def: Obj<TraitItem>,
     pub params: SigGenericList,
 }
 
@@ -315,10 +311,7 @@ impl fmt::Debug for SigTraitInstance {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         Session::with_attached(|s| {
             f.debug_struct("TraitInstance")
-                .field(
-                    "def",
-                    &self.def.downcast_lt().r(s).item.r(s).name.unwrap().text,
-                )
+                .field("def", &self.def.r(s).item.r(s).name.unwrap().text)
                 .field("params", &self.params)
                 .finish()
         })

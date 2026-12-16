@@ -23,21 +23,20 @@ use crate::{
     utils::salsa::{ListIntern, ListInternExt},
 };
 use balsa::Obj;
-use salsa::SalsaValue;
 
 // === Name Resolution === //
 
 #[derive(Debug, Copy, Clone)]
 pub enum TyPathResolution {
-    GenericSig(Obj< TypeGeneric>),
+    GenericSig(Obj<TypeGeneric>),
     GenericHrtb(HrtbDebruijn),
-    Adt(Obj< AdtItem>),
-    Trait(Obj< TraitItem>),
-    TypeAlias(Obj< TypeAliasItem>),
-    Other(Obj< Item>),
+    Adt(Obj<AdtItem>),
+    Trait(Obj<TraitItem>),
+    TypeAlias(Obj<TypeAliasItem>),
+    Other(Obj<Item>),
 }
 
-impl IntraItemLowerCtxt< '_> {
+impl IntraItemLowerCtxt<'_> {
     pub fn resolve_ty_item_path(
         &self,
         path: &AstBarePath,
@@ -51,7 +50,7 @@ impl IntraItemLowerCtxt< '_> {
         {
             if let Some(subsequent) = path.parts.get(1) {
                 Diag::span_err(
-                    subsequent.span(s),
+                    subsequent.span(),
                     "generic types cannot be accessed like modules",
                 )
                 .emit();
@@ -81,7 +80,7 @@ impl IntraItemLowerCtxt< '_> {
     pub fn resolve_ty_item_path_as_trait(
         &self,
         path: &AstBarePath,
-    ) -> Result<Obj< TraitItem>, ErrorGuaranteed> {
+    ) -> Result<Obj<TraitItem>, ErrorGuaranteed> {
         let s = self.session;
 
         let offending_item = match self.resolve_ty_item_path(path)? {
@@ -109,7 +108,7 @@ impl IntraItemLowerCtxt< '_> {
 
 // === Type Lowering === //
 
-impl IntraItemLowerCtxt< '_> {
+impl IntraItemLowerCtxt<'_> {
     pub fn lower_ty_or_re(&mut self, ast: &AstTyOrRe) -> SigTyOrRe {
         match ast {
             AstTyOrRe::Re(ast) => SigTyOrRe::Re(self.lower_re(ast)),
@@ -118,25 +117,23 @@ impl IntraItemLowerCtxt< '_> {
     }
 
     pub fn lower_re(&mut self, ast: &Lifetime) -> SigRe {
-        let s = self.session;
-
         if let Some(generic) = self.generic_re_names.lookup(ast.name) {
             return match *generic {
-                DefinedGenericRe::Sig(generic) => SigReKind::Generic(generic).wrap(ast.span(s)),
+                DefinedGenericRe::Sig(generic) => SigReKind::Generic(generic).wrap(ast.span),
                 DefinedGenericRe::Hrtb(_span, pos) => {
                     SigReKind::HrtbVar(HrtbDebruijn(self.generic_debruijn.make_relative(pos)))
-                        .wrap(ast.span(s))
+                        .wrap(ast.span)
                 }
             };
         }
 
         // TODO: Use actual keyword lifetimes
         if ast.name == symbol!("gc") {
-            return SigReKind::Gc.wrap(ast.span(s));
+            return SigReKind::Gc.wrap(ast.span);
         }
 
         if ast.name == symbol!("_") {
-            return SigReKind::Infer.wrap(ast.span(s));
+            return SigReKind::Infer.wrap(ast.span);
         }
 
         todo!()
@@ -213,7 +210,7 @@ impl IntraItemLowerCtxt< '_> {
             AstTyKind::Reference(lifetime, muta, pointee) => SigTyKind::Reference(
                 match lifetime {
                     Some(ast) => self.lower_re(ast),
-                    None => SigReKind::Infer.wrap(ast.span.shrink_to_lo(s)),
+                    None => SigReKind::Infer.wrap(ast.span.shrink_to_lo()),
                 },
                 muta.as_muta(),
                 self.lower_ty(pointee),
@@ -222,7 +219,7 @@ impl IntraItemLowerCtxt< '_> {
             AstTyKind::Trait(lifetime, muta, spec) => SigTyKind::Trait(
                 match lifetime {
                     Some(ast) => self.lower_re(ast),
-                    None => SigReKind::Infer.wrap(ast.span.shrink_to_lo(s)),
+                    None => SigReKind::Infer.wrap(ast.span.shrink_to_lo()),
                 },
                 muta.as_muta(),
                 self.lower_clauses(Some(spec)),
@@ -266,16 +263,13 @@ impl IntraItemLowerCtxt< '_> {
 
 // === Trait Clause Lowering === //
 
-impl IntraItemLowerCtxt< '_> {
-    pub fn lower_clauses(
-        &mut self,
-        ast: Option<&AstTraitClauseList>,
-    ) -> SigTraitClauseList {
+impl IntraItemLowerCtxt<'_> {
+    pub fn lower_clauses(&mut self, ast: Option<&AstTraitClauseList>) -> SigTraitClauseList {
         let s = self.session;
 
         let Some(ast) = ast else {
             return SigTraitClauseList {
-                span: Span::dummy(s),
+                span: Span::dummy(),
                 elems: ListIntern::new_empty(s),
             };
         };
@@ -304,8 +298,6 @@ impl IntraItemLowerCtxt< '_> {
         &mut self,
         ast: &AstTraitClause,
     ) -> Result<SigTraitClause, ErrorGuaranteed> {
-        let s = self.session;
-
         match ast {
             AstTraitClause::Outlives(AstTraitOutlivesClause { span, kind, other }) => {
                 Ok(SigTraitClause {
@@ -337,7 +329,7 @@ impl IntraItemLowerCtxt< '_> {
                 Ok(SigTraitClause {
                     span: spec.span,
                     kind: SigTraitClauseKind::Trait(SigHrtbBinder {
-                        defs_span: spec.binder.as_ref().map_or(Span::dummy(s), |ast| ast.span),
+                        defs_span: spec.binder.as_ref().map_or(Span::dummy(), |ast| ast.span),
                         defs,
                         inner,
                     }),

@@ -9,7 +9,6 @@ use crate::{
     },
     punct, puncts, symbol,
 };
-use balsa::Session;
 use std::rc::Rc;
 
 // === Functions === //
@@ -170,7 +169,7 @@ pub enum AstLit {
 }
 
 impl HasSpan for AstLit {
-    fn span(&self, _s: &Session) -> Span {
+    fn span(&self) -> Span {
         match self {
             AstLit::Number(v) => v.span,
             AstLit::Char(v) => v.span,
@@ -407,7 +406,7 @@ pub enum AstPatKind {
 }
 
 impl AstPatKind {
-    pub fn self_token(s: &Session, span: Span, muta: AstOptMutability) -> Self {
+    pub fn self_token(span: Span, muta: AstOptMutability) -> Self {
         AstPatKind::Path {
             binding_mode: AstBindingMode {
                 by_ref: AstOptMutability::Implicit,
@@ -431,7 +430,7 @@ impl AstPatKind {
         }
     }
 
-    pub fn is_self_token(&self, s: &Session) -> bool {
+    pub fn is_self_token(&self) -> bool {
         if let AstPatKind::Path {
             binding_mode:
                 AstBindingMode {
@@ -446,7 +445,7 @@ impl AstPatKind {
             and_bind: None,
         } = self
             && let [AstParamedPathSegment { part, args: None }] = &**segments
-            && part.keyword(s) == Some(super::AstPathPartKw::Self_)
+            && part.keyword() == Some(super::AstPathPartKw::Self_)
         {
             true
         } else {
@@ -468,11 +467,11 @@ impl AstBindingMode {
 }
 
 impl HasSpan for AstBindingMode {
-    fn span(&self, s: &Session) -> Span {
+    fn span(&self) -> Span {
         match (self.by_ref.as_explicit(), self.local_muta.as_explicit()) {
-            (Some(v), None) | (None, Some(v)) => v.span(s),
-            (Some(lhs), Some(rhs)) => lhs.span(s).to(s, rhs.span(s)),
-            (None, None) => Span::dummy(s),
+            (Some(v), None) | (None, Some(v)) => v.span(),
+            (Some(lhs), Some(rhs)) => lhs.span().to(rhs.span()),
+            (None, None) => Span::dummy(),
         }
     }
 }

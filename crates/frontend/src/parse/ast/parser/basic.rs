@@ -64,7 +64,7 @@ pub fn parse_attribute(p: P) -> Option<AstAttribute> {
         }
 
         TokenGroup {
-            span: Span::DUMMY,
+            span: Span::dummy(),
             delimiter: GroupDelimiter::Paren,
             tokens: TokenStream::new(),
         }

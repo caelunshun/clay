@@ -8,7 +8,6 @@ use crate::{
 };
 use balsa::{LateInit, Obj, ObjList, ObjPointee, ObjPtrList, Session};
 use derive_where::derive_where;
-use salsa::SalsaValue;
 use std::{
     ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign},
     slice,
@@ -196,7 +195,7 @@ impl<T: ObjPointee> PatListFrontAndTail<T> {
         }
     }
 
-    pub fn all_elems(self, s: &Session) -> impl 'db + Iterator<Item = Obj<T>> {
+    pub fn all_elems<'s>(self, s: &'s Session) -> impl 's + Iterator<Item = Obj<T>> {
         self.front
             .r(s)
             .iter()
@@ -204,7 +203,7 @@ impl<T: ObjPointee> PatListFrontAndTail<T> {
             .copied()
     }
 
-    pub fn zip<I>(self, iter: I, s: &Session) -> PatListFrontAndTailIter<T, I::IntoIter>
+    pub fn zip<'s, I>(self, iter: I, s: &'s Session) -> PatListFrontAndTailIter<'s, T, I::IntoIter>
     where
         I: IntoIterator<IntoIter: DoubleEndedIterator>,
     {
@@ -225,24 +224,24 @@ pub enum PatListFrontAndTailLen {
     AtLeast(u32),
 }
 
-pub struct PatListFrontAndTailIter<T, V>
+pub struct PatListFrontAndTailIter<'s, T, V>
 where
     T: ObjPointee,
     V: DoubleEndedIterator,
 {
-    front: slice::Iter<Obj<T>>,
-    back: slice::Iter<Obj<T>>,
+    front: slice::Iter<'s, Obj<T>>,
+    back: slice::Iter<'s, Obj<T>>,
     iter: V,
 }
 
-impl<T, V> ExactSizeIterator for PatListFrontAndTailIter<T, V>
+impl<'s, T, V> ExactSizeIterator for PatListFrontAndTailIter<'s, T, V>
 where
     T: ObjPointee,
     V: DoubleEndedIterator,
 {
 }
 
-impl<T, V> Iterator for PatListFrontAndTailIter<T, V>
+impl<'s, T, V> Iterator for PatListFrontAndTailIter<'s, T, V>
 where
     T: ObjPointee,
     V: DoubleEndedIterator,

@@ -21,8 +21,8 @@ bool_enum! {
     }
 }
 
-pub struct RawMirScopedBuilder {
-    session: &Session,
+pub struct RawMirScopedBuilder<'sess> {
+    session: &'sess Session,
     body: MirBody,
     drop_scheduler: DropScheduler,
     scope_id_gen: MirScopeIdx,
@@ -62,8 +62,8 @@ struct LiveBuilderScope {
     branch_bb: Option<MirBlockIdx>,
 }
 
-impl RawMirScopedBuilder {
-    pub fn new(session: &Session) -> Self {
+impl<'sess> RawMirScopedBuilder<'sess> {
+    pub fn new(session: &'sess Session) -> Self {
         let mut this = Self {
             session,
             body: MirBody::default(),
@@ -108,7 +108,7 @@ impl RawMirScopedBuilder {
 }
 
 // Branch management
-impl RawMirScopedBuilder {
+impl RawMirScopedBuilder<'_> {
     fn expect_top_ref(
         scope_stack: &[BuilderScope],
         expected_top: MirScopeIdx,
@@ -280,7 +280,7 @@ impl RawMirScopedBuilder {
 }
 
 // Code pushing
-impl RawMirScopedBuilder {
+impl RawMirScopedBuilder<'_> {
     pub fn push_unreachable(&mut self, expected_top: MirScopeIdx, source_info: MirSourceInfo) {
         let Some(top) = Self::expect_top_ref(&mut self.scope_stack, expected_top) else {
             return;

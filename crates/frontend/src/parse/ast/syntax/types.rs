@@ -5,7 +5,6 @@ use crate::{
         token::{Ident, Lifetime},
     },
 };
-use balsa::Session;
 
 // === Clauses === //
 
@@ -102,10 +101,10 @@ pub enum AstGenericPositional<'a> {
 }
 
 impl AstGenericParamKind {
-    pub fn as_generic_def(&self, s: &Session) -> Option<AstGenericDef<'_>> {
+    pub fn as_generic_def(&self) -> Option<AstGenericDef<'_>> {
         match self {
             AstGenericParamKind::PositionalTy(ty) => {
-                ty.as_ident(s).map(|ident| AstGenericDef::Ty(ident, None))
+                ty.as_ident().map(|ident| AstGenericDef::Ty(ident, None))
             }
             AstGenericParamKind::PositionalRe(re) => Some(AstGenericDef::Re(*re, None)),
             AstGenericParamKind::InheritTy(ident, clauses) => {
@@ -138,7 +137,7 @@ pub enum AstTyOrRe {
 }
 
 impl HasSpan for AstTyOrRe {
-    fn span(&self, _s: &Session) -> Span {
+    fn span(&self) -> Span {
         match self {
             AstTyOrRe::Re(v) => v.span,
             AstTyOrRe::Ty(v) => v.span,
@@ -166,9 +165,9 @@ pub enum AstTyKind {
 }
 
 impl AstTy {
-    pub fn as_ident(&self, s: &Session) -> Option<Ident> {
+    pub fn as_ident(&self) -> Option<Ident> {
         match &self.kind {
-            AstTyKind::Name(path, list) if list.is_none() => path.as_ident(s),
+            AstTyKind::Name(path, list) if list.is_none() => path.as_ident(),
             _ => None,
         }
     }

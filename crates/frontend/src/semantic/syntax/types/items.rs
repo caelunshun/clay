@@ -15,7 +15,6 @@ use balsa::{LateInit, Obj, ObjBuilder, ObjPointee as _, Session};
 use clay_core::FastHashMap;
 use derive_where::derive_where;
 use index_vec::{IndexVec, define_index_type};
-use salsa::SalsaValue;
 use std::fmt;
 
 // === Adt Items === //
@@ -33,7 +32,7 @@ impl fmt::Debug for AdtItem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         Session::with_attached(|s| {
             f.debug_tuple("AdtItem")
-                .field(&self.item.downcast_lt().r(s).path)
+                .field(&self.item.r(s).path)
                 .finish()
         })
     }
@@ -118,7 +117,7 @@ impl AdtCtorOwner {
         }
     }
 
-    pub fn bare_whats(self, s: &Session) -> Symbol {
+    pub fn bare_whats(self) -> Symbol {
         match self {
             AdtCtorOwner::Struct(..) => symbol!("`struct`s"),
             AdtCtorOwner::EnumVariant(..) => symbol!("`enum` variants"),
@@ -194,7 +193,7 @@ impl AdtCtorSyntaxStyle {
         matches!(self, AdtCtorSyntaxStyle::Named)
     }
 
-    pub fn style_name(self, s: &Session) -> Symbol {
+    pub fn style_name(self) -> Symbol {
         match self {
             AdtCtorSyntaxStyle::Unit => symbol!("unit-style"),
             AdtCtorSyntaxStyle::Tuple => symbol!("tuple-style"),
@@ -298,7 +297,7 @@ pub struct GenericBinder {
 balsa::obj_pointee!(GenericBinder => [no_eq]);
 
 impl GenericBinder {
-    pub fn seal(self, builder: &ObjBuilder) -> Obj<GenericBinder> {
+    pub fn seal(self, builder: &ObjBuilder<'_>) -> Obj<GenericBinder> {
         let s = builder.session();
         let binder = self.alloc_obj(builder);
 
@@ -424,10 +423,10 @@ pub enum AnyGenericIdent {
 }
 
 impl HasSpan for AnyGenericIdent {
-    fn span(&self, s: &Session) -> Span {
+    fn span(&self) -> Span {
         match self {
-            AnyGenericIdent::Re(v) => v.span(s),
-            AnyGenericIdent::Ty(v) => v.span(s),
+            AnyGenericIdent::Re(v) => v.span,
+            AnyGenericIdent::Ty(v) => v.span,
         }
     }
 }

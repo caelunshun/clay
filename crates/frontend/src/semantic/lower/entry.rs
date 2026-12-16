@@ -39,17 +39,16 @@ use balsa::{LateInit, Obj, ObjBuilder, ObjIterExt, ObjPointee as _, Session};
 use clay_core::FastHashMap;
 use hashbrown::hash_map;
 use index_vec::{IndexSlice, IndexVec};
-use salsa::SalsaValue;
 use std::{cell::Cell, rc::Rc};
 
 // === Driver === //
 
-pub fn lower_full_ast< 'ast>(
+pub fn lower_full_ast<'ast>(
     s: &Session,
     krate_name: Symbol,
     ast: &'ast AstItemModuleContents,
-    extend_prelude: impl FnOnce(&mut UseLowerCtxt< 'ast>),
-) -> Obj< Crate> {
+    extend_prelude: impl FnOnce(&mut UseLowerCtxt<'ast>),
+) -> Obj<Crate> {
     // TODO: make this much more fine-grained
     let hir_builder = ObjBuilder::new(s, "HIR", 0);
 
@@ -141,18 +140,18 @@ pub fn lower_full_ast< 'ast>(
 
 // === First Phase === //
 
-pub struct UseLowerCtxt< 'ast> {
+pub struct UseLowerCtxt<'ast> {
     tree: BuilderModuleTree,
-    inter_tasks: Vec<InterTask< 'ast>>,
+    inter_tasks: Vec<InterTask<'ast>>,
 }
 
-struct InterTask< 'ast> {
+struct InterTask<'ast> {
     scope: BuilderItemId,
     target: BuilderItemId,
-    handler: Box<dyn 'ast + FnMut(&mut InterItemLowerCtxt< '_, '_, 'ast>)>,
+    handler: Box<dyn 'ast + FnMut(&mut InterItemLowerCtxt<'_, '_, 'ast>)>,
 }
 
-impl< 'ast> UseLowerCtxt< 'ast> {
+impl<'ast> UseLowerCtxt<'ast> {
     pub fn session(&self) -> &Session {
         self.tree.session()
     }
@@ -161,7 +160,7 @@ impl< 'ast> UseLowerCtxt< 'ast> {
         &mut self,
         scope: BuilderItemId,
         target: BuilderItemId,
-        task: impl 'ast + FnOnce(&mut InterItemLowerCtxt< '_, '_, 'ast>),
+        task: impl 'ast + FnOnce(&mut InterItemLowerCtxt<'_, '_, 'ast>),
     ) {
         let mut task = Some(task);
 
@@ -172,11 +171,7 @@ impl< 'ast> UseLowerCtxt< 'ast> {
         });
     }
 
-    pub fn lower_module(
-        &mut self,
-        parent_id: BuilderItemId,
-        ast: &'ast AstItemModuleContents,
-    ) {
+    pub fn lower_module(&mut self, parent_id: BuilderItemId, ast: &'ast AstItemModuleContents) {
         for item in &ast.items {
             self.lower_item(parent_id, item);
         }
@@ -584,7 +579,7 @@ impl< 'ast> UseLowerCtxt< 'ast> {
         prefix.truncate(old_len);
     }
 
-    pub fn push_prelude_use(&mut self, name: Symbol, target: Obj< Item>) {
+    pub fn push_prelude_use(&mut self, name: Symbol, target: Obj<Item>) {
         let s = self.session();
 
         self.tree.push_single_external_use(
@@ -598,7 +593,7 @@ impl< 'ast> UseLowerCtxt< 'ast> {
         );
     }
 
-    pub fn push_prelude_glob(&mut self, target: Obj< Item>) {
+    pub fn push_prelude_glob(&mut self, target: Obj<Item>) {
         let s = self.session();
 
         self.tree.push_glob_external_use(
@@ -615,31 +610,31 @@ impl< 'ast> UseLowerCtxt< 'ast> {
 
 // === Second Phase === //
 
-pub struct InterItemLowerCtxt< 'builder, 'a, 'ast> {
-    pub session: &Session,
-    pub hir_builder: &'builder ObjBuilder,
-    pub root: Obj< Item>,
-    pub scope: Obj< Item>,
-    pub target: Obj< Item>,
-    pub intra_tasks: &'a mut Vec<IntraLowerTask< 'builder, 'ast>>,
-    pub index_to_item: &'a IndexSlice<BuilderItemId, [Obj< Item>]>,
+pub struct InterItemLowerCtxt<'a, 'ast> {
+    pub session: &'a Session,
+    pub hir_builder: &'a ObjBuilder<'a>,
+    pub root: Obj<Item>,
+    pub scope: Obj<Item>,
+    pub target: Obj<Item>,
+    pub intra_tasks: &'a mut Vec<IntraLowerTask<'a, 'ast>>,
+    pub index_to_item: &'a IndexSlice<BuilderItemId, [Obj<Item>]>,
 }
 
-pub struct IntraLowerTask< 'builder, 'ast> {
-    scope: Obj< Item>,
-    target: Obj< Item>,
-    handler: Box<dyn 'ast + FnMut(IntraItemLowerCtxt< 'builder>)>,
+pub struct IntraLowerTask<'builder, 'ast> {
+    scope: Obj<Item>,
+    target: Obj<Item>,
+    handler: Box<dyn 'ast + FnMut(IntraItemLowerCtxt<'builder>)>,
 }
 
 #[derive(Clone)]
-pub struct FnDefLowerTask< 'ast> {
-    pub def: Obj< FnDef>,
+pub struct FnDefLowerTask<'ast> {
+    pub def: Obj<FnDef>,
     pub ast: &'ast AstFnDef,
     pub generic_clause_lists: Vec<Option<&'ast AstTraitClauseList>>,
 }
 
-impl< 'builder, 'ast> InterItemLowerCtxt< 'builder, '_, 'ast> {
-    pub fn queue_task(&mut self, task: impl 'ast + FnOnce(IntraItemLowerCtxt< 'builder>)) {
+impl<'builder, 'ast> InterItemLowerCtxt<'builder, '_, 'ast> {
+    pub fn queue_task(&mut self, task: impl 'ast + FnOnce(IntraItemLowerCtxt<'builder>)) {
         let mut task = Some(task);
 
         self.intra_tasks.push(IntraLowerTask {
@@ -973,7 +968,7 @@ impl< 'builder, 'ast> InterItemLowerCtxt< 'builder, '_, 'ast> {
         });
     }
 
-    pub fn lower_variant(&mut self, owner: Obj< Item>, idx: u32) {
+    pub fn lower_variant(&mut self, owner: Obj<Item>, idx: u32) {
         let s = self.session;
         let builder = self.hir_builder;
 
@@ -998,7 +993,7 @@ impl< 'builder, 'ast> InterItemLowerCtxt< 'builder, '_, 'ast> {
         ast: &'ast AstStructKind,
         field_tys_to_extend: &mut Vec<(&'ast AstTy, &LateInit<SigTy>)>,
         allow_visibilities: bool,
-    ) -> Obj< AdtCtor> {
+    ) -> Obj<AdtCtor> {
         let s = self.session;
         let builder = self.hir_builder;
 
@@ -1166,7 +1161,7 @@ impl< 'builder, 'ast> InterItemLowerCtxt< 'builder, '_, 'ast> {
         &mut self,
         impl_vis: Option<Visibility>,
         ast: &'ast AstFnDef,
-    ) -> FnDefLowerTask< 'ast> {
+    ) -> FnDefLowerTask<'ast> {
         let builder = self.hir_builder;
 
         let mut generics = GenericBinder::default();
@@ -1228,23 +1223,23 @@ impl< 'builder, 'ast> InterItemLowerCtxt< 'builder, '_, 'ast> {
 
 // === Third Phase === //
 
-pub struct IntraItemLowerCtxt< 'builder> {
+pub struct IntraItemLowerCtxt<'builder> {
     pub session: &Session,
     pub hir_builder: &'builder ObjBuilder,
-    pub root: Obj< Item>,
-    pub scope: Obj< Item>,
-    pub target: Obj< Item>,
+    pub root: Obj<Item>,
+    pub scope: Obj<Item>,
+    pub target: Obj<Item>,
     pub generic_debruijn: DebruijnTop,
     pub generic_ty_names: NameResolver<Symbol, DefinedGenericTy>,
     pub generic_re_names: NameResolver<Symbol, DefinedGenericRe>,
-    pub func_local_names: NameResolver<LocalNameSymbol, Obj< HirLocal>>,
+    pub func_local_names: NameResolver<LocalNameSymbol, Obj<HirLocal>>,
     pub block_label_names: NameResolver<Symbol, HirLabelledBlock>,
     pub innermost_block: Option<HirLabelledBlock>,
 }
 
 #[derive(Debug, Copy, Clone)]
 pub enum DefinedGenericTy {
-    Sig(Obj< TypeGeneric>),
+    Sig(Obj<TypeGeneric>),
     Hrtb(Span, DebruijnAbsolute),
 }
 
@@ -1259,7 +1254,7 @@ impl DefinedGenericTy {
 
 #[derive(Debug, Copy, Clone)]
 pub enum DefinedGenericRe {
-    Sig(Obj< RegionGeneric>),
+    Sig(Obj<RegionGeneric>),
     Hrtb(Span, DebruijnAbsolute),
 }
 
@@ -1272,7 +1267,7 @@ impl DefinedGenericRe {
     }
 }
 
-impl IntraItemLowerCtxt< '_> {
+impl IntraItemLowerCtxt<'_> {
     pub fn scoped<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
         let old_top = self.generic_debruijn.clone();
         self.generic_ty_names.push_rib();
@@ -1293,9 +1288,9 @@ impl IntraItemLowerCtxt< '_> {
 
     pub fn lower_trait<'ast>(
         mut self,
-        item: Obj< TraitItem>,
+        item: Obj<TraitItem>,
         inherits: Option<&AstTraitClauseList>,
-        methods: Vec<FnDefLowerTask< 'ast>>,
+        methods: Vec<FnDefLowerTask<'ast>>,
         generic_clause_lists: Vec<Option<&'ast AstTraitClauseList>>,
     ) {
         let s = self.session;
@@ -1312,10 +1307,10 @@ impl IntraItemLowerCtxt< '_> {
 
     pub fn lower_impl<'ast>(
         mut self,
-        item: Obj< ImplItem>,
+        item: Obj<ImplItem>,
         ast: &AstItemImpl,
         generic_clause_lists: Vec<Option<&'ast AstTraitClauseList>>,
-        method_defs: Vec<FnDefLowerTask< 'ast>>,
+        method_defs: Vec<FnDefLowerTask<'ast>>,
     ) {
         let s = self.session;
 
@@ -1414,7 +1409,7 @@ impl IntraItemLowerCtxt< '_> {
         let method_defs = if let Some(for_trait) = for_trait {
             let for_trait = for_trait.def;
             let mut new_method_defs = (0..for_trait.r(s).methods.len())
-                .map(|_| None::<Obj< FnDef>>)
+                .map(|_| None::<Obj<FnDef>>)
                 .collect::<Vec<_>>();
 
             for method in method_defs {
@@ -1507,7 +1502,7 @@ impl IntraItemLowerCtxt< '_> {
 
     pub fn lower_adt(
         mut self,
-        item: Obj< AdtItem>,
+        item: Obj<AdtItem>,
         generic_clause_lists: Vec<Option<&AstTraitClauseList>>,
         field_tys_to_extend: Vec<(&AstTy, &LateInit<SigTy>)>,
     ) {
@@ -1521,11 +1516,11 @@ impl IntraItemLowerCtxt< '_> {
         }
     }
 
-    fn lower_fn_def<'ast>(&mut self, task: FnDefLowerTask< 'ast>) {
+    fn lower_fn_def<'ast>(&mut self, task: FnDefLowerTask<'ast>) {
         self.scoped(|ctxt| ctxt.lower_fn_def_pre_scoped(task))
     }
 
-    fn lower_fn_def_pre_scoped<'ast>(&mut self, task: FnDefLowerTask< 'ast>) {
+    fn lower_fn_def_pre_scoped<'ast>(&mut self, task: FnDefLowerTask<'ast>) {
         let s = self.session;
         let builder = self.hir_builder;
 
@@ -1586,7 +1581,7 @@ impl IntraItemLowerCtxt< '_> {
 
     pub fn lower_type_alias(
         mut self,
-        item: Obj< TypeAliasItem>,
+        item: Obj<TypeAliasItem>,
         ast: &AstItemTypeAlias,
         generic_clause_lists: Vec<Option<&AstTraitClauseList>>,
     ) {

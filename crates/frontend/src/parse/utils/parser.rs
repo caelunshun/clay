@@ -87,7 +87,11 @@ impl<I: CursorIter> Parser<I> {
 
         if res.is_ok() {
             if should_print_parse_expect_success() {
-                eprintln!("Found {what} at {read_span} ({})", Location::caller());
+                eprintln!(
+                    "Found {what} at {} ({})",
+                    read_span.undurable(),
+                    Location::caller()
+                );
             }
 
             self.moved_forwards();
@@ -1207,7 +1211,7 @@ impl AtomSimplify for SpannedChar {
 }
 
 impl HasSpan for SpannedChar {
-    fn span(&self, _s: &Session) -> Span {
+    fn span(&self) -> Span {
         self.span
     }
 }

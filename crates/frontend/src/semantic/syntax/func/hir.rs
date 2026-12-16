@@ -13,8 +13,7 @@ use crate::{
     },
     symbol,
 };
-use balsa::{LateInit, Obj, ObjList, ObjPtrList, Session};
-use salsa::SalsaValue;
+use balsa::{LateInit, Obj, ObjList, ObjPtrList};
 use std::fmt;
 
 // === Pattern === //
@@ -56,9 +55,9 @@ impl LocalNameIdent {
 }
 
 impl HasSpan for LocalNameIdent {
-    fn span(&self, s: &Session) -> Span {
+    fn span(&self) -> Span {
         match *self {
-            LocalNameIdent::User(ident) => ident.span(s),
+            LocalNameIdent::User(ident) => ident.span,
             LocalNameIdent::SelfName(span) => span,
         }
     }
@@ -93,11 +92,7 @@ pub enum HirPatKind {
     Hole,
 
     /// Define a new local. Only available in defining patterns.
-    Binding(
-        AstOptMutability,
-        Obj< HirLocal>,
-        Option<Obj< HirPat>>,
-    ),
+    Binding(AstOptMutability, Obj<HirLocal>, Option<Obj<HirPat>>),
 
     /// Match an array or slice of patterns.
     Slice(HirPatListFrontAndTail),
@@ -106,13 +101,13 @@ pub enum HirPatKind {
     Tuple(HirPatListFrontAndTail),
 
     /// Match a literal.
-    Lit(Obj< HirExpr>),
+    Lit(Obj<HirExpr>),
 
     /// Match a variety of options.
-    Or(ObjPtrList< HirPat>),
+    Or(ObjPtrList<HirPat>),
 
     /// Match the dereference of something.
-    Deref(Mutability, Obj< HirPat>),
+    Deref(Mutability, Obj<HirPat>),
 
     /// Match a unit struct or enum variant.
     AdtUnit(AdtCtorUnresolved),
@@ -123,12 +118,12 @@ pub enum HirPatKind {
     /// Match a named struct or enum variant.
     AdtNamed(
         AdtCtorUnresolved,
-        ObjList< HirPatNamedField>,
+        ObjList<HirPatNamedField>,
         AstPatStructRest,
     ),
 
     /// Bind to a target place expression. Only available in destructuring patterns.
-    PlaceExpr(Obj< HirExpr>),
+    PlaceExpr(Obj<HirExpr>),
 
     /// Matches a range of scalar values.
     Range(HirRangeExpr),
@@ -140,19 +135,19 @@ pub enum HirPatKind {
 #[derive(Debug, Copy, Clone)]
 pub enum AdtCtorUnresolved {
     ResolvedTy(SigTy),
-    ResolvedEnumVariant(Obj< EnumVariantItem>, SigGenericList),
+    ResolvedEnumVariant(Obj<EnumVariantItem>, SigGenericList),
     UnresolvedEnumVariant(SigTy, Ident),
 }
 
 #[derive(Debug, Copy, Clone)]
 pub struct HirPatNamedField {
     pub name: Ident,
-    pub pat: Obj< HirPat>,
+    pub pat: Obj<HirPat>,
 }
 
 balsa::obj_pointee!(HirPatNamedField => [no_eq]);
 
-pub type HirPatListFrontAndTail = PatListFrontAndTail< HirPat>;
+pub type HirPatListFrontAndTail = PatListFrontAndTail<HirPat>;
 
 // === Body === //
 
@@ -160,24 +155,24 @@ pub type HirPatListFrontAndTail = PatListFrontAndTail< HirPat>;
 pub struct HirBlock {
     pub span: Span,
     pub stmts: Vec<HirStmt>,
-    pub last_expr: Option<Obj< HirExpr>>,
+    pub last_expr: Option<Obj<HirExpr>>,
 }
 
 balsa::obj_pointee!(HirBlock => [no_eq]);
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum HirStmt {
-    Expr(Obj< HirExpr>),
-    Let(Obj< HirLetStmt>),
+    Expr(Obj<HirExpr>),
+    Let(Obj<HirLetStmt>),
 }
 
 #[derive(Debug, Clone)]
 pub struct HirLetStmt {
     pub span: Span,
-    pub pat: Obj< HirPat>,
+    pub pat: Obj<HirPat>,
     pub ascription: Option<SigTy>,
-    pub init: Option<Obj< HirExpr>>,
-    pub else_clause: Option<Obj< HirBlock>>,
+    pub init: Option<Obj<HirExpr>>,
+    pub else_clause: Option<Obj<HirBlock>>,
 }
 
 balsa::obj_pointee!(HirLetStmt => [no_eq]);
@@ -192,73 +187,65 @@ balsa::obj_pointee!(HirExpr => [no_eq]);
 
 #[derive(Debug, Clone)]
 pub enum HirExprKind {
-    Array(ObjPtrList< HirExpr>),
-    Call(Obj< HirExpr>, ObjPtrList< HirExpr>),
-    Tuple(ObjPtrList< HirExpr>),
-    Binary(
-        AstBinOpSpanned,
-        Obj< HirExpr>,
-        Obj< HirExpr>,
-    ),
-    Unary(AstUnOpKind, Obj< HirExpr>),
+    Array(ObjPtrList<HirExpr>),
+    Call(Obj<HirExpr>, ObjPtrList<HirExpr>),
+    Tuple(ObjPtrList<HirExpr>),
+    Binary(AstBinOpSpanned, Obj<HirExpr>, Obj<HirExpr>),
+    Unary(AstUnOpKind, Obj<HirExpr>),
     Literal(AstLit),
     AdtCtorTy(SigTy),
-    AdtCtorEnumVariant(Obj< EnumVariantItem>, SigGenericList),
-    FnItemLit(Obj< FnItem>, Option<SigGenericList>),
+    AdtCtorEnumVariant(Obj<EnumVariantItem>, SigGenericList),
+    FnItemLit(Obj<FnItem>, Option<SigGenericList>),
     TypeRelative {
         self_ty: SigTy,
         as_trait: Option<SigTraitSpec>,
         assoc_name: Ident,
         assoc_args: Option<SigGenericList>,
     },
-    Cast(Obj< HirExpr>, SigTy),
-    Use(Obj< HirExpr>),
+    Cast(Obj<HirExpr>, SigTy),
+    Use(Obj<HirExpr>),
     If {
-        cond: Obj< HirExpr>,
-        truthy: Obj< HirExpr>,
-        falsy: Option<Obj< HirExpr>>,
+        cond: Obj<HirExpr>,
+        truthy: Obj<HirExpr>,
+        falsy: Option<Obj<HirExpr>>,
     },
-    While(Obj< HirExpr>, Obj< HirBlock>),
-    Let(Obj< HirPat>, Obj< HirExpr>),
+    While(Obj<HirExpr>, Obj<HirBlock>),
+    Let(Obj<HirPat>, Obj<HirExpr>),
     ForLoop {
-        pat: Obj< HirPat>,
-        iter: Obj< HirExpr>,
-        body: Obj< HirBlock>,
+        pat: Obj<HirPat>,
+        iter: Obj<HirExpr>,
+        body: Obj<HirBlock>,
     },
-    Loop(Obj< HirBlock>),
-    Match(Obj< HirExpr>, ObjPtrList< HirMatchArm>),
-    Block(Obj< HirBlock>),
-    Assign(Obj< HirPat>, Obj< HirExpr>),
-    AssignOp(
-        AstAssignOpKind,
-        Obj< HirExpr>,
-        Obj< HirExpr>,
-    ),
-    Field(Obj< HirExpr>, Ident),
+    Loop(Obj<HirBlock>),
+    Match(Obj<HirExpr>, ObjPtrList<HirMatchArm>),
+    Block(Obj<HirBlock>),
+    Assign(Obj<HirPat>, Obj<HirExpr>),
+    AssignOp(AstAssignOpKind, Obj<HirExpr>, Obj<HirExpr>),
+    Field(Obj<HirExpr>, Ident),
     MethodCall {
-        receiver: Obj< HirExpr>,
+        receiver: Obj<HirExpr>,
         name: Ident,
         generics: Option<SigGenericList>,
-        args: ObjPtrList< HirExpr>,
+        args: ObjPtrList<HirExpr>,
     },
-    Index(Obj< HirExpr>, Obj< HirExpr>),
+    Index(Obj<HirExpr>, Obj<HirExpr>),
     Range(HirRangeExpr),
-    Local(Obj< HirLocal>),
-    AddrOf(Mutability, Obj< HirExpr>),
+    Local(Obj<HirLocal>),
+    AddrOf(Mutability, Obj<HirExpr>),
     Break {
         label: HirLabelledBlock,
-        value: Option<Obj< HirExpr>>,
+        value: Option<Obj<HirExpr>>,
     },
     Continue(HirLabelledBlock),
-    Return(Obj< HirExpr>),
+    Return(Obj<HirExpr>),
     Struct(HirStructExpr),
     Error(ErrorGuaranteed),
 }
 
 #[derive(Debug, Copy, Clone)]
 pub struct HirRangeExpr {
-    pub low: Option<Obj< HirExpr>>,
-    pub high: Option<Obj< HirExpr>>,
+    pub low: Option<Obj<HirExpr>>,
+    pub high: Option<Obj<HirExpr>>,
     pub limits: AstRangeLimits,
 }
 
@@ -266,14 +253,14 @@ pub struct HirRangeExpr {
 pub struct HirStructExpr {
     pub ctor_span: Span,
     pub ctor: AdtCtorUnresolved,
-    pub fields: ObjList< HirStructNamedField>,
-    pub rest: Option<Obj< HirExpr>>,
+    pub fields: ObjList<HirStructNamedField>,
+    pub rest: Option<Obj<HirExpr>>,
 }
 
 #[derive(Debug, Copy, Clone)]
 pub struct HirStructNamedField {
     pub name: Ident,
-    pub init: Obj< HirExpr>,
+    pub init: Obj<HirExpr>,
 }
 
 balsa::obj_pointee!(HirStructNamedField => [no_eq]);
@@ -281,9 +268,9 @@ balsa::obj_pointee!(HirStructNamedField => [no_eq]);
 #[derive(Debug, Clone)]
 pub struct HirMatchArm {
     pub span: Span,
-    pub pat: Obj< HirPat>,
-    pub guard: Option<Obj< HirExpr>>,
-    pub body: Obj< HirExpr>,
+    pub pat: Obj<HirPat>,
+    pub guard: Option<Obj<HirExpr>>,
+    pub body: Obj<HirExpr>,
 }
 
 balsa::obj_pointee!(HirMatchArm => [no_eq]);
@@ -292,7 +279,7 @@ balsa::obj_pointee!(HirMatchArm => [no_eq]);
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct HirLabelledBlock {
-    pub target: Obj< HirExpr>,
+    pub target: Obj<HirExpr>,
     pub kind: LabelTargetKind,
 }
 
@@ -326,7 +313,7 @@ impl LabelTargetKind {
         }
     }
 
-    pub fn what(self, s: &Session) -> Symbol {
+    pub fn what(self) -> Symbol {
         match self {
             LabelTargetKind::Loop => symbol!("`loop`"),
             LabelTargetKind::While => symbol!("`while` loop"),
@@ -335,7 +322,7 @@ impl LabelTargetKind {
         }
     }
 
-    pub fn a_what(self, s: &Session) -> Symbol {
+    pub fn a_what(self) -> Symbol {
         match self {
             LabelTargetKind::Loop => symbol!("a `loop`"),
             LabelTargetKind::While => symbol!("a `while` loop"),

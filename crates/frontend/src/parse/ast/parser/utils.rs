@@ -39,7 +39,7 @@ pub fn match_ident() -> impl TokenMatcher<Output = Option<Ident>> {
             return Some(ident);
         }
 
-        if Keyword::try_new(ident.text.as_str(&Session::fetch())).is_some() {
+        if Keyword::try_new(ident.text.text(&Session::fetch())).is_some() {
             h.hint(LeafDiag::new(
                 Level::Note,
                 format_args!("`{}` is a reserved keyword", ident.text),

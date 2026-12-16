@@ -82,15 +82,15 @@ impl AtomSimplify for TokenTree {
 }
 
 impl HasSpan for TokenTree {
-    fn span(&self, s: &Session) -> Span {
+    fn span(&self) -> Span {
         match self {
-            Self::Group(v) => v.span(s),
-            Self::Ident(v) => v.span(s),
-            Self::Lifetime(v) => v.span(s),
-            Self::Punct(v) => v.span(s),
-            Self::NumLit(v) => v.span(s),
-            Self::StrLit(v) => v.span(s),
-            Self::CharLit(v) => v.span(s),
+            Self::Group(v) => v.span(),
+            Self::Ident(v) => v.span(),
+            Self::Lifetime(v) => v.span(),
+            Self::Punct(v) => v.span(),
+            Self::NumLit(v) => v.span(),
+            Self::StrLit(v) => v.span(),
+            Self::CharLit(v) => v.span(),
         }
     }
 }
@@ -152,7 +152,7 @@ pub struct TokenGroup {
 }
 
 impl HasSpan for TokenGroup {
-    fn span(&self, _s: &Session) -> Span {
+    fn span(&self) -> Span {
         self.span
     }
 }
@@ -179,7 +179,7 @@ impl GroupDelimiter {
         }
     }
 
-    pub fn opening_name(self, s: &Session) -> Symbol {
+    pub fn opening_name(self) -> Symbol {
         match self {
             GroupDelimiter::Brace => symbol!("`{`"),
             GroupDelimiter::Bracket => symbol!("`[`"),
@@ -198,7 +198,7 @@ impl GroupDelimiter {
         }
     }
 
-    pub fn closing_name(self, s: &Session) -> Symbol {
+    pub fn closing_name(self) -> Symbol {
         match self {
             GroupDelimiter::Brace => symbol!("`}`"),
             GroupDelimiter::Bracket => symbol!("`]`"),
@@ -237,13 +237,13 @@ impl Ident {
         !self.raw && self.text == kw
     }
 
-    pub fn matches_kw(self, s: &Session, kw: Keyword) -> bool {
-        self.matches_unescaped(kw.symbol(s))
+    pub fn matches_kw(self, kw: Keyword) -> bool {
+        self.matches_unescaped(kw.symbol())
     }
 }
 
 impl HasSpan for Ident {
-    fn span(&self, _s: &Session) -> Span {
+    fn span(&self) -> Span {
         self.span
     }
 }
@@ -255,7 +255,7 @@ pub struct Lifetime {
 }
 
 impl HasSpan for Lifetime {
-    fn span(&self, _s: &Session) -> Span {
+    fn span(&self) -> Span {
         self.span
     }
 }
@@ -268,7 +268,7 @@ pub struct TokenPunct {
 }
 
 impl HasSpan for TokenPunct {
-    fn span(&self, _s: &Session) -> Span {
+    fn span(&self) -> Span {
         self.span
     }
 }
@@ -281,7 +281,7 @@ pub struct TokenStrLit {
 }
 
 impl HasSpan for TokenStrLit {
-    fn span(&self, _s: &Session) -> Span {
+    fn span(&self) -> Span {
         self.span
     }
 }
@@ -296,7 +296,7 @@ pub enum StrLitKind {
 impl StrLitKind {
     pub const VARIANTS: [Self; 3] = [Self::Utf8Slice, Self::ByteLiteral, Self::NulTerminated];
 
-    pub fn prefix(self, s: &Session) -> Symbol {
+    pub fn prefix(self) -> Symbol {
         match self {
             Self::Utf8Slice => symbol!(""),
             Self::ByteLiteral => symbol!("b"),
@@ -312,7 +312,7 @@ pub struct TokenNumLit {
 }
 
 impl HasSpan for TokenNumLit {
-    fn span(&self, _s: &Session) -> Span {
+    fn span(&self) -> Span {
         self.span
     }
 }
@@ -333,7 +333,7 @@ pub enum TokenNumLitKind {
 }
 
 impl TokenNumLitKind {
-    pub fn split_by_dot(self, s: &Session) -> SmallVec<[TokenNumLitKind; 2]> {
+    pub fn split_by_dot(self) -> SmallVec<[TokenNumLitKind; 2]> {
         match self {
             TokenNumLitKind::Integral { .. } | TokenNumLitKind::Floating { dec_part: None, .. } => {
                 SmallVec::from_iter([self])
@@ -445,7 +445,7 @@ impl NumLitBase {
         })
     }
 
-    pub fn name(self, s: &Session) -> Symbol {
+    pub fn name(self) -> Symbol {
         match self {
             NumLitBase::Decimal => symbol!("decimal"),
             NumLitBase::Binary => symbol!("binary"),
@@ -454,7 +454,7 @@ impl NumLitBase {
         }
     }
 
-    pub fn digit_name(self, s: &Session) -> Symbol {
+    pub fn digit_name(self) -> Symbol {
         match self {
             NumLitBase::Decimal => symbol!("decimal digit"),
             NumLitBase::Binary => symbol!("binary digit"),
@@ -480,7 +480,7 @@ pub struct TokenCharLit {
 }
 
 impl HasSpan for TokenCharLit {
-    fn span(&self, _s: &Session) -> Span {
+    fn span(&self) -> Span {
         self.span
     }
 }
@@ -513,13 +513,13 @@ macro_rules! define_puncts {
                 }
             }
 
-            pub fn bare_name(self, s: &Session) -> Symbol {
+            pub fn bare_name(self) -> Symbol {
                 match self {
                     $(Self::$name => symbol!(concat!($ch)),)*
                 }
             }
 
-            pub fn expectation_name(self, s: &Session) -> Symbol {
+            pub fn expectation_name(self) -> Symbol {
                 match self {
                     $(Self::$name => symbol!(concat!("`", $ch, "`")),)*
                 }
@@ -636,10 +636,10 @@ pub enum TokenCursorElement<'a> {
 }
 
 impl HasSpan for TokenCursorElement<'_> {
-    fn span(&self, s: &Session) -> Span {
+    fn span(&self) -> Span {
         match *self {
             TokenCursorElement::Ending(span) => span,
-            TokenCursorElement::Token(token) => token.span(s),
+            TokenCursorElement::Token(token) => token.span(),
         }
     }
 }

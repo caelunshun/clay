@@ -8,7 +8,6 @@ use crate::{
     punct,
     semantic::syntax::Mutability,
 };
-use balsa::Session;
 use std::rc::Rc;
 
 // === Attributes === //
@@ -38,12 +37,12 @@ impl AstBarePath {
             .filter(|_| self.parts.len() == 1)
     }
 
-    pub fn as_ident(&self, s: &Session) -> Option<Ident> {
-        self.as_singleton().and_then(|v| v.ident(s))
+    pub fn as_ident(&self) -> Option<Ident> {
+        self.as_singleton().and_then(|v| v.ident())
     }
 
-    pub fn as_symbol(&self, s: &Session) -> Option<Symbol> {
-        self.as_ident(s).map(|v| v.text)
+    pub fn as_symbol(&self) -> Option<Symbol> {
+        self.as_ident().map(|v| v.text)
     }
 }
 
@@ -82,7 +81,7 @@ pub struct AstPathPart {
 }
 
 impl HasSpan for AstPathPart {
-    fn span(&self, _s: &Session) -> Span {
+    fn span(&self) -> Span {
         self.raw.span
     }
 }
@@ -92,8 +91,8 @@ impl AstPathPart {
         Self { raw }
     }
 
-    pub fn new_ident(s: &Session, mut ident: Ident) -> Self {
-        if Self::wrap_raw(ident).keyword(s).is_some() {
+    pub fn new_ident(mut ident: Ident) -> Self {
+        if Self::wrap_raw(ident).keyword().is_some() {
             ident.raw = true;
         }
 
@@ -104,28 +103,28 @@ impl AstPathPart {
         self.raw
     }
 
-    pub fn kind(self, s: &Session) -> AstPathPartKind {
-        if self.raw.matches_kw(s, kw!("crate")) {
+    pub fn kind(self) -> AstPathPartKind {
+        if self.raw.matches_kw(kw!("crate")) {
             return AstPathPartKind::Keyword(self.raw.span, AstPathPartKw::Crate);
         }
 
-        if self.raw.matches_kw(s, kw!("super")) {
+        if self.raw.matches_kw(kw!("super")) {
             return AstPathPartKind::Keyword(self.raw.span, AstPathPartKw::Super);
         }
 
-        if self.raw.matches_kw(s, kw!("self")) {
+        if self.raw.matches_kw(kw!("self")) {
             return AstPathPartKind::Keyword(self.raw.span, AstPathPartKw::Self_);
         }
 
         AstPathPartKind::Regular(self.raw)
     }
 
-    pub fn keyword(self, s: &Session) -> Option<AstPathPartKw> {
-        self.kind(s).as_keyword()
+    pub fn keyword(self) -> Option<AstPathPartKw> {
+        self.kind().as_keyword()
     }
 
-    pub fn ident(self, s: &Session) -> Option<Ident> {
-        self.kind(s).as_regular()
+    pub fn ident(self) -> Option<Ident> {
+        self.kind().as_regular()
     }
 }
 
@@ -186,7 +185,7 @@ impl AstMutability {
 }
 
 impl HasSpan for AstMutability {
-    fn span(&self, _s: &Session) -> Span {
+    fn span(&self) -> Span {
         let (AstMutability::Mut(span) | AstMutability::Ref(span)) = *self;
         span
     }
@@ -274,7 +273,7 @@ impl AstRefPrefixKind {
         }
     }
 
-    pub fn expectation_name(self, s: &Session) -> Symbol {
-        self.punct().expectation_name(s)
+    pub fn expectation_name(self) -> Symbol {
+        self.punct().expectation_name()
     }
 }

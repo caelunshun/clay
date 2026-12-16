@@ -1,10 +1,9 @@
 use crate::{
-    base::{Diag, ErrorGuaranteed, HasSpan as _, LeafDiag, Span, Symbol},
+    base::{Diag, ErrorGuaranteed, LeafDiag, Span, Symbol},
     semantic::syntax::{AdtItem, Crate, HirExpr, Item, ModuleItem, TraitItem},
     symbol,
 };
 use balsa::{LateInit, Obj, Session};
-use salsa::SalsaValue;
 use std::fmt;
 
 // === Attributes === //
@@ -31,7 +30,7 @@ pub struct EarlyAttrLang {
 // === Language Items === //
 
 pub trait LangItemValidator: Sized {
-    type Stored: fmt::Debug + Clone + SalsaValue;
+    type Stored: fmt::Debug + Clone;
 
     fn as_item(&self, s: &Session, stored: Self::Stored) -> Obj<Item>;
 
@@ -124,7 +123,7 @@ macro_rules! define_lang_items {
             $( $name: LateInit<<$validator as LangItemValidator>::Stored>, )*
         }
 
-        impl Default for LangItems<'_> {
+        impl Default for LangItems {
             fn default() -> Self {
                 Self { $($name: LateInit::uninit()),* }
             }
@@ -136,7 +135,7 @@ macro_rules! define_lang_items {
                 s: &Session,
                 name: Symbol,
                 name_span: Span,
-                item: Obj< Item>,
+                item: Obj<Item>,
             ) -> Result<(), ErrorGuaranteed> {
                 $({
                     thread_local! {
@@ -160,7 +159,7 @@ macro_rules! define_lang_items {
                             if let Some(prev_name) = old.r(s).name {
                                 diag.push_child(
                                     LeafDiag::span_note(
-                                        prev_name.span(s),
+                                        prev_name.span,
                                         "previously defined here",
                                     )
                                 );

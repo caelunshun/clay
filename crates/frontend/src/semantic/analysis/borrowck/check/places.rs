@@ -13,7 +13,6 @@ use crate::{
 use balsa::Session;
 use clay_core::FastIndexMap;
 use index_vec::{IndexSlice, IndexVec, define_index_type};
-use salsa::SalsaValue;
 use smallvec::SmallVec;
 use std::{fmt, range::Range};
 
@@ -281,11 +280,11 @@ pub struct PlaceSet {
 }
 
 impl PlaceSet {
-    pub fn pretty< 'a>(
+    pub fn pretty<'a>(
         &'a self,
-        mir_fmt: &'a MirPrettyFmt< 'a>,
+        mir_fmt: &'a MirPrettyFmt<'a>,
         numbering: &'a PlaceNumbering,
-    ) -> PlaceSetPrettyFmt< 'a> {
+    ) -> PlaceSetPrettyFmt<'a> {
         PlaceSetPrettyFmt {
             mir_fmt,
             set: self,
@@ -322,12 +321,7 @@ impl PlaceSet {
         }
     }
 
-    pub fn add_place(
-        &mut self,
-        s: &Session,
-        numbering: &PlaceNumbering,
-        place: MirPlace,
-    ) {
+    pub fn add_place(&mut self, s: &Session, numbering: &PlaceNumbering, place: MirPlace) {
         self.add_range(numbering.lookup_range(s, place));
     }
 
@@ -349,12 +343,7 @@ impl PlaceSet {
         }
     }
 
-    pub fn remove_place(
-        &mut self,
-        s: &Session,
-        numbering: &PlaceNumbering,
-        place: MirPlace,
-    ) {
+    pub fn remove_place(&mut self, s: &Session, numbering: &PlaceNumbering, place: MirPlace) {
         self.remove_range(numbering.lookup_range(s, place));
     }
 
@@ -375,12 +364,7 @@ impl PlaceSet {
         })
     }
 
-    pub fn has_place(
-        &self,
-        s: &Session,
-        numbering: &PlaceNumbering,
-        place: MirPlace,
-    ) -> bool {
+    pub fn has_place(&self, s: &Session, numbering: &PlaceNumbering, place: MirPlace) -> bool {
         self.has_range(numbering.lookup_range(s, place))
     }
 
@@ -420,13 +404,13 @@ impl PlaceSet {
 }
 
 #[derive(Copy, Clone)]
-pub struct PlaceSetPrettyFmt< 'a> {
-    pub mir_fmt: &'a MirPrettyFmt< 'a>,
+pub struct PlaceSetPrettyFmt<'a> {
+    pub mir_fmt: &'a MirPrettyFmt<'a>,
     pub set: &'a PlaceSet,
     pub numbering: &'a PlaceNumbering,
 }
 
-impl fmt::Display for PlaceSetPrettyFmt< '_> {
+impl fmt::Display for PlaceSetPrettyFmt<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let s = self.mir_fmt.session();
         let mut f = f.debug_list();

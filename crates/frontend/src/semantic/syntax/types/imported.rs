@@ -12,7 +12,6 @@ use crate::{
 };
 use balsa::{LateInit, Obj, Session};
 use index_vec::define_index_type;
-use salsa::SalsaValue;
 use std::fmt;
 
 // === Type === //
@@ -187,7 +186,7 @@ define_index_type! {
 #[derive(Debug, Copy, Clone)]
 pub enum UniversalTyRootSourceInfo {
     /// A universal derived from a generic parameter.
-    Root(Obj< TypeGeneric>),
+    Root(Obj<TypeGeneric>),
 
     /// A universal derived from the process of `.use`'ing a `dyn Trait`-object. It is the
     /// responsibility of the borrow-checker using the inference context to ensure that no code may
@@ -207,27 +206,19 @@ pub enum UniversalTyRootSourceInfo {
 
     /// An instantiation of a universal reflexively implementing all the traits in a
     /// `SigTraitClause` list for the purposes of WF-checking such a list.
-    WfReflexive {
-        clauses: SigTraitClauseListInner,
-    },
+    WfReflexive { clauses: SigTraitClauseListInner },
 
     /// A universal instantiation of an HRTB parameter for the purposes of WF-checking an HRTB
     /// binder.
-    WfHrtbUniversal {
-        binder: SigHrtbBinder,
-        idx: u32,
-    },
+    WfHrtbUniversal { binder: SigHrtbBinder, idx: u32 },
 }
 
 #[derive(Debug, Copy, Clone)]
 pub enum UniversalReVarSourceInfo {
-    Root(Obj< RegionGeneric>),
+    Root(Obj<RegionGeneric>),
     UniversalTyRepr(UniversalTy),
     InstantiatedHrtbVar,
-    HrtbWf {
-        binder: SigHrtbBinder,
-        idx: u32,
-    },
+    HrtbWf { binder: SigHrtbBinder, idx: u32 },
     MirPlace(MirPlace),
     UnitTest(&'static str),
 }
@@ -317,7 +308,7 @@ pub struct UniversalTyProjInner {
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct AdtInstance {
-    pub def: Obj< AdtItem>,
+    pub def: Obj<AdtItem>,
     pub params: TyOrReList,
 }
 
@@ -374,7 +365,7 @@ pub enum TraitParam {
 
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
 pub struct TraitSpec {
-    pub def: Obj< TraitItem>,
+    pub def: Obj<TraitItem>,
     pub params: TraitParamList,
 }
 
@@ -382,10 +373,7 @@ impl fmt::Debug for TraitSpec {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         Session::with_attached(|s| {
             f.debug_struct("TraitSpec")
-                .field(
-                    "def",
-                    &self.def.downcast_lt().r(s).item.r(s).name.unwrap().text,
-                )
+                .field("def", &self.def.r(s).item.r(s).name.unwrap().text)
                 .field("params", &self.params)
                 .finish()
         })
@@ -394,7 +382,7 @@ impl fmt::Debug for TraitSpec {
 
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
 pub struct TraitInstance {
-    pub def: Obj< TraitItem>,
+    pub def: Obj<TraitItem>,
     pub params: TyOrReList,
 }
 
@@ -402,10 +390,7 @@ impl fmt::Debug for TraitInstance {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         Session::with_attached(|s| {
             f.debug_struct("TraitInstance")
-                .field(
-                    "def",
-                    &self.def.downcast_lt().r(s).item.r(s).name.unwrap().text,
-                )
+                .field("def", &self.def.r(s).item.r(s).name.unwrap().text)
                 .field("params", &self.params)
                 .finish()
         })
@@ -439,7 +424,7 @@ pub struct FnInstanceInner {
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum FnOwner {
-    Item(Obj< FnItem>),
+    Item(Obj<FnItem>),
     Trait {
         instance: TraitSpec,
         self_ty: Ty,
@@ -447,10 +432,10 @@ pub enum FnOwner {
     },
     Inherent {
         self_ty: Ty,
-        block: Obj< ImplItem>,
+        block: Obj<ImplItem>,
         method_idx: u32,
     },
-    AdtCtor(Obj< AdtCtor>),
+    AdtCtor(Obj<AdtCtor>),
 }
 
 #[derive(Debug, Copy, Clone)]
@@ -491,11 +476,11 @@ pub enum InferTyVarSourceInfo {
         span: Span,
     },
     TraitParam {
-        trait_: Obj< TraitItem>,
+        trait_: Obj<TraitItem>,
         idx: u32,
     },
     ImplBlockParam {
-        block: Obj< ImplItem>,
+        block: Obj<ImplItem>,
         idx: u32,
     },
     LateBoundFnGeneric {
@@ -583,7 +568,7 @@ bitflags::bitflags! {
 }
 
 impl SimpleTySet {
-    pub fn names(self, s: &Session) -> Vec<Symbol> {
+    pub fn names(self) -> Vec<Symbol> {
         let mut names = Vec::new();
         let mut bits = self.bits();
 

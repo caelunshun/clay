@@ -586,9 +586,8 @@ fn parse_num_lit(p: P, builder: &mut GroupBuilder) -> bool {
     let start = p.next_span();
 
     // Match first digit
-    let Some(first_digit) = p.expect(symbol!("digit"), |c| {
-        c.eat().filter(|v| v.is_ascii_digit())
-    }) else {
+    let Some(first_digit) = p.expect(symbol!("digit"), |c| c.eat().filter(|v| v.is_ascii_digit()))
+    else {
         return false;
     };
 
