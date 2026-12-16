@@ -12,7 +12,7 @@ use std::{collections::VecDeque, marker::PhantomData, mem};
 
 // === DataflowAnalysis === //
 
-pub trait ForwardsDataflowAnalysis<'db: 'g, 'g> {
+pub trait ForwardsDataflowAnalysis<'g> {
     type Lattice;
 
     fn body(&self) -> &'g MirBody;
@@ -23,14 +23,14 @@ pub trait ForwardsDataflowAnalysis<'db: 'g, 'g> {
 
     fn trans_stmt(
         &mut self,
-        stmt: MirStmtRef< 'g>,
+        stmt: MirStmtRef<'g>,
         input: &Self::Lattice,
         output: &mut Self::Lattice,
     );
 
     fn trans_terminator(
         &mut self,
-        block: MirBlockRef< 'g>,
+        block: MirBlockRef<'g>,
         input: &Self::Lattice,
         outputs: &mut [&mut DataflowOutput<Self::Lattice>],
     );
@@ -211,7 +211,7 @@ pub trait ForwardsDataflowAnalysis<'db: 'g, 'g> {
     }
 }
 
-pub trait BackwardsDataflowAnalysis<'db: 'g, 'g> {
+pub trait BackwardsDataflowAnalysis<'g> {
     type Lattice;
 
     fn body(&self) -> &'g MirBody;
@@ -220,14 +220,14 @@ pub trait BackwardsDataflowAnalysis<'db: 'g, 'g> {
 
     fn trans_stmt(
         &mut self,
-        stmt: MirStmtRef< 'g>,
+        stmt: MirStmtRef<'g>,
         input: &Self::Lattice,
         output: &mut DataflowOutput<Self::Lattice>,
     );
 
     fn trans_terminator(
         &mut self,
-        block: MirBlockRef< 'g>,
+        block: MirBlockRef<'g>,
         inputs: &[&Self::Lattice],
         output: &mut DataflowOutput<Self::Lattice>,
     );
@@ -394,9 +394,9 @@ pub trait BackwardsDataflowAnalysis<'db: 'g, 'g> {
 
 // === DataflowView === //
 
-pub struct DataflowView< 'a, T> {
+pub struct DataflowView<'a, T> {
     direction: MirBodyDirection,
-    analysis: &'a mut dyn AnyDataflowAnalysis< Lattice = T>,
+    analysis: &'a mut dyn AnyDataflowAnalysis<Lattice = T>,
     body: &'a MirBody,
     scratch: &'a mut DataflowScratch<T>,
     seek_state: Option<DataflowViewSeekState>,
@@ -422,14 +422,14 @@ trait AnyDataflowAnalysis {
 #[derive(TransparentWrapper)]
 #[repr(transparent)]
 #[transparent(T)]
-struct ForwardsDataflowAnalysisWrapper< 'g, T: ?Sized> {
-    _ty: PhantomData<fn(&(), &'g ()) -> (&(), &'g ())>,
+struct ForwardsDataflowAnalysisWrapper<'g, T: ?Sized> {
+    _ty: PhantomData<fn(&'g ()) -> &'g ()>,
     inner: T,
 }
 
-impl<'db: 'g, 'g, T> AnyDataflowAnalysis for ForwardsDataflowAnalysisWrapper< 'g, T>
+impl<'g, T> AnyDataflowAnalysis for ForwardsDataflowAnalysisWrapper<'g, T>
 where
-    T: ?Sized + ForwardsDataflowAnalysis< 'g>,
+    T: ?Sized + ForwardsDataflowAnalysis<'g>,
 {
     type Lattice = T::Lattice;
 
@@ -450,14 +450,14 @@ where
 #[derive(TransparentWrapper)]
 #[repr(transparent)]
 #[transparent(T)]
-struct BackwardsDataflowAnalysisWrapper< 'g, T: ?Sized> {
-    _ty: PhantomData<fn(&(), &'g ()) -> (&(), &'g ())>,
+struct BackwardsDataflowAnalysisWrapper<'g, T: ?Sized> {
+    _ty: PhantomData<fn(&'g ()) -> &'g ()>,
     inner: T,
 }
 
-impl<'db: 'g, 'g, T> AnyDataflowAnalysis for BackwardsDataflowAnalysisWrapper< 'g, T>
+impl<'g, T> AnyDataflowAnalysis for BackwardsDataflowAnalysisWrapper<'g, T>
 where
-    T: ?Sized + BackwardsDataflowAnalysis< 'g>,
+    T: ?Sized + BackwardsDataflowAnalysis<'g>,
 {
     type Lattice = T::Lattice;
 
@@ -472,15 +472,11 @@ where
     }
 }
 
-impl< 'a, T> DataflowView< 'a, T> {
-    pub fn new_forwards<'g>(
-        analysis: &'a mut impl ForwardsDataflowAnalysis< 'g, Lattice = T>,
+impl<'a, T> DataflowView<'a, T> {
+    pub fn new_forwards<'g: 'a>(
+        analysis: &'a mut impl ForwardsDataflowAnalysis<'g, Lattice = T>,
         scratch: &'a mut DataflowScratch<T>,
-    ) -> Self
-    where
-        'db: 'g,
-        'g: 'a,
-    {
+    ) -> Self {
         let body = analysis.body();
 
         Self {
@@ -492,14 +488,10 @@ impl< 'a, T> DataflowView< 'a, T> {
         }
     }
 
-    pub fn new_backwards<'g>(
-        analysis: &'a mut impl BackwardsDataflowAnalysis< 'g, Lattice = T>,
+    pub fn new_backwards<'g: 'a>(
+        analysis: &'a mut impl BackwardsDataflowAnalysis<'g, Lattice = T>,
         scratch: &'a mut DataflowScratch<T>,
-    ) -> Self
-    where
-        'db: 'g,
-        'g: 'a,
-    {
+    ) -> Self {
         let body = analysis.body();
 
         Self {

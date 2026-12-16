@@ -19,10 +19,10 @@ use crate::{
 };
 use balsa::{LateInit, Obj, ObjPointee as _};
 
-impl IntraItemLowerCtxt< '_> {
+impl IntraItemLowerCtxt<'_> {
     pub fn lower_item_attributes<'ast>(
         &mut self,
-        item: Obj< Item>,
+        item: Obj<Item>,
         attrs: impl IntoIterator<Item = &'ast AstAttribute>,
     ) where
         'db: 'ast,
@@ -41,7 +41,7 @@ impl IntraItemLowerCtxt< '_> {
     pub fn lower_attribute(
         &mut self,
         ast: &AstAttribute,
-    ) -> Result<Obj< Attribute>, ErrorGuaranteed> {
+    ) -> Result<Obj<Attribute>, ErrorGuaranteed> {
         let s = self.session;
         let hir_builder = self.hir_builder;
 
@@ -71,7 +71,7 @@ impl IntraItemLowerCtxt< '_> {
     ) -> Result<Option<AttributeKind>, ErrorGuaranteed> {
         let s = self.session;
 
-        if attr.path.as_symbol() == Some(symbol!(s, "lang")) {
+        if attr.path.as_symbol() == Some(symbol!("lang")) {
             return self
                 .lower_early_attribute_lang(attr)
                 .map(AttributeKind::Lang)

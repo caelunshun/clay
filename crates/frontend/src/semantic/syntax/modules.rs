@@ -12,7 +12,6 @@ use crate::{
 use balsa::{LateInit, Obj, Session};
 use clay_core::{FastHashSet, FastIndexMap};
 use derive_where::derive_where;
-use salsa::SalsaValue;
 
 #[derive(Debug, Clone)]
 pub struct Crate {
@@ -52,7 +51,7 @@ impl Item {
     }
 
     pub fn bare_category_path(&self, s: &Session) -> String {
-        format!("{} `{}`", self.category.bare_what(s), self.display_path(s))
+        format!("{} `{}`", self.category.bare_what(), self.display_path(s))
     }
 }
 

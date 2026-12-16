@@ -35,8 +35,8 @@ pub enum RelationDirection {
 impl RelationDirection {
     pub fn kw(self, s: &Session) -> Symbol {
         match self {
-            RelationDirection::LhsOntoRhs => symbol!(s, "&shorter"),
-            RelationDirection::RhsOntoLhs => symbol!(s, "&longer"),
+            RelationDirection::LhsOntoRhs => symbol!("&shorter"),
+            RelationDirection::RhsOntoLhs => symbol!("&longer"),
         }
     }
 
@@ -108,15 +108,15 @@ pub enum Mutability {
 impl Mutability {
     pub fn adverb(self, s: &Session) -> Symbol {
         match self {
-            Mutability::Mut => symbol!(s, "mutably"),
-            Mutability::Not => symbol!(s, "immutably"),
+            Mutability::Mut => symbol!("mutably"),
+            Mutability::Not => symbol!("immutably"),
         }
     }
 
     pub fn opt_space_qual(self, s: &Session) -> Symbol {
         match self {
-            Mutability::Not => symbol!(s, ""),
-            Mutability::Mut => symbol!(s, "mut "),
+            Mutability::Not => symbol!(""),
+            Mutability::Mut => symbol!("mut "),
         }
     }
 }

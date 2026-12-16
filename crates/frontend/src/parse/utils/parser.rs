@@ -3,6 +3,7 @@ use crate::{
     flags::should_print_parse_expect_success,
     utils::format::{ListFormatter, SimpleListFormatGlue, format_list_into},
 };
+use balsa::Session;
 use clay_core::{FastHashSet, FastIndexMap};
 use std::{
     fmt::{self, Debug},
@@ -1206,7 +1207,7 @@ impl AtomSimplify for SpannedChar {
 }
 
 impl HasSpan for SpannedChar {
-    fn span(&self, s: &Session) -> Span {
+    fn span(&self, _s: &Session) -> Span {
         self.span
     }
 }

@@ -94,7 +94,7 @@ impl BuilderModuleTree {
                 BuilderItem {
                     direct_parent: None,
                     category: ItemCategory::Module,
-                    name: Some(Ident::new(Span::dummy(s), symbol!(s, "prelude"))),
+                    name: Some(Ident::new(Span::dummy(s), symbol!("prelude"))),
                     public_path: None,
                     glob_uses: Vec::new(),
                     direct_uses: FastIndexMap::default(),
@@ -266,7 +266,7 @@ impl BuilderModuleTree {
                     }
                 }
                 None => {
-                    self.items[item_id].public_path = Some(symbol!(s, ""));
+                    self.items[item_id].public_path = Some(symbol!(""));
                 }
             }
         }
@@ -472,7 +472,7 @@ impl PathResolver for ModuleTreeVisibilityCx< '_> {
 
     fn path(&self, def: Self::Item) -> ItemPathFmt {
         let s = self.session();
-        self.0.path(symbol!(s, "crate"), def)
+        self.0.path(symbol!("crate"), def)
     }
 
     fn global_use_count(&mut self, _curr: Self::Item) -> u32 {
@@ -546,7 +546,7 @@ impl PathResolver for ModuleTreeSolverCx< '_> {
         let s = self.session();
 
         match def {
-            AnyItemId::Local(def) => self.builder.path(symbol!(s, "crate"), def),
+            AnyItemId::Local(def) => self.builder.path(symbol!("crate"), def),
             AnyItemId::Extern(def) => FrozenModuleResolver(&self.builder.session).path(def),
         }
     }

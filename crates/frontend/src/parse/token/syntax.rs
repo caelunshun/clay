@@ -181,9 +181,9 @@ impl GroupDelimiter {
 
     pub fn opening_name(self, s: &Session) -> Symbol {
         match self {
-            GroupDelimiter::Brace => symbol!(s, "`{`"),
-            GroupDelimiter::Bracket => symbol!(s, "`[`"),
-            GroupDelimiter::Paren => symbol!(s, "`(`"),
+            GroupDelimiter::Brace => symbol!("`{`"),
+            GroupDelimiter::Bracket => symbol!("`[`"),
+            GroupDelimiter::Paren => symbol!("`(`"),
             GroupDelimiter::File | GroupDelimiter::Macro => unreachable!(),
         }
     }
@@ -200,10 +200,10 @@ impl GroupDelimiter {
 
     pub fn closing_name(self, s: &Session) -> Symbol {
         match self {
-            GroupDelimiter::Brace => symbol!(s, "`}`"),
-            GroupDelimiter::Bracket => symbol!(s, "`]`"),
-            GroupDelimiter::Paren => symbol!(s, "`)`"),
-            GroupDelimiter::File => symbol!(s, "end-of-file"),
+            GroupDelimiter::Brace => symbol!("`}`"),
+            GroupDelimiter::Bracket => symbol!("`]`"),
+            GroupDelimiter::Paren => symbol!("`)`"),
+            GroupDelimiter::File => symbol!("end-of-file"),
             GroupDelimiter::Macro => unreachable!(),
         }
     }
@@ -219,7 +219,7 @@ pub struct Ident {
 impl Ident {
     pub fn new(span: Span, text: Symbol) -> Self {
         Self {
-            span: span,
+            span,
             text,
             raw: true,
         }
@@ -227,7 +227,7 @@ impl Ident {
 
     pub fn with_span(self, span: Span) -> Self {
         Self {
-            span: span,
+            span,
             text: self.text,
             raw: self.raw,
         }
@@ -298,9 +298,9 @@ impl StrLitKind {
 
     pub fn prefix(self, s: &Session) -> Symbol {
         match self {
-            Self::Utf8Slice => symbol!(s, ""),
-            Self::ByteLiteral => symbol!(s, "b"),
-            Self::NulTerminated => symbol!(s, "c"),
+            Self::Utf8Slice => symbol!(""),
+            Self::ByteLiteral => symbol!("b"),
+            Self::NulTerminated => symbol!("c"),
         }
     }
 }
@@ -351,7 +351,7 @@ impl TokenNumLitKind {
                     suffix: None,
                 },
                 TokenNumLitKind::Floating {
-                    int_part: symbol!(s, ""),
+                    int_part: symbol!(""),
                     dec_part: Some(dec_part),
                     exp_part,
                     suffix,
@@ -447,19 +447,19 @@ impl NumLitBase {
 
     pub fn name(self, s: &Session) -> Symbol {
         match self {
-            NumLitBase::Decimal => symbol!(s, "decimal"),
-            NumLitBase::Binary => symbol!(s, "binary"),
-            NumLitBase::Hexadecimal => symbol!(s, "hexadecimal"),
-            NumLitBase::Octal => symbol!(s, "octal"),
+            NumLitBase::Decimal => symbol!("decimal"),
+            NumLitBase::Binary => symbol!("binary"),
+            NumLitBase::Hexadecimal => symbol!("hexadecimal"),
+            NumLitBase::Octal => symbol!("octal"),
         }
     }
 
     pub fn digit_name(self, s: &Session) -> Symbol {
         match self {
-            NumLitBase::Decimal => symbol!(s, "decimal digit"),
-            NumLitBase::Binary => symbol!(s, "binary digit"),
-            NumLitBase::Hexadecimal => symbol!(s, "hexadecimal digit"),
-            NumLitBase::Octal => symbol!(s, "octal digit"),
+            NumLitBase::Decimal => symbol!("decimal digit"),
+            NumLitBase::Binary => symbol!("binary digit"),
+            NumLitBase::Hexadecimal => symbol!("hexadecimal digit"),
+            NumLitBase::Octal => symbol!("octal digit"),
         }
     }
 
@@ -515,13 +515,13 @@ macro_rules! define_puncts {
 
             pub fn bare_name(self, s: &Session) -> Symbol {
                 match self {
-                    $(Self::$name => symbol!(s, concat!($ch)),)*
+                    $(Self::$name => symbol!(concat!($ch)),)*
                 }
             }
 
             pub fn expectation_name(self, s: &Session) -> Symbol {
                 match self {
-                    $(Self::$name => symbol!(s, concat!("`", $ch, "`")),)*
+                    $(Self::$name => symbol!(concat!("`", $ch, "`")),)*
                 }
             }
         }

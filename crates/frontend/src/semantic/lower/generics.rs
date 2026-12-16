@@ -32,7 +32,7 @@ use std::iter;
 
 // === Generic definition lowering === //
 
-fn lower_generic_defs< 'ast>(
+fn lower_generic_defs<'ast>(
     builder: &ObjBuilder,
     binder: &mut GenericBinder,
     ast: &'ast AstGenericParamList,
@@ -105,7 +105,7 @@ fn check_generic_defs_for_duplicates(defs: impl IntoIterator<Item = AnyGenericId
     }
 }
 
-impl< 'ast> InterItemLowerCtxt< '_, '_, 'ast> {
+impl<'ast> InterItemLowerCtxt<'_, '_, 'ast> {
     pub fn lower_generic_defs(
         &mut self,
         binder: &mut GenericBinder,
@@ -115,10 +115,7 @@ impl< 'ast> InterItemLowerCtxt< '_, '_, 'ast> {
         lower_generic_defs(self.hir_builder, binder, ast, generic_clause_lists);
     }
 
-    pub fn seal_generic_binder_with_checks(
-        &mut self,
-        binder: GenericBinder,
-    ) -> Obj< GenericBinder> {
+    pub fn seal_generic_binder_with_checks(&mut self, binder: GenericBinder) -> Obj<GenericBinder> {
         let s = self.session;
         let builder = self.hir_builder;
 
@@ -128,11 +125,11 @@ impl< 'ast> InterItemLowerCtxt< '_, '_, 'ast> {
     }
 }
 
-impl IntraItemLowerCtxt< '_> {
+impl IntraItemLowerCtxt<'_> {
     pub fn lower_simple_generic_defs(
         &mut self,
         ast: Option<&AstGenericParamList>,
-    ) -> Obj< GenericBinder> {
+    ) -> Obj<GenericBinder> {
         let s = self.session;
         let builder = self.hir_builder;
 
@@ -155,7 +152,7 @@ impl IntraItemLowerCtxt< '_> {
         binder
     }
 
-    pub fn define_generics_in_binder(&mut self, binder: Obj< GenericBinder>) {
+    pub fn define_generics_in_binder(&mut self, binder: Obj<GenericBinder>) {
         let s = self.session;
 
         for generic in &binder.r(s).defs {
@@ -174,7 +171,7 @@ impl IntraItemLowerCtxt< '_> {
 
     pub fn lower_generic_def_clauses(
         &mut self,
-        generics: Obj< GenericBinder>,
+        generics: Obj<GenericBinder>,
         clause_lists: &[Option<&AstTraitClauseList>],
     ) {
         let s = self.session;
@@ -261,7 +258,7 @@ impl IntraItemLowerCtxt< '_> {
                 },
                 None => SigHrtbDebruijnDef {
                     span: Span::dummy(s),
-                    name: symbol!(s, "error"),
+                    name: symbol!("error"),
                     kind: TyOrReKind::Ty,
                     clauses: SigTraitClauseList {
                         span: Span::dummy(s),
@@ -275,7 +272,7 @@ impl IntraItemLowerCtxt< '_> {
 
 // === Complete generic lowering routines === //
 
-impl IntraItemLowerCtxt< '_> {
+impl IntraItemLowerCtxt<'_> {
     pub fn lower_type_relative_generics(
         &mut self,
         args: Option<&AstGenericParamList>,
@@ -302,8 +299,8 @@ impl IntraItemLowerCtxt< '_> {
 
     pub fn lower_generics_of_entirely_positional(
         &mut self,
-        owner: Obj< Item>,
-        binder: Obj< GenericBinder>,
+        owner: Obj<Item>,
+        binder: Obj<GenericBinder>,
         segment_span: Span,
         generics: &[AstGenericParam],
     ) -> SigGenericList {
@@ -330,7 +327,7 @@ impl IntraItemLowerCtxt< '_> {
 
     pub fn lower_generics_of_trait_instance_in_fn(
         &mut self,
-        def: Obj< TraitItem>,
+        def: Obj<TraitItem>,
         segment_span: Span,
         generics: Option<&AstGenericParamList>,
     ) -> SigGenericList {
@@ -365,7 +362,7 @@ impl IntraItemLowerCtxt< '_> {
 
     pub fn lower_generics_of_trait_spec_in_fn(
         &mut self,
-        def: Obj< TraitItem>,
+        def: Obj<TraitItem>,
         segment_span: Span,
         generics: Option<&AstGenericParamList>,
     ) -> SigTraitParamList {
@@ -534,7 +531,7 @@ pub struct LoweredAssocConstraint {
     pub param: SigTraitParam,
 }
 
-impl IntraItemLowerCtxt< '_> {
+impl IntraItemLowerCtxt<'_> {
     pub fn lower_generic_params_syntactic(
         &mut self,
         params: &[AstGenericParam],
@@ -545,17 +542,16 @@ impl IntraItemLowerCtxt< '_> {
         let mut associated = Vec::<LoweredAssocConstraint>::new();
 
         let mut printed_ordering_err = false;
-        let mut check_ordering =
-            |positional_span: Span, associated: &[LoweredAssocConstraint]| {
-                if !printed_ordering_err && let Some(associated) = associated.first() {
-                    Diag::anon_err("generic arguments must come before the first constraint")
-                        .primary(positional_span, "generic argument")
-                        .primary(associated.span, "constraint")
-                        .emit();
+        let mut check_ordering = |positional_span: Span, associated: &[LoweredAssocConstraint]| {
+            if !printed_ordering_err && let Some(associated) = associated.first() {
+                Diag::anon_err("generic arguments must come before the first constraint")
+                    .primary(positional_span, "generic argument")
+                    .primary(associated.span, "constraint")
+                    .emit();
 
-                    printed_ordering_err = true;
-                }
-            };
+                printed_ordering_err = true;
+            }
+        };
 
         let mut mentioned_associations = FastHashMap::<Symbol, Span>::default();
         let mut check_mention = |name: Ident| -> bool {
@@ -625,7 +621,7 @@ impl IntraItemLowerCtxt< '_> {
 
     pub fn normalize_positional_generic_arity(
         &mut self,
-        binder: Obj< GenericBinder>,
+        binder: Obj<GenericBinder>,
         binder_len_override: Option<u32>,
         segment_span: Span,
         orig_params: &[SigTyOrRe],
@@ -641,7 +637,7 @@ impl IntraItemLowerCtxt< '_> {
 
     pub fn synthesize_inferred_generics_for_elision(
         &self,
-        binder: Obj< GenericBinder>,
+        binder: Obj<GenericBinder>,
         binder_len_override: Option<u32>,
         segment_span: Span,
     ) -> SigGenericList {
@@ -663,7 +659,7 @@ impl IntraItemLowerCtxt< '_> {
 
     pub fn construct_trait_spec_from_positionals(
         &mut self,
-        def: Obj< TraitItem>,
+        def: Obj<TraitItem>,
         params: SigGenericList,
     ) -> Vec<SigTraitParam> {
         let s = self.session;
@@ -691,7 +687,7 @@ impl IntraItemLowerCtxt< '_> {
 
     pub fn construct_trait_instance_from_positionals(
         &mut self,
-        def: Obj< TraitItem>,
+        def: Obj<TraitItem>,
         params: SigGenericList,
     ) -> SigGenericList {
         let s = self.session;
@@ -718,7 +714,7 @@ impl IntraItemLowerCtxt< '_> {
 
     pub fn lower_associated_type_generic_params(
         &mut self,
-        def: Obj< TraitItem>,
+        def: Obj<TraitItem>,
         params: &mut [SigTraitParam],
         associated: &[LoweredAssocConstraint],
     ) {
@@ -750,7 +746,7 @@ impl IntraItemLowerCtxt< '_> {
 
 pub fn normalize_positional_generic_arity(
     s: &Session,
-    binder: Obj< GenericBinder>,
+    binder: Obj<GenericBinder>,
     binder_len_override: Option<u32>,
     segment_span: Span,
     orig_params: &[SigTyOrRe],

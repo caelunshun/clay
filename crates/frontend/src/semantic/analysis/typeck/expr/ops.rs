@@ -494,7 +494,7 @@ impl BodyCtxt< '_, '_> {
 
         let lhs_stash = ThirLocal {
             mutability: Mutability::Not,
-            name: LocalNameIdent::User(Ident::new(span, symbol!(s, "lhs_stash"))),
+            name: LocalNameIdent::User(Ident::new(span, symbol!("lhs_stash"))),
             ty: self.ccx_mut().export(span, lhs_ref_ty),
         }
         .alloc_obj(builder);

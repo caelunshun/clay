@@ -566,7 +566,7 @@ impl BodyCtxt< '_, '_> {
 
                 let stash = HirLocal {
                     mutability: Mutability::Not,
-                    name: LocalNameIdent::User(Ident::new(place.r(s).span, symbol!(s, "tmp"))),
+                    name: LocalNameIdent::User(Ident::new(place.r(s).span, symbol!("tmp"))),
                 }
                 .alloc_obj(builder);
 

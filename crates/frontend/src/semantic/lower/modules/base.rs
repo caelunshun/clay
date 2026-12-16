@@ -7,7 +7,6 @@ use crate::{
 };
 use balsa::Session;
 use clay_core::FastHashSet;
-use salsa::SalsaValue;
 use smallvec::SmallVec;
 use std::fmt;
 
@@ -22,8 +21,8 @@ pub enum ItemPurpose {
 impl ItemPurpose {
     pub fn as_a_what(self, s: &Session) -> Symbol {
         match self {
-            ItemPurpose::VisibilityTarget => symbol!(s, "a visibility target"),
-            ItemPurpose::GlobUseTarget => symbol!(s, "a glob-use target"),
+            ItemPurpose::VisibilityTarget => symbol!("a visibility target"),
+            ItemPurpose::GlobUseTarget => symbol!("a glob-use target"),
         }
     }
 }
@@ -41,29 +40,29 @@ pub enum ItemCategory {
 }
 
 impl ItemCategory {
-    pub fn bare_what(self, s: &Session) -> Symbol {
+    pub fn bare_what(self) -> Symbol {
         match self {
-            ItemCategory::Module => symbol!(s, "module"),
-            ItemCategory::Impl => symbol!(s, "impl"),
-            ItemCategory::Trait => symbol!(s, "trait"),
-            ItemCategory::Struct => symbol!(s, "struct"),
-            ItemCategory::Enum => symbol!(s, "enum"),
-            ItemCategory::EnumVariant => symbol!(s, "enum variant"),
-            ItemCategory::Fn => symbol!(s, "function"),
-            ItemCategory::TypeAlias => symbol!(s, "type"),
+            ItemCategory::Module => symbol!("module"),
+            ItemCategory::Impl => symbol!("impl"),
+            ItemCategory::Trait => symbol!("trait"),
+            ItemCategory::Struct => symbol!("struct"),
+            ItemCategory::Enum => symbol!("enum"),
+            ItemCategory::EnumVariant => symbol!("enum variant"),
+            ItemCategory::Fn => symbol!("function"),
+            ItemCategory::TypeAlias => symbol!("type"),
         }
     }
 
     pub fn a_what(self, s: &Session) -> Symbol {
         match self {
-            ItemCategory::Module => symbol!(s, "a module"),
-            ItemCategory::Impl => symbol!(s, "an impl"),
-            ItemCategory::Trait => symbol!(s, "a trait"),
-            ItemCategory::Struct => symbol!(s, "a struct"),
-            ItemCategory::Enum => symbol!(s, "an enum"),
-            ItemCategory::EnumVariant => symbol!(s, "an enum variant"),
-            ItemCategory::Fn => symbol!(s, "a function"),
-            ItemCategory::TypeAlias => symbol!(s, "a type"),
+            ItemCategory::Module => symbol!("a module"),
+            ItemCategory::Impl => symbol!("an impl"),
+            ItemCategory::Trait => symbol!("a trait"),
+            ItemCategory::Struct => symbol!("a struct"),
+            ItemCategory::Enum => symbol!("an enum"),
+            ItemCategory::EnumVariant => symbol!("an enum variant"),
+            ItemCategory::Fn => symbol!("a function"),
+            ItemCategory::TypeAlias => symbol!("a type"),
         }
     }
 
@@ -127,7 +126,7 @@ pub enum StepLookupError {
 }
 
 #[derive(Debug, Clone)]
-pub enum StepResolveError< T> {
+pub enum StepResolveError<T> {
     CannotSuperInRoot,
     CannotKeywordOnNonModule(AstPathPartKw),
     DeniedVisibility,
@@ -135,9 +134,9 @@ pub enum StepResolveError< T> {
     NotFound,
 }
 
-impl< T: Handle> StepResolveError< T> {
+impl<T: Handle> StepResolveError<T> {
     #[must_use]
-    pub fn bind(self, curr: T, part: AstPathPart) -> PathResolveError< T> {
+    pub fn bind(self, curr: T, part: AstPathPart) -> PathResolveError<T> {
         PathResolveError {
             error: self,
             curr,
@@ -147,7 +146,7 @@ impl< T: Handle> StepResolveError< T> {
 
     pub fn emit(
         self,
-        resolver: &(impl ?Sized + PathResolver< Item = T>),
+        resolver: &(impl ?Sized + PathResolver<Item = T>),
         curr: T,
         part: AstPathPart,
     ) -> ErrorGuaranteed {
@@ -200,14 +199,14 @@ impl< T: Handle> StepResolveError< T> {
 }
 
 #[derive(Debug, Clone)]
-pub struct PathResolveError< T: Handle> {
-    pub error: StepResolveError< T>,
+pub struct PathResolveError<T: Handle> {
+    pub error: StepResolveError<T>,
     pub curr: T,
     pub part: AstPathPart,
 }
 
-impl< T: Handle> PathResolveError< T> {
-    pub fn emit(self, resolver: &(impl ?Sized + PathResolver< Item = T>)) -> ErrorGuaranteed {
+impl<T: Handle> PathResolveError<T> {
+    pub fn emit(self, resolver: &(impl ?Sized + PathResolver<Item = T>)) -> ErrorGuaranteed {
         self.error.emit(resolver, self.curr, self.part)
     }
 }
@@ -338,7 +337,7 @@ pub trait PathResolver {
         vis_ctxt: Self::Item,
         finger: Self::Item,
         part: AstPathPart,
-    ) -> Result<Self::Item, StepResolveError< Self::Item>> {
+    ) -> Result<Self::Item, StepResolveError<Self::Item>> {
         if is_root.is_truthy() {
             *is_root = IsSearchRoot::No;
 
@@ -361,7 +360,7 @@ pub trait PathResolver {
         vis_ctxt: Self::Item,
         finger: Self::Item,
         part: AstPathPart,
-    ) -> Result<Self::Item, StepResolveError< Self::Item>> {
+    ) -> Result<Self::Item, StepResolveError<Self::Item>> {
         resolve_step_inner(
             self,
             local_crate_root,
@@ -377,7 +376,7 @@ pub trait PathResolver {
         local_crate_root: Self::Item,
         origin: Self::Item,
         path: &AstBarePath,
-    ) -> Result<Self::Item, PathResolveError< Self::Item>> {
+    ) -> Result<Self::Item, PathResolveError<Self::Item>> {
         let mut finger = origin;
 
         let mut is_root = IsSearchRoot::Yes;
@@ -464,14 +463,14 @@ pub trait VisibilityResolver: PathResolver {
     }
 }
 
-fn resolve_step_inner< R>(
+fn resolve_step_inner<R>(
     resolver: &mut R,
     local_crate_root: R::Item,
     vis_ctxt: R::Item,
     finger: R::Item,
     part: AstPathPart,
     reentrant_glob_lookups: &mut FastHashSet<R::Item>,
-) -> Result<R::Item, StepResolveError< R::Item>>
+) -> Result<R::Item, StepResolveError<R::Item>>
 where
     R: ?Sized + PathResolver,
 {

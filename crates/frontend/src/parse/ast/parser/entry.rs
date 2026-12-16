@@ -3,8 +3,8 @@ use crate::parse::{
     token::{TokenCursor, TokenGroup, TokenParser},
 };
 
-pub type P< 'a, 'g> = &'a mut TokenParser< 'g>;
-pub type C< 'a, 'g> = &'a mut TokenCursor< 'g>;
+pub type P<'a, 'g> = &'a mut TokenParser<'g>;
+pub type C<'a, 'g> = &'a mut TokenCursor<'g>;
 
 pub fn parse_file(tokens: &TokenGroup) -> AstItemModuleContents {
     let mut p = TokenParser::new(tokens);

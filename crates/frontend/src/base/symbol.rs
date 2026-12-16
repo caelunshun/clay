@@ -57,10 +57,18 @@ impl Symbol {
     }
 }
 
+#[doc(hidden)]
+pub mod symbol_internals {
+    pub use super::symbol;
+    pub use balsa::Session;
+}
+
 #[macro_export]
 macro_rules! symbol {
-    ($db:expr, $text:expr) => {
-        $crate::base::Symbol::new($db, const { $text })
+    ($text:expr) => {
+        $crate::base::symbol_internals::Session::with_attached(|s| {
+            $crate::base::Symbol::new(s, const { $text })
+        })
     };
 }
 

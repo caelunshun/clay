@@ -145,7 +145,7 @@ macro_rules! define_lang_items {
                         );
                     }
 
-                    if name == symbol!(s, stringify!($name)) {
+                    if name == symbol!(stringify!($name)) {
                         if let Some(&old) = LateInit::get(&self.$name) {
                             let old = VALIDATOR.with(|validator| validator.as_item(s, old));
 

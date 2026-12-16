@@ -49,13 +49,13 @@ macro_rules! define_keywords {
 
             pub fn symbol(self, s: &Session) -> Symbol {
                 match self {
-                    $(Self::$name => symbol!(s, $text),)*
+                    $(Self::$name => symbol!($text),)*
                 }
             }
 
             pub fn expectation_name(self, s: &Session) -> Symbol {
                 match self {
-                    $(Self::$name => symbol!(s, concat!("`", $text, "`")),)*
+                    $(Self::$name => symbol!(concat!("`", $text, "`")),)*
                 }
             }
         }
@@ -175,7 +175,7 @@ macro_rules! define_punct_seqs {
 
             pub fn bare_name(self, s: &Session) -> Symbol {
                 match self {
-                    $(Self::$name => symbol!(s, concat!(
+                    $(Self::$name => symbol!(concat!(
                         $($text,)*
                     )),)*
                 }
@@ -183,7 +183,7 @@ macro_rules! define_punct_seqs {
 
             pub fn expectation_name(self, s: &Session) -> Symbol {
                 match self {
-                    $(Self::$name => symbol!(s, concat!(
+                    $(Self::$name => symbol!(concat!(
                         "`",
                         $($text,)*
                         "`"

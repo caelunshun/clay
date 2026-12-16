@@ -215,7 +215,7 @@ pub fn parse_ty_pratt(p: P, min_bp: Bp) -> AstTy {
 }
 
 pub fn parse_ty_pratt_seed(p: P) -> AstTy {
-    let mut p = p.to_parse_guard(symbol!(s, "type"));
+    let mut p = p.to_parse_guard(symbol!("type"));
     let p = &mut *p;
 
     let seed_start = p.next_span();

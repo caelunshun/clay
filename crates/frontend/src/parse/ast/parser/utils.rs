@@ -32,7 +32,7 @@ pub fn match_weak_kw(kw: WeakKeyword) -> impl TokenMatcher<Output = Option<Ident
 }
 
 pub fn match_ident() -> impl TokenMatcher<Output = Option<Ident>> {
-    token_matcher(symbol!(s, "identifier"), move |c, h| {
+    token_matcher(symbol!("identifier"), move |c, h| {
         let ident = match_any_ident(c)?;
 
         if ident.raw {
@@ -116,25 +116,25 @@ pub fn match_punct_seq(punct: PunctSeq) -> impl TokenMatcher<Output = Option<Spa
 }
 
 pub fn match_str_lit() -> impl TokenMatcher<Output = Option<TokenStrLit>> {
-    token_matcher(symbol!(s, "string literal"), |c, _| {
+    token_matcher(symbol!("string literal"), |c, _| {
         c.eat().and_then(|v| v.str_lit()).copied()
     })
 }
 
 pub fn match_char_lit() -> impl TokenMatcher<Output = Option<TokenCharLit>> {
-    token_matcher(symbol!(s, "character literal"), |c, _| {
+    token_matcher(symbol!("character literal"), |c, _| {
         c.eat().and_then(|v| v.char_lit()).copied()
     })
 }
 
 pub fn match_num_lit() -> impl TokenMatcher<Output = Option<TokenNumLit>> {
-    token_matcher(symbol!(s, "numeric literal"), |c, _| {
+    token_matcher(symbol!("numeric literal"), |c, _| {
         c.eat().and_then(|v| v.num_lit()).copied()
     })
 }
 
 pub fn match_lifetime() -> impl TokenMatcher<Output = Option<Lifetime>> {
-    token_matcher(symbol!(s, "lifetime"), |c, _| {
+    token_matcher(symbol!("lifetime"), |c, _| {
         c.eat().and_then(|v| v.lifetime()).copied()
     })
 }

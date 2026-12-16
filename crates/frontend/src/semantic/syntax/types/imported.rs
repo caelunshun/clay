@@ -595,18 +595,18 @@ impl SimpleTySet {
                 SimpleTySet::OTHER => {
                     // (ignored)
                 }
-                SimpleTySet::U8 => names.push(symbol!(s, "u8")),
-                SimpleTySet::U16 => names.push(symbol!(s, "u16")),
-                SimpleTySet::U32 => names.push(symbol!(s, "u32")),
-                SimpleTySet::U64 => names.push(symbol!(s, "u64")),
-                SimpleTySet::I8 => names.push(symbol!(s, "i8")),
-                SimpleTySet::I16 => names.push(symbol!(s, "i16")),
-                SimpleTySet::I32 => names.push(symbol!(s, "i32")),
-                SimpleTySet::I64 => names.push(symbol!(s, "i64")),
-                SimpleTySet::F32 => names.push(symbol!(s, "f32")),
-                SimpleTySet::F64 => names.push(symbol!(s, "f64")),
-                SimpleTySet::BOOL => names.push(symbol!(s, "bool")),
-                SimpleTySet::CHAR => names.push(symbol!(s, "char")),
+                SimpleTySet::U8 => names.push(symbol!("u8")),
+                SimpleTySet::U16 => names.push(symbol!("u16")),
+                SimpleTySet::U32 => names.push(symbol!("u32")),
+                SimpleTySet::U64 => names.push(symbol!("u64")),
+                SimpleTySet::I8 => names.push(symbol!("i8")),
+                SimpleTySet::I16 => names.push(symbol!("i16")),
+                SimpleTySet::I32 => names.push(symbol!("i32")),
+                SimpleTySet::I64 => names.push(symbol!("i64")),
+                SimpleTySet::F32 => names.push(symbol!("f32")),
+                SimpleTySet::F64 => names.push(symbol!("f64")),
+                SimpleTySet::BOOL => names.push(symbol!("bool")),
+                SimpleTySet::CHAR => names.push(symbol!("char")),
 
                 v => unreachable!("{v:?}"),
             }

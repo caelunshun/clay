@@ -86,11 +86,11 @@ pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItem> {
         vis,
     };
 
-    let mut p = p.to_parse_guard(symbol!(s, "item"));
+    let mut p = p.to_parse_guard(symbol!("item"));
     let p = &mut *p;
 
     if match_kw(kw!("mod")).expect(p).is_some() {
-        let Some(name) = match_ident().expect_to_parse(p, symbol!(s, "module name")) else {
+        let Some(name) = match_ident().expect_to_parse(p, symbol!("module name")) else {
             return Some(AstItem::Error(make_base(p), p.stuck().error()));
         };
 
@@ -114,7 +114,7 @@ pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItem> {
     }
 
     if match_kw(kw!("type")).expect(p).is_some() {
-        let Some(name) = match_ident().expect_to_parse(p, symbol!(s, "type name")) else {
+        let Some(name) = match_ident().expect_to_parse(p, symbol!("type name")) else {
             return Some(AstItem::Error(make_base(p), p.stuck().error()));
         };
 
@@ -139,7 +139,7 @@ pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItem> {
     }
 
     if match_kw(kw!("trait")).expect(p).is_some() {
-        let Some(name) = match_ident().expect_to_parse(p, symbol!(s, "trait name")) else {
+        let Some(name) = match_ident().expect_to_parse(p, symbol!("trait name")) else {
             return Some(AstItem::Error(make_base(p), p.stuck().error()));
         };
 
@@ -195,7 +195,7 @@ pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItem> {
     }
 
     if match_kw(kw!("struct")).expect(p).is_some() {
-        let Some(name) = match_ident().expect_to_parse(p, symbol!(s, "struct name")) else {
+        let Some(name) = match_ident().expect_to_parse(p, symbol!("struct name")) else {
             return Some(AstItem::Error(make_base(p), p.stuck().error()));
         };
 
@@ -215,7 +215,7 @@ pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItem> {
     }
 
     if match_kw(kw!("enum")).expect(p).is_some() {
-        let Some(name) = match_ident().expect_to_parse(p, symbol!(s, "enum name")) else {
+        let Some(name) = match_ident().expect_to_parse(p, symbol!("enum name")) else {
             return Some(AstItem::Error(make_base(p), p.stuck().error()));
         };
 
