@@ -19,7 +19,7 @@ use crate::{
 };
 use balsa::{LateInit, Obj, ObjPointee as _};
 
-impl IntraItemLowerCtxt<'_> {
+impl IntraItemLowerCtxt<'_, '_> {
     pub fn lower_item_attributes<'ast>(
         &mut self,
         item: Obj<Item>,

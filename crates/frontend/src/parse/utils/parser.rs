@@ -321,7 +321,10 @@ impl<I: CursorIter> Parser<I> {
                 break 'fmt (prev_span.shrink_to_hi(), None);
             };
 
-            let (Some(prev_loc), Some(next_loc)) = (prev_span.hi.loc(), next_span.lo.loc()) else {
+            let (Some(prev_loc), Some(next_loc)) = (
+                prev_span.undurable().hi().line_col(),
+                next_span.undurable().lo().line_col(),
+            ) else {
                 break 'fmt (prev_span.shrink_to_hi(), None);
             };
 

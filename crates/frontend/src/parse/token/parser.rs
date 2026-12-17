@@ -315,16 +315,13 @@ fn parse_string_lit(
             break 'prefix (StrLitKind::Utf8Slice, false);
         }
 
-        let (prefix_sym, is_raw) = if let Some(prefix_sym) = prefix
-            .text
-            .text(&Session::fetch())
-            .strip_prefix('r')
-            .map(Symbol::new)
-        {
-            (prefix_sym, true)
-        } else {
-            (prefix.text, false)
-        };
+        let (prefix_sym, is_raw) = Session::with_attached(|s| {
+            if let Some(prefix_sym) = prefix.text.text(s).strip_prefix('r').map(Symbol::new) {
+                (prefix_sym, true)
+            } else {
+                (prefix.text, false)
+            }
+        });
 
         let Some(lit_kind) = StrLitKind::VARIANTS
             .into_iter()
@@ -775,8 +772,6 @@ fn parse_num_lit(p: P, builder: &mut GroupBuilder) -> bool {
 }
 
 fn parse_num_lit_suffix(p: P) -> Option<(Span, IntegralKind)> {
-    let s = &Session::fetch();
-
     let ident = parse_ident(p, true)?;
 
     if ident.raw {
@@ -789,21 +784,23 @@ fn parse_num_lit_suffix(p: P) -> Option<(Span, IntegralKind)> {
         return None;
     }
 
-    [
-        ("i8", IntegralKind::Int(IntKind::S8)),
-        ("u8", IntegralKind::Uint(IntKind::S8)),
-        ("i16", IntegralKind::Int(IntKind::S16)),
-        ("u16", IntegralKind::Uint(IntKind::S16)),
-        ("i32", IntegralKind::Int(IntKind::S32)),
-        ("u32", IntegralKind::Uint(IntKind::S32)),
-        ("i64", IntegralKind::Int(IntKind::S64)),
-        ("u64", IntegralKind::Uint(IntKind::S64)),
-        ("f32", IntegralKind::Float(FloatKind::S32)),
-        ("f64", IntegralKind::Float(FloatKind::S64)),
-    ]
-    .into_iter()
-    .find(|&(text, _kind)| text == ident.text.text(s))
-    .map(|v| (ident.span, v.1))
+    Session::with_attached(|s| {
+        [
+            ("i8", IntegralKind::Int(IntKind::S8)),
+            ("u8", IntegralKind::Uint(IntKind::S8)),
+            ("i16", IntegralKind::Int(IntKind::S16)),
+            ("u16", IntegralKind::Uint(IntKind::S16)),
+            ("i32", IntegralKind::Int(IntKind::S32)),
+            ("u32", IntegralKind::Uint(IntKind::S32)),
+            ("i64", IntegralKind::Int(IntKind::S64)),
+            ("u64", IntegralKind::Uint(IntKind::S64)),
+            ("f32", IntegralKind::Float(FloatKind::S32)),
+            ("f64", IntegralKind::Float(FloatKind::S64)),
+        ]
+        .into_iter()
+        .find(|&(text, _kind)| text == ident.text.text(s))
+        .map(|v| (ident.span, v.1))
+    })
 }
 
 fn match_ch(c: C, ch: char) -> bool {

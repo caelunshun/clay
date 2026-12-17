@@ -104,7 +104,7 @@ fn check_generic_defs_for_duplicates(defs: impl IntoIterator<Item = AnyGenericId
     }
 }
 
-impl<'ast> InterItemLowerCtxt<'_, 'ast> {
+impl<'ast> InterItemLowerCtxt<'_, '_, 'ast> {
     pub fn lower_generic_defs(
         &mut self,
         binder: &mut GenericBinder,
@@ -124,7 +124,7 @@ impl<'ast> InterItemLowerCtxt<'_, 'ast> {
     }
 }
 
-impl IntraItemLowerCtxt<'_> {
+impl IntraItemLowerCtxt<'_, '_> {
     pub fn lower_simple_generic_defs(
         &mut self,
         ast: Option<&AstGenericParamList>,
@@ -271,7 +271,7 @@ impl IntraItemLowerCtxt<'_> {
 
 // === Complete generic lowering routines === //
 
-impl IntraItemLowerCtxt<'_> {
+impl IntraItemLowerCtxt<'_, '_> {
     pub fn lower_type_relative_generics(
         &mut self,
         args: Option<&AstGenericParamList>,
@@ -530,13 +530,11 @@ pub struct LoweredAssocConstraint {
     pub param: SigTraitParam,
 }
 
-impl IntraItemLowerCtxt<'_> {
+impl IntraItemLowerCtxt<'_, '_> {
     pub fn lower_generic_params_syntactic(
         &mut self,
         params: &[AstGenericParam],
     ) -> (Vec<SigTyOrRe>, Vec<LoweredAssocConstraint>) {
-        let s = self.session;
-
         let mut positional = Vec::<SigTyOrRe>::new();
         let mut associated = Vec::<LoweredAssocConstraint>::new();
 

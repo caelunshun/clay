@@ -26,7 +26,7 @@ use std::{fmt, mem};
 
 // === Body lowering === //
 
-impl IntraItemLowerCtxt<'_> {
+impl IntraItemLowerCtxt<'_, '_> {
     pub fn lookup_label(
         &mut self,
         expr_span: Span,
@@ -868,7 +868,7 @@ impl IntraItemLowerCtxt<'_> {
 
 // === Utils === //
 
-impl IntraItemLowerCtxt<'_> {
+impl IntraItemLowerCtxt<'_, '_> {
     pub fn flatten_right_associative_bin_op_chain<'ast>(
         &mut self,
         expr: &'ast AstExpr,

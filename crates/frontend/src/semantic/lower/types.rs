@@ -36,7 +36,7 @@ pub enum TyPathResolution {
     Other(Obj<Item>),
 }
 
-impl IntraItemLowerCtxt<'_> {
+impl IntraItemLowerCtxt<'_, '_> {
     pub fn resolve_ty_item_path(
         &self,
         path: &AstBarePath,
@@ -108,7 +108,7 @@ impl IntraItemLowerCtxt<'_> {
 
 // === Type Lowering === //
 
-impl IntraItemLowerCtxt<'_> {
+impl IntraItemLowerCtxt<'_, '_> {
     pub fn lower_ty_or_re(&mut self, ast: &AstTyOrRe) -> SigTyOrRe {
         match ast {
             AstTyOrRe::Re(ast) => SigTyOrRe::Re(self.lower_re(ast)),
@@ -263,7 +263,7 @@ impl IntraItemLowerCtxt<'_> {
 
 // === Trait Clause Lowering === //
 
-impl IntraItemLowerCtxt<'_> {
+impl IntraItemLowerCtxt<'_, '_> {
     pub fn lower_clauses(&mut self, ast: Option<&AstTraitClauseList>) -> SigTraitClauseList {
         let s = self.session;
 

@@ -277,7 +277,7 @@ impl ExprPathResolution {
 
 // === Resolution Routine === //
 
-impl IntraItemLowerCtxt<'_> {
+impl IntraItemLowerCtxt<'_, '_> {
     pub fn resolve_expr_path(&mut self, path: &AstExprPath) -> ExprPathResult {
         let s = self.session;
 

@@ -780,14 +780,14 @@ pub fn parse_expr_pratt_chain(p: P, flags: AstExprFlags, min_bp: Bp, seed: AstEx
             }
 
             if let Some(lit) = match_num_lit().expect(p) {
-                let s = &Session::fetch();
-
                 for lit_part in lit.kind.split_by_dot() {
                     lhs = AstExpr {
                         span: dot.span.to(lit.span),
                         kind: AstExprKind::Field(
                             Box::new(lhs),
-                            Ident::new(lit.span, Symbol::new(&lit_part.lit(s).to_string())),
+                            Session::with_attached(|s| {
+                                Ident::new(lit.span, Symbol::new(&lit_part.lit(s).to_string()))
+                            }),
                         ),
                     };
                 }

@@ -48,7 +48,10 @@ pub fn lower_full_ast<'sess, 'ast>(
     krate_name: Symbol,
     ast: &'ast AstItemModuleContents,
     extend_prelude: impl FnOnce(&mut UseLowerCtxt<'sess, 'ast>),
-) -> Obj<Crate> {
+) -> Obj<Crate>
+where
+    'sess: 'ast,
+{
     // TODO: make this much more fine-grained
     let hir_builder = ObjBuilder::new(s, "HIR", 0);
 
@@ -140,23 +143,29 @@ pub fn lower_full_ast<'sess, 'ast>(
 
 // === First Phase === //
 
-pub struct UseLowerCtxt<'sess, 'ast> {
+pub struct UseLowerCtxt<'sess, 'ast>
+where
+    'sess: 'ast,
+{
     tree: BuilderModuleTree<'sess>,
-    inter_tasks: Vec<InterTask<'ast>>,
+    inter_tasks: Vec<InterTask<'sess, 'ast>>,
 }
 
-struct InterTask<'ast> {
+struct InterTask<'sess, 'ast>
+where
+    'sess: 'ast,
+{
     scope: BuilderItemId,
     target: BuilderItemId,
-    handler: Box<dyn 'ast + FnMut(&mut InterItemLowerCtxt<'_, 'ast>)>,
+    handler: Box<dyn 'ast + FnMut(&mut InterItemLowerCtxt<'sess, '_, 'ast>)>,
 }
 
-impl<'ast> UseLowerCtxt<'_, 'ast> {
+impl<'sess, 'ast> UseLowerCtxt<'sess, 'ast> {
     pub fn queue_task(
         &mut self,
         scope: BuilderItemId,
         target: BuilderItemId,
-        task: impl 'ast + FnOnce(&mut InterItemLowerCtxt<'_, 'ast>),
+        task: impl 'ast + FnOnce(&mut InterItemLowerCtxt<'sess, '_, 'ast>),
     ) {
         let mut task = Some(task);
 
@@ -599,20 +608,23 @@ impl<'ast> UseLowerCtxt<'_, 'ast> {
 
 // === Second Phase === //
 
-pub struct InterItemLowerCtxt<'a, 'ast> {
-    pub session: &'a Session,
-    pub hir_builder: &'a ObjBuilder<'a>,
+pub struct InterItemLowerCtxt<'sess, 'a, 'ast>
+where
+    'sess: 'ast,
+{
+    pub session: &'sess Session,
+    pub hir_builder: &'a ObjBuilder<'sess>,
     pub root: Obj<Item>,
     pub scope: Obj<Item>,
     pub target: Obj<Item>,
-    pub intra_tasks: &'a mut Vec<IntraLowerTask<'ast>>,
+    pub intra_tasks: &'a mut Vec<IntraLowerTask<'sess, 'ast>>,
     pub index_to_item: &'a IndexSlice<BuilderItemId, [Obj<Item>]>,
 }
 
-pub struct IntraLowerTask<'ast> {
+pub struct IntraLowerTask<'sess, 'ast> {
     scope: Obj<Item>,
     target: Obj<Item>,
-    handler: Box<dyn 'ast + FnMut(IntraItemLowerCtxt<'_>)>,
+    handler: Box<dyn 'ast + FnMut(IntraItemLowerCtxt<'sess, '_>)>,
 }
 
 #[derive(Clone)]
@@ -622,8 +634,8 @@ pub struct FnDefLowerTask<'ast> {
     pub generic_clause_lists: Vec<Option<&'ast AstTraitClauseList>>,
 }
 
-impl<'ast> InterItemLowerCtxt<'_, 'ast> {
-    pub fn queue_task(&mut self, task: impl 'ast + FnOnce(IntraItemLowerCtxt<'_>)) {
+impl<'sess, 'ast> InterItemLowerCtxt<'sess, '_, 'ast> {
+    pub fn queue_task(&mut self, task: impl 'ast + FnOnce(IntraItemLowerCtxt<'sess, '_>)) {
         let mut task = Some(task);
 
         self.intra_tasks.push(IntraLowerTask {
@@ -978,7 +990,7 @@ impl<'ast> InterItemLowerCtxt<'_, 'ast> {
         &mut self,
         owner: AdtCtorOwner,
         ast: &'ast AstStructKind,
-        field_tys_to_extend: &mut Vec<(&'ast AstTy, &LateInit<SigTy>)>,
+        field_tys_to_extend: &mut Vec<(&'ast AstTy, &'sess LateInit<SigTy>)>,
         allow_visibilities: bool,
     ) -> Obj<AdtCtor> {
         let s = self.session;
@@ -1210,9 +1222,9 @@ impl<'ast> InterItemLowerCtxt<'_, 'ast> {
 
 // === Third Phase === //
 
-pub struct IntraItemLowerCtxt<'a> {
-    pub session: &'a Session,
-    pub hir_builder: &'a ObjBuilder<'a>,
+pub struct IntraItemLowerCtxt<'sess, 'a> {
+    pub session: &'sess Session,
+    pub hir_builder: &'a ObjBuilder<'sess>,
     pub root: Obj<Item>,
     pub scope: Obj<Item>,
     pub target: Obj<Item>,
@@ -1254,7 +1266,7 @@ impl DefinedGenericRe {
     }
 }
 
-impl IntraItemLowerCtxt<'_> {
+impl IntraItemLowerCtxt<'_, '_> {
     pub fn scoped<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
         let old_top = self.generic_debruijn.clone();
         self.generic_ty_names.push_rib();

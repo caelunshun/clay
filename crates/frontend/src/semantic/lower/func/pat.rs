@@ -249,7 +249,7 @@ impl PatLowerContext<'_> {
     }
 }
 
-impl IntraItemLowerCtxt<'_> {
+impl IntraItemLowerCtxt<'_, '_> {
     pub fn lower_pat(&mut self, ast: &AstPat) -> Obj<HirPat> {
         PatLocalBranchResolver::start(self.hir_builder, |locals| {
             self.lower_pat_inner(ast, locals, PatLowerContext::Body)
