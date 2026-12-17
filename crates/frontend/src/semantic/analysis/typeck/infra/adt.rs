@@ -20,7 +20,7 @@ use hashbrown::hash_map;
 
 // TODO: Can we support late-bound ctors too?
 
-impl BodyCtxt< '_, '_> {
+impl BodyCtxt<'_, '_> {
     pub fn resolve_adt_ctor(
         &mut self,
         span: Span,
@@ -187,7 +187,7 @@ impl BodyCtxt< '_, '_> {
 
     pub fn match_up_ctor_members<T>(
         &self,
-        ctor: Obj< AdtCtor>,
+        ctor: Obj<AdtCtor>,
         fields: Vec<(Ident, T)>,
         deny_missing: Option<Span>,
     ) -> Vec<(AdtCtorFieldIdx, T)> {

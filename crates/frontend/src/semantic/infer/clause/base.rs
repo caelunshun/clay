@@ -33,16 +33,16 @@ use std::{
 // === Obligation Definitions === //
 
 #[derive(Debug, Clone)]
-pub enum ClauseObligation {
+pub enum ClauseObligation<'sess> {
     TyMeetsTrait {
-        handle: PromiseHandle< InstantiatedTraitImplError>,
+        handle: PromiseHandle<'sess, InstantiatedTraitImplError>,
         fuel: ClauseFuel,
         universe: HrtbUniverse,
         lhs: Ty,
         rhs: TraitSpec,
     },
     Outlives {
-        handle: Option<PromiseHandle< GeneralOutlivesError>>,
+        handle: Option<PromiseHandle<'sess, GeneralOutlivesError>>,
         order: ReConstraintOrder,
         mode: RelationMode,
         flags_if_applicable: RePermissionFlags,
@@ -50,7 +50,7 @@ pub enum ClauseObligation {
         rhs: TyOrReList,
     },
     Covered {
-        handle: PromiseHandle< NotCoveredError>,
+        handle: PromiseHandle<'sess, NotCoveredError>,
         must_mention: Rc<FastHashMap<UniversalTy, u32>>,
         in_type: Option<Ty>,
         in_trait: Option<TraitSpec>,
@@ -141,11 +141,11 @@ impl ClauseFuel {
 /// Note that, if there are no type inference variables involved in your seed queries (e.g. when
 /// WF-checking traits), you can immediately skip to region aware checking.
 #[derive(Clone)]
-pub struct ClauseCx< 'a> {
-    tcx: &'a TyCtxt< 'a>,
-    ucx: UnifyCx,
-    pending_obligations: Vec<ClauseObligationState>,
-    promise_resolutions: PromiseResolutionQueue,
+pub struct ClauseCx<'sess> {
+    tcx: &'sess TyCtxt<'sess>,
+    ucx: UnifyCx<'sess>,
+    pending_obligations: Vec<ClauseObligationState<'sess>>,
+    promise_resolutions: PromiseResolutionQueue<'sess>,
     promise_mode: PromiseMode,
     universal_roots: IndexVec<UniversalTyRoot, UniversalTyRootDescriptor>,
     universal_projs: IndexVec<UniversalTyProjIdx, UniversalTyProjDescriptor>,
@@ -153,8 +153,8 @@ pub struct ClauseCx< 'a> {
 }
 
 #[derive(Clone)]
-struct ClauseObligationState {
-    kind: ClauseObligation,
+struct ClauseObligationState<'sess> {
+    kind: ClauseObligation<'sess>,
     not_ready: Option<ObligationNotReady>,
 }
 
@@ -170,8 +170,8 @@ struct UniversalTyProjDescriptor {
     elaboration: Option<UniversalElaboration>,
 }
 
-impl< 'a> ClauseCx< 'a> {
-    pub fn new(tcx: &'a TyCtxt< 'a>, mode: UnifyCxMode) -> Self {
+impl<'sess> ClauseCx<'sess> {
+    pub fn new(tcx: &'sess TyCtxt<'sess>, mode: UnifyCxMode) -> Self {
         Self {
             tcx,
             ucx: UnifyCx::new(tcx.session(), mode),
@@ -184,27 +184,27 @@ impl< 'a> ClauseCx< 'a> {
         }
     }
 
-    pub fn tcx(&self) -> &'a TyCtxt< 'a> {
+    pub fn tcx(&self) -> &'sess TyCtxt<'sess> {
         self.tcx
     }
 
-    pub fn session(&self) -> &Session {
+    pub fn session(&self) -> &'sess Session {
         self.ucx.session()
     }
 
-    pub fn impl_cache(&self) -> &'a ImplCache {
+    pub fn impl_cache(&self) -> &'sess ImplCache {
         self.tcx.impl_cache
     }
 
-    pub fn lang_items(&self) -> &'a LangItems {
+    pub fn lang_items(&self) -> &'sess LangItems {
         self.tcx.lang_items
     }
 
-    pub fn ucx(&self) -> &UnifyCx {
+    pub fn ucx(&self) -> &UnifyCx<'sess> {
         &self.ucx
     }
 
-    pub fn ucx_mut(&mut self) -> &mut UnifyCx {
+    pub fn ucx_mut(&mut self) -> &mut UnifyCx<'sess> {
         &mut self.ucx
     }
 
@@ -234,8 +234,8 @@ impl< 'a> ClauseCx< 'a> {
 
 // === Obligation Runner === //
 
-impl ClauseCx< '_> {
-    pub(super) fn push_obligation(&mut self, kind: ClauseObligation) {
+impl<'sess> ClauseCx<'sess> {
+    pub(super) fn push_obligation(&mut self, kind: ClauseObligation<'sess>) {
         self.pending_obligations.push(ClauseObligationState {
             kind,
             not_ready: None,
@@ -348,7 +348,7 @@ impl ClauseCx< '_> {
     }
 
     fn kill_obligations_with_id(&mut self, kill_id: ClauseFuelKillId) {
-        let mut to_accept = Vec::<Box<dyn AnyPromiseHandle>>::new();
+        let mut to_accept = Vec::<Box<dyn AnyPromiseHandle<'sess>>>::new();
 
         self.pending_obligations.retain(|obligation| {
             let other_kill_id = match obligation.kind {
@@ -471,7 +471,7 @@ impl ClauseCx< '_> {
 
 // === Basic operations === //
 
-impl ClauseCx< '_> {
+impl<'sess> ClauseCx<'sess> {
     pub fn fresh_ty_infer_var_restricted(
         &mut self,
         max_universe: HrtbUniverse,
@@ -546,10 +546,7 @@ impl ClauseCx< '_> {
         self.ucx_mut().fresh_re_universal(src_info)
     }
 
-    pub fn lookup_universal_re_src_info(
-        &self,
-        var: UniversalReVar,
-    ) -> UniversalReVarSourceInfo {
+    pub fn lookup_universal_re_src_info(&self, var: UniversalReVar) -> UniversalReVarSourceInfo {
         self.ucx().lookup_universal_re_src_info(var)
     }
 
@@ -589,7 +586,7 @@ impl ClauseCx< '_> {
         mode: RelationMode,
         lhs: Ty,
         rhs: Ty,
-    ) -> Promise< TyAndTyUnifyError> {
+    ) -> Promise<'sess, TyAndTyUnifyError> {
         match self.unify_ty_and_ty(mode, lhs, rhs) {
             Ok(promise) => promise.map(move |_ccx, error| TyAndTyUnifyError {
                 lhs,
@@ -620,8 +617,7 @@ impl ClauseCx< '_> {
         mode: RelationMode,
         lhs: Ty,
         rhs: Ty,
-    ) -> Result<Promise< TyAndTyRegionUnifyError>, Box<TyAndTyStructuralUnifyError>>
-    {
+    ) -> Result<Promise<'sess, TyAndTyRegionUnifyError>, Box<TyAndTyStructuralUnifyError>> {
         let order = self.next_re_constraint();
         self.ucx_mut().unify_ty_and_ty(order, mode, lhs, rhs)
     }
@@ -639,7 +635,7 @@ impl ClauseCx< '_> {
         mode: RelationMode,
         lhs: impl IntoIterator<Item = Re>,
         rhs: impl IntoIterator<Item = Re>,
-    ) -> Promise< ReAndReUnifyError> {
+    ) -> Promise<'sess, ReAndReUnifyError> {
         let order = self.next_re_constraint();
 
         self.ucx_mut().unify_re_and_re(order, mode, lhs, rhs)
@@ -649,7 +645,7 @@ impl ClauseCx< '_> {
         &mut self,
         lhs: Re,
         rhs: TraitClauseList,
-    ) -> MultiPromise< GeneralOutlivesError> {
+    ) -> MultiPromise<'sess, GeneralOutlivesError> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
@@ -672,7 +668,7 @@ impl ClauseCx< '_> {
 
 // === Universal Management === //
 
-impl ClauseCx< '_> {
+impl<'sess> ClauseCx<'sess> {
     pub fn fresh_ty_universal_root_idx(
         &mut self,
         in_universe: HrtbUniverse,
@@ -753,11 +749,7 @@ impl ClauseCx< '_> {
         UniversalTy::Projection(self.fresh_ty_universal_proj_unwrapped(target, as_spec, assoc_idx))
     }
 
-    pub fn init_any_universal_direct_clauses(
-        &mut self,
-        var: TyOrRe,
-        clauses: TraitClauseList,
-    ) {
+    pub fn init_any_universal_direct_clauses(&mut self, var: TyOrRe, clauses: TraitClauseList) {
         let s = self.session();
 
         match var {

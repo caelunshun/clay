@@ -10,8 +10,8 @@ use clay_core::FastHashMap;
 
 // === Driver === //
 
-impl TyCtxt< '_> {
-    pub fn type_check_function(&self, def: Obj< FnDef>) {
+impl TyCtxt<'_> {
+    pub fn type_check_function(&self, def: Obj<FnDef>) {
         let s = self.session();
 
         // Setup a `ClauseCx` for signature validation.
@@ -82,23 +82,23 @@ impl TyCtxt< '_> {
 
 // === BodyCtxt === //
 
-pub(super) struct BodyCtxt< 'a, 'b> {
-    pub ccx: &'a mut ClauseCx< 'b>,
-    pub def: Obj< FnDef>,
+pub(super) struct BodyCtxt<'a, 'sess> {
+    pub ccx: &'a mut ClauseCx<'sess>,
+    pub def: Obj<FnDef>,
     pub import_env: &'a ClauseImportEnv,
-    pub local_types: FastHashMap<Obj< HirLocal>, Ty>,
+    pub local_types: FastHashMap<Obj<HirLocal>, Ty>,
     pub block_break_demands: FastHashMap<HirLabelledBlock, Option<Ty>>,
-    pub confirm_state: BodyCtxtConfirmState< 'a, 'b>,
-    pub thir_builder: &'a ObjBuilder,
+    pub confirm_state: BodyCtxtConfirmState<'a, 'sess>,
+    pub thir_builder: &'a ObjBuilder<'sess>,
     pub return_ty: Ty,
 }
 
-impl< 'a, 'b> BodyCtxt< 'a, 'b> {
+impl<'a, 'sess> BodyCtxt<'a, 'sess> {
     pub fn new(
-        ccx: &'a mut ClauseCx< 'b>,
-        def: Obj< FnDef>,
+        ccx: &'a mut ClauseCx<'sess>,
+        def: Obj<FnDef>,
         import_env: &'a ClauseImportEnv,
-        thir_builder: &'a ObjBuilder,
+        thir_builder: &'a ObjBuilder<'sess>,
     ) -> Self {
         let s = ccx.session();
 
@@ -116,32 +116,32 @@ impl< 'a, 'b> BodyCtxt< 'a, 'b> {
         }
     }
 
-    pub fn session(&self) -> &Session {
+    pub fn session(&self) -> &'sess Session {
         self.ccx.session()
     }
 
-    pub fn lang_items(&self) -> &'b LangItems {
+    pub fn lang_items(&self) -> &'sess LangItems {
         self.ccx().lang_items()
     }
 
-    pub fn thir_builder(&self) -> &'a ObjBuilder {
+    pub fn thir_builder(&self) -> &'a ObjBuilder<'sess> {
         self.thir_builder
     }
 
-    pub fn item(&self) -> Obj< Item> {
+    pub fn item(&self) -> Obj<Item> {
         let s = self.session();
         self.def.r(s).owner.as_item(s)
     }
 
-    pub fn ccx(&self) -> &ClauseCx< 'b> {
+    pub fn ccx(&self) -> &ClauseCx<'sess> {
         self.ccx
     }
 
-    pub fn ccx_mut(&mut self) -> &mut ClauseCx< 'b> {
+    pub fn ccx_mut(&mut self) -> &mut ClauseCx<'sess> {
         self.ccx
     }
 
-    pub fn type_of_local(&mut self, local: Obj< HirLocal>) -> Ty {
+    pub fn type_of_local(&mut self, local: Obj<HirLocal>) -> Ty {
         let s = self.session();
 
         *self.local_types.entry(local).or_insert_with(|| {

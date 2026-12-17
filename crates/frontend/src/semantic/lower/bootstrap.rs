@@ -15,7 +15,7 @@ use crate::{
 };
 use balsa::{LateInit, Obj, ObjBuilder, ObjPointee as _};
 
-pub fn synthesize_bootstrap_crate(hir_builder: &ObjBuilder) -> Obj< Crate> {
+pub fn synthesize_bootstrap_crate(hir_builder: &ObjBuilder) -> Obj<Crate> {
     let s = hir_builder.session();
 
     // Prepare crate data
@@ -23,59 +23,59 @@ pub fn synthesize_bootstrap_crate(hir_builder: &ObjBuilder) -> Obj< Crate> {
     let types = [
         (
             symbol!("u8"),
-            SigTyKind::Simple(SimpleTyKind::Uint(IntKind::S8)).wrap(s, Span::dummy(s)),
+            SigTyKind::Simple(SimpleTyKind::Uint(IntKind::S8)).wrap(s, Span::dummy()),
         ),
         (
             symbol!("u16"),
-            SigTyKind::Simple(SimpleTyKind::Uint(IntKind::S16)).wrap(s, Span::dummy(s)),
+            SigTyKind::Simple(SimpleTyKind::Uint(IntKind::S16)).wrap(s, Span::dummy()),
         ),
         (
             symbol!("u32"),
-            SigTyKind::Simple(SimpleTyKind::Uint(IntKind::S32)).wrap(s, Span::dummy(s)),
+            SigTyKind::Simple(SimpleTyKind::Uint(IntKind::S32)).wrap(s, Span::dummy()),
         ),
         (
             symbol!("u64"),
-            SigTyKind::Simple(SimpleTyKind::Uint(IntKind::S64)).wrap(s, Span::dummy(s)),
+            SigTyKind::Simple(SimpleTyKind::Uint(IntKind::S64)).wrap(s, Span::dummy()),
         ),
         (
             symbol!("i8"),
-            SigTyKind::Simple(SimpleTyKind::Int(IntKind::S8)).wrap(s, Span::dummy(s)),
+            SigTyKind::Simple(SimpleTyKind::Int(IntKind::S8)).wrap(s, Span::dummy()),
         ),
         (
             symbol!("i16"),
-            SigTyKind::Simple(SimpleTyKind::Int(IntKind::S16)).wrap(s, Span::dummy(s)),
+            SigTyKind::Simple(SimpleTyKind::Int(IntKind::S16)).wrap(s, Span::dummy()),
         ),
         (
             symbol!("i32"),
-            SigTyKind::Simple(SimpleTyKind::Int(IntKind::S32)).wrap(s, Span::dummy(s)),
+            SigTyKind::Simple(SimpleTyKind::Int(IntKind::S32)).wrap(s, Span::dummy()),
         ),
         (
             symbol!("i64"),
-            SigTyKind::Simple(SimpleTyKind::Int(IntKind::S64)).wrap(s, Span::dummy(s)),
+            SigTyKind::Simple(SimpleTyKind::Int(IntKind::S64)).wrap(s, Span::dummy()),
         ),
         (
             symbol!("f32"),
-            SigTyKind::Simple(SimpleTyKind::Float(FloatKind::S32)).wrap(s, Span::dummy(s)),
+            SigTyKind::Simple(SimpleTyKind::Float(FloatKind::S32)).wrap(s, Span::dummy()),
         ),
         (
             symbol!("f64"),
-            SigTyKind::Simple(SimpleTyKind::Float(FloatKind::S64)).wrap(s, Span::dummy(s)),
+            SigTyKind::Simple(SimpleTyKind::Float(FloatKind::S64)).wrap(s, Span::dummy()),
         ),
         (
             symbol!("bool"),
-            SigTyKind::Simple(SimpleTyKind::Bool).wrap(s, Span::dummy(s)),
+            SigTyKind::Simple(SimpleTyKind::Bool).wrap(s, Span::dummy()),
         ),
         (
             symbol!("char"),
-            SigTyKind::Simple(SimpleTyKind::Char).wrap(s, Span::dummy(s)),
+            SigTyKind::Simple(SimpleTyKind::Char).wrap(s, Span::dummy()),
         ),
         (
             symbol!("str"),
-            SigTyKind::Simple(SimpleTyKind::Str).wrap(s, Span::dummy(s)),
+            SigTyKind::Simple(SimpleTyKind::Str).wrap(s, Span::dummy()),
         ),
         (
             symbol!("Never"),
-            SigTyKind::Simple(SimpleTyKind::Never).wrap(s, Span::dummy(s)),
+            SigTyKind::Simple(SimpleTyKind::Never).wrap(s, Span::dummy()),
         ),
     ];
 
@@ -88,11 +88,11 @@ pub fn synthesize_bootstrap_crate(hir_builder: &ObjBuilder) -> Obj< Crate> {
             builder.push_named_item(
                 BuilderItemId::ROOT,
                 AstVisibility {
-                    span: Span::dummy(s),
+                    span: Span::dummy(),
                     kind: AstVisibilityKind::Pub,
                 },
                 ItemCategory::TypeAlias,
-                Ident::new(Span::dummy(s), name),
+                Ident::new(Span::dummy(), name),
             )
         })
         .collect::<Vec<_>>();
@@ -132,7 +132,7 @@ pub fn synthesize_bootstrap_crate(hir_builder: &ObjBuilder) -> Obj< Crate> {
     krate
 }
 
-pub fn lower_synthetic_module(hir_builder: &ObjBuilder, item: Obj< Item>) {
+pub fn lower_synthetic_module(hir_builder: &ObjBuilder, item: Obj<Item>) {
     let s = hir_builder.session();
 
     LateInit::init(

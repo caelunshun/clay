@@ -13,16 +13,12 @@ use clay_core::FastHashSet;
 // === Visibility Resolver === //
 
 #[derive(Debug, Clone)]
-pub struct FrozenVisibilityResolver(pub &Session);
+pub struct FrozenVisibilityResolver<'a>(pub &'a Session);
 
-impl VisibilityResolver for FrozenVisibilityResolver {}
+impl VisibilityResolver for FrozenVisibilityResolver<'_> {}
 
-impl PathResolver for FrozenVisibilityResolver {
-    type Item = Obj< Item>;
-
-    fn session(&self) -> &Session {
-        self.0
-    }
+impl PathResolver for FrozenVisibilityResolver<'_> {
+    type Item = Obj<Item>;
 
     fn categorize(&self, def: Self::Item) -> super::ItemCategory {
         def.r(self.0).category
@@ -75,14 +71,10 @@ impl PathResolver for FrozenVisibilityResolver {
 // === Module Resolver === //
 
 #[derive(Debug, Clone)]
-pub struct FrozenModuleResolver(pub &Session);
+pub struct FrozenModuleResolver<'a>(pub &'a Session);
 
-impl PathResolver for FrozenModuleResolver {
-    type Item = Obj< Item>;
-
-    fn session(&self) -> &Session {
-        self.0
-    }
+impl PathResolver for FrozenModuleResolver<'_> {
+    type Item = Obj<Item>;
 
     fn categorize(&self, def: Self::Item) -> ItemCategory {
         def.r(self.0).category
@@ -145,10 +137,7 @@ impl PathResolver for FrozenModuleResolver {
 
 // === Trait Enumeration === //
 
-pub fn traits_in_single_scope(
-    s: &Session,
-    root: Obj< Item>,
-) -> &FastHashSet<Obj< TraitItem>> {
+pub fn traits_in_single_scope(s: &Session, root: Obj<Item>) -> &FastHashSet<Obj<TraitItem>> {
     if let Some(cached) = LateInit::get(&root.r(s).traits_in_scope) {
         return cached;
     }

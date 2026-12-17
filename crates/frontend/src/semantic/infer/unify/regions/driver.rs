@@ -10,12 +10,12 @@ use index_vec::IndexVec;
 // === ReUnifyTracker === //
 
 #[derive(Clone)]
-pub struct ReUnifyTracker {
+pub struct ReUnifyTracker<'sess> {
     universals: IndexVec<UniversalReVar, UniversalReVarSourceInfo>,
-    relations: Option<RegionRelationGraph>,
+    relations: Option<RegionRelationGraph<'sess>>,
 }
 
-impl ReUnifyTracker {
+impl<'sess> ReUnifyTracker<'sess> {
     pub fn new(mode: UnifyCxMode) -> Self {
         Self {
             universals: IndexVec::new(),
@@ -55,7 +55,7 @@ impl ReUnifyTracker {
         mode: RelationMode,
         lhs: impl IntoIterator<Item = Re>,
         rhs: impl IntoIterator<Item = Re>,
-    ) -> Promise< ReAndReUnifyError> {
+    ) -> Promise<'sess, ReAndReUnifyError> {
         let Some(relations) = &mut self.relations else {
             return Promise::trivial();
         };
@@ -77,7 +77,7 @@ impl ReUnifyTracker {
         relations.permit(mode, flags, lhs, rhs);
     }
 
-    pub fn verify(&mut self) -> PromiseResolutionQueue {
+    pub fn verify(&mut self) -> PromiseResolutionQueue<'sess> {
         let mut queue = PromiseResolutionQueue::default();
 
         let Some(relations) = &mut self.relations else {
@@ -89,7 +89,7 @@ impl ReUnifyTracker {
         queue
     }
 
-    pub fn graphviz(&self, ccx: &ClauseCx< '_>) -> String {
+    pub fn graphviz(&self, ccx: &ClauseCx<'_>) -> String {
         if let Some(relations) = &self.relations {
             relations.graphviz(ccx, self.universals.len())
         } else {
@@ -107,14 +107,14 @@ mod tests {
         infer::{ClauseCx, ImplCache, RePermissionFlags, UnifyCxMode},
         syntax::{LangItems, RelationMode, UniversalReVarSourceInfo},
     };
-    use balsa::{Session, salsa_value_type};
+    use balsa::Session;
     use salsa::DatabaseImpl;
 
     #[test]
     fn perm_idealization() {
         let db = DatabaseImpl::new();
 
-        Session::acquire(&db, salsa_value_type!(()), |s| {
+        Session::acquire(&db, |s| {
             let tcx = TyCtxt {
                 session: s,
                 impl_cache: &ImplCache::default(),

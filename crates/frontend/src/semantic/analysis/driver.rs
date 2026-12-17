@@ -13,18 +13,18 @@ use crate::{
 };
 use balsa::{Obj, Session};
 
-pub struct TyCtxt< 'a> {
-    pub session: &Session,
+pub struct TyCtxt<'a> {
+    pub session: &'a Session,
     pub impl_cache: &'a ImplCache,
     pub lang_items: &'a LangItems,
 }
 
-impl< 'a> TyCtxt< 'a> {
-    pub fn session(&self) -> &Session {
+impl<'a> TyCtxt<'a> {
+    pub fn session(&self) -> &'a Session {
         self.session
     }
 
-    pub fn check_crate(&self, krate: Obj< Crate>) {
+    pub fn check_crate(&self, krate: Obj<Crate>) {
         let s = self.session();
 
         for &item in &**krate.r(s).items {
@@ -54,7 +54,7 @@ impl< 'a> TyCtxt< 'a> {
         }
     }
 
-    pub fn check_trait(&self, def: Obj< TraitItem>) {
+    pub fn check_trait(&self, def: Obj<TraitItem>) {
         let s = self.session();
 
         let TraitItem {
@@ -85,7 +85,7 @@ impl< 'a> TyCtxt< 'a> {
         ccx.verify();
     }
 
-    pub fn visit_impl(&self, item: Obj< ImplItem>) {
+    pub fn visit_impl(&self, item: Obj<ImplItem>) {
         let s = self.session();
 
         let ImplItem {
@@ -150,7 +150,7 @@ impl< 'a> TyCtxt< 'a> {
         ccx.verify();
     }
 
-    pub fn visit_adt(&self, def: Obj< AdtItem>) {
+    pub fn visit_adt(&self, def: Obj<AdtItem>) {
         let s = self.session();
 
         // Setup a `ClauseCx` with our environment in mind.
@@ -175,12 +175,7 @@ impl< 'a> TyCtxt< 'a> {
         ccx.verify();
     }
 
-    fn visit_adt_ctor(
-        &self,
-        ccx: &mut ClauseCx< '_>,
-        env: &ClauseImportEnv,
-        ctor: Obj< AdtCtor>,
-    ) {
+    fn visit_adt_ctor(&self, ccx: &mut ClauseCx, env: &ClauseImportEnv, ctor: Obj<AdtCtor>) {
         let s = self.session();
 
         for field in ctor.r(s).fields.iter() {
@@ -188,13 +183,13 @@ impl< 'a> TyCtxt< 'a> {
         }
     }
 
-    pub fn visit_fn_item(&self, def: Obj< FnItem>) {
+    pub fn visit_fn_item(&self, def: Obj<FnItem>) {
         let s = self.session();
 
         self.visit_fn_def(*def.r(s).def);
     }
 
-    pub fn visit_type_alias_item(&self, def: Obj< TypeAliasItem>) {
+    pub fn visit_type_alias_item(&self, def: Obj<TypeAliasItem>) {
         let s = self.session();
 
         // Setup a `ClauseCx` with our environment in mind.
@@ -212,9 +207,9 @@ impl< 'a> TyCtxt< 'a> {
 
     pub fn visit_generic_binder(
         &self,
-        ccx: &mut ClauseCx< '_>,
+        ccx: &mut ClauseCx,
         env: &ClauseImportEnv,
-        generics: Obj< GenericBinder>,
+        generics: Obj<GenericBinder>,
     ) {
         let s = self.session();
 
@@ -228,7 +223,7 @@ impl< 'a> TyCtxt< 'a> {
         }
     }
 
-    pub fn visit_fn_def(&self, def: Obj< FnDef>) {
+    pub fn visit_fn_def(&self, def: Obj<FnDef>) {
         self.type_check_function(def);
         self.build_function_mir(def);
         self.run_borrow_check(def);

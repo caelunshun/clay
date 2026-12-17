@@ -29,17 +29,17 @@ define_index_type! {
 }
 
 #[derive(Clone)]
-pub struct RegionRelationGraph {
+pub struct RegionRelationGraph<'sess> {
     buffer: IndexVec<BufferIdx, RegionFormulaTerm>,
-    relations: IndexVec<RelationIdx, Relation>,
+    relations: IndexVec<RelationIdx, Relation<'sess>>,
     permission_count: RelationIdx,
     next_infer: InferReVar,
 }
 
 #[derive(Clone)]
-struct Relation {
+struct Relation<'sess> {
     /// A handle if this is a constraint or `None` if this is the assertion portion of a permission.
-    handle: Option<PromiseHandle< ReAndReUnifyError>>,
+    handle: Option<PromiseHandle<'sess, ReAndReUnifyError>>,
 
     /// The flags used to create this permission, if applicable.
     flags: RePermissionFlags,
@@ -78,7 +78,7 @@ impl Default for RegionRelationGraph<'_> {
     }
 }
 
-impl RegionRelationGraph {
+impl<'sess> RegionRelationGraph<'sess> {
     pub fn fresh_infer(&mut self) -> InferReVar {
         let var = self.next_infer;
         self.next_infer += 1;
@@ -115,7 +115,7 @@ impl RegionRelationGraph {
         mode: RelationMode,
         lhs: impl IntoIterator<Item = Re>,
         rhs: impl IntoIterator<Item = Re>,
-    ) -> Promise< ReAndReUnifyError> {
+    ) -> Promise<'sess, ReAndReUnifyError> {
         let Some((lhs, rhs)) = self.push_to_buffer(lhs, rhs) else {
             // (Vacuous)
             return Promise::trivial();
@@ -163,7 +163,7 @@ impl RegionRelationGraph {
         ))
     }
 
-    pub fn verify(&mut self, queue: &mut PromiseResolutionQueue, universal_count: usize) {
+    pub fn verify(&mut self, queue: &mut PromiseResolutionQueue<'sess>, universal_count: usize) {
         // Elaborate permissions according to their `RePermissionFlags`.
         PermissionElaborator::new(self, universal_count).elaborate(self);
 
@@ -225,7 +225,7 @@ impl RegionRelationGraph {
         }
     }
 
-    pub fn graphviz(&self, ccx: &ClauseCx< '_>, universal_count: usize) -> String {
+    pub fn graphviz(&self, ccx: &ClauseCx<'_>, universal_count: usize) -> String {
         #[derive(Copy, Clone)]
         enum VizNode {
             Gc,

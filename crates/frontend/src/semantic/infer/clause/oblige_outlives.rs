@@ -12,7 +12,7 @@ use crate::{
     utils::salsa::{ListIntern as _, ListInternExt as _, ValueIntern as _},
 };
 
-impl ClauseCx< '_> {
+impl<'sess> ClauseCx<'sess> {
     pub fn permit_outlives(
         &mut self,
         mode: RelationMode,
@@ -38,7 +38,7 @@ impl ClauseCx< '_> {
         mode: RelationMode,
         lhs: impl Into<TyOrRe>,
         rhs: impl Into<TyOrRe>,
-    ) -> Promise< GeneralOutlivesError> {
+    ) -> Promise<'sess, GeneralOutlivesError> {
         let s = self.session();
 
         let lhs = lhs.into();
@@ -86,7 +86,7 @@ impl ClauseCx< '_> {
         mode: RelationMode,
         lhs: TyOrReList,
         rhs: TyOrReList,
-    ) -> Promise< GeneralOutlivesError> {
+    ) -> Promise<'sess, GeneralOutlivesError> {
         let (promise, handle) = Promise::new();
         let order = self.next_re_constraint();
 
@@ -104,7 +104,7 @@ impl ClauseCx< '_> {
 
     pub(super) fn run_oblige_ty_outlives_re(
         &mut self,
-        handle: Option<PromiseHandle< GeneralOutlivesError>>,
+        handle: Option<PromiseHandle<'sess, GeneralOutlivesError>>,
         order: ReConstraintOrder,
         mode: RelationMode,
         flags_if_applicable: RePermissionFlags,

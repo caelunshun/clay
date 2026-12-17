@@ -61,11 +61,11 @@ pub enum ElaboratedClause {
     Ready(HrtbBinder),
 }
 
-impl ClauseCx< '_> {
+impl<'sess> ClauseCx<'sess> {
     pub fn elaborate_universal_or_request(
         &mut self,
         universal: UniversalTy,
-    ) -> ObligationResult< UniversalElaboration> {
+    ) -> ObligationResult<UniversalElaboration> {
         if let Some(cached) = self.universal_ty_elaboration_state(universal).cloned() {
             Ok(cached)
         } else {
@@ -251,12 +251,9 @@ impl ClauseCx< '_> {
         elaboration
     }
 
-    pub(super) fn run_poll_elaboration(
-        &mut self,
-        universal: UniversalTy,
-    ) -> ObligationResult {
-        fn elaborated_clauses< 'a>(
-            ccx: &'a mut ClauseCx< '_>,
+    pub(super) fn run_poll_elaboration(&mut self, universal: UniversalTy) -> ObligationResult {
+        fn elaborated_clauses<'a>(
+            ccx: &'a mut ClauseCx<'_>,
             universal: UniversalTy,
         ) -> &'a mut Vec<ElaboratedClause> {
             let Some(UniversalElaboration {
@@ -485,7 +482,7 @@ impl ClauseCx< '_> {
 
 // === HRTB universals to binder === //
 
-impl ClauseCx< '_> {
+impl<'sess> ClauseCx<'sess> {
     pub fn hrtb_binder_from_elaboration_universals(
         &mut self,
         universe: HrtbUniverse,
@@ -600,8 +597,8 @@ impl ClauseCx< '_> {
     }
 }
 
-struct HrtbReverseTranscriptase< 'a, 'b> {
-    ccx: &'a mut ClauseCx< 'b>,
+struct HrtbReverseTranscriptase<'a, 'sess> {
+    ccx: &'a mut ClauseCx<'sess>,
     universe: HrtbUniverse,
     universal: UniversalTy,
     infer_remapping: FastHashMap<InferTyVar, InferTyVar>,
@@ -609,7 +606,7 @@ struct HrtbReverseTranscriptase< 'a, 'b> {
     debruijn_defs_backward: Vec<HrtbDebruijnDef>,
 }
 
-impl HrtbReverseTranscriptase< '_, '_> {
+impl HrtbReverseTranscriptase<'_, '_> {
     fn universal_to_hrtb_if_was_instantiated(
         &mut self,
         var: UniversalTyOrReRoot,
@@ -648,10 +645,10 @@ impl HrtbReverseTranscriptase< '_, '_> {
     }
 }
 
-impl TyFolder for HrtbReverseTranscriptase< '_, '_> {
+impl<'sess> TyFolder<'sess> for HrtbReverseTranscriptase<'_, 'sess> {
     type Error = Infallible;
 
-    fn session(&self) -> &Session {
+    fn session(&self) -> &'sess Session {
         self.ccx.session()
     }
 
@@ -738,8 +735,8 @@ impl TyFolder for HrtbReverseTranscriptase< '_, '_> {
     }
 }
 
-struct HrtbCoverChecker< 'a> {
-    ccx: &'a ClauseCx< 'a>,
+struct HrtbCoverChecker<'a, 'sess> {
+    ccx: &'a ClauseCx<'sess>,
     was_covered: Vec<bool>,
     top: DebruijnTop,
 }
@@ -755,10 +752,10 @@ impl HrtbCoverChecker<'_, '_> {
     }
 }
 
-impl TyVisitor for HrtbCoverChecker< '_> {
+impl<'sess> TyVisitor<'sess> for HrtbCoverChecker<'_, 'sess> {
     type Break = Infallible;
 
-    fn session(&self) -> &Session {
+    fn session(&self) -> &'sess Session {
         self.ccx.session()
     }
 
@@ -793,10 +790,7 @@ impl TyVisitor for HrtbCoverChecker< '_> {
         ControlFlow::Continue(())
     }
 
-    fn visit_hrtb_projection(
-        &mut self,
-        _projection: HrtbProjection,
-    ) -> ControlFlow<Self::Break> {
+    fn visit_hrtb_projection(&mut self, _projection: HrtbProjection) -> ControlFlow<Self::Break> {
         // (ignore `projection` since it doesn't contribute to cover)
 
         ControlFlow::Continue(())

@@ -11,18 +11,13 @@ use crate::{
     utils::salsa::{ListInternExt as _, ValueIntern as _, ValueInternExt as _},
 };
 use balsa::Obj;
-use salsa::SalsaValue;
 use smallvec::{SmallVec, smallvec};
 use std::cmp::Ordering;
 
 // === BodyCtxt === //
 
-impl BodyCtxt< '_, '_> {
-    pub fn check_expr(
-        &mut self,
-        expr: Obj< HirExpr>,
-        demand: Option<Ty>,
-    ) -> TyAndDivergence {
+impl BodyCtxt<'_, '_> {
+    pub fn check_expr(&mut self, expr: Obj<HirExpr>, demand: Option<Ty>) -> TyAndDivergence {
         match demand {
             Some(demand) => self.check_expr_demand(expr, demand),
             None => self.check_expr_inner(expr, None),
@@ -31,7 +26,7 @@ impl BodyCtxt< '_, '_> {
 
     pub fn check_exprs_equate(
         &mut self,
-        exprs: impl IntoIterator<Item = Obj< HirExpr>>,
+        exprs: impl IntoIterator<Item = Obj<HirExpr>>,
         join: DivergenceJoin,
     ) -> TyAndDivergence {
         let mut divergence = join.default_divergence();
@@ -64,11 +59,7 @@ impl BodyCtxt< '_, '_> {
         TyAndDivergence::new(output, divergence)
     }
 
-    pub fn check_expr_demand(
-        &mut self,
-        expr: Obj< HirExpr>,
-        demand: Ty,
-    ) -> TyAndDivergence {
+    pub fn check_expr_demand(&mut self, expr: Obj<HirExpr>, demand: Ty) -> TyAndDivergence {
         let s = self.session();
         let mut divergence = Divergence::MayDiverge;
 
@@ -90,11 +81,7 @@ impl BodyCtxt< '_, '_> {
         TyAndDivergence::new(demand, divergence)
     }
 
-    fn apply_coercions(
-        &mut self,
-        exprs: &[(Obj< HirExpr>, Ty)],
-        target: CoercionResolution,
-    ) -> Ty {
+    fn apply_coercions(&mut self, exprs: &[(Obj<HirExpr>, Ty)], target: CoercionResolution) -> Ty {
         let s = self.session();
         let lang_items = self.lang_items();
 
@@ -239,7 +226,7 @@ enum CoercionPossibility {
 }
 
 impl CoercionPossibility {
-    fn new(bcx: &mut BodyCtxt< '_, '_>, ty: Ty) -> Self {
+    fn new(bcx: &mut BodyCtxt<'_, '_>, ty: Ty) -> Self {
         let s = bcx.session();
 
         let ty = bcx.ccx_mut().peel_ty_infer_var_after_poll(ty);
@@ -294,7 +281,7 @@ impl CoercionPossibility {
         }
     }
 
-    fn resolve(self, bcx: &BodyCtxt< '_, '_>) -> CoercionResolution {
+    fn resolve(self, bcx: &BodyCtxt<'_, '_>) -> CoercionResolution {
         let s = bcx.session();
 
         match self {
@@ -336,14 +323,11 @@ impl CoercionPossibility {
 
 // === Deref Chains === //
 
-fn compute_deref_glb(ccx: &ClauseCx< '_>, pointees: &[Ty]) -> Vec<u32> {
+fn compute_deref_glb(ccx: &ClauseCx<'_>, pointees: &[Ty]) -> Vec<u32> {
     compute_deref_glb_clobber_obligations(&mut ccx.clone(), pointees)
 }
 
-fn compute_deref_glb_clobber_obligations(
-    ccx: &mut ClauseCx< '_>,
-    pointees: &[Ty],
-) -> Vec<u32> {
+fn compute_deref_glb_clobber_obligations(ccx: &mut ClauseCx<'_>, pointees: &[Ty]) -> Vec<u32> {
     let chains = pointees
         .iter()
         .map(|&origin| compute_deref_chain_clobber_obligations(ccx, origin))
@@ -391,7 +375,7 @@ fn compute_deref_glb_clobber_obligations(
 }
 
 fn compute_deref_chain_clobber_obligations(
-    ccx: &mut ClauseCx< '_>,
+    ccx: &mut ClauseCx<'_>,
     mut curr: Ty,
 ) -> SmallVec<[Ty; 2]> {
     let mut accum = smallvec![curr];

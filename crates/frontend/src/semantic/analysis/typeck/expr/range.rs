@@ -10,7 +10,6 @@ use crate::{
     utils::salsa::{ListIntern, ListInternExt as _, ValueInternExt as _},
 };
 use balsa::Obj;
-use salsa::SalsaValue;
 
 #[derive(Debug, Copy, Clone)]
 pub enum CheckedRangeExpr {
@@ -34,7 +33,7 @@ impl CheckedRangeExpr {
         }
     }
 
-    pub fn lang_item(self, lang_items: &LangItems) -> Obj< AdtItem> {
+    pub fn lang_item(self, lang_items: &LangItems) -> Obj<AdtItem> {
         match self {
             CheckedRangeExpr::Full => lang_items.range_full().unwrap(),
             CheckedRangeExpr::RangeFrom(_) => lang_items.range_from().unwrap(),
@@ -45,7 +44,7 @@ impl CheckedRangeExpr {
         }
     }
 
-    pub fn range_ty(self, bcx: &mut BodyCtxt< '_, '_>) -> Ty {
+    pub fn range_ty(self, bcx: &mut BodyCtxt<'_, '_>) -> Ty {
         let s = bcx.session();
         let lang_items = bcx.lang_items();
 
@@ -60,11 +59,8 @@ impl CheckedRangeExpr {
     }
 }
 
-impl BodyCtxt< '_, '_> {
-    pub fn check_range_expr(
-        &mut self,
-        expr: HirRangeExpr,
-    ) -> DivergenceAnd<CheckedRangeExpr> {
+impl<'sess> BodyCtxt<'_, 'sess> {
+    pub fn check_range_expr(&mut self, expr: HirRangeExpr) -> DivergenceAnd<CheckedRangeExpr> {
         let mut divergence = Divergence::MayDiverge;
 
         let HirRangeExpr { low, high, limits } = expr;

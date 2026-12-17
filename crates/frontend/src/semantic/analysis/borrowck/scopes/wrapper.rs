@@ -265,17 +265,17 @@ pub trait MirScopedBuilder<'sess> {
     }
 }
 
-pub struct MirScopedBuilderRef<'a, 'b> {
-    pub raw_builder: &'a mut RawMirScopedBuilder,
-    pub trait_cache: &'a mut TraitCache<'b>,
+pub struct MirScopedBuilderRef<'a, 'sess> {
+    pub raw_builder: &'a mut RawMirScopedBuilder<'sess>,
+    pub trait_cache: &'a mut TraitCache<'sess>,
 }
 
-impl<'b> MirScopedBuilder<'b> for MirScopedBuilderRef<'_, 'b> {
-    fn raw_builder(&mut self) -> &mut RawMirScopedBuilder {
+impl<'sess> MirScopedBuilder<'sess> for MirScopedBuilderRef<'_, 'sess> {
+    fn raw_builder(&mut self) -> &mut RawMirScopedBuilder<'sess> {
         self.raw_builder
     }
 
-    fn trait_cache(&mut self) -> &mut TraitCache<'b> {
+    fn trait_cache(&mut self) -> &mut TraitCache<'sess> {
         self.trait_cache
     }
 }

@@ -20,13 +20,12 @@ use crate::{
     },
 };
 use balsa::{Obj, Session};
-use salsa::SalsaValue;
 use smallvec::SmallVec;
 
 #[derive(Debug, Copy, Clone)]
 pub struct LookupMethodResult {
     pub receiver: Ty,
-    pub resolution: Obj< FnDef>,
+    pub resolution: Obj<FnDef>,
 }
 
 #[derive(Debug, Copy, Clone)]
@@ -35,10 +34,10 @@ pub struct LookupFieldResult {
     pub index: ResolvedFieldIdx,
 }
 
-impl BodyCtxt< '_, '_> {
+impl BodyCtxt<'_, '_> {
     pub fn lookup_field(
         &mut self,
-        receiver: Obj< HirExpr>,
+        receiver: Obj<HirExpr>,
         receiver_ty: Ty,
         name: Ident,
     ) -> Result<Option<LookupFieldResult>, ErrorGuaranteed> {
@@ -131,11 +130,7 @@ impl BodyCtxt< '_, '_> {
         Ok(None)
     }
 
-    pub fn lookup_method(
-        &mut self,
-        receiver: Ty,
-        name: Ident,
-    ) -> Option<LookupMethodResult> {
+    pub fn lookup_method(&mut self, receiver: Ty, name: Ident) -> Option<LookupMethodResult> {
         let s = self.session();
 
         let scope_trait_candidates = self.collect_scope_trait_candidates(name);
@@ -262,12 +257,12 @@ pub enum MethodQuery {
     AssocFn(Ty),
 }
 
-impl BodyCtxt< '_, '_> {
+impl<'sess> BodyCtxt<'sess, '_> {
     fn collect_inherent_candidates(
         &mut self,
         query: MethodQuery,
         name: Ident,
-    ) -> SmallVec<[Obj< FnDef>; 2]> {
+    ) -> SmallVec<[Obj<FnDef>; 2]> {
         let s = self.session();
         let item = self.item();
 
@@ -320,7 +315,7 @@ impl BodyCtxt< '_, '_> {
             .collect()
     }
 
-    fn collect_scope_trait_candidates(&mut self, name: Ident) -> Vec<Obj< FnDef>> {
+    fn collect_scope_trait_candidates(&mut self, name: Ident) -> Vec<Obj<FnDef>> {
         let s = self.session();
         let resolver = FrozenModuleResolver(s);
 
@@ -337,11 +332,7 @@ impl BodyCtxt< '_, '_> {
             .collect::<Vec<_>>()
     }
 
-    fn collect_generic_clause_candidates(
-        &mut self,
-        ty: Ty,
-        name: Ident,
-    ) -> Vec<Obj< FnDef>> {
+    fn collect_generic_clause_candidates(&mut self, ty: Ty, name: Ident) -> Vec<Obj<FnDef>> {
         let s = self.session();
         let ty = self.ccx_mut().peel_ty_infer_var_after_poll(ty);
 
@@ -371,8 +362,8 @@ impl BodyCtxt< '_, '_> {
         &mut self,
         receiver: Ty,
         name: Ident,
-        scope_trait_candidates: &[Obj< FnDef>],
-        generic_clause_candidates: &[Obj< FnDef>],
+        scope_trait_candidates: &[Obj<FnDef>],
+        generic_clause_candidates: &[Obj<FnDef>],
     ) -> Option<LookupMethodResult> {
         self.lookup_single(
             MethodQuery::Method(receiver),
@@ -390,9 +381,9 @@ impl BodyCtxt< '_, '_> {
         &mut self,
         query: MethodQuery,
         name: Ident,
-        scope_trait_candidates: &[Obj< FnDef>],
-        generic_clause_candidates: &[Obj< FnDef>],
-    ) -> Option<Obj< FnDef>> {
+        scope_trait_candidates: &[Obj<FnDef>],
+        generic_clause_candidates: &[Obj<FnDef>],
+    ) -> Option<Obj<FnDef>> {
         let s = self.session();
 
         // Obtain a list of candidates.
@@ -451,11 +442,7 @@ impl BodyCtxt< '_, '_> {
     }
 
     #[must_use]
-    fn attempt_single_candidate(
-        &mut self,
-        candidate: Obj< FnDef>,
-        query: MethodQuery,
-    ) -> bool {
+    fn attempt_single_candidate(&mut self, candidate: Obj<FnDef>, query: MethodQuery) -> bool {
         let s = self.session();
 
         let mut fork = self.ccx().clone().with_probe_mode();

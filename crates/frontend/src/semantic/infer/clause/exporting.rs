@@ -17,30 +17,30 @@ use crate::{
     utils::salsa::{ListIntern as _, ListInternExt, ValueIntern as _, ValueInternExt as _},
 };
 
-impl< 'a> ClauseCx< 'a> {
-    pub fn exporter<'e>(&'e mut self, span: Span) -> SigExporter< '_, 'a> {
+impl<'sess> ClauseCx<'sess> {
+    pub fn exporter(&mut self, span: Span) -> SigExporter<'_, 'sess> {
         SigExporter { ccx: self, span }
     }
 
-    pub fn export<T: SigExportable< 'a>>(&mut self, span: Span, val: T) -> T::Output {
+    pub fn export<T: SigExportable<'sess>>(&mut self, span: Span, val: T) -> T::Output {
         self.exporter(span).export(val)
     }
 }
 
-pub trait SigExportable< 'a>: Sized {
+pub trait SigExportable<'sess>: Sized {
     type Output;
 
-    fn export(me: Self, exporter: &mut SigExporter< '_, 'a>) -> Self::Output;
+    fn export(me: Self, exporter: &mut SigExporter<'_, 'sess>) -> Self::Output;
 }
 
 macro_rules! impl_sig_exportable {
     ( $( $method:ident: $src:ty => $dest:ty; )* ) => {$(
-        impl< 'a> SigExportable< 'a> for $src {
+        impl<'sess> SigExportable<'sess> for $src {
             type Output = $dest;
 
             fn export(
                 me: Self,
-                exporter: &mut SigExporter< '_, 'a>,
+                exporter: &mut SigExporter<'_, 'sess>,
             ) -> Self::Output {
                 exporter.$method(me)
             }
@@ -69,13 +69,13 @@ impl_sig_exportable! {
     export_universal_ty: UniversalTy => SigTy;
 }
 
-pub struct SigExporter< 'a, 'b> {
-    pub ccx: &'a mut ClauseCx< 'b>,
+pub struct SigExporter<'a, 'sess> {
+    pub ccx: &'a mut ClauseCx<'sess>,
     pub span: Span,
 }
 
-impl< 'a, 'b> SigExporter< 'a, 'b> {
-    pub fn export<T: SigExportable< 'b>>(&mut self, val: T) -> T::Output {
+impl<'a, 'sess> SigExporter<'a, 'sess> {
+    pub fn export<T: SigExportable<'sess>>(&mut self, val: T) -> T::Output {
         T::export(val, self)
     }
 
@@ -243,10 +243,7 @@ impl< 'a, 'b> SigExporter< 'a, 'b> {
         }
     }
 
-    pub fn export_trait_clause_list(
-        &mut self,
-        clauses: TraitClauseList,
-    ) -> SigTraitClauseList {
+    pub fn export_trait_clause_list(&mut self, clauses: TraitClauseList) -> SigTraitClauseList {
         let s = self.ccx.session();
 
         SigTraitClauseList {
@@ -297,10 +294,7 @@ impl< 'a, 'b> SigExporter< 'a, 'b> {
             .intern_iter(s)
     }
 
-    pub fn export_hrtb_debruijn_def(
-        &mut self,
-        def: HrtbDebruijnDef,
-    ) -> SigHrtbDebruijnDef {
+    pub fn export_hrtb_debruijn_def(&mut self, def: HrtbDebruijnDef) -> SigHrtbDebruijnDef {
         let HrtbDebruijnDef {
             span: _,
             name,
@@ -326,10 +320,7 @@ impl< 'a, 'b> SigExporter< 'a, 'b> {
         }
     }
 
-    pub fn export_trait_param_list(
-        &mut self,
-        params: TraitParamList,
-    ) -> SigTraitParamList {
+    pub fn export_trait_param_list(&mut self, params: TraitParamList) -> SigTraitParamList {
         let s = self.ccx.session();
 
         params

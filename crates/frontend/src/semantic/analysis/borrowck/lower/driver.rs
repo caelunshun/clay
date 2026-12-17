@@ -66,8 +66,8 @@ pub struct LabelledScope {
     pub out_place: MirPlace,
 }
 
-impl<'db> MirFromThirCtx<'db> {
-    pub fn new(tcx: &'db TyCtxt<'db>, def: Obj<FnDef>) -> Self {
+impl<'sess> MirFromThirCtx<'sess> {
+    pub fn new(tcx: &'sess TyCtxt<'sess>, def: Obj<FnDef>) -> Self {
         let s = tcx.session();
 
         let mut this = Self {
@@ -93,7 +93,7 @@ impl<'db> MirFromThirCtx<'db> {
         this
     }
 
-    pub fn session(&self) -> &'db Session {
+    pub fn session(&self) -> &'sess Session {
         self.tcx.session()
     }
 

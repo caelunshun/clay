@@ -19,7 +19,7 @@ pub enum ItemPurpose {
 }
 
 impl ItemPurpose {
-    pub fn as_a_what(self, s: &Session) -> Symbol {
+    pub fn as_a_what(self) -> Symbol {
         match self {
             ItemPurpose::VisibilityTarget => symbol!("a visibility target"),
             ItemPurpose::GlobUseTarget => symbol!("a glob-use target"),
@@ -53,7 +53,7 @@ impl ItemCategory {
         }
     }
 
-    pub fn a_what(self, s: &Session) -> Symbol {
+    pub fn a_what(self) -> Symbol {
         match self {
             ItemCategory::Module => symbol!("a module"),
             ItemCategory::Impl => symbol!("an impl"),
@@ -150,29 +150,27 @@ impl<T: Handle> StepResolveError<T> {
         curr: T,
         part: AstPathPart,
     ) -> ErrorGuaranteed {
-        let s = resolver.session();
-
         match self {
             StepResolveError::CannotSuperInRoot => {
-                Diag::span_err(part.span(s), "`super` cannot apply to crate root").emit()
+                Diag::span_err(part.span(), "`super` cannot apply to crate root").emit()
             }
             StepResolveError::CannotKeywordOnNonModule(kw) => Diag::span_err(
-                part.span(s),
+                part.span(),
                 format_args!(
                     "`{}` can only be applied to a module, not {}",
                     kw.kw().str(),
-                    resolver.categorize(curr).a_what(s)
+                    resolver.categorize(curr).a_what()
                 ),
             )
             .emit(),
             StepResolveError::DeniedVisibility => {
-                Diag::span_err(part.span(s), "item is not visible to the current module").emit()
+                Diag::span_err(part.span(), "item is not visible to the current module").emit()
             }
             StepResolveError::Ambiguous(conflicts) => {
                 let [(first, first_span), (other, other_span)] = conflicts;
 
                 Diag::span_err(
-                    part.span(s),
+                    part.span(),
                     format_args!("resolutions for `{}` are ambiguous", part.raw().text),
                 )
                 .child(LeafDiag::span_note(
@@ -186,7 +184,7 @@ impl<T: Handle> StepResolveError<T> {
                 .emit()
             }
             StepResolveError::NotFound => Diag::span_err(
-                part.span(s),
+                part.span(),
                 format_args!(
                     "`{}` not found in `{}`",
                     part.raw().text,
@@ -242,8 +240,6 @@ bool_enum! {
 
 pub trait PathResolver {
     type Item: Handle;
-
-    fn session(&self) -> &Session;
 
     fn categorize(&self, def: Self::Item) -> ItemCategory;
 
@@ -411,7 +407,6 @@ pub trait PathResolver {
         path: &AstBarePath,
         purpose: Option<ItemPurpose>,
     ) -> Result<Self::Item, ErrorGuaranteed> {
-        let s = self.session();
         let target = self.resolve_bare_path(local_crate_root, origin, path)?;
         let category = self.categorize(target);
 
@@ -422,8 +417,8 @@ pub trait PathResolver {
                 path.span,
                 format_args!(
                     "{} cannot be used as {}",
-                    category.bare_what(s),
-                    purpose.as_a_what(s)
+                    category.bare_what(),
+                    purpose.as_a_what()
                 ),
             )
             .emit());

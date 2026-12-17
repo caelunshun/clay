@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, HasSpan as _, LeafDiag, Span, Symbol},
+    base::{Diag, LeafDiag, Span, Symbol},
     parse::{
         ast::{AstBarePath, AstVisibility, AstVisibilityKind},
         token::Ident,
@@ -16,7 +16,6 @@ use crate::{
 use balsa::{LateInit, Obj, ObjBuilder, ObjPointee as _, Session};
 use clay_core::FastIndexMap;
 use index_vec::{IndexVec, define_index_type};
-use salsa::SalsaValue;
 use std::mem;
 
 // === Handles === //
@@ -24,7 +23,7 @@ use std::mem;
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum AnyItemId {
     Local(BuilderItemId),
-    Extern(Obj< Item>),
+    Extern(Obj<Item>),
 }
 
 define_index_type! {
@@ -38,8 +37,8 @@ impl BuilderItemId {
 
 // === BuilderModuleTree === //
 
-pub struct BuilderModuleTree {
-    session: &Session,
+pub struct BuilderModuleTree<'sess> {
+    session: &'sess Session,
     items: IndexVec<BuilderItemId, BuilderItem>,
 }
 
@@ -78,8 +77,8 @@ enum BuilderVisibility {
     PubInUnresolved(AstBarePath),
 }
 
-impl BuilderModuleTree {
-    pub fn new(s: &Session) -> Self {
+impl<'a> BuilderModuleTree<'a> {
+    pub fn new(s: &'a Session) -> Self {
         Self {
             session: s,
             items: IndexVec::from_iter([
@@ -94,7 +93,7 @@ impl BuilderModuleTree {
                 BuilderItem {
                     direct_parent: None,
                     category: ItemCategory::Module,
-                    name: Some(Ident::new(Span::dummy(s), symbol!("prelude"))),
+                    name: Some(Ident::new(Span::dummy(), symbol!("prelude"))),
                     public_path: None,
                     glob_uses: Vec::new(),
                     direct_uses: FastIndexMap::default(),
@@ -103,12 +102,7 @@ impl BuilderModuleTree {
         }
     }
 
-    pub fn session(&self) -> &Session {
-        self.session
-    }
-
     fn push_direct_use(&mut self, target: BuilderItemId, direct: BuilderDirectUse) {
-        let s = self.session();
         let target_category = self.items[target].category;
 
         match self.items[target].direct_uses.entry(direct.name.text) {
@@ -117,15 +111,15 @@ impl BuilderModuleTree {
             }
             indexmap::map::Entry::Occupied(entry) => {
                 Diag::span_err(
-                    direct.name.span(s),
+                    direct.name.span,
                     format_args!(
                         "name `{}` used more than once in {}",
                         direct.name.text,
-                        target_category.bare_what(s),
+                        target_category.bare_what(),
                     ),
                 )
                 .child(LeafDiag::span_note(
-                    entry.get().name.span(s),
+                    entry.get().name.span,
                     "name previously used here",
                 ))
                 .emit();
@@ -196,7 +190,7 @@ impl BuilderModuleTree {
         parent: BuilderItemId,
         span: Span,
         visibility: AstVisibility,
-        target: Obj< Item>,
+        target: Obj<Item>,
     ) {
         self.items[parent].glob_uses.push(BuilderGlobUse {
             span,
@@ -228,7 +222,7 @@ impl BuilderModuleTree {
         parent: BuilderItemId,
         visibility: AstVisibility,
         name: Ident,
-        target: Obj< Item>,
+        target: Obj<Item>,
     ) {
         self.push_direct_use(
             parent,
@@ -244,9 +238,9 @@ impl BuilderModuleTree {
     pub fn freeze_and_check(
         mut self,
         hir_builder: &ObjBuilder,
-        krate: Obj< Crate>,
-    ) -> IndexVec<BuilderItemId, Obj< Item>> {
-        let s = self.session();
+        krate: Obj<Crate>,
+    ) -> IndexVec<BuilderItemId, Obj<Item>> {
+        let s = self.session;
 
         // Determine public paths for each module.
         for item_id in self.items.indices() {
@@ -259,7 +253,7 @@ impl BuilderModuleTree {
                             self.items[item_id].public_path = Some(own_name.text);
                         } else {
                             self.items[item_id].public_path =
-                                Some(Symbol::new(s, &format!("{parent_name}::{}", own_name.text)));
+                                Some(Symbol::new(&format!("{parent_name}::{}", own_name.text)));
                         }
                     } else {
                         self.items[item_id].public_path = Some(parent_name);
@@ -276,7 +270,7 @@ impl BuilderModuleTree {
             fn resolve_visibility(
                 tree: &mut BuilderModuleTree,
                 within: BuilderItemId,
-                fetch: impl for<'a> Fn(&'a mut BuilderModuleTree) -> &'a mut BuilderVisibility,
+                fetch: impl for<'a> Fn(&'a mut BuilderModuleTree<'_>) -> &'a mut BuilderVisibility,
             ) {
                 let vis = fetch(tree);
 
@@ -433,10 +427,7 @@ impl BuilderModuleTree {
     }
 }
 
-fn convert_visibility(
-    self_mod: BuilderItemId,
-    ast: AstVisibility,
-) -> BuilderVisibility {
+fn convert_visibility(self_mod: BuilderItemId, ast: AstVisibility) -> BuilderVisibility {
     match ast.kind {
         AstVisibilityKind::Implicit | AstVisibilityKind::Priv => {
             BuilderVisibility::PubInResolved(self_mod)
@@ -447,16 +438,12 @@ fn convert_visibility(
 }
 
 #[derive(Copy, Clone)]
-struct ModuleTreeVisibilityCx< 'a>(&'a BuilderModuleTree);
+struct ModuleTreeVisibilityCx<'a>(&'a BuilderModuleTree<'a>);
 
-impl VisibilityResolver for ModuleTreeVisibilityCx< '_> {}
+impl VisibilityResolver for ModuleTreeVisibilityCx<'_> {}
 
-impl PathResolver for ModuleTreeVisibilityCx< '_> {
+impl PathResolver for ModuleTreeVisibilityCx<'_> {
     type Item = BuilderItemId;
-
-    fn session(&self) -> &Session {
-        self.0.session()
-    }
 
     fn categorize(&self, def: Self::Item) -> ItemCategory {
         self.0.items[def].category
@@ -471,7 +458,6 @@ impl PathResolver for ModuleTreeVisibilityCx< '_> {
     }
 
     fn path(&self, def: Self::Item) -> ItemPathFmt {
-        let s = self.session();
         self.0.path(symbol!("crate"), def)
     }
 
@@ -505,17 +491,13 @@ impl PathResolver for ModuleTreeVisibilityCx< '_> {
     }
 }
 
-struct ModuleTreeSolverCx< 'a> {
-    builder: &'a mut BuilderModuleTree,
-    wip_root: Obj< Item>,
+struct ModuleTreeSolverCx<'a, 'b> {
+    builder: &'a mut BuilderModuleTree<'b>,
+    wip_root: Obj<Item>,
 }
 
-impl PathResolver for ModuleTreeSolverCx< '_> {
+impl PathResolver for ModuleTreeSolverCx<'_, '_> {
     type Item = AnyItemId;
-
-    fn session(&self) -> &Session {
-        self.builder.session()
-    }
 
     fn categorize(&self, def: Self::Item) -> ItemCategory {
         match def {
@@ -543,8 +525,6 @@ impl PathResolver for ModuleTreeSolverCx< '_> {
     }
 
     fn path(&self, def: Self::Item) -> ItemPathFmt {
-        let s = self.session();
-
         match def {
             AnyItemId::Local(def) => self.builder.path(symbol!("crate"), def),
             AnyItemId::Extern(def) => FrozenModuleResolver(&self.builder.session).path(def),
@@ -655,7 +635,7 @@ impl PathResolver for ModuleTreeSolverCx< '_> {
     }
 }
 
-impl ModuleTreeSolverCx< '_> {
+impl ModuleTreeSolverCx<'_, '_> {
     fn stash_path(
         &mut self,
         path_owner: BuilderItemId,

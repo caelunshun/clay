@@ -24,9 +24,7 @@ impl IntraItemLowerCtxt<'_> {
         &mut self,
         item: Obj<Item>,
         attrs: impl IntoIterator<Item = &'ast AstAttribute>,
-    ) where
-        'db: 'ast,
-    {
+    ) {
         let s = self.session;
 
         let attrs = attrs
@@ -69,8 +67,6 @@ impl IntraItemLowerCtxt<'_> {
         &mut self,
         attr: &AstAttribute,
     ) -> Result<Option<AttributeKind>, ErrorGuaranteed> {
-        let s = self.session;
-
         if attr.path.as_symbol() == Some(symbol!("lang")) {
             return self
                 .lower_early_attribute_lang(attr)

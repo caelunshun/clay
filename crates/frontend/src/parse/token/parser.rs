@@ -317,7 +317,7 @@ fn parse_string_lit(
 
         let (prefix_sym, is_raw) = if let Some(prefix_sym) = prefix
             .text
-            .as_str(&Session::fetch())
+            .text(&Session::fetch())
             .strip_prefix('r')
             .map(Symbol::new)
         {
@@ -802,7 +802,7 @@ fn parse_num_lit_suffix(p: P) -> Option<(Span, IntegralKind)> {
         ("f64", IntegralKind::Float(FloatKind::S64)),
     ]
     .into_iter()
-    .find(|&(text, _kind)| text == ident.text.as_str(s))
+    .find(|&(text, _kind)| text == ident.text.text(s))
     .map(|v| (ident.span, v.1))
 }
 

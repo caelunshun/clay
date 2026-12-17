@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, ErrorGuaranteed, HasSpan as _, LeafDiag, Span},
+    base::{Diag, ErrorGuaranteed, LeafDiag, Span},
     parse::{
         ast::{
             AstBinOpKind, AstBinOpSpanned, AstBlock, AstExpr, AstExprKind, AstMatchArm,
@@ -22,19 +22,16 @@ use crate::{
     utils::salsa::ListIntern,
 };
 use balsa::{LateInit, Obj, ObjIterExt, ObjPointee as _, ObjPtrIterExt, ObjPtrList};
-use salsa::SalsaValue;
 use std::{fmt, mem};
 
 // === Body lowering === //
 
-impl IntraItemLowerCtxt< '_> {
+impl IntraItemLowerCtxt<'_> {
     pub fn lookup_label(
         &mut self,
         expr_span: Span,
         label: Option<Lifetime>,
     ) -> Result<HirLabelledBlock, ErrorGuaranteed> {
-        let s = self.session;
-
         let Some(label) = label else {
             return match self.innermost_block {
                 Some(block) => Ok(block),
@@ -45,7 +42,7 @@ impl IntraItemLowerCtxt< '_> {
         let resolved = self.block_label_names.lookup(label.name);
 
         let Some(&resolved) = resolved else {
-            return Err(Diag::span_err(label.span(s), "block label not found").emit());
+            return Err(Diag::span_err(label.span, "block label not found").emit());
         };
 
         Ok(resolved)
@@ -56,7 +53,7 @@ impl IntraItemLowerCtxt< '_> {
         owner: HirLabelledBlock,
         label: Option<Lifetime>,
         block: &AstBlock,
-    ) -> Obj< HirBlock> {
+    ) -> Obj<HirBlock> {
         self.scoped(|this| {
             if let Some(label) = label {
                 this.block_label_names.define(label.name, owner);
@@ -83,18 +80,15 @@ impl IntraItemLowerCtxt< '_> {
         })
     }
 
-    pub fn lower_opt_block(
-        &mut self,
-        block: Option<&AstBlock>,
-    ) -> Option<Obj< HirBlock>> {
+    pub fn lower_opt_block(&mut self, block: Option<&AstBlock>) -> Option<Obj<HirBlock>> {
         block.map(|block| self.lower_block(block))
     }
 
-    pub fn lower_block(&mut self, block: &AstBlock) -> Obj< HirBlock> {
+    pub fn lower_block(&mut self, block: &AstBlock) -> Obj<HirBlock> {
         self.scoped(|this| this.lower_block_inner(block))
     }
 
-    fn lower_block_inner(&mut self, block: &AstBlock) -> Obj< HirBlock> {
+    fn lower_block_inner(&mut self, block: &AstBlock) -> Obj<HirBlock> {
         let builder = self.hir_builder;
 
         let stmts = block
@@ -113,7 +107,7 @@ impl IntraItemLowerCtxt< '_> {
         .alloc_obj(builder)
     }
 
-    pub fn lower_block_as_expr(&mut self, block: &AstBlock) -> Obj< HirExpr> {
+    pub fn lower_block_as_expr(&mut self, block: &AstBlock) -> Obj<HirExpr> {
         let s = self.session;
         let builder = self.hir_builder;
 
@@ -160,7 +154,7 @@ impl IntraItemLowerCtxt< '_> {
         }
     }
 
-    pub fn lower_exprs(&mut self, exprs: &[AstExpr]) -> ObjPtrList< HirExpr> {
+    pub fn lower_exprs(&mut self, exprs: &[AstExpr]) -> ObjPtrList<HirExpr> {
         let builder = self.hir_builder;
 
         exprs
@@ -169,10 +163,7 @@ impl IntraItemLowerCtxt< '_> {
             .alloc_ptr_objs(builder)
     }
 
-    pub fn lower_opt_expr(
-        &mut self,
-        expr: Option<&AstExpr>,
-    ) -> Option<Obj< HirExpr>> {
+    pub fn lower_opt_expr(&mut self, expr: Option<&AstExpr>) -> Option<Obj<HirExpr>> {
         expr.map(|v| self.lower_expr(v))
     }
 
@@ -180,7 +171,7 @@ impl IntraItemLowerCtxt< '_> {
         &mut self,
         parent_span: Span,
         expr: Option<&AstExpr>,
-    ) -> Obj< HirExpr> {
+    ) -> Obj<HirExpr> {
         let builder = self.hir_builder;
 
         match expr {
@@ -193,7 +184,7 @@ impl IntraItemLowerCtxt< '_> {
         }
     }
 
-    pub fn lower_expr(&mut self, ast: &AstExpr) -> Obj< HirExpr> {
+    pub fn lower_expr(&mut self, ast: &AstExpr) -> Obj<HirExpr> {
         let s = self.session;
         let builder = self.hir_builder;
 
@@ -345,7 +336,7 @@ impl IntraItemLowerCtxt< '_> {
                 .emit(),
             ),
             AstExprKind::Path(path) => 'path: {
-                let res = match self.resolve_expr_path(path).fail_on_unbound_local(s) {
+                let res = match self.resolve_expr_path(path).fail_on_unbound_local() {
                     Ok(v) => v,
                     Err(err) => {
                         break 'path HirExprKind::Error(err);
@@ -393,12 +384,12 @@ impl IntraItemLowerCtxt< '_> {
                             value.span,
                             format_args!(
                                 "cannot `break` with a value from {}",
-                                label.kind.a_what(s)
+                                label.kind.a_what(),
                             ),
                         )
                         .child(LeafDiag::span_note(
                             label.target.r(s).span,
-                            format_args!("{} the `break` points to", label.kind.what(s)),
+                            format_args!("{} the `break` points to", label.kind.what()),
                         ))
                         .emit();
 
@@ -428,11 +419,11 @@ impl IntraItemLowerCtxt< '_> {
                 if !label.kind.can_continue() {
                     let err = Diag::span_err(
                         ast.span,
-                        format_args!("cannot `continue` inside {}", label.kind.a_what(s)),
+                        format_args!("cannot `continue` inside {}", label.kind.a_what()),
                     )
                     .child(LeafDiag::span_note(
                         label.target.r(s).span,
-                        format_args!("{} the `continue` points to", label.kind.what(s)),
+                        format_args!("{} the `continue` points to", label.kind.what()),
                     ))
                     .emit();
 
@@ -445,7 +436,7 @@ impl IntraItemLowerCtxt< '_> {
                 HirExprKind::Return(self.lower_opt_expr_or_unit(ast.span, expr.as_deref()))
             }
             AstExprKind::Struct(path, fields, rest) => 'path: {
-                let res = match self.resolve_expr_path(path).fail_on_unbound_local(s) {
+                let res = match self.resolve_expr_path(path).fail_on_unbound_local() {
                     Ok(v) => v,
                     Err(err) => break 'path HirExprKind::Error(err),
                 };
@@ -505,7 +496,7 @@ impl IntraItemLowerCtxt< '_> {
                 let rest = match rest {
                     AstStructRest::Base(expr) => Some(self.lower_expr(expr)),
                     AstStructRest::Rest(span) => {
-                        Diag::span_err(span.shrink_to_hi(s), "base expression required after `..`")
+                        Diag::span_err(span.shrink_to_hi(), "base expression required after `..`")
                             .emit();
 
                         None
@@ -528,11 +519,7 @@ impl IntraItemLowerCtxt< '_> {
         expr
     }
 
-    pub fn lower_range_expr(
-        &mut self,
-        span: Span,
-        ast: &AstRangeExpr,
-    ) -> HirRangeExpr {
+    pub fn lower_range_expr(&mut self, span: Span, ast: &AstRangeExpr) -> HirRangeExpr {
         let mut limits = ast.limits;
 
         if ast.low.is_none() && ast.high.is_none() && ast.limits == AstRangeLimits::Closed {
@@ -547,7 +534,7 @@ impl IntraItemLowerCtxt< '_> {
         }
     }
 
-    pub fn lower_let_chain(&mut self, expr: &AstExpr) -> Obj< HirExpr> {
+    pub fn lower_let_chain(&mut self, expr: &AstExpr) -> Obj<HirExpr> {
         let s = self.session;
         let builder = self.hir_builder;
 
@@ -577,14 +564,14 @@ impl IntraItemLowerCtxt< '_> {
                                     culprit_op.span,
                                     format_args!(
                                         "{} not allowed in if-`let` chain",
-                                        culprit_op.kind.punct().expectation_name(s),
+                                        culprit_op.kind.punct().expectation_name(),
                                     ),
                                 )
                                 .secondary(
                                     expr.span,
                                     format_args!(
                                         "`let` expression used here after the {}",
-                                        culprit_op.kind.punct().expectation_name(s),
+                                        culprit_op.kind.punct().expectation_name(),
                                     ),
                                 )
                                 .emit(),
@@ -626,7 +613,7 @@ impl IntraItemLowerCtxt< '_> {
         self.recombine_right_associative_bin_op_chain(parts)
     }
 
-    pub fn lower_match_arm(&mut self, arm: &AstMatchArm) -> Obj< HirMatchArm> {
+    pub fn lower_match_arm(&mut self, arm: &AstMatchArm) -> Obj<HirMatchArm> {
         self.scoped(|this| {
             let builder = this.hir_builder;
             let pat = this.lower_pat(&arm.pat);
@@ -643,7 +630,7 @@ impl IntraItemLowerCtxt< '_> {
         })
     }
 
-    pub fn lower_lvalue(&mut self, expr: &AstExpr) -> Obj< HirPat> {
+    pub fn lower_lvalue(&mut self, expr: &AstExpr) -> Obj<HirPat> {
         let s = self.session;
         let builder = self.hir_builder;
 
@@ -677,7 +664,7 @@ impl IntraItemLowerCtxt< '_> {
                 HirPatKind::Deref(muta.as_muta(), self.lower_lvalue(pointee))
             }
             AstExprKind::Struct(path, fields, rest) => 'path: {
-                let res = match self.resolve_expr_path(path).fail_on_unbound_local(s) {
+                let res = match self.resolve_expr_path(path).fail_on_unbound_local() {
                     Ok(v) => v,
                     Err(err) => break 'path HirPatKind::Error(err),
                 };
@@ -754,7 +741,7 @@ impl IntraItemLowerCtxt< '_> {
                 HirPatKind::AdtNamed(ctor, fields, rest)
             }
             AstExprKind::Call(path, fields) if let AstExprKind::Path(path) = &path.kind => 'path: {
-                let res = match self.resolve_expr_path(path).fail_on_unbound_local(s) {
+                let res = match self.resolve_expr_path(path).fail_on_unbound_local() {
                     Ok(v) => v,
                     Err(err) => break 'path HirPatKind::Error(err),
                 };
@@ -854,10 +841,7 @@ impl IntraItemLowerCtxt< '_> {
     pub fn lower_lvalue_list<'a>(
         &mut self,
         exprs: impl IntoIterator<Item = &'a AstExpr, IntoIter: ExactSizeIterator>,
-    ) -> ObjPtrList< HirPat>
-    where
-        'db: 'a,
-    {
+    ) -> ObjPtrList<HirPat> {
         let builder = self.hir_builder;
 
         exprs
@@ -870,10 +854,7 @@ impl IntraItemLowerCtxt< '_> {
         &mut self,
         kind_name: impl fmt::Display,
         exprs: impl IntoIterator<Item = &'a AstExpr>,
-    ) -> HirPatListFrontAndTail
-    where
-        'db: 'a,
-    {
+    ) -> HirPatListFrontAndTail {
         self.lower_pat_list_front_and_tail_generic(kind_name, exprs, |this, expr| match expr.kind {
             AstExprKind::Range(AstRangeExpr {
                 low: None,
@@ -887,7 +868,7 @@ impl IntraItemLowerCtxt< '_> {
 
 // === Utils === //
 
-impl IntraItemLowerCtxt< '_> {
+impl IntraItemLowerCtxt<'_> {
     pub fn flatten_right_associative_bin_op_chain<'ast>(
         &mut self,
         expr: &'ast AstExpr,
@@ -915,8 +896,8 @@ impl IntraItemLowerCtxt< '_> {
 
     pub fn recombine_right_associative_bin_op_chain(
         &mut self,
-        parts: impl IntoIterator<Item = (Option<AstBinOpSpanned>, Obj< HirExpr>)>,
-    ) -> Obj< HirExpr> {
+        parts: impl IntoIterator<Item = (Option<AstBinOpSpanned>, Obj<HirExpr>)>,
+    ) -> Obj<HirExpr> {
         let s = self.session;
         let builder = self.hir_builder;
 

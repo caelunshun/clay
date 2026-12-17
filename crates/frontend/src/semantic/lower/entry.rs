@@ -43,11 +43,11 @@ use std::{cell::Cell, rc::Rc};
 
 // === Driver === //
 
-pub fn lower_full_ast<'ast>(
-    s: &Session,
+pub fn lower_full_ast<'sess, 'ast>(
+    s: &'sess Session,
     krate_name: Symbol,
     ast: &'ast AstItemModuleContents,
-    extend_prelude: impl FnOnce(&mut UseLowerCtxt<'ast>),
+    extend_prelude: impl FnOnce(&mut UseLowerCtxt<'sess, 'ast>),
 ) -> Obj<Crate> {
     // TODO: make this much more fine-grained
     let hir_builder = ObjBuilder::new(s, "HIR", 0);
@@ -140,27 +140,23 @@ pub fn lower_full_ast<'ast>(
 
 // === First Phase === //
 
-pub struct UseLowerCtxt<'ast> {
-    tree: BuilderModuleTree,
+pub struct UseLowerCtxt<'sess, 'ast> {
+    tree: BuilderModuleTree<'sess>,
     inter_tasks: Vec<InterTask<'ast>>,
 }
 
 struct InterTask<'ast> {
     scope: BuilderItemId,
     target: BuilderItemId,
-    handler: Box<dyn 'ast + FnMut(&mut InterItemLowerCtxt<'_, '_, 'ast>)>,
+    handler: Box<dyn 'ast + FnMut(&mut InterItemLowerCtxt<'_, 'ast>)>,
 }
 
-impl<'ast> UseLowerCtxt<'ast> {
-    pub fn session(&self) -> &Session {
-        self.tree.session()
-    }
-
+impl<'ast> UseLowerCtxt<'_, 'ast> {
     pub fn queue_task(
         &mut self,
         scope: BuilderItemId,
         target: BuilderItemId,
-        task: impl 'ast + FnOnce(&mut InterItemLowerCtxt<'_, '_, 'ast>),
+        task: impl 'ast + FnOnce(&mut InterItemLowerCtxt<'_, 'ast>),
     ) {
         let mut task = Some(task);
 
@@ -178,8 +174,6 @@ impl<'ast> UseLowerCtxt<'ast> {
     }
 
     pub fn lower_item(&mut self, parent_id: BuilderItemId, ast: &'ast AstItem) {
-        let s = self.session();
-
         match ast {
             AstItem::Mod(item) => {
                 let item_id = self.tree.push_named_item(
@@ -273,7 +267,7 @@ impl<'ast> UseLowerCtxt<'ast> {
                     let variant_id = self.tree.push_named_item(
                         item_id,
                         AstVisibility {
-                            span: Span::dummy(s),
+                            span: Span::dummy(),
                             kind: AstVisibilityKind::Pub,
                         },
                         ItemCategory::EnumVariant,
@@ -500,7 +494,6 @@ impl<'ast> UseLowerCtxt<'ast> {
         prefix: &mut Vec<AstPathPart>,
         ast: &AstTreePath,
     ) {
-        let s = self.session();
         let old_len = prefix.len();
         prefix.extend_from_slice(&ast.base);
 
@@ -513,7 +506,7 @@ impl<'ast> UseLowerCtxt<'ast> {
                 let name = match name.kind() {
                     AstPathPartKind::Keyword(_, AstPathPartKw::Crate) => {
                         Diag::span_err(
-                            name.span(s),
+                            name.span(),
                             "crate root imports need to be explicitly named",
                         )
                         .emit();
@@ -521,7 +514,7 @@ impl<'ast> UseLowerCtxt<'ast> {
                         break 'direct;
                     }
                     AstPathPartKind::Keyword(_, AstPathPartKw::Super) => {
-                        Diag::span_err(name.span(s), "invalid name for import").emit();
+                        Diag::span_err(name.span(), "invalid name for import").emit();
 
                         break 'direct;
                     }
@@ -532,7 +525,7 @@ impl<'ast> UseLowerCtxt<'ast> {
                             .and_then(|name| name.ident())
                         else {
                             Diag::span_err(
-                                name.span(s),
+                                name.span(),
                                 "`self` imports are only allowed after an identifier",
                             )
                             .emit();
@@ -541,7 +534,7 @@ impl<'ast> UseLowerCtxt<'ast> {
                         };
 
                         Ident {
-                            span: name.span(s),
+                            span: name.span(),
                             text: new_name.text,
                             raw: new_name.raw,
                         }
@@ -580,27 +573,23 @@ impl<'ast> UseLowerCtxt<'ast> {
     }
 
     pub fn push_prelude_use(&mut self, name: Symbol, target: Obj<Item>) {
-        let s = self.session();
-
         self.tree.push_single_external_use(
             BuilderItemId::PRELUDE,
             AstVisibility {
-                span: Span::dummy(s),
+                span: Span::dummy(),
                 kind: AstVisibilityKind::Pub,
             },
-            Ident::new(Span::dummy(s), name),
+            Ident::new(Span::dummy(), name),
             target,
         );
     }
 
     pub fn push_prelude_glob(&mut self, target: Obj<Item>) {
-        let s = self.session();
-
         self.tree.push_glob_external_use(
             BuilderItemId::PRELUDE,
-            Span::dummy(s),
+            Span::dummy(),
             AstVisibility {
-                span: Span::dummy(s),
+                span: Span::dummy(),
                 kind: AstVisibilityKind::Pub,
             },
             target,
@@ -616,14 +605,14 @@ pub struct InterItemLowerCtxt<'a, 'ast> {
     pub root: Obj<Item>,
     pub scope: Obj<Item>,
     pub target: Obj<Item>,
-    pub intra_tasks: &'a mut Vec<IntraLowerTask<'a, 'ast>>,
+    pub intra_tasks: &'a mut Vec<IntraLowerTask<'ast>>,
     pub index_to_item: &'a IndexSlice<BuilderItemId, [Obj<Item>]>,
 }
 
-pub struct IntraLowerTask<'builder, 'ast> {
+pub struct IntraLowerTask<'ast> {
     scope: Obj<Item>,
     target: Obj<Item>,
-    handler: Box<dyn 'ast + FnMut(IntraItemLowerCtxt<'builder>)>,
+    handler: Box<dyn 'ast + FnMut(IntraItemLowerCtxt<'_>)>,
 }
 
 #[derive(Clone)]
@@ -633,8 +622,8 @@ pub struct FnDefLowerTask<'ast> {
     pub generic_clause_lists: Vec<Option<&'ast AstTraitClauseList>>,
 }
 
-impl<'builder, 'ast> InterItemLowerCtxt<'builder, '_, 'ast> {
-    pub fn queue_task(&mut self, task: impl 'ast + FnOnce(IntraItemLowerCtxt<'builder>)) {
+impl<'ast> InterItemLowerCtxt<'_, 'ast> {
+    pub fn queue_task(&mut self, task: impl 'ast + FnOnce(IntraItemLowerCtxt<'_>)) {
         let mut task = Some(task);
 
         self.intra_tasks.push(IntraLowerTask {
@@ -664,9 +653,7 @@ impl<'builder, 'ast> InterItemLowerCtxt<'builder, '_, 'ast> {
     pub fn queue_lower_item_attributes(
         &mut self,
         attrs: impl 'ast + IntoIterator<Item = &'ast AstAttribute>,
-    ) where
-        'db: 'ast,
-    {
+    ) {
         let target = self.target;
 
         self.queue_task(move |mut cx| cx.lower_item_attributes(target, attrs));
@@ -761,14 +748,14 @@ impl<'builder, 'ast> InterItemLowerCtxt<'builder, '_, 'ast> {
                             let prev = &methods[*entry.get() as usize];
 
                             Diag::span_err(
-                                method.r(s).name.span(s),
+                                method.r(s).name.span,
                                 format_args!(
                                     "method name `{}` used more than once",
                                     method.r(s).name.text,
                                 ),
                             )
                             .child(LeafDiag::span_note(
-                                prev.def.r(s).name.span(s),
+                                prev.def.r(s).name.span,
                                 "previously defined here",
                             ))
                             .emit();
@@ -1057,7 +1044,7 @@ impl<'builder, 'ast> InterItemLowerCtxt<'builder, '_, 'ast> {
                             hash_map::Entry::Occupied(entry) => {
                                 Diag::span_err(field.span, "duplicate field name")
                                     .child(LeafDiag::span_note(
-                                        ast[entry.get().index()].name.span(s),
+                                        ast[entry.get().index()].name.span,
                                         "name first used here",
                                     ))
                                     .emit();
@@ -1223,9 +1210,9 @@ impl<'builder, 'ast> InterItemLowerCtxt<'builder, '_, 'ast> {
 
 // === Third Phase === //
 
-pub struct IntraItemLowerCtxt<'builder> {
-    pub session: &Session,
-    pub hir_builder: &'builder ObjBuilder,
+pub struct IntraItemLowerCtxt<'a> {
+    pub session: &'a Session,
+    pub hir_builder: &'a ObjBuilder<'a>,
     pub root: Obj<Item>,
     pub scope: Obj<Item>,
     pub target: Obj<Item>,
@@ -1348,7 +1335,7 @@ impl IntraItemLowerCtxt<'_> {
                         }
                         AstImplLikeMemberKind::TypeInherits(name, _) => {
                             Diag::span_err(
-                                name.span(s),
+                                name.span,
                                 "all associated type parameters must be specified in an `impl` \
                                  block",
                             )
@@ -1356,7 +1343,7 @@ impl IntraItemLowerCtxt<'_> {
                         }
                         AstImplLikeMemberKind::Fn(def) => {
                             if def.body.is_none() {
-                                Diag::span_err(def.name.span(s), "missing method body").emit();
+                                Diag::span_err(def.name.span, "missing method body").emit();
                             }
                         }
                         AstImplLikeMemberKind::Error(_) => {
@@ -1382,14 +1369,14 @@ impl IntraItemLowerCtxt<'_> {
                         AstImplLikeMemberKind::TypeEquals(ident, _)
                         | AstImplLikeMemberKind::TypeInherits(ident, _) => {
                             Diag::span_err(
-                                ident.span(s),
+                                ident.span,
                                 "associated types cannot be specified in inherent `impl` blocks",
                             )
                             .emit();
                         }
                         AstImplLikeMemberKind::Fn(def) => {
                             if def.body.is_none() {
-                                Diag::span_err(def.name.span(s), "missing method body").emit();
+                                Diag::span_err(def.name.span, "missing method body").emit();
                             }
                         }
                         AstImplLikeMemberKind::Error(_) => {
@@ -1415,7 +1402,7 @@ impl IntraItemLowerCtxt<'_> {
             for method in method_defs {
                 let Some(&idx) = for_trait.r(s).name_to_method.get(&method.r(s).name.text) else {
                     Diag::span_err(
-                        method.r(s).name.span(s),
+                        method.r(s).name.span,
                         format_args!(
                             "trait `{}` does not have method `{}`",
                             FrozenModuleResolver(s).path(for_trait.r(s).item),
@@ -1431,14 +1418,14 @@ impl IntraItemLowerCtxt<'_> {
 
                 if let Some(prev) = new_method_defs[idx] {
                     Diag::span_err(
-                        method.r(s).name.span(s),
+                        method.r(s).name.span,
                         format_args!(
                             "implementation of method `{}` provided more than once",
                             prev.r(s).name.text,
                         ),
                     )
                     .child(LeafDiag::span_note(
-                        prev.r(s).name.span(s),
+                        prev.r(s).name.span,
                         "previously implemented here",
                     ))
                     .emit();
@@ -1566,7 +1553,7 @@ impl IntraItemLowerCtxt<'_> {
             &def.r(s).ret_ty,
             match &ast.ret_ty {
                 AstReturnTy::Omitted => {
-                    SigTyKind::Tuple(ListIntern::new_empty(s)).wrap(s, Span::dummy(s))
+                    SigTyKind::Tuple(ListIntern::new_empty(s)).wrap(s, Span::dummy())
                 }
                 AstReturnTy::Present(ty) => self.lower_ty(ty),
             },

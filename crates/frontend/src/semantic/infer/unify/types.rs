@@ -92,11 +92,7 @@ impl TyUnifyTracker {
         self.disjoint[var.index()].source_info.clone()
     }
 
-    pub fn lookup_universal_hrtb_universe(
-        &self,
-        s: &Session,
-        ty: UniversalTy,
-    ) -> &HrtbUniverse {
+    pub fn lookup_universal_hrtb_universe(&self, s: &Session, ty: UniversalTy) -> &HrtbUniverse {
         match ty {
             UniversalTy::Root(var) => &self.universals[var].in_universe,
             UniversalTy::Projection(projection) => {

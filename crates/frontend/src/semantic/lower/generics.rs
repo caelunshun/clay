@@ -675,7 +675,7 @@ impl IntraItemLowerCtxt<'_> {
             .map(|&ty_or_re| SigTraitParamKind::Equals(ty_or_re).wrap(ty_or_re.span(s)))
             .chain(iter::repeat(
                 SigTraitParamKind::Unspecified(SigTraitClauseList {
-                    span: Span::dummy(s),
+                    span: Span::dummy(),
                     elems: ListIntern::new_empty(s),
                 })
                 .wrap(params.segment_span),

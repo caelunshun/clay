@@ -20,14 +20,13 @@ use crate::{
     utils::salsa::{ListIntern, ListInternExt, ValueIntern as _, ValueInternExt as _},
 };
 use balsa::{LateInit, Obj, ObjPointee as _, ObjPtrIterExt};
-use salsa::SalsaValue;
 
 // === BodyCtxt === //
 
-impl BodyCtxt< '_, '_> {
+impl BodyCtxt<'_, '_> {
     pub fn check_expr_inner_lit(
         &mut self,
-        expr: Obj< HirExpr>,
+        expr: Obj<HirExpr>,
         lit: AstLit,
     ) -> ThirExprConfirmedWithTy {
         let s = self.session();
@@ -99,10 +98,10 @@ impl BodyCtxt< '_, '_> {
 
     pub fn check_expr_inner_bin_op(
         &mut self,
-        expr: Obj< HirExpr>,
+        expr: Obj<HirExpr>,
         kind: AstBinOpSpanned,
-        lhs_expr: Obj< HirExpr>,
-        rhs_expr: Obj< HirExpr>,
+        lhs_expr: Obj<HirExpr>,
+        rhs_expr: Obj<HirExpr>,
         divergence: &mut Divergence,
     ) -> ThirExprConfirmedWithTy {
         let s = self.session();
@@ -267,9 +266,9 @@ impl BodyCtxt< '_, '_> {
 
     pub fn check_expr_inner_un_op(
         &mut self,
-        expr: Obj< HirExpr>,
+        expr: Obj<HirExpr>,
         kind: AstUnOpKind,
-        lhs: Obj< HirExpr>,
+        lhs: Obj<HirExpr>,
         divergence: &mut Divergence,
     ) -> ThirExprConfirmedWithTy {
         let s = self.session();
@@ -354,10 +353,10 @@ impl BodyCtxt< '_, '_> {
 
     pub fn check_expr_inner_assign_op(
         &mut self,
-        expr: Obj< HirExpr>,
+        expr: Obj<HirExpr>,
         kind: AstAssignOpKind,
-        lhs_expr: Obj< HirExpr>,
-        rhs_expr: Obj< HirExpr>,
+        lhs_expr: Obj<HirExpr>,
+        rhs_expr: Obj<HirExpr>,
         divergence: &mut Divergence,
     ) -> ThirExprConfirmedWithTy {
         let s = self.session();
@@ -482,15 +481,14 @@ impl BodyCtxt< '_, '_> {
         span: Span,
         op: AstBinOpKind,
         lhs_ty: Ty,
-        lhs_expr: Obj< HirExpr>,
-        rhs_expr: Obj< HirExpr>,
+        lhs_expr: Obj<HirExpr>,
+        rhs_expr: Obj<HirExpr>,
     ) -> ThirExprKind {
         let s = self.session();
         let builder = self.thir_builder();
 
         let unit_ty = TyKind::Tuple(ListIntern::new_empty(s)).intern::<Ty>(s);
-        let lhs_ref_ty =
-            TyKind::Reference(Re::ERASED, Mutability::Mut, lhs_ty).intern::<Ty>(s);
+        let lhs_ref_ty = TyKind::Reference(Re::ERASED, Mutability::Mut, lhs_ty).intern::<Ty>(s);
 
         let lhs_stash = ThirLocal {
             mutability: Mutability::Not,
@@ -552,9 +550,9 @@ impl BodyCtxt< '_, '_> {
 
     pub fn check_expr_inner_index(
         &mut self,
-        expr: Obj< HirExpr>,
-        target: Obj< HirExpr>,
-        index: Obj< HirExpr>,
+        expr: Obj<HirExpr>,
+        target: Obj<HirExpr>,
+        index: Obj<HirExpr>,
         divergence: &mut Divergence,
     ) -> ThirExprConfirmedWithTy {
         let s = self.session();
@@ -632,7 +630,7 @@ impl BodyCtxt< '_, '_> {
 #[derive(Debug, Copy, Clone)]
 pub struct UnaryOperation {
     pub lhs: SimpleTySet,
-    pub overload: Option<Obj< TraitItem>>,
+    pub overload: Option<Obj<TraitItem>>,
 }
 
 #[derive(Debug, Copy, Clone)]
@@ -640,7 +638,7 @@ pub struct BinaryOperation {
     pub lhs: SimpleTySet,
     pub rhs: EquateOrSet,
     pub out: EquateOrTy,
-    pub overload: Option<Obj< TraitItem>>,
+    pub overload: Option<Obj<TraitItem>>,
 }
 
 #[derive(Debug, Copy, Clone)]
@@ -648,7 +646,7 @@ pub struct AssignOperation {
     pub lhs: SimpleTySet,
     pub rhs: EquateOrSet,
     pub pair_op: AstBinOpKind,
-    pub overload: Option<Obj< TraitItem>>,
+    pub overload: Option<Obj<TraitItem>>,
 }
 
 #[derive(Debug, Copy, Clone)]
@@ -663,7 +661,7 @@ pub enum EquateOrTy {
     Unrelated(Ty),
 }
 
-pub fn peel_ref_for_prim_op(ccx: &mut ClauseCx< '_>, ty: Ty) -> Ty {
+pub fn peel_ref_for_prim_op(ccx: &mut ClauseCx<'_>, ty: Ty) -> Ty {
     let s = ccx.session();
 
     let ty = ccx.peel_ty_infer_var_after_poll(ty);
@@ -675,7 +673,7 @@ pub fn peel_ref_for_prim_op(ccx: &mut ClauseCx< '_>, ty: Ty) -> Ty {
 }
 
 // Inspired by `enforce_builtin_binop_types` in `rustc`.
-impl BodyCtxt< '_, '_> {
+impl BodyCtxt<'_, '_> {
     pub fn decode_un_op_kind(&self, op: AstUnOpKind) -> UnaryOperation {
         let lang_items = self.lang_items();
 

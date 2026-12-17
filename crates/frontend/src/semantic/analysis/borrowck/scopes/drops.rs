@@ -215,12 +215,7 @@ impl DropScheduler {
             .or_insert_with(|| body.cfg.create_block())
     }
 
-    pub fn finish(
-        mut self,
-        s: &Session,
-        body: &mut MirBody,
-        can_omit_return_drop: CanOmitDrop,
-    ) {
+    pub fn finish(mut self, s: &Session, body: &mut MirBody, can_omit_return_drop: CanOmitDrop) {
         // Freeze all scopes.
         for node in &mut self.nodes {
             match node {

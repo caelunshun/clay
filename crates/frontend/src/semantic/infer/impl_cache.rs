@@ -17,7 +17,6 @@ use balsa::{Obj, Session};
 use clay_core::FastHashMap;
 use derive_where::derive_where;
 use index_vec::{IndexVec, define_index_type};
-use salsa::SalsaValue;
 use std::slice;
 
 // === ImplCache === //
@@ -95,9 +94,9 @@ impl ImplCache {
         }
     }
 
-    pub fn gather_inherent_impl_method_candidates<'a>(
+    pub fn gather_inherent_impl_method_candidates<'a, 'sess>(
         &'a self,
-        ccx: &'a ClauseCx<'a>,
+        ccx: &'a ClauseCx<'sess>,
         receiver: Ty,
         name: Symbol,
     ) -> impl Iterator<Item = Obj<FnDef>> + 'a {
@@ -117,7 +116,7 @@ impl ImplCache {
 
     pub fn gather_inherent_impl_function_candidates<'a>(
         &'a self,
-        ccx: &'_ ClauseCx<'_>,
+        ccx: &'_ ClauseCx<'a>,
         self_ty: Ty,
         name: Symbol,
     ) -> impl Iterator<Item = Obj<FnDef>> + use<'a> {
@@ -135,9 +134,9 @@ impl ImplCache {
             })
     }
 
-    pub fn gather_trait_impl_candidates<'a>(
+    pub fn gather_trait_impl_candidates<'a, 'sess>(
         &'a self,
-        ccx: &'a ClauseCx<'_>,
+        ccx: &'a ClauseCx<'sess>,
         lhs: Ty,
         rhs: TraitSpec,
     ) -> impl Iterator<Item = Obj<ImplItem>> + 'a {
@@ -171,12 +170,12 @@ impl ImplCache {
 
 // === Type Erasure === //
 
-pub struct SigShapeEraser {
-    pub session: &Session,
+pub struct SigShapeEraser<'a> {
+    pub session: &'a Session,
     pub self_ty: Option<TyShape>,
 }
 
-impl SigShapeEraser {
+impl SigShapeEraser<'_> {
     pub fn shape_of_trait_impl(
         &self,
         def: Obj<TraitItem>,
@@ -265,11 +264,11 @@ impl SigShapeEraser {
     }
 }
 
-pub struct ImportedShapeEraser<'a> {
-    pub ccx: &'a ClauseCx<'a>,
+pub struct ImportedShapeEraser<'a, 'sess> {
+    pub ccx: &'a ClauseCx<'sess>,
 }
 
-impl ImportedShapeEraser<'_> {
+impl ImportedShapeEraser<'_, '_> {
     pub fn shape_of_trait_impl(&self, def: Obj<TraitItem>, args: &[TyOrRe], target: Ty) -> TyShape {
         let s = self.ccx.session();
 
@@ -500,14 +499,13 @@ impl MapLayer {
 mod tests {
     use super::*;
     use crate::semantic::syntax::SimpleTyKind;
-    use balsa::salsa_value_type;
     use clay_core::FastHashSet;
     use salsa::DatabaseImpl;
 
     #[test]
     fn impl_cache_map() {
         let db = DatabaseImpl::new();
-        Session::acquire(&db, salsa_value_type!(()), |s| {
+        Session::acquire(&db, |s| {
             let mut map = TyShapeMap::<&'static str>::default();
 
             map.insert(s, TyShape::Hole, "_");

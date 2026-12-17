@@ -11,14 +11,13 @@ use crate::{
 };
 use balsa::{Obj, ObjBuilder, ObjIterExt, ObjPointee as _, ObjPtrList, Session};
 use clay_core::FastHashMap;
-use salsa::SalsaValue;
 use std::{cell::Cell, fmt, mem};
 
 // === Fork Resolution === //
 
 #[derive(Debug)]
-pub struct PatLocalBranchResolver< 'a> {
-    hir_builder: &'a ObjBuilder,
+pub struct PatLocalBranchResolver<'a> {
+    hir_builder: &'a ObjBuilder<'a>,
     locals: &'a mut FastHashMap<LocalNameSymbol, PatLocal>,
     case_mention_stack: &'a mut Vec<LocalNameSymbol>,
     should_use_case_mention_stack: bool,
@@ -28,13 +27,13 @@ pub struct PatLocalBranchResolver< 'a> {
 struct PatLocal {
     currently_bound_at: Option<Span>,
     original_binder_span: Span,
-    local: Obj< HirLocal>,
+    local: Obj<HirLocal>,
 }
 
-impl< 'a> PatLocalBranchResolver< 'a> {
+impl<'a> PatLocalBranchResolver<'a> {
     pub fn start<R>(
         hir_builder: &'a ObjBuilder,
-        f: impl FnOnce(&mut PatLocalBranchResolver< '_>) -> R,
+        f: impl FnOnce(&mut PatLocalBranchResolver<'_>) -> R,
     ) -> R {
         f(&mut PatLocalBranchResolver {
             hir_builder,
@@ -46,7 +45,7 @@ impl< 'a> PatLocalBranchResolver< 'a> {
 
     pub fn fork<R>(
         &mut self,
-        f: impl FnOnce(&mut PatLocalForkResolver< '_>) -> R,
+        f: impl FnOnce(&mut PatLocalForkResolver<'_>) -> R,
     ) -> Result<R, ErrorGuaranteed> {
         let mut resolver = PatLocalForkResolver {
             hir_builder: self.hir_builder,
@@ -93,15 +92,15 @@ impl< 'a> PatLocalBranchResolver< 'a> {
         s: &Session,
         name: LocalNameIdent,
         mutability: Mutability,
-    ) -> Result<Obj< HirLocal>, ErrorGuaranteed> {
+    ) -> Result<Obj<HirLocal>, ErrorGuaranteed> {
         let builder = self.hir_builder;
         let local = match self.locals.entry(name.as_symbol()) {
             hashbrown::hash_map::Entry::Vacant(entry) => {
                 let local = HirLocal { mutability, name }.alloc_obj(builder);
 
                 entry.insert(PatLocal {
-                    currently_bound_at: Some(name.span(s)),
-                    original_binder_span: name.span(s),
+                    currently_bound_at: Some(name.span()),
+                    original_binder_span: name.span(),
                     local,
                 });
 
@@ -112,7 +111,7 @@ impl< 'a> PatLocalBranchResolver< 'a> {
 
                 if let Some(prev_binding) = entry.currently_bound_at {
                     return Err(Diag::span_err(
-                        name.span(s),
+                        name.span(),
                         format_args!(
                             "identifier `{name}` is bound more than once in the same pattern"
                         ),
@@ -128,15 +127,15 @@ impl< 'a> PatLocalBranchResolver< 'a> {
                     return Err(Diag::anon_err(format_args!(
                         "identifier `{name}` is bound with differing mutabilities in the same pattern"
                     ))
-                    .primary(name.span(s), format_args!("now bound {}", mutability.adverb(s)))
+                    .primary(name.span(), format_args!("now bound {}", mutability.adverb()))
                     .secondary(
                         entry.original_binder_span,
-                        format_args!("originally bound {}", entry.local.r(s).mutability.adverb(s)),
+                        format_args!("originally bound {}", entry.local.r(s).mutability.adverb()),
                     )
                     .emit());
                 }
 
-                entry.currently_bound_at = Some(name.span(s));
+                entry.currently_bound_at = Some(name.span());
 
                 entry.local
             }
@@ -151,8 +150,8 @@ impl< 'a> PatLocalBranchResolver< 'a> {
 }
 
 #[derive(Debug)]
-pub struct PatLocalForkResolver< 'a> {
-    hir_builder: &'a ObjBuilder,
+pub struct PatLocalForkResolver<'a> {
+    hir_builder: &'a ObjBuilder<'a>,
     locals: &'a mut FastHashMap<LocalNameSymbol, PatLocal>,
     case_mention_stack: &'a mut Vec<LocalNameSymbol>,
     fork_locals: FastHashMap<LocalNameSymbol, ForkLocalState>,
@@ -167,11 +166,11 @@ struct ForkLocalState {
     missing_in: Option<Vec<u32>>,
 }
 
-impl PatLocalForkResolver< '_> {
+impl PatLocalForkResolver<'_> {
     pub fn case<R>(
         &mut self,
         span: Span,
-        f: impl FnOnce(&mut PatLocalBranchResolver< '_>) -> R,
+        f: impl FnOnce(&mut PatLocalBranchResolver<'_>) -> R,
     ) -> R {
         let fork_idx = self.fork_spans.len() as u32;
         self.fork_spans.push(span);
@@ -250,8 +249,8 @@ impl PatLowerContext<'_> {
     }
 }
 
-impl IntraItemLowerCtxt< '_> {
-    pub fn lower_pat(&mut self, ast: &AstPat) -> Obj< HirPat> {
+impl IntraItemLowerCtxt<'_> {
+    pub fn lower_pat(&mut self, ast: &AstPat) -> Obj<HirPat> {
         PatLocalBranchResolver::start(self.hir_builder, |locals| {
             self.lower_pat_inner(ast, locals, PatLowerContext::Body)
         })
@@ -260,9 +259,9 @@ impl IntraItemLowerCtxt< '_> {
     pub fn lower_pat_inner(
         &mut self,
         ast: &AstPat,
-        locals: &mut PatLocalBranchResolver< '_>,
+        locals: &mut PatLocalBranchResolver<'_>,
         cx: PatLowerContext,
-    ) -> Obj< HirPat> {
+    ) -> Obj<HirPat> {
         let s = self.session;
         let builder = self.hir_builder;
 
@@ -344,7 +343,7 @@ impl IntraItemLowerCtxt< '_> {
                 }
             }
             AstPatKind::PathAndBrace(path, fields, rest) => 'path: {
-                let res = match self.resolve_expr_path(path).fail_on_unbound_local(s) {
+                let res = match self.resolve_expr_path(path).fail_on_unbound_local() {
                     Ok(v) => v,
                     Err(err) => break 'path HirPatKind::Error(err),
                 };
@@ -384,7 +383,7 @@ impl IntraItemLowerCtxt< '_> {
                             HirPatNamedField {
                                 name: field.name,
                                 pat: HirPat {
-                                    span: field.name.span(s),
+                                    span: field.name.span(),
                                     kind,
                                 }
                                 .alloc_obj(builder),
@@ -396,7 +395,7 @@ impl IntraItemLowerCtxt< '_> {
                 HirPatKind::AdtNamed(ctor, fields, *rest)
             }
             AstPatKind::PathAndParen(path, children) => 'pat: {
-                let res = match self.resolve_expr_path(path).fail_on_unbound_local(s) {
+                let res = match self.resolve_expr_path(path).fail_on_unbound_local() {
                     Ok(v) => v,
                     Err(err) => break 'pat HirPatKind::Error(err),
                 };
@@ -527,7 +526,7 @@ impl IntraItemLowerCtxt< '_> {
         &mut self,
         kind_name: impl fmt::Display,
         asts: &[AstPat],
-        locals: &mut PatLocalBranchResolver< '_>,
+        locals: &mut PatLocalBranchResolver<'_>,
         cx: PatLowerContext,
     ) -> HirPatListFrontAndTail {
         self.lower_pat_list_front_and_tail_generic(kind_name, asts, |this, ast| match &ast.kind {
@@ -539,6 +538,6 @@ impl IntraItemLowerCtxt< '_> {
 
 #[derive(Debug, Copy, Clone)]
 pub enum PatOrRest {
-    Pat(Obj< HirPat>),
+    Pat(Obj<HirPat>),
     Rest(Span),
 }

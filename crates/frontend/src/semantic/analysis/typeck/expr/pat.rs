@@ -19,7 +19,6 @@ use crate::{
     utils::salsa::{ListIntern, ListInternExt as _, ValueIntern as _, ValueInternExt as _},
 };
 use balsa::{LateInit, Obj, ObjIterExt, ObjList, ObjPointee as _};
-use salsa::SalsaValue;
 
 #[derive(Debug)]
 pub struct PatLvalueState {
@@ -38,16 +37,16 @@ impl Default for PatLvalueState {
 
 #[derive(Debug, Copy, Clone)]
 pub struct PatLvalueTemp {
-    pub stash: Obj< HirLocal>,
-    pub place: Obj< HirExpr>,
+    pub stash: Obj<HirLocal>,
+    pub place: Obj<HirExpr>,
 }
 
-impl BodyCtxt< '_, '_> {
+impl<'a, 'sess> BodyCtxt<'a, 'sess> {
     pub fn check_expr_inner_assign(
         &mut self,
-        expr: Obj< HirExpr>,
-        lhs: Obj< HirPat>,
-        rhs: Obj< HirExpr>,
+        expr: Obj<HirExpr>,
+        lhs: Obj<HirPat>,
+        rhs: Obj<HirExpr>,
         divergence: &mut Divergence,
     ) -> ThirExprConfirmedWithTy {
         let s = self.session();
@@ -71,8 +70,8 @@ impl BodyCtxt< '_, '_> {
     fn create_assign_expr(
         &mut self,
         span: Span,
-        lhs: Obj< HirPat>,
-        rhs: Obj< HirExpr>,
+        lhs: Obj<HirPat>,
+        rhs: Obj<HirExpr>,
         pat_lvalue_state: PatLvalueState,
     ) -> ThirExprKind {
         let s = self.session();
@@ -102,7 +101,7 @@ impl BodyCtxt< '_, '_> {
                             ty: unit_ty_exp,
                             kind: LateInit::new(ThirExprKind::Assign(
                                 self.confirm_thir_expr_post(place),
-                                self.create_thir_local_expr(stash.r(s).name.span(s), stash),
+                                self.create_thir_local_expr(stash.r(s).name.span(), stash),
                             )),
                         }
                         .alloc_obj(builder),
@@ -121,11 +120,7 @@ impl BodyCtxt< '_, '_> {
         )
     }
 
-    pub fn check_pat_infer(
-        &mut self,
-        pat: Obj< HirPat>,
-        lvalue: Option<&mut PatLvalueState>,
-    ) -> Ty {
+    pub fn check_pat_infer(&mut self, pat: Obj<HirPat>, lvalue: Option<&mut PatLvalueState>) -> Ty {
         let s = self.session();
         let infer = self.ccx_mut().fresh_ty_infer(
             HrtbUniverse::ROOT,
@@ -140,7 +135,7 @@ impl BodyCtxt< '_, '_> {
 
     pub fn check_pat_demand(
         &mut self,
-        pat: Obj< HirPat>,
+        pat: Obj<HirPat>,
         demand: Ty,
         lvalue: Option<&mut PatLvalueState>,
     ) {
@@ -149,7 +144,7 @@ impl BodyCtxt< '_, '_> {
 
     fn check_pat_inner(
         &mut self,
-        pat: Obj< HirPat>,
+        pat: Obj<HirPat>,
         mut demand: Ty,
         mut default_by_ref: Option<Mutability>,
         mut lvalues: Option<&mut PatLvalueState>,
@@ -607,7 +602,7 @@ impl BodyCtxt< '_, '_> {
 
     fn check_pat_ctor(
         &mut self,
-        pat: Obj< HirPat>,
+        pat: Obj<HirPat>,
         instance_span: Span,
         instance: AdtCtorUnresolved,
         expected_syntax: AdtCtorSyntaxStyle,
@@ -636,11 +631,11 @@ impl BodyCtxt< '_, '_> {
                 instance_span,
                 format_args!(
                     "expected {} constructor but {} has a {} constructor",
-                    expected_syntax.style_name(s),
+                    expected_syntax.style_name(),
                     self.ccx()
                         .pretty(ClausePrettyFmtOpts::default())
                         .wrap(ctor.def),
-                    actual_syntax.style_name(s),
+                    actual_syntax.style_name(),
                 ),
             )
             .emit());
@@ -651,7 +646,7 @@ impl BodyCtxt< '_, '_> {
 
     fn peel_references_from_demand_and_normalize(
         &mut self,
-        pat: Obj< HirPat>,
+        pat: Obj<HirPat>,
         demand: &mut Ty,
         default_by_ref: &mut Option<Mutability>,
     ) {

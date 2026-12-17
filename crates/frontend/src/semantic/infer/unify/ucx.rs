@@ -55,10 +55,10 @@ bitflags::bitflags! {
 /// those obligations, you'll need an [`ClauseCx`](super::super::ClauseCx), which uses
 /// deferred-solving to solve these obligations.
 #[derive(Clone)]
-pub struct UnifyCx {
-    session: &Session,
+pub struct UnifyCx<'sess> {
+    session: &'sess Session,
     types: TyUnifyTracker,
-    regions: ReUnifyTracker,
+    regions: ReUnifyTracker<'sess>,
 }
 
 #[derive(Debug, Copy, Clone)]
@@ -68,8 +68,8 @@ pub struct FloatingInferVar<'a> {
     pub perm_set: SimpleTySet,
 }
 
-impl UnifyCx {
-    pub fn new(session: &Session, mode: UnifyCxMode) -> Self {
+impl<'sess> UnifyCx<'sess> {
+    pub fn new(session: &'sess Session, mode: UnifyCxMode) -> Self {
         Self {
             session,
             types: TyUnifyTracker::default(),
@@ -77,7 +77,7 @@ impl UnifyCx {
         }
     }
 
-    pub fn session(&self) -> &Session {
+    pub fn session(&self) -> &'sess Session {
         self.session
     }
 
@@ -85,15 +85,15 @@ impl UnifyCx {
         self.regions.mode()
     }
 
-    pub fn verify(&mut self) -> PromiseResolutionQueue {
+    pub fn verify(&mut self) -> PromiseResolutionQueue<'sess> {
         self.regions.verify()
     }
 
-    pub fn substitutor(&self, mode: UnboundVarHandlingMode) -> InferTySubstitutor< '_> {
+    pub fn substitutor(&self, mode: UnboundVarHandlingMode) -> InferTySubstitutor<'_, 'sess> {
         InferTySubstitutor { ucx: self, mode }
     }
 
-    pub fn fallible_substitutor(&self) -> FallibleInferTySubstitutor< '_> {
+    pub fn fallible_substitutor(&self) -> FallibleInferTySubstitutor<'_, 'sess> {
         FallibleInferTySubstitutor { ucx: self }
     }
 
@@ -153,7 +153,7 @@ impl UnifyCx {
         }
     }
 
-    pub fn region_graphviz(&self, ccx: &ClauseCx< '_>) -> String {
+    pub fn region_graphviz(&self, ccx: &ClauseCx<'_>) -> String {
         self.regions.graphviz(ccx)
     }
 
@@ -161,10 +161,7 @@ impl UnifyCx {
         Re::UniversalVar(self.regions.fresh_universal(src_info))
     }
 
-    pub fn lookup_universal_re_src_info(
-        &self,
-        var: UniversalReVar,
-    ) -> UniversalReVarSourceInfo {
+    pub fn lookup_universal_re_src_info(&self, var: UniversalReVar) -> UniversalReVarSourceInfo {
         self.regions.lookup_universal_src_info(var)
     }
 
@@ -188,7 +185,7 @@ impl UnifyCx {
         mode: RelationMode,
         lhs: impl IntoIterator<Item = Re>,
         rhs: impl IntoIterator<Item = Re>,
-    ) -> Promise< ReAndReUnifyError> {
+    ) -> Promise<'sess, ReAndReUnifyError> {
         self.regions.constrain(order, mode, lhs, rhs)
     }
 
@@ -201,8 +198,7 @@ impl UnifyCx {
         mode: RelationMode,
         lhs: Ty,
         rhs: Ty,
-    ) -> Result<Promise< TyAndTyRegionUnifyError>, Box<TyAndTyStructuralUnifyError>>
-    {
+    ) -> Result<Promise<'sess, TyAndTyRegionUnifyError>, Box<TyAndTyStructuralUnifyError>> {
         let mut re_collector = MultiPromiseBuilder::new();
 
         let mut fork = self.clone();
@@ -237,7 +233,7 @@ impl UnifyCx {
         lhs: Ty,
         rhs: Ty,
         ty_culprits: &mut Vec<TyAndTyUnifyCulprit>,
-        re_collector: &mut MultiPromiseBuilder< ReAndReUnifyError>,
+        re_collector: &mut MultiPromiseBuilder<'sess, ReAndReUnifyError>,
     ) {
         let s = self.session();
 
@@ -579,7 +575,7 @@ impl UnifyCx {
         lhs: UniversalTy,
         rhs: UniversalTy,
         ty_culprits: &mut Vec<TyAndTyUnifyCulprit>,
-        re_collector: &mut MultiPromiseBuilder< ReAndReUnifyError>,
+        re_collector: &mut MultiPromiseBuilder<'sess, ReAndReUnifyError>,
     ) {
         let s = self.session();
 
@@ -703,15 +699,15 @@ impl UnifyCx {
         }
 
         // Perform occurs check
-        struct OccursVisitor< 'a> {
-            ucx: &'a UnifyCx,
+        struct OccursVisitor<'a, 'sess> {
+            ucx: &'a UnifyCx<'sess>,
             reject: InferTyVar,
         }
 
-        impl TyVisitor for OccursVisitor< '_> {
+        impl<'sess> TyVisitor<'sess> for OccursVisitor<'_, 'sess> {
             type Break = ();
 
-            fn session(&self) -> &Session {
+            fn session(&self) -> &'sess Session {
                 self.ucx.session()
             }
 
@@ -753,15 +749,15 @@ impl UnifyCx {
 
         // Perform HRTB universe check. First, let's ensure that the root isn't being unified with
         // a type beyond its maximum universe.
-        struct HrtbLeakUniversalVisitor< 'a> {
-            ucx: &'a UnifyCx,
+        struct HrtbLeakUniversalVisitor<'a, 'sess> {
+            ucx: &'a UnifyCx<'sess>,
             max_universe: &'a HrtbUniverse,
         }
 
-        impl TyVisitor for HrtbLeakUniversalVisitor< '_> {
+        impl<'sess> TyVisitor<'sess> for HrtbLeakUniversalVisitor<'_, 'sess> {
             type Break = UniversalTy;
 
-            fn session(&self) -> &Session {
+            fn session(&self) -> &'sess Session {
                 self.ucx.session()
             }
 
@@ -810,15 +806,15 @@ impl UnifyCx {
         // will only ever get into this scenario if we attempt to unify two `Trait` objects. All
         // inference variables in such a unification will necessarily be outside of the binder and
         // so we can treat them identically to a leaked universal.
-        struct HrtbLeakHrtbVarVisitor< 'a> {
-            ucx: &'a UnifyCx,
+        struct HrtbLeakHrtbVarVisitor<'a, 'sess> {
+            ucx: &'a UnifyCx<'sess>,
             debruijn: DebruijnTop,
         }
 
-        impl TyVisitor for HrtbLeakHrtbVarVisitor< '_> {
+        impl<'sess> TyVisitor<'sess> for HrtbLeakHrtbVarVisitor<'_, 'sess> {
             type Break = ();
 
-            fn session(&self) -> &Session {
+            fn session(&self) -> &'sess Session {
                 self.ucx.session()
             }
 
@@ -868,15 +864,15 @@ impl UnifyCx {
         // This is the second part of the HRTB universe check. Now that we know the operation is
         // valid, we need to ensure that any unbound inference variables in our concrete type are
         // constrained to our universe as well to avoid late-bound violations.
-        struct InferUniverseConstrainVisitor< 'a> {
-            ucx: &'a mut UnifyCx,
+        struct InferUniverseConstrainVisitor<'a, 'sess> {
+            ucx: &'a mut UnifyCx<'sess>,
             max_universe: &'a HrtbUniverse,
         }
 
-        impl TyVisitor for InferUniverseConstrainVisitor< '_> {
+        impl<'sess> TyVisitor<'sess> for InferUniverseConstrainVisitor<'_, 'sess> {
             type Break = Infallible;
 
-            fn session(&self) -> &Session {
+            fn session(&self) -> &'sess Session {
                 self.ucx.session()
             }
 
@@ -913,7 +909,7 @@ impl UnifyCx {
         lhs_root: TraitClauseList,
         rhs_root: TraitClauseList,
         ty_culprits: &mut Vec<TyAndTyUnifyCulprit>,
-        re_collector: &mut MultiPromiseBuilder< ReAndReUnifyError>,
+        re_collector: &mut MultiPromiseBuilder<'sess, ReAndReUnifyError>,
     ) {
         let s = self.session();
 
@@ -993,7 +989,7 @@ impl UnifyCx {
         lhs: TraitParamList,
         rhs: TraitParamList,
         ty_culprits: &mut Vec<TyAndTyUnifyCulprit>,
-        re_collector: &mut MultiPromiseBuilder< ReAndReUnifyError>,
+        re_collector: &mut MultiPromiseBuilder<'sess, ReAndReUnifyError>,
     ) {
         let s = self.session();
 
@@ -1067,8 +1063,8 @@ impl UnifyCx {
 // === InfTySubstitutor === //
 
 #[derive(Copy, Clone)]
-pub struct InferTySubstitutor< 'a> {
-    pub ucx: &'a UnifyCx,
+pub struct InferTySubstitutor<'a, 'sess> {
+    pub ucx: &'a UnifyCx<'sess>,
     pub mode: UnboundVarHandlingMode,
 }
 
@@ -1084,10 +1080,10 @@ pub enum UnboundVarHandlingMode {
     Panic,
 }
 
-impl TyFolder for InferTySubstitutor< '_> {
+impl<'sess> TyFolder<'sess> for InferTySubstitutor<'_, 'sess> {
     type Error = Infallible;
 
-    fn session(&self) -> &Session {
+    fn session(&self) -> &'sess Session {
         self.ucx.session()
     }
 
@@ -1122,14 +1118,14 @@ impl TyFolder for InferTySubstitutor< '_> {
 }
 
 #[derive(Copy, Clone)]
-pub struct FallibleInferTySubstitutor< 'a> {
-    pub ucx: &'a UnifyCx,
+pub struct FallibleInferTySubstitutor<'a, 'sess> {
+    pub ucx: &'a UnifyCx<'sess>,
 }
 
-impl TyFolder for FallibleInferTySubstitutor< '_> {
+impl<'sess> TyFolder<'sess> for FallibleInferTySubstitutor<'_, 'sess> {
     type Error = InferTyVar;
 
-    fn session(&self) -> &Session {
+    fn session(&self) -> &'sess Session {
         self.ucx.session()
     }
 

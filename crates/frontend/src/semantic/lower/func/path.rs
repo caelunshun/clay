@@ -21,7 +21,6 @@ use crate::{
     utils::salsa::ValueInternExt,
 };
 use balsa::{Obj, Session};
-use salsa::SalsaValue;
 
 // === Result Definition === //
 
@@ -33,14 +32,11 @@ pub enum ExprPathResult {
 }
 
 impl ExprPathResult {
-    pub fn fail_on_unbound_local(
-        self,
-        s: &Session,
-    ) -> Result<ExprPathResolution, ErrorGuaranteed> {
+    pub fn fail_on_unbound_local(self) -> Result<ExprPathResolution, ErrorGuaranteed> {
         match self {
             ExprPathResult::Resolved(res) => Ok(res),
             ExprPathResult::UnboundLocal(ident) => Err(Diag::span_err(
-                ident.span(s),
+                ident.span(),
                 format_args!("`{ident}` not found in scope"),
             )
             .emit()),
@@ -75,25 +71,25 @@ pub enum ExprPathResolution {
     ResolvedSelfTy,
 
     /// A reference to a module or perhaps a scope.
-    ResolvedModule(Obj< Item>),
+    ResolvedModule(Obj<Item>),
 
     /// A reference to some resolved ADT with some optional generic parameters.
-    ResolvedAdt(Obj< AdtItem>, SigGenericList),
+    ResolvedAdt(Obj<AdtItem>, SigGenericList),
 
     /// A reference to some resolved enum variant with some optional generic parameters.
-    ResolvedEnumVariant(Obj< EnumVariantItem>, SigGenericList),
+    ResolvedEnumVariant(Obj<EnumVariantItem>, SigGenericList),
 
     /// A reference to a function item with some optional generic parameters.
-    ResolvedFn(Obj< FnItem>, Option<SigGenericList>),
+    ResolvedFn(Obj<FnItem>, Option<SigGenericList>),
 
     /// A reference to a trait.
-    ResolvedTrait(Obj< TraitItem>, SigTraitParamList),
+    ResolvedTrait(Obj<TraitItem>, SigTraitParamList),
 
     /// A reference to a type alias.
-    ResolvedTypeAlias(Obj< TypeAliasItem>, SigGenericList),
+    ResolvedTypeAlias(Obj<TypeAliasItem>, SigGenericList),
 
     /// A reference to a generic type.
-    ResolvedGeneric(Obj< TypeGeneric>),
+    ResolvedGeneric(Obj<TypeGeneric>),
 
     /// A reference to a type with some further qualifications for methods or enum variants that
     /// cannot be solved at lowering time. Note that types without further qualifications will be
@@ -140,7 +136,7 @@ pub enum ExprPathResolution {
     },
 
     /// A reference to a local defined within the current function.
-    Local(Obj< HirLocal>),
+    Local(Obj<HirLocal>),
 }
 
 #[derive(Debug, Copy, Clone)]
@@ -183,23 +179,19 @@ pub enum ExprPathIdentOrResolution {
 
 #[derive(Debug, Copy, Clone)]
 pub enum PathResolvedValue {
-    Local(Obj< HirLocal>),
-    FnItem(Obj< FnItem>, Option<SigGenericList>),
+    Local(Obj<HirLocal>),
+    FnItem(Obj<FnItem>, Option<SigGenericList>),
     TypeRelative {
         self_ty: SigTy,
         as_trait: Option<SigTraitSpec>,
         assoc: TypeRelativeAssoc,
     },
     AdtCtorTy(SigTy),
-    AdtCtorEnumVariant(Obj< EnumVariantItem>, SigGenericList),
+    AdtCtorEnumVariant(Obj<EnumVariantItem>, SigGenericList),
 }
 
 impl ExprPathResolution {
-    pub fn as_value(
-        self,
-        s: &Session,
-        path: &AstExprPath,
-    ) -> Option<PathResolvedValue> {
+    pub fn as_value(self, s: &Session, path: &AstExprPath) -> Option<PathResolvedValue> {
         if let Some(resolved_ty) = self.as_resolved_ty(s, path) {
             return Some(PathResolvedValue::AdtCtorTy(resolved_ty));
         }
@@ -225,11 +217,7 @@ impl ExprPathResolution {
         }
     }
 
-    pub fn as_adt(
-        self,
-        s: &Session,
-        path: &AstExprPath,
-    ) -> Option<AdtCtorUnresolved> {
+    pub fn as_adt(self, s: &Session, path: &AstExprPath) -> Option<AdtCtorUnresolved> {
         if let Some(resolved_ty) = self.as_resolved_ty(s, path) {
             return Some(AdtCtorUnresolved::ResolvedTy(resolved_ty));
         }
@@ -289,7 +277,7 @@ impl ExprPathResolution {
 
 // === Resolution Routine === //
 
-impl IntraItemLowerCtxt< '_> {
+impl IntraItemLowerCtxt<'_> {
     pub fn resolve_expr_path(&mut self, path: &AstExprPath) -> ExprPathResult {
         let s = self.session;
 
@@ -382,7 +370,7 @@ impl IntraItemLowerCtxt< '_> {
             return if let Some(local) = self.func_local_names.lookup(LocalNameSymbol::SelfName) {
                 ExprPathResult::Resolved(ExprPathResolution::Local(*local))
             } else {
-                ExprPathResult::UnboundLocal(LocalNameIdent::SelfName(single_segment.part.span(s)))
+                ExprPathResult::UnboundLocal(LocalNameIdent::SelfName(single_segment.part.span()))
             };
         }
 
@@ -408,7 +396,7 @@ impl IntraItemLowerCtxt< '_> {
 
             return match self.lower_rest_as_type_relative_assoc(subsequent) {
                 Ok(Some(assoc)) => {
-                    let self_ty = SigTyKind::Generic(generic).wrap(s, ident.span(s));
+                    let self_ty = SigTyKind::Generic(generic).wrap(s, ident.span());
 
                     ExprPathResult::Resolved(ExprPathResolution::TypeRelative {
                         self_ty,
@@ -509,7 +497,7 @@ impl IntraItemLowerCtxt< '_> {
 
     pub fn resolve_bare_expr_path_from_adt(
         &mut self,
-        adt: Obj< AdtItem>,
+        adt: Obj<AdtItem>,
         adt_segment: &AstParamedPathSegment,
         additional_segments: &[AstParamedPathSegment],
     ) -> ExprPathResult {
@@ -556,11 +544,11 @@ impl IntraItemLowerCtxt< '_> {
                             self.synthesize_inferred_generics_for_elision(
                                 adt.r(s).generics,
                                 None,
-                                first_additional.part.span(s),
+                                first_additional.part.span(),
                             )
                         }),
                     })
-                    .wrap(s, adt_segment.part.span(s));
+                    .wrap(s, adt_segment.part.span());
 
                     let assoc = match self.lower_rest_as_type_relative_assoc(additional_segments) {
                         // Unwrap OK: `additional_segments` is non-empty.
@@ -583,7 +571,7 @@ impl IntraItemLowerCtxt< '_> {
                 self.synthesize_inferred_generics_for_elision(
                     adt.r(s).generics,
                     None,
-                    adt_segment.part.span(s),
+                    adt_segment.part.span(),
                 )
             });
 
@@ -593,7 +581,7 @@ impl IntraItemLowerCtxt< '_> {
 
     pub fn resolve_bare_expr_path_from_enum_variant(
         &mut self,
-        variant: Obj< EnumVariantItem>,
+        variant: Obj<EnumVariantItem>,
         first_generics: Option<SigGenericList>,
         variant_segment: &AstParamedPathSegment,
         additional_segments: &[AstParamedPathSegment],
@@ -632,7 +620,7 @@ impl IntraItemLowerCtxt< '_> {
             self.synthesize_inferred_generics_for_elision(
                 adt.r(s).generics,
                 None,
-                variant_segment.part.span(s),
+                variant_segment.part.span(),
             )
         });
 
@@ -641,7 +629,7 @@ impl IntraItemLowerCtxt< '_> {
 
     pub fn resolve_bare_expr_path_from_trait(
         &mut self,
-        def: Obj< TraitItem>,
+        def: Obj<TraitItem>,
         def_segment: &AstParamedPathSegment,
         segments: &[AstParamedPathSegment],
     ) -> ExprPathResult {
@@ -649,7 +637,7 @@ impl IntraItemLowerCtxt< '_> {
 
         let as_trait_generics = self.lower_generics_of_trait_spec_in_fn(
             def,
-            def_segment.part.span(s),
+            def_segment.part.span(),
             def_segment.args.as_deref(),
         );
 
@@ -660,12 +648,12 @@ impl IntraItemLowerCtxt< '_> {
             ));
         };
 
-        let self_ty = SigTyKind::Infer.wrap(s, def_segment.part.span(s));
+        let self_ty = SigTyKind::Infer.wrap(s, def_segment.part.span());
 
         ExprPathResult::Resolved(ExprPathResolution::TypeRelative {
             self_ty,
             as_trait: Some(SigTraitSpec {
-                span: def_segment.part.span(s),
+                span: def_segment.part.span(),
                 def,
                 params: as_trait_generics,
             }),
@@ -675,7 +663,7 @@ impl IntraItemLowerCtxt< '_> {
 
     pub fn resolve_bare_expr_path_from_type_alias(
         &mut self,
-        def: Obj< TypeAliasItem>,
+        def: Obj<TypeAliasItem>,
         def_segment: &AstParamedPathSegment,
         segments: &[AstParamedPathSegment],
     ) -> ExprPathResult {
@@ -684,7 +672,7 @@ impl IntraItemLowerCtxt< '_> {
         let params = self.lower_generics_of_entirely_positional(
             def.r(s).item,
             def.r(s).generics,
-            def_segment.part.span(s),
+            def_segment.part.span(),
             def_segment.args.as_ref().map_or(&[][..], |v| &v.list),
         );
 
@@ -693,7 +681,7 @@ impl IntraItemLowerCtxt< '_> {
         };
 
         ExprPathResult::Resolved(ExprPathResolution::TypeRelative {
-            self_ty: SigTyKind::Alias(def, params).wrap(s, def_segment.part.span(s)),
+            self_ty: SigTyKind::Alias(def, params).wrap(s, def_segment.part.span()),
             as_trait: None,
             assoc,
         })
@@ -701,7 +689,7 @@ impl IntraItemLowerCtxt< '_> {
 
     pub fn resolve_bare_expr_path_from_func(
         &mut self,
-        def: Obj< FnItem>,
+        def: Obj<FnItem>,
         def_segment: &AstParamedPathSegment,
         segments: &[AstParamedPathSegment],
     ) -> ExprPathResult {
@@ -709,7 +697,7 @@ impl IntraItemLowerCtxt< '_> {
 
         if let Some(extra_segment) = segments.first() {
             Diag::span_err(
-                extra_segment.part.span(s),
+                extra_segment.part.span(),
                 "function cannot be accessed like a module",
             )
             .emit();
@@ -731,7 +719,6 @@ impl IntraItemLowerCtxt< '_> {
         &mut self,
         rest: &[AstParamedPathSegment],
     ) -> Result<Option<TypeRelativeAssoc>, ErrorGuaranteed> {
-        let s = self.session;
         let segment = match rest {
             [] => {
                 return Ok(None);
@@ -739,7 +726,7 @@ impl IntraItemLowerCtxt< '_> {
             [segment] => segment,
             [segment, extra_segment, ..] => {
                 Diag::span_err(
-                    extra_segment.part.span(s),
+                    extra_segment.part.span(),
                     "method or enum variant cannot be accessed like a module",
                 )
                 .emit();
