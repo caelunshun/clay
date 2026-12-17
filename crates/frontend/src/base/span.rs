@@ -4,7 +4,7 @@ use crate::{
 };
 use balsa::Session;
 use salsa::Database;
-use std::{cmp::Ordering, fmt, range::RangeInclusive};
+use std::{cmp::Ordering, fmt, range::Range};
 
 const DISJOINT_FILE_ERR: &str = "positions must come from the same file";
 
@@ -92,10 +92,6 @@ impl UndurableFilePos {
         UndurableSpan::new(self, other)
     }
 
-    pub fn up_to_unchecked(self, other: Self) -> UndurableSpan {
-        UndurableSpan::new_unchecked(self, other)
-    }
-
     pub fn line_col(self) -> LineCol {
         Session::with_attached(|s| self.file.segment_info(s).offset_to_loc(self.pos))
     }
@@ -104,7 +100,7 @@ impl UndurableFilePos {
         DurableFilePos::new(stable_owner_id, self)
     }
 
-    pub fn format(self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    fn format(self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         Session::with_attached(|s| write!(f, "{}:{}", self.file.path(s).display(), self.line_col()))
     }
 }
@@ -181,10 +177,6 @@ impl DurableFilePos {
     pub fn up_to(self, other: Self) -> DurableSpan {
         DurableSpan::new(self, other)
     }
-
-    pub fn up_to_unchecked(self, other: Self) -> DurableSpan {
-        DurableSpan::new_unchecked(self, other)
-    }
 }
 
 // === Span === //
@@ -216,18 +208,18 @@ impl fmt::Debug for UndurableSpan {
 
 impl fmt::Display for UndurableSpan {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        with_attached_database_assert(|db| self.format(f))
+        with_attached_database_assert(|_| self.format(f))
     }
 }
 
 impl UndurableSpan {
-    pub fn new_offset_range(file: FileId, range: RangeInclusive<FileOffset>) -> Self {
-        debug_assert!(range.start <= range.last, "malformed span");
+    pub fn new_offset_range(file: FileId, range: Range<FileOffset>) -> Self {
+        assert!(range.start <= range.end, "malformed span");
 
         Self {
             file,
             lo: range.start,
-            hi: range.last,
+            hi: range.end,
         }
     }
 
@@ -235,15 +227,6 @@ impl UndurableSpan {
         assert!(first.file == second.file, "{DISJOINT_FILE_ERR}");
 
         let [lo, hi] = sort_pair_using(first.pos.cmp(&second.pos), [first, second]);
-
-        Self::new_unchecked(lo, hi)
-    }
-
-    pub fn new_unchecked(lo: UndurableFilePos, hi: UndurableFilePos) -> Self {
-        debug_assert!(
-            matches!(lo.partial_cmp(&hi), Some(Ordering::Less | Ordering::Equal)),
-            "malformed span"
-        );
 
         Self {
             file: lo.file,
@@ -282,8 +265,8 @@ impl UndurableSpan {
         }
     }
 
-    pub fn offset_range(self) -> RangeInclusive<FileOffset> {
-        (self.lo..=self.hi).into()
+    pub fn offset_range(self) -> Range<FileOffset> {
+        (self.lo..self.hi).into()
     }
 
     pub fn offset_lo(self) -> FileOffset {
@@ -297,10 +280,10 @@ impl UndurableSpan {
     pub fn make_durable(self, stable_owner_id: u64) -> DurableSpan {
         self.lo()
             .make_durable(stable_owner_id)
-            .up_to_unchecked(self.hi().make_durable(stable_owner_id))
+            .up_to(self.hi().make_durable(stable_owner_id))
     }
 
-    pub fn format(self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    fn format(self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         Session::with_attached(|s| {
             let segment_info = self.file.segment_info(s);
 
@@ -335,15 +318,6 @@ impl fmt::Debug for DurableSpan {
 impl DurableSpan {
     pub fn new(first: DurableFilePos, second: DurableFilePos) -> Self {
         let [lo, hi] = sort_pair_using(first.assert_cmp(second), [first, second]);
-
-        Self::new_unchecked(lo, hi)
-    }
-
-    pub fn new_unchecked(lo: DurableFilePos, hi: DurableFilePos) -> Self {
-        debug_assert!(
-            matches!(lo.partial_cmp(hi), Some(Ordering::Less | Ordering::Equal),),
-            "malformed span"
-        );
 
         Session::with_attached(|s| Self(DurableSpanInner::new(s, [lo, hi])))
     }
@@ -456,58 +430,35 @@ impl Span {
 }
 
 macro_rules! impl_shrinkers {
-    (
-        lhs_lo = $lhs_lo:ident;
-        lhs_hi = $lhs_hi:ident;
+    ($($name:ident),*$(,)?) => {$(
+        impl $name {
+            pub fn shrink_to_lo(self) -> Self {
+                Self::new(self.lo(), self.lo())
+            }
 
-        $(
-            $(#[$($attr:tt)*])*
-            fn $name:ident = $to:expr;
-        )*
-    ) => {
-        impl UndurableSpan {
-            $(
-                $(#[$($attr)*])*
-                #[allow(unused)]
-                pub fn $name(self) -> Self {
-                    let $lhs_lo = || self.lo();
-                    let $lhs_hi = || self.hi();
-
-                    let to = $to;
-
-                    Self::new_unchecked(to, to)
-                }
-            )*
+            pub fn shrink_to_hi(self) -> Self {
+                Self::new(self.hi(), self.hi())
+            }
         }
+    )*};
+}
 
-        impl DurableSpan {
-            $(
-                $(#[$($attr)*])*
-                #[allow(unused)]
-                pub fn $name(self) -> Self {
-                    let $lhs_lo = || self.lo();
-                    let $lhs_hi = || self.hi();
+impl_shrinkers!(UndurableSpan, DurableSpan);
 
-                    let to = $to;
-
-                    Self::new_unchecked(to, to)
-                }
-            )*
+impl Span {
+    pub fn shrink_to_lo(self) -> Self {
+        match self {
+            Span::Undurable(span) => span.shrink_to_lo().into(),
+            Span::Durable(span) => span.shrink_to_lo().into(),
         }
+    }
 
-        impl Span {
-            $(
-                $(#[$($attr)*])*
-                #[allow(unused)]
-                pub fn $name(self) -> Self {
-                    match self {
-                        Self::Undurable(value) => value.$name().into(),
-                        Self::Durable(value) => value.$name().into(),
-                    }
-                }
-            )*
+    pub fn shrink_to_hi(self) -> Self {
+        match self {
+            Span::Undurable(span) => span.shrink_to_hi().into(),
+            Span::Durable(span) => span.shrink_to_hi().into(),
         }
-    };
+    }
 }
 
 macro_rules! impl_joiners {
@@ -534,7 +485,7 @@ macro_rules! impl_joiners {
 
                     let (lo, hi) = $to;
 
-                    Self::new_unchecked(lo, hi)
+                    Self::new(lo, hi)
                 }
             )*
         }
@@ -551,7 +502,7 @@ macro_rules! impl_joiners {
 
                     let (lo, hi) = $to;
 
-                    Self::new_unchecked(lo, hi)
+                    Self::new(lo, hi)
                 }
             )*
         }
@@ -570,14 +521,6 @@ macro_rules! impl_joiners {
             )*
         }
     };
-}
-
-impl_shrinkers! {
-    lhs_lo = lhs_lo;
-    lhs_hi = lhs_hi;
-
-    fn shrink_to_lo = lhs_lo();
-    fn shrink_to_hi = lhs_hi();
 }
 
 impl_joiners! {
