@@ -621,11 +621,11 @@ impl<'a> Iterator for RawTokenCursor<'a> {
 
 impl Delimited for RawTokenCursor<'_> {
     fn start_span(&self) -> Span {
-        Span::new_sized(self.group.span.lo, 1)
+        self.group.span.relative_to_lo(0, 1)
     }
 
     fn end_span(&self) -> Span {
-        Span::new_sized(self.group.span.hi - 1u32, 1)
+        self.group.span.relative_to_hi(0, 1)
     }
 }
 

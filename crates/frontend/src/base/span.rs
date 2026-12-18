@@ -1,6 +1,9 @@
 use crate::{
     base::{FileId, FileOffset, LineCol},
-    utils::salsa::{debug_fmt_salsa_id, with_attached_database_assert, with_attached_database_opt},
+    utils::{
+        lang::RangeExt,
+        salsa::{debug_fmt_salsa_id, with_attached_database_assert, with_attached_database_opt},
+    },
 };
 use balsa::Session;
 use salsa::Database;
@@ -66,6 +69,11 @@ impl fmt::Display for UndurableFilePos {
 
 impl UndurableFilePos {
     pub fn new(file: FileId, pos: FileOffset) -> Self {
+        assert!(
+            Session::with_attached(|s| file.is_valid_offset(s, pos)),
+            "malformed offset"
+        );
+
         Self { file, pos }
     }
 
@@ -75,6 +83,25 @@ impl UndurableFilePos {
 
     pub fn pos(self) -> FileOffset {
         self.pos
+    }
+
+    pub fn offset_signed(self, by: isize) -> Self {
+        Self::new(
+            self.file,
+            self.pos
+                .index()
+                .checked_add_signed(by)
+                .and_then(|v| FileOffset::try_from(v).ok())
+                .expect("invalid offset"),
+        )
+    }
+
+    pub fn offset_right(self, by: usize) -> Self {
+        self.offset_signed(isize::try_from(by).expect("offset too big"))
+    }
+
+    pub fn offset_left(self, by: usize) -> Self {
+        self.offset_signed(-isize::try_from(by).expect("offset too big"))
     }
 
     pub fn assert_cmp(self, other: Self) -> Ordering {
@@ -300,7 +327,11 @@ impl fmt::Display for PresentUndurableSpan {
 
 impl PresentUndurableSpan {
     pub fn new_offset_range(file: FileId, range: Range<FileOffset>) -> Self {
-        assert!(range.start <= range.end, "malformed span");
+        assert!(range.start <= range.end, "malformed span (backwards)");
+        assert!(
+            Session::with_attached(|s| file.is_valid_offset(s, range.end)),
+            "malformed span (too big)"
+        );
 
         Self {
             file,
@@ -310,7 +341,7 @@ impl PresentUndurableSpan {
     }
 
     pub fn new_sized(lo: UndurableFilePos, len: usize) -> Self {
-        todo!()
+        Self::new_offset_range(lo.file(), (lo.pos()..(lo.pos() + len)).into())
     }
 
     pub fn new(first: UndurableFilePos, second: UndurableFilePos) -> Self {
@@ -357,6 +388,10 @@ impl PresentUndurableSpan {
 
     pub fn offset_hi(self) -> FileOffset {
         self.hi
+    }
+
+    pub fn text(self, db: &dyn Database) -> &str {
+        &self.file.text(db)[self.offset_range().map(|v| v.index())]
     }
 
     pub fn make_durable(self, stable_owner_id: u64) -> PresentDurableSpan {
@@ -626,6 +661,26 @@ macro_rules! impl_shrinkers {
 
 impl_shrinkers!(PresentUndurableSpan, PresentDurableSpan);
 
+impl UndurableSpan {
+    pub fn shrink_to_lo(self) -> Self {
+        self.map(|v| v.shrink_to_lo())
+    }
+
+    pub fn shrink_to_hi(self) -> Self {
+        self.map(|v| v.shrink_to_hi())
+    }
+}
+
+impl DurableSpan {
+    pub fn shrink_to_lo(self) -> Self {
+        self.map(|v| v.shrink_to_lo())
+    }
+
+    pub fn shrink_to_hi(self) -> Self {
+        self.map(|v| v.shrink_to_hi())
+    }
+}
+
 impl Span {
     pub fn shrink_to_lo(self) -> Self {
         match self {
@@ -700,6 +755,16 @@ macro_rules! impl_joiners {
             )*
         }
 
+        impl DurableSpan {
+            $(
+                $(#[$($attr)*])*
+                #[allow(unused)]
+                pub fn $name(self, other: Self) -> Self {
+                    self.map_pair(other, |lhs, rhs| lhs.$name(rhs))
+                }
+            )*
+        }
+
         impl Span {
             $(
                 $(#[$($attr)*])*
@@ -727,18 +792,78 @@ impl_joiners! {
     fn until = (lhs_lo(), rhs_hi());
 }
 
-impl PresentUndurableSpan {
-    pub fn truncate_left(self, len: usize) -> Self {
-        Self {
-            file: self.file,
-            lo: self.lo,
-            hi: (self.lo + len).min(self.hi),
+macro_rules! impl_unary_ops {
+    ($(
+        $(#[$($attr:tt)*])*
+        $vis:vis fn $name:ident($me:ident, $($arg:ident: $ty:ty),*$(,)?) -> Self {
+            $($body:tt)*
         }
-    }
+    )*) => {$(
+        impl PresentUndurableSpan {
+            $(#[$($attr)*])*
+            $vis fn $name(self, $($arg: $ty),*) -> Self {
+                #[allow(unused)]
+                let $me = self;
+
+                $($body)*
+            }
+        }
+
+        impl UndurableSpan {
+            $(#[$($attr)*])*
+            $vis fn $name(self, $($arg: $ty),*) -> Self {
+                self.map(|v| v.$name($($arg),*))
+            }
+        }
+
+        impl PresentDurableSpan {
+            $(#[$($attr)*])*
+            $vis fn $name(self, $($arg: $ty),*) -> Self {
+                #[salsa::tracked(returns(copy))]
+                fn run(db: &dyn Database, me: DurableSpanIntern, $($arg: $ty),*) -> PresentDurableSpan {
+                    Session::acquire(db, |_| {
+                        PresentDurableSpan(me).undurable().$name($($arg),*).make_durable(0)
+                    })
+                }
+
+                Session::with_attached(|s| run(s, self.0, $($arg),*))
+            }
+        }
+
+        impl DurableSpan {
+            $(#[$($attr)*])*
+            $vis fn $name(self, $($arg: $ty),*) -> Self {
+                self.map(|v| v.$name($($arg),*))
+            }
+        }
+
+        impl Span {
+            $(#[$($attr)*])*
+            $vis fn $name(self, $($arg: $ty),*) -> Self {
+                match self {
+                    Self::Undurable(v) => Self::Undurable(v.$name($($arg),*)),
+                    Self::Durable(v) => Self::Durable(v.$name($($arg),*)),
+                    Self::Dummy => Self::Dummy,
+                }
+            }
+        }
+    )*};
 }
 
-impl UndurableSpan {
-    pub fn truncate_left(self, len: usize) -> Self {
-        self.map(|present| present.truncate_left(len))
+impl_unary_ops! {
+    pub fn truncate_left(this, len: usize) -> Self {
+        Self {
+            file: this.file,
+            lo: this.lo,
+            hi: (this.lo + len).min(this.hi),
+        }
+    }
+
+    pub fn relative_to_lo(this, offset: usize, len: usize) -> Self {
+        Self::new_sized(this.lo().offset_right(offset), len)
+    }
+
+    pub fn relative_to_hi(this, offset: usize, len: usize) -> Self {
+        Self::new_sized(this.hi().offset_left(offset + len), len)
     }
 }

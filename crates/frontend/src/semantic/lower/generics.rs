@@ -756,9 +756,8 @@ pub fn normalize_positional_generic_arity(
         .iter()
         .zip(orig_params.iter().map(Some).chain(iter::repeat(None)))
         .map(|(expected, actual)| {
-            let actual_span = actual.map_or(segment_span, |v| {
-                v.span(s).fallback_if_dummy(s, segment_span)
-            });
+            let actual_span =
+                actual.map_or(segment_span, |v| v.span(s).fallback_if_dummy(segment_span));
 
             let para_or_err = 'para_or_err: {
                 let Some(&actual) = actual else {

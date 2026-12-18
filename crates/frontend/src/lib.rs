@@ -1,5 +1,6 @@
-#![allow(clippy::missing_safety_doc)]
-#![allow(deprecated)] // TODO: Update `index_vec`
+#![expect(clippy::missing_safety_doc)]
+#![expect(deprecated)] // TODO: Update `index_vec`
+#![expect(future_incompatible)] // `is_xid_continue`
 
 pub mod base;
 pub mod flags;

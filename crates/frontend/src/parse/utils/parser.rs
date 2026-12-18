@@ -321,14 +321,15 @@ impl<I: CursorIter> Parser<I> {
                 break 'fmt (prev_span.shrink_to_hi(), None);
             };
 
-            let (Some(prev_loc), Some(next_loc)) = (
-                prev_span.undurable().hi().line_col(),
-                next_span.undurable().lo().line_col(),
+            let (Some(prev_span_undurable), Some(next_span_undurable)) = (
+                prev_span.undurable().as_option(),
+                next_span.undurable().as_option(),
             ) else {
                 break 'fmt (prev_span.shrink_to_hi(), None);
             };
 
-            if next_loc.line == prev_loc.line {
+            if next_span_undurable.lo().line_col().line == prev_span_undurable.hi().line_col().line
+            {
                 break 'fmt (next_span, None);
             }
 
@@ -1189,7 +1190,7 @@ impl Iterator for RawCharCursor<'_> {
 
         Some(SpannedChar {
             ch: Some(ch),
-            span: Span::new_sized(self.span.lo + pos, ch.len_utf8()),
+            span: self.span.relative_to_lo(pos, ch.len_utf8()),
         })
     }
 }

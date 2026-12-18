@@ -37,6 +37,11 @@ impl fmt::Display for FileId {
 
 #[salsa::tracked]
 impl FileId {
+    #[salsa::tracked(returns(copy))]
+    pub fn is_valid_offset(self, db: &dyn Database, offset: FileOffset) -> bool {
+        offset.index() < self.text(db).len()
+    }
+
     #[salsa::tracked]
     pub fn segment_info(self, db: &dyn Database) -> SegmentInfo {
         SegmentInfo::new(&mut NaiveSegmenter, self.text(db))

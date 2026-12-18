@@ -17,8 +17,9 @@ use unicode_xid::UnicodeXID;
 type P<'a, 'ch> = &'a mut CharParser<'ch>;
 type C<'a, 'ch> = &'a mut CharCursor<'ch>;
 
-pub fn tokenize(span: Span) -> TokenGroup {
-    let text = Session::fetch().source_map.file(span.lo).text(span);
+pub fn tokenize(s: &Session, span: Span) -> TokenGroup {
+    let text = span.undurable().unwrap_present().text(s);
+
     let mut parser = Parser::new(RawCharCursor::new(span, &text));
     let p = &mut parser;
 
