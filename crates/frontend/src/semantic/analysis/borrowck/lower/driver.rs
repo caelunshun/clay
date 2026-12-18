@@ -19,7 +19,7 @@ impl TyCtxt<'_> {
         let s = self.session();
 
         let Some(body) = &*def.r(s).thir_body else {
-            LateInit::init(s, &def.r(s).mir_body, None);
+            LateInit::init(&def.r(s).mir_body, None);
             return;
         };
 
@@ -31,7 +31,7 @@ impl TyCtxt<'_> {
             println!("{}", MirPrettyFmt::new(s, &body).flat_body());
         }
 
-        LateInit::init(s, &def.r(s).mir_body, Some(body));
+        LateInit::init(&def.r(s).mir_body, Some(body));
     }
 }
 

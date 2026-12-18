@@ -303,7 +303,6 @@ impl GenericBinder {
 
         for (i, generic) in binder.r(s).defs.iter().enumerate() {
             LateInit::init(
-                s,
                 match generic {
                     AnyGeneric::Re(generic) => &generic.r(s).binder,
                     AnyGeneric::Ty(generic) => &generic.r(s).binder,

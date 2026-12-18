@@ -39,10 +39,21 @@ impl EmissionGuarantee for ErrorGuaranteed {
 // === Context === //
 
 #[salsa::accumulator]
-struct DiagAccum(Diag<Option<ErrorGuaranteed>>);
+pub struct DiagAccum(Diag<Option<ErrorGuaranteed>>);
 
-pub fn flush_diagnostics(s: &Session) {
-    todo!();
+pub fn flush_diagnostics(s: &Session, mut diags: Vec<&DiagAccum>) {
+    diags.sort_by_key(|v| {
+        v.0.me
+            .spans
+            .primary
+            .first()
+            .and_then(|v| v.0.undurable().as_present())
+            .map(|v| v.lo().line_col())
+    });
+
+    for diag in diags {
+        dbg!(&diag.0);
+    }
 }
 
 // === `Diag` Definition === //

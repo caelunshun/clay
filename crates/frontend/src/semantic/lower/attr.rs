@@ -33,7 +33,7 @@ impl IntraItemLowerCtxt<'_, '_> {
             .filter_map(Result::ok)
             .collect::<Vec<_>>();
 
-        LateInit::init(s, &item.r(s).attrs, attrs);
+        LateInit::init(&item.r(s).attrs, attrs);
     }
 
     pub fn lower_attribute(

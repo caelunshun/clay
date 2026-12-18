@@ -409,12 +409,12 @@ impl<'a> BuilderModuleTree<'a> {
                 })
                 .collect();
 
-            LateInit::init(s, &out_items[idx].r(s).direct_uses, direct_uses);
-            LateInit::init(s, &out_items[idx].r(s).glob_uses, glob_uses);
+            LateInit::init(&out_items[idx].r(s).direct_uses, direct_uses);
+            LateInit::init(&out_items[idx].r(s).glob_uses, glob_uses);
         }
 
-        LateInit::init(s, &krate.r(s).root, out_items[BuilderItemId::ROOT]);
-        LateInit::init(s, &krate.r(s).prelude, out_items[BuilderItemId::PRELUDE]);
+        LateInit::init(&krate.r(s).root, out_items[BuilderItemId::ROOT]);
+        LateInit::init(&krate.r(s).prelude, out_items[BuilderItemId::PRELUDE]);
 
         out_items
     }

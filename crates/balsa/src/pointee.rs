@@ -68,7 +68,7 @@ pub trait ObjKey: 'static + Sized + ObjKeyInternal<Value_ = Self::Value> {
 
             K::TLS_CACHE.with(|cache| {
                 cache.value.set(ObjTlsCacheInner {
-                    tag: Some(s.cache_tag),
+                    tag: Some(s.session_uid),
                     owner: Some(ptr.owner().raw_id()),
                     slice_base: resolved.as_ptr().cast(),
                     slice_len: resolved.len(),
@@ -80,7 +80,7 @@ pub trait ObjKey: 'static + Sized + ObjKeyInternal<Value_ = Self::Value> {
 
         let entry = Self::TLS_CACHE.with(|cache| cache.value.get());
 
-        if entry.tag != Some(s.cache_tag) || entry.owner != Some(obj.owner().raw_id()) {
+        if entry.tag != Some(s.session_uid) || entry.owner != Some(obj.owner().raw_id()) {
             return slow_fetch(s, obj);
         }
 

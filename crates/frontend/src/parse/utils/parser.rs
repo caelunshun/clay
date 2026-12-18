@@ -322,8 +322,8 @@ impl<I: CursorIter> Parser<I> {
             };
 
             let (Some(prev_span_undurable), Some(next_span_undurable)) = (
-                prev_span.undurable().as_option(),
-                next_span.undurable().as_option(),
+                prev_span.undurable().as_present(),
+                next_span.undurable().as_present(),
             ) else {
                 break 'fmt (prev_span.shrink_to_hi(), None);
             };

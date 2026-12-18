@@ -175,7 +175,7 @@ macro_rules! define_lang_items {
                             name_span
                         ))?;
 
-                        LateInit::init(s, &self.$name, output);
+                        LateInit::init(&self.$name, output);
 
                         return Ok(());
                     }

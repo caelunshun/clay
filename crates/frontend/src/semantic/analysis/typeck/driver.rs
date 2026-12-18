@@ -36,7 +36,7 @@ impl TyCtxt<'_> {
         let env_sig = ccx.universal_env_for_fn_def(def);
 
         let Some(body) = *def.r(s).hir_body else {
-            LateInit::init(s, &def.r(s).thir_body, None);
+            LateInit::init(&def.r(s).thir_body, None);
             return;
         };
 
@@ -66,7 +66,6 @@ impl TyCtxt<'_> {
         let body = bcx.confirm_thir_expr_post(body);
 
         LateInit::init(
-            s,
             &def.r(s).thir_body,
             Some(ThirBody {
                 arg_pats,

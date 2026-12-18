@@ -113,10 +113,9 @@ pub fn synthesize_bootstrap_crate(hir_builder: &ObjBuilder) -> Obj<Crate> {
     for (&item, &(_name, resolves_to)) in type_alias_items.iter().zip(&types) {
         let item = items[item];
 
-        LateInit::init(s, &item.r(s).attrs, Vec::new());
+        LateInit::init(&item.r(s).attrs, Vec::new());
 
         LateInit::init(
-            s,
             &item.r(s).kind,
             ItemKind::TypeAlias(
                 TypeAliasItem {
@@ -136,10 +135,9 @@ pub fn lower_synthetic_module(hir_builder: &ObjBuilder, item: Obj<Item>) {
     let s = hir_builder.session();
 
     LateInit::init(
-        s,
         &item.r(s).kind,
         ItemKind::Module(ModuleItem { item }.alloc_obj(hir_builder)),
     );
 
-    LateInit::init(s, &item.r(s).attrs, Vec::new());
+    LateInit::init(&item.r(s).attrs, Vec::new());
 }

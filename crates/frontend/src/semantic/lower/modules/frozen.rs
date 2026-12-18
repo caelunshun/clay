@@ -170,5 +170,5 @@ pub fn traits_in_single_scope(s: &Session, root: Obj<Item>) -> &FastHashSet<Obj<
         }
     }
 
-    LateInit::init(s, &root.r(s).traits_in_scope, discovered_traits)
+    LateInit::init(&root.r(s).traits_in_scope, discovered_traits)
 }

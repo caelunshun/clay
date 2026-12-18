@@ -18,7 +18,15 @@ fn main() {
 
     let db = DatabaseImpl::new();
 
-    entrypoint(&db);
+    another_entrypoint(&db);
+}
+
+#[salsa::tracked(returns(copy))]
+fn another_entrypoint(db: &dyn Database) {
+    Session::acquire(db, |s| {
+        entrypoint(s);
+        flush_diagnostics(s, entrypoint::accumulated(s));
+    });
 }
 
 #[salsa::tracked(returns(copy))]
@@ -72,8 +80,6 @@ fn entrypoint(db: &dyn Database) {
         }
         .check_crate(std_krate);
 
-        flush_diagnostics(s);
-
         // Compile app
         let app_tokens = tokenize(s, app_span);
         let app_ast = parse_file(&app_tokens);
@@ -91,7 +97,5 @@ fn entrypoint(db: &dyn Database) {
             lang_items: &lang_items,
         }
         .check_crate(app_krate);
-
-        flush_diagnostics(s);
     })
 }

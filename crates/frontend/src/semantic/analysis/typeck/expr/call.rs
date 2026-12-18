@@ -19,12 +19,12 @@ use crate::{
 };
 use balsa::{LateInit, Obj, ObjPointee as _, ObjPtrList};
 
-impl BodyCtxt< '_, '_> {
+impl BodyCtxt<'_, '_> {
     pub fn check_expr_inner_call(
         &mut self,
-        expr: Obj< HirExpr>,
-        callee_expr: Obj< HirExpr>,
-        actual_args: ObjPtrList< HirExpr>,
+        expr: Obj<HirExpr>,
+        callee_expr: Obj<HirExpr>,
+        actual_args: ObjPtrList<HirExpr>,
         divergence: &mut Divergence,
     ) -> ThirExprConfirmedWithTy {
         let s = self.session();
@@ -100,11 +100,11 @@ impl BodyCtxt< '_, '_> {
 
     pub fn check_expr_inner_method_call(
         &mut self,
-        expr: Obj< HirExpr>,
-        receiver_expr: Obj< HirExpr>,
+        expr: Obj<HirExpr>,
+        receiver_expr: Obj<HirExpr>,
         name: Ident,
         generics: Option<SigGenericList>,
-        args: ObjPtrList< HirExpr>,
+        args: ObjPtrList<HirExpr>,
         divergence: &mut Divergence,
     ) -> ThirExprConfirmedWithTy {
         let s = self.session();
@@ -219,8 +219,8 @@ impl BodyCtxt< '_, '_> {
 
     pub fn check_expr_inner_field(
         &mut self,
-        expr: Obj< HirExpr>,
-        receiver_expr: Obj< HirExpr>,
+        expr: Obj<HirExpr>,
+        receiver_expr: Obj<HirExpr>,
         name: Ident,
         divergence: &mut Divergence,
     ) -> ThirExprConfirmedWithTy {

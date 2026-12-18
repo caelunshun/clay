@@ -32,7 +32,7 @@ fn make_obj(db: &dyn Database) -> Obj<Foo> {
         dbg!(meow.r(s));
         dbg!(mew.r(s));
 
-        LateInit::init(s, &obj.r(s).baz, 1);
+        LateInit::init(&obj.r(s).baz, 1);
         dbg!(*obj.r(s).baz);
 
         obj

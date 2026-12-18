@@ -136,7 +136,7 @@ where
         });
     }
 
-    LateInit::init(s, &krate.r(s).items, index_to_item.raw);
+    LateInit::init(&krate.r(s).items, index_to_item.raw);
 
     krate
 }
@@ -686,7 +686,6 @@ impl<'sess, 'ast> InterItemLowerCtxt<'sess, '_, 'ast> {
         );
 
         LateInit::init(
-            s,
             &self.target.r(s).kind,
             ItemKind::Module(ModuleItem { item: self.target }.alloc_obj(builder)),
         );
@@ -709,7 +708,7 @@ impl<'sess, 'ast> InterItemLowerCtxt<'sess, '_, 'ast> {
         }
         .alloc_obj(builder);
 
-        LateInit::init(s, &self.target.r(s).kind, ItemKind::Trait(trait_target));
+        LateInit::init(&self.target.r(s).kind, ItemKind::Trait(trait_target));
 
         // Lower regular generics
         let mut binder = GenericBinder::default();
@@ -750,7 +749,6 @@ impl<'sess, 'ast> InterItemLowerCtxt<'sess, '_, 'ast> {
                     let method = method_task.def;
 
                     LateInit::init(
-                        s,
                         &method.r(s).owner,
                         FnDefOwner::TraitMethod(trait_target, methods.len() as u32),
                     );
@@ -786,24 +784,21 @@ impl<'sess, 'ast> InterItemLowerCtxt<'sess, '_, 'ast> {
         }
 
         LateInit::init(
-            s,
             &trait_target.r(s).generics,
             self.seal_generic_binder_with_checks(binder),
         );
 
         LateInit::init(
-            s,
             &trait_target.r(s).regular_generic_count,
             regular_generic_count,
         );
 
-        LateInit::init(s, &trait_target.r(s).associated_types, associated_types);
+        LateInit::init(&trait_target.r(s).associated_types, associated_types);
         LateInit::init(
-            s,
             &trait_target.r(s).methods,
             methods.iter().map(|v| v.def).collect::<Vec<_>>(),
         );
-        LateInit::init(s, &trait_target.r(s).name_to_method, name_to_method);
+        LateInit::init(&trait_target.r(s).name_to_method, name_to_method);
 
         self.queue_task(move |cx| {
             cx.lower_trait(
@@ -836,7 +831,7 @@ impl<'sess, 'ast> InterItemLowerCtxt<'sess, '_, 'ast> {
         }
         .alloc_obj(builder);
 
-        LateInit::init(s, &self.target.r(s).kind, ItemKind::Adt(target_adt));
+        LateInit::init(&self.target.r(s).kind, ItemKind::Adt(target_adt));
 
         let target_struct = AdtKindStruct {
             adt: target_adt,
@@ -844,7 +839,7 @@ impl<'sess, 'ast> InterItemLowerCtxt<'sess, '_, 'ast> {
         }
         .alloc_obj(builder);
 
-        LateInit::init(s, &target_adt.r(s).kind, AdtKind::Struct(target_struct));
+        LateInit::init(&target_adt.r(s).kind, AdtKind::Struct(target_struct));
 
         let ctor = self.lower_struct_ctor(
             AdtCtorOwner::Struct(target_struct),
@@ -853,7 +848,7 @@ impl<'sess, 'ast> InterItemLowerCtxt<'sess, '_, 'ast> {
             /* allow_visibilities */ true,
         );
 
-        LateInit::init(s, &target_struct.r(s).ctor, ctor);
+        LateInit::init(&target_struct.r(s).ctor, ctor);
 
         self.queue_task(move |cx| {
             cx.lower_adt(target_adt, generic_clause_lists, field_tys_to_extend);
@@ -881,7 +876,7 @@ impl<'sess, 'ast> InterItemLowerCtxt<'sess, '_, 'ast> {
         }
         .alloc_obj(builder);
 
-        LateInit::init(s, &self.target.r(s).kind, ItemKind::Adt(target_adt));
+        LateInit::init(&self.target.r(s).kind, ItemKind::Adt(target_adt));
 
         let target_enum = AdtKindEnum {
             adt: target_adt,
@@ -890,7 +885,7 @@ impl<'sess, 'ast> InterItemLowerCtxt<'sess, '_, 'ast> {
         }
         .alloc_obj(builder);
 
-        LateInit::init(s, &target_adt.r(s).kind, AdtKind::Enum(target_enum));
+        LateInit::init(&target_adt.r(s).kind, AdtKind::Enum(target_enum));
 
         let mut by_name = FastHashMap::default();
         let variants = ast
@@ -953,14 +948,14 @@ impl<'sess, 'ast> InterItemLowerCtxt<'sess, '_, 'ast> {
                     false,
                 );
 
-                LateInit::init(s, &variant.r(s).ctor, ctor);
+                LateInit::init(&variant.r(s).ctor, ctor);
 
                 variant
             })
             .collect::<IndexVec<_, _>>();
 
-        LateInit::init(s, &target_enum.r(s).variants, variants);
-        LateInit::init(s, &target_enum.r(s).by_name, by_name);
+        LateInit::init(&target_enum.r(s).variants, variants);
+        LateInit::init(&target_enum.r(s).by_name, by_name);
 
         self.queue_task(move |cx| {
             cx.lower_adt(target_adt, generic_clause_lists, field_tys_to_extend);
@@ -971,9 +966,8 @@ impl<'sess, 'ast> InterItemLowerCtxt<'sess, '_, 'ast> {
         let s = self.session;
         let builder = self.hir_builder;
 
-        LateInit::init(s, &self.target.r(s).attrs, Vec::new());
+        LateInit::init(&self.target.r(s).attrs, Vec::new());
         LateInit::init(
-            s,
             &self.target.r(s).kind,
             ItemKind::EnumVariant(
                 EnumVariantItem {
@@ -1114,7 +1108,7 @@ impl<'sess, 'ast> InterItemLowerCtxt<'sess, '_, 'ast> {
         }
         .alloc_obj(builder);
 
-        LateInit::init(s, &self.target.r(s).kind, ItemKind::Impl(target_impl));
+        LateInit::init(&self.target.r(s).kind, ItemKind::Impl(target_impl));
 
         let mut method_defs = Vec::new();
 
@@ -1147,10 +1141,10 @@ impl<'sess, 'ast> InterItemLowerCtxt<'sess, '_, 'ast> {
         .alloc_obj(builder);
 
         let fn_task = self.lower_fn_def(None, &ast.def);
-        LateInit::init(s, &fn_task.def.r(s).owner, FnDefOwner::Item(target_def));
-        LateInit::init(s, &target_def.r(s).def, fn_task.def);
+        LateInit::init(&fn_task.def.r(s).owner, FnDefOwner::Item(target_def));
+        LateInit::init(&target_def.r(s).def, fn_task.def);
 
-        LateInit::init(s, &self.target.r(s).kind, ItemKind::Fn(target_def));
+        LateInit::init(&self.target.r(s).kind, ItemKind::Fn(target_def));
 
         self.queue_task(|mut ctxt| ctxt.lower_fn_def(fn_task));
     }
@@ -1210,7 +1204,7 @@ impl<'sess, 'ast> InterItemLowerCtxt<'sess, '_, 'ast> {
         }
         .alloc_obj(builder);
 
-        LateInit::init(s, &self.target.r(s).kind, ItemKind::TypeAlias(def));
+        LateInit::init(&self.target.r(s).kind, ItemKind::TypeAlias(def));
 
         self.queue_lower_item_attributes(&ast.base.outer_attrs);
 
@@ -1297,7 +1291,7 @@ impl IntraItemLowerCtxt<'_, '_> {
         self.define_generics_in_binder(*item.r(s).generics);
         self.lower_generic_def_clauses(*item.r(s).generics, &generic_clause_lists);
 
-        LateInit::init(s, &item.r(s).inherits, self.lower_clauses(inherits));
+        LateInit::init(&item.r(s).inherits, self.lower_clauses(inherits));
 
         for method in methods {
             self.lower_fn_def(method);
@@ -1401,8 +1395,8 @@ impl IntraItemLowerCtxt<'_, '_> {
             }
         };
 
-        LateInit::init(s, &item.r(s).target, for_ty);
-        LateInit::init(s, &item.r(s).trait_, for_trait);
+        LateInit::init(&item.r(s).target, for_ty);
+        LateInit::init(&item.r(s).trait_, for_trait);
 
         // Establish a method order.
         let method_defs = if let Some(for_trait) = for_trait {
@@ -1489,14 +1483,10 @@ impl IntraItemLowerCtxt<'_, '_> {
                 continue;
             };
 
-            LateInit::init(
-                s,
-                &method.r(s).owner,
-                FnDefOwner::ImplMethod(item, i as u32),
-            );
+            LateInit::init(&method.r(s).owner, FnDefOwner::ImplMethod(item, i as u32));
         }
 
-        LateInit::init(s, &item.r(s).methods, method_defs);
+        LateInit::init(&item.r(s).methods, method_defs);
     }
 
     pub fn lower_adt(
@@ -1511,7 +1501,7 @@ impl IntraItemLowerCtxt<'_, '_> {
         self.lower_generic_def_clauses(item.r(s).generics, &generic_clause_lists);
 
         for (ast, to_init) in field_tys_to_extend {
-            LateInit::init(s, to_init, self.lower_ty(ast));
+            LateInit::init(to_init, self.lower_ty(ast));
         }
     }
 
@@ -1536,7 +1526,6 @@ impl IntraItemLowerCtxt<'_, '_> {
 
         PatLocalBranchResolver::start(builder, |locals| {
             LateInit::init(
-                s,
                 &def.r(s).args,
                 ast.args
                     .iter()
@@ -1558,10 +1547,9 @@ impl IntraItemLowerCtxt<'_, '_> {
             );
         });
 
-        LateInit::init(s, &def.r(s).has_self_param, has_self_param.get());
+        LateInit::init(&def.r(s).has_self_param, has_self_param.get());
 
         LateInit::init(
-            s,
             &def.r(s).ret_ty,
             match &ast.ret_ty {
                 AstReturnTy::Omitted => {
@@ -1572,7 +1560,6 @@ impl IntraItemLowerCtxt<'_, '_> {
         );
 
         LateInit::init(
-            s,
             &def.r(s).hir_body,
             ast.body.as_ref().map(|body| self.lower_expr(body)),
         );
@@ -1589,6 +1576,6 @@ impl IntraItemLowerCtxt<'_, '_> {
         self.define_generics_in_binder(item.r(s).generics);
         self.lower_generic_def_clauses(item.r(s).generics, &generic_clause_lists);
 
-        LateInit::init(s, &item.r(s).body, self.lower_ty(&ast.body));
+        LateInit::init(&item.r(s).body, self.lower_ty(&ast.body));
     }
 }

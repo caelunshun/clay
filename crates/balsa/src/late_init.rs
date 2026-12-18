@@ -1,24 +1,27 @@
-use crate::Session;
+use crate::{Session, session::MIN_SESSION_UID};
 use core::hash;
 use salsa::SalsaValue;
 use std::{
-    cell::{Cell, UnsafeCell},
+    cell::UnsafeCell,
     fmt,
     mem::MaybeUninit,
     ops::Deref,
-    panic::Location,
     sync::atomic::{
-        AtomicU32,
+        AtomicU64,
         Ordering::{Acquire, Relaxed, Release},
     },
 };
 
-const INIT_STATUS_DOING_INIT: u32 = 0;
-const INIT_STATUS_INIT: u32 = 1;
-const INIT_STATUS_UNINIT_NO_TICKET: u32 = 2;
+const INIT_STATUS_DOING_INIT: u64 = 0;
+const INIT_STATUS_INIT: u64 = 1;
+const INIT_STATUS_UNINIT_NO_OWNER: u64 = 2;
+
+const _: () = {
+    assert!(MIN_SESSION_UID > INIT_STATUS_UNINIT_NO_OWNER);
+};
 
 pub struct LateInit<T> {
-    init_ticket_or_status: AtomicU32,
+    uninit_owner_or_status: AtomicU64,
     value: UnsafeCell<MaybeUninit<T>>,
 }
 
@@ -68,88 +71,57 @@ impl<T: PartialEq> PartialEq for LateInit<T> {
 impl<T> LateInit<T> {
     pub const fn new(value: T) -> Self {
         Self {
-            init_ticket_or_status: AtomicU32::new(INIT_STATUS_INIT),
+            uninit_owner_or_status: AtomicU64::new(INIT_STATUS_INIT),
             value: UnsafeCell::new(MaybeUninit::new(value)),
         }
     }
 
     pub const fn uninit_untracked() -> Self {
         Self {
-            init_ticket_or_status: AtomicU32::new(INIT_STATUS_UNINIT_NO_TICKET),
+            uninit_owner_or_status: AtomicU64::new(INIT_STATUS_UNINIT_NO_OWNER),
             value: UnsafeCell::new(MaybeUninit::uninit()),
         }
     }
 
-    #[track_caller]
     pub fn uninit() -> Self {
-        fn gen_init_ticket() -> u32 {
-            const BATCH_SIZE: u32 = 4096;
-
-            const {
-                assert!(BATCH_SIZE.wrapping_mul((u32::MAX / BATCH_SIZE) + 1) == 0);
-            }
-
-            static GLOBAL_GEN: AtomicU32 = AtomicU32::new(0);
-
-            thread_local! {
-                static LOCAL_GEN: Cell<(u32, u32)> = const { Cell::new((0, 0)) };
-            }
-
-            let (mut curr, mut max) = LOCAL_GEN.get();
-
-            if curr == max {
-                curr = GLOBAL_GEN.fetch_add(BATCH_SIZE, Relaxed);
-                max = curr + BATCH_SIZE;
-
-                if curr < INIT_STATUS_UNINIT_NO_TICKET {
-                    curr = INIT_STATUS_UNINIT_NO_TICKET + 1;
-                }
-            }
-
-            let id = curr;
-            curr += 1;
-
-            LOCAL_GEN.set((curr, max));
-
-            id
-        }
-
-        let caller = Location::caller();
-
         Session::with_opt_attached(|db| {
             let Some(db) = db else {
                 return Self::uninit_untracked();
             };
 
-            let init_ticket = gen_init_ticket();
-            debug_assert!(init_ticket > INIT_STATUS_UNINIT_NO_TICKET);
-
-            db.pending_late_init
-                .borrow_mut()
-                .insert(init_ticket, caller);
+            let init_owner = db.session_uid.get();
+            debug_assert!(init_owner > INIT_STATUS_UNINIT_NO_OWNER);
 
             Self {
-                init_ticket_or_status: AtomicU32::new(init_ticket),
+                uninit_owner_or_status: AtomicU64::new(init_owner),
                 value: UnsafeCell::new(MaybeUninit::uninit()),
             }
         })
     }
 
     #[track_caller]
-    pub fn init<'me>(s: &Session, me: &'me Self, value: T) -> &'me T {
-        let init_ticket_or_status = me.init_ticket_or_status.load(Relaxed);
+    pub fn init<'me>(me: &'me Self, value: T) -> &'me T {
+        let init_ticket_or_status = me.uninit_owner_or_status.load(Relaxed);
 
         match init_ticket_or_status {
             INIT_STATUS_DOING_INIT | INIT_STATUS_INIT => {
                 panic!("already initialized");
             }
-            INIT_STATUS_UNINIT_NO_TICKET | _ => {
+            INIT_STATUS_UNINIT_NO_OWNER => {
                 // (we're properly uninit)
+            }
+            owner_uid => {
+                assert!(
+                    Session::with_opt_attached(|s| {
+                        s.map(|v| v.session_uid.get()) == Some(owner_uid)
+                    }),
+                    "mismatched session owner"
+                );
             }
         }
 
         if me
-            .init_ticket_or_status
+            .uninit_owner_or_status
             .compare_exchange(
                 init_ticket_or_status,
                 INIT_STATUS_DOING_INIT,
@@ -164,27 +136,17 @@ impl<T> LateInit<T> {
 
         let out: &T = unsafe { me.value.as_mut_unchecked() }.write(value);
 
-        me.init_ticket_or_status.store(INIT_STATUS_INIT, Release);
-
-        match init_ticket_or_status {
-            INIT_STATUS_DOING_INIT | INIT_STATUS_INIT => unreachable!(),
-            INIT_STATUS_UNINIT_NO_TICKET => {
-                // (nothing to do)
-            }
-            ticket => {
-                s.pending_late_init.borrow_mut().remove(&ticket);
-            }
-        }
+        me.uninit_owner_or_status.store(INIT_STATUS_INIT, Release);
 
         out
     }
 
     pub fn is_init(me: &Self) -> bool {
-        me.init_ticket_or_status.load(Relaxed) == INIT_STATUS_INIT
+        me.uninit_owner_or_status.load(Relaxed) == INIT_STATUS_INIT
     }
 
     pub fn get(me: &Self) -> Option<&T> {
-        let status = me.init_ticket_or_status.load(Acquire);
+        let status = me.uninit_owner_or_status.load(Acquire);
 
         if status == INIT_STATUS_INIT {
             Some(unsafe { me.value.as_ref_unchecked().assume_init_ref() })

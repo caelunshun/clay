@@ -215,7 +215,7 @@ pub struct UndurableSpan(Option<PresentUndurableSpan>);
 impl fmt::Debug for UndurableSpan {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         with_attached_database_opt(|db| {
-            let Some(present) = self.as_option() else {
+            let Some(present) = self.as_present() else {
                 return write!(f, "[undurable] {DUMMY_SPAN}");
             };
 
@@ -236,7 +236,7 @@ impl fmt::Debug for UndurableSpan {
 
 impl fmt::Display for UndurableSpan {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        with_attached_database_assert(|_| match self.as_option() {
+        with_attached_database_assert(|_| match self.as_present() {
             Some(present) => present.format(f),
             None => f.write_str(DUMMY_SPAN),
         })
@@ -266,16 +266,16 @@ impl UndurableSpan {
         Self(value)
     }
 
-    pub const fn as_option(self) -> Option<PresentUndurableSpan> {
+    pub const fn as_present(self) -> Option<PresentUndurableSpan> {
         self.0
     }
 
     pub fn unwrap_present(self) -> PresentUndurableSpan {
-        self.as_option().unwrap()
+        self.as_present().unwrap()
     }
 
-    pub fn map(self, f: impl FnOnce(PresentUndurableSpan) -> PresentUndurableSpan) -> Self {
-        Self::from_option(self.as_option().map(f))
+    pub fn map_present(self, f: impl FnOnce(PresentUndurableSpan) -> PresentUndurableSpan) -> Self {
+        Self::from_option(self.as_present().map(f))
     }
 
     pub fn map_pair(
@@ -283,14 +283,14 @@ impl UndurableSpan {
         other: Self,
         f: impl FnOnce(PresentUndurableSpan, PresentUndurableSpan) -> PresentUndurableSpan,
     ) -> Self {
-        match (self.as_option(), other.as_option()) {
+        match (self.as_present(), other.as_present()) {
             (Some(lhs), Some(rhs)) => Self::present(f(lhs, rhs)),
             (_, None) | (None, _) => Self::DUMMY,
         }
     }
 
     pub fn make_durable(self, stable_owner_id: u64) -> DurableSpan {
-        DurableSpan::from_option(self.as_option().map(|v| v.make_durable(stable_owner_id)))
+        DurableSpan::from_option(self.as_present().map(|v| v.make_durable(stable_owner_id)))
     }
 
     pub fn erase_span(self) -> Span {
@@ -589,7 +589,7 @@ pub enum Span {
 
 impl From<UndurableSpan> for Span {
     fn from(value: UndurableSpan) -> Self {
-        match value.as_option() {
+        match value.as_present() {
             Some(present) => Self::Undurable(present),
             None => Self::Dummy,
         }
@@ -688,11 +688,11 @@ impl_shrinkers!(PresentUndurableSpan, PresentDurableSpan);
 
 impl UndurableSpan {
     pub fn shrink_to_lo(self) -> Self {
-        self.map(|v| v.shrink_to_lo())
+        self.map_present(|v| v.shrink_to_lo())
     }
 
     pub fn shrink_to_hi(self) -> Self {
-        self.map(|v| v.shrink_to_hi())
+        self.map_present(|v| v.shrink_to_hi())
     }
 }
 
@@ -837,7 +837,7 @@ macro_rules! impl_unary_ops {
         impl UndurableSpan {
             $(#[$($attr)*])*
             $vis fn $name(self, $($arg: $ty),*) -> Self {
-                self.map(|v| v.$name($($arg),*))
+                self.map_present(|v| v.$name($($arg),*))
             }
         }
 

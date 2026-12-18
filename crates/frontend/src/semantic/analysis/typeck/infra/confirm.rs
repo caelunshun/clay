@@ -434,7 +434,7 @@ impl<'a, 'sess> Confirmable<'a, 'sess> for ThirExpr {
 
     fn init_placeholder(bcx: &mut BodyCtxt<'a, 'sess>, target: Obj<Self>, body: Self::Body) {
         let s = bcx.session();
-        LateInit::init(s, &target.r(s).kind, body);
+        LateInit::init(&target.r(s).kind, body);
     }
 
     fn create_err(bcx: &mut BodyCtxt<'a, 'sess>, span: Span, err: ErrorGuaranteed) -> Obj<Self> {
@@ -473,7 +473,7 @@ impl<'a, 'sess> Confirmable<'a, 'sess> for ThirPat {
 
     fn init_placeholder(bcx: &mut BodyCtxt<'a, 'sess>, target: Obj<Self>, body: Self::Body) {
         let s = bcx.session();
-        LateInit::init(s, &target.r(s).kind, body);
+        LateInit::init(&target.r(s).kind, body);
     }
 
     fn create_err(bcx: &mut BodyCtxt<'a, 'sess>, span: Span, err: ErrorGuaranteed) -> Obj<Self> {

@@ -1362,7 +1362,7 @@ impl<'sess> ClauseCx<'sess> {
                         unreachable!()
                     };
 
-                    LateInit::init(s, &clauses_late_init, clauses);
+                    LateInit::init(&clauses_late_init, clauses);
                 }
             }
         }

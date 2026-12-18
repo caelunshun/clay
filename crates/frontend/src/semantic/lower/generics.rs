@@ -178,10 +178,10 @@ impl IntraItemLowerCtxt<'_, '_> {
         for (&generic, &clause_list) in generics.r(s).defs.iter().zip(clause_lists) {
             match generic {
                 AnyGeneric::Re(generic) => {
-                    LateInit::init(s, &generic.r(s).clauses, self.lower_clauses(clause_list));
+                    LateInit::init(&generic.r(s).clauses, self.lower_clauses(clause_list));
                 }
                 AnyGeneric::Ty(generic) => {
-                    LateInit::init(s, &generic.r(s).clauses, self.lower_clauses(clause_list));
+                    LateInit::init(&generic.r(s).clauses, self.lower_clauses(clause_list));
                 }
             }
         }

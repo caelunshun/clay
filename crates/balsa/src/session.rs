@@ -9,22 +9,22 @@ use std::{
     fmt,
     mem::DropGuard,
     num::NonZeroU64,
-    panic::Location,
     ptr::NonNull,
     rc::Rc,
-    thread::panicking,
+    sync::atomic::{AtomicU64, Ordering::Relaxed},
 };
 
 thread_local! {
     static SESSION_TLS: Cell<Option<NonNull<Session>>> = const { Cell::new(None) };
 }
 
+pub const MIN_SESSION_UID: u64 = 16;
+
 pub struct Session {
     db: NonNull<dyn Database>,
     query_key: Option<DatabaseKeyIndex>,
-    pub(crate) cache_tag: NonZeroU64,
+    pub(crate) session_uid: NonZeroU64,
     pub(crate) builders: RefCell<HashMap<salsa::Id, Rc<BuilderInner>>>,
-    pub(crate) pending_late_init: RefCell<HashMap<u32, &'static Location<'static>>>,
 }
 
 impl fmt::Debug for Session {
@@ -38,9 +38,8 @@ impl Session {
         let session = Session {
             db: NonNull::from(db),
             query_key: db.active_query_key(),
-            cache_tag: Self::next_tls_cache_tag(),
+            session_uid: Self::next_session_uid(),
             builders: RefCell::new(HashMap::default()),
-            pending_late_init: RefCell::new(HashMap::default()),
         };
 
         let _guard = DropGuard::new(SESSION_TLS.replace(Some(NonNull::from(&session))), |old| {
@@ -48,6 +47,10 @@ impl Session {
         });
 
         f(&session)
+    }
+
+    pub fn uid(&self) -> NonZeroU64 {
+        self.session_uid
     }
 
     pub fn with_opt_attached<R>(f: impl FnOnce(Option<&Session>) -> R) -> R {
@@ -63,16 +66,36 @@ impl Session {
         Self::with_opt_attached(|db| f(db.expect("no session bound")))
     }
 
-    fn next_tls_cache_tag() -> NonZeroU64 {
-        thread_local! {
-            static GENERATOR: Cell<u64> = const { Cell::new(1) };
+    fn next_session_uid() -> NonZeroU64 {
+        const BATCH_SIZE: u64 = 4096;
+
+        const {
+            assert!(BATCH_SIZE.wrapping_mul((u64::MAX / BATCH_SIZE) + 1) == 0);
         }
 
-        GENERATOR.with(|generator| {
-            let old = generator.get();
-            generator.set(old.checked_add(1).expect("generated too many IDs"));
-            NonZeroU64::new(old).unwrap()
-        })
+        static GLOBAL_GEN: AtomicU64 = AtomicU64::new(0);
+
+        thread_local! {
+            static LOCAL_GEN: Cell<(u64, u64)> = const { Cell::new((0, 0)) };
+        }
+
+        let (mut curr, mut max) = LOCAL_GEN.get();
+
+        if curr == max {
+            curr = GLOBAL_GEN.fetch_add(BATCH_SIZE, Relaxed);
+            max = curr + BATCH_SIZE;
+
+            if curr < MIN_SESSION_UID {
+                curr = MIN_SESSION_UID + 1;
+            }
+        }
+
+        let id = curr;
+        curr += 1;
+
+        LOCAL_GEN.set((curr, max));
+
+        NonZeroU64::new(id).unwrap()
     }
 
     pub(crate) fn db(&self) -> &dyn Database {
@@ -106,19 +129,6 @@ impl Drop for Session {
             for entry in builder.entries.borrow().values() {
                 unsafe { (entry.specify_fn)(self.db(), builder.owner, &entry.values) };
             }
-        }
-
-        let pending_late_init = self.pending_late_init.borrow();
-
-        if !pending_late_init.is_empty() && !panicking() {
-            panic!(
-                "Some `LateInit`s created during this session have not been initialized: {}",
-                pending_late_init
-                    .values()
-                    .map(|v| v.to_string())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            );
         }
     }
 }

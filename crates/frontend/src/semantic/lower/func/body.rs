@@ -514,7 +514,7 @@ impl IntraItemLowerCtxt<'_, '_> {
             AstExprKind::Error(err) => HirExprKind::Error(*err),
         };
 
-        LateInit::init(s, &expr.r(s).kind, kind);
+        LateInit::init(&expr.r(s).kind, kind);
 
         expr
     }
