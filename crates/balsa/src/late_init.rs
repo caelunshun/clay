@@ -114,6 +114,8 @@ impl<T> LateInit<T> {
             id
         }
 
+        let caller = Location::caller();
+
         Session::with_opt_attached(|db| {
             let Some(db) = db else {
                 return Self::uninit_untracked();
@@ -124,7 +126,7 @@ impl<T> LateInit<T> {
 
             db.pending_late_init
                 .borrow_mut()
-                .insert(init_ticket, Location::caller());
+                .insert(init_ticket, caller);
 
             Self {
                 init_ticket_or_status: AtomicU32::new(init_ticket),

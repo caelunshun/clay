@@ -12,6 +12,7 @@ use std::{
     panic::Location,
     ptr::NonNull,
     rc::Rc,
+    thread::panicking,
 };
 
 thread_local! {
@@ -109,7 +110,7 @@ impl Drop for Session {
 
         let pending_late_init = self.pending_late_init.borrow();
 
-        if !pending_late_init.is_empty() {
+        if !pending_late_init.is_empty() && !panicking() {
             panic!(
                 "Some `LateInit`s created during this session have not been initialized: {}",
                 pending_late_init

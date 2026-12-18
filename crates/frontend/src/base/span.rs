@@ -70,7 +70,7 @@ impl fmt::Display for UndurableFilePos {
 impl UndurableFilePos {
     pub fn new(file: FileId, pos: FileOffset) -> Self {
         assert!(
-            Session::with_attached(|s| file.is_valid_offset(s, pos)),
+            Session::with_attached(|s| file.is_valid_offset_inclusive(s, pos)),
             "malformed offset"
         );
 
@@ -333,7 +333,7 @@ impl PresentUndurableSpan {
     pub fn new_offset_range(file: FileId, range: Range<FileOffset>) -> Self {
         assert!(range.start <= range.end, "malformed span (backwards)");
         assert!(
-            Session::with_attached(|s| file.is_valid_offset(s, range.end)),
+            Session::with_attached(|s| file.is_valid_offset_inclusive(s, range.end)),
             "malformed span (too big)"
         );
 

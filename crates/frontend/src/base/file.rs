@@ -2,6 +2,7 @@ use crate::{
     base::{PresentDurableSpan, PresentUndurableSpan, UndurableFilePos},
     utils::salsa::{with_attached_database_assert, with_attached_database_opt},
 };
+use balsa::Session;
 use index_vec::define_index_type;
 use salsa::Database;
 use std::{fmt, path::PathBuf, range::RangeInclusive};
@@ -41,8 +42,8 @@ impl fmt::Display for FileId {
 #[salsa::tracked]
 impl FileId {
     #[salsa::tracked(returns(copy))]
-    pub fn is_valid_offset(self, db: &dyn Database, offset: FileOffset) -> bool {
-        offset.index() < self.text(db).len()
+    pub fn is_valid_offset_inclusive(self, db: &dyn Database, offset: FileOffset) -> bool {
+        offset.index() <= self.text(db).len()
     }
 
     #[salsa::tracked]
@@ -56,7 +57,9 @@ impl FileId {
 
     #[salsa::tracked(returns(copy))]
     pub fn full_span(self, db: &dyn Database) -> PresentDurableSpan {
-        PresentUndurableSpan::new_sized(self.lo(), self.text(db).len()).make_durable(0)
+        Session::acquire(db, |_| {
+            PresentUndurableSpan::new_sized(self.lo(), self.text(db).len()).make_durable(0)
+        })
     }
 }
 
