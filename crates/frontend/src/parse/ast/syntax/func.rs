@@ -471,7 +471,7 @@ impl HasSpan for AstBindingMode {
         match (self.by_ref.as_explicit(), self.local_muta.as_explicit()) {
             (Some(v), None) | (None, Some(v)) => v.span(),
             (Some(lhs), Some(rhs)) => lhs.span().to(rhs.span()),
-            (None, None) => Span::dummy(),
+            (None, None) => Span::DUMMY,
         }
     }
 }

@@ -532,7 +532,7 @@ impl ToDebugTree for ImportError {
                         } else if let [first, .., last] = args.elems.r(s) {
                             first.span(s).to(last.span(s))
                         } else {
-                            Span::dummy()
+                            Span::DUMMY
                         }
                     }
                     .undurable()

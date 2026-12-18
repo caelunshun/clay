@@ -269,7 +269,7 @@ impl IntraItemLowerCtxt<'_, '_> {
 
         let Some(ast) = ast else {
             return SigTraitClauseList {
-                span: Span::dummy(),
+                span: Span::DUMMY,
                 elems: ListIntern::new_empty(s),
             };
         };
@@ -329,7 +329,7 @@ impl IntraItemLowerCtxt<'_, '_> {
                 Ok(SigTraitClause {
                     span: spec.span,
                     kind: SigTraitClauseKind::Trait(SigHrtbBinder {
-                        defs_span: spec.binder.as_ref().map_or(Span::dummy(), |ast| ast.span),
+                        defs_span: spec.binder.as_ref().map_or(Span::DUMMY, |ast| ast.span),
                         defs,
                         inner,
                     }),

@@ -7,6 +7,7 @@ use salsa::Database;
 use std::{cmp::Ordering, fmt, range::Range};
 
 const DISJOINT_FILE_ERR: &str = "positions must come from the same file";
+const DUMMY_SPAN: &str = "{dummy}";
 
 fn min_using<T>(ord: Ordering, lhs: T, rhs: T) -> T {
     match ord {
@@ -88,8 +89,8 @@ impl UndurableFilePos {
         max_using(self.assert_cmp(other), self, other)
     }
 
-    pub fn up_to(self, other: Self) -> UndurableSpan {
-        UndurableSpan::new(self, other)
+    pub fn up_to(self, other: Self) -> PresentUndurableSpan {
+        PresentUndurableSpan::new(self, other)
     }
 
     pub fn line_col(self) -> LineCol {
@@ -174,26 +175,111 @@ impl DurableFilePos {
         max_using(self.assert_cmp(other), self, other)
     }
 
-    pub fn up_to(self, other: Self) -> DurableSpan {
-        DurableSpan::new(self, other)
+    pub fn up_to(self, other: Self) -> PresentDurableSpan {
+        PresentDurableSpan::new(self, other)
     }
 }
 
-// === Span === //
+// === UndurableSpan === //
 
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
-pub struct UndurableSpan {
+pub struct UndurableSpan(Option<PresentUndurableSpan>);
+
+impl fmt::Debug for UndurableSpan {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        with_attached_database_opt(|db| {
+            let Some(present) = self.as_option() else {
+                return write!(f, "[undurable] {DUMMY_SPAN}");
+            };
+
+            if db.is_none() {
+                return f
+                    .debug_struct("UndurableSpan")
+                    .field("file", &present.file)
+                    .field("lo", &present.lo)
+                    .field("hi", &present.hi)
+                    .finish();
+            }
+
+            f.write_str("[undurable] ")?;
+            present.format(f)
+        })
+    }
+}
+
+impl fmt::Display for UndurableSpan {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        with_attached_database_assert(|_| match self.as_option() {
+            Some(present) => present.format(f),
+            None => f.write_str(DUMMY_SPAN),
+        })
+    }
+}
+
+impl From<Option<PresentUndurableSpan>> for UndurableSpan {
+    fn from(value: Option<PresentUndurableSpan>) -> Self {
+        Self(value)
+    }
+}
+
+impl From<PresentUndurableSpan> for UndurableSpan {
+    fn from(value: PresentUndurableSpan) -> Self {
+        Self(Some(value))
+    }
+}
+
+impl UndurableSpan {
+    pub const DUMMY: Self = Self::from_option(None);
+
+    pub const fn present(value: PresentUndurableSpan) -> Self {
+        Self(Some(value))
+    }
+
+    pub const fn from_option(value: Option<PresentUndurableSpan>) -> Self {
+        Self(value)
+    }
+
+    pub const fn as_option(self) -> Option<PresentUndurableSpan> {
+        self.0
+    }
+
+    pub fn unwrap_present(self) -> PresentUndurableSpan {
+        self.as_option().unwrap()
+    }
+
+    pub fn map(self, f: impl FnOnce(PresentUndurableSpan) -> PresentUndurableSpan) -> Self {
+        Self::from_option(self.as_option().map(f))
+    }
+
+    pub fn map_pair(
+        self,
+        other: Self,
+        f: impl FnOnce(PresentUndurableSpan, PresentUndurableSpan) -> PresentUndurableSpan,
+    ) -> Self {
+        match (self.as_option(), other.as_option()) {
+            (Some(lhs), Some(rhs)) => Self::present(f(lhs, rhs)),
+            (_, None) | (None, _) => Self::DUMMY,
+        }
+    }
+
+    pub fn make_durable(self, stable_owner_id: u64) -> DurableSpan {
+        DurableSpan::from_option(self.as_option().map(|v| v.make_durable(stable_owner_id)))
+    }
+}
+
+#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+pub struct PresentUndurableSpan {
     file: FileId,
     lo: FileOffset,
     hi: FileOffset,
 }
 
-impl fmt::Debug for UndurableSpan {
+impl fmt::Debug for PresentUndurableSpan {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         with_attached_database_opt(|db| {
             if db.is_none() {
                 return f
-                    .debug_struct("UndurableSpan")
+                    .debug_struct("PresentUndurableSpan")
                     .field("file", &self.file)
                     .field("lo", &self.lo)
                     .field("hi", &self.hi)
@@ -206,13 +292,13 @@ impl fmt::Debug for UndurableSpan {
     }
 }
 
-impl fmt::Display for UndurableSpan {
+impl fmt::Display for PresentUndurableSpan {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         with_attached_database_assert(|_| self.format(f))
     }
 }
 
-impl UndurableSpan {
+impl PresentUndurableSpan {
     pub fn new_offset_range(file: FileId, range: Range<FileOffset>) -> Self {
         assert!(range.start <= range.end, "malformed span");
 
@@ -221,6 +307,10 @@ impl UndurableSpan {
             lo: range.start,
             hi: range.end,
         }
+    }
+
+    pub fn new_sized(lo: UndurableFilePos, len: usize) -> Self {
+        todo!()
     }
 
     pub fn new(first: UndurableFilePos, second: UndurableFilePos) -> Self {
@@ -257,14 +347,6 @@ impl UndurableSpan {
         }
     }
 
-    pub fn truncate_left(self, len: usize) -> Self {
-        Self {
-            file: self.file,
-            lo: self.lo,
-            hi: (self.lo + len).min(self.hi),
-        }
-    }
-
     pub fn offset_range(self) -> Range<FileOffset> {
         (self.lo..self.hi).into()
     }
@@ -277,7 +359,7 @@ impl UndurableSpan {
         self.hi
     }
 
-    pub fn make_durable(self, stable_owner_id: u64) -> DurableSpan {
+    pub fn make_durable(self, stable_owner_id: u64) -> PresentDurableSpan {
         self.lo()
             .make_durable(stable_owner_id)
             .up_to(self.hi().make_durable(stable_owner_id))
@@ -298,28 +380,104 @@ impl UndurableSpan {
     }
 }
 
+// === DurableSpan === //
+
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
-pub struct DurableSpan(DurableSpanInner);
+pub struct DurableSpan(Option<PresentDurableSpan>);
+
+impl fmt::Debug for DurableSpan {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Some(present) = self.as_option() else {
+            return f.write_str(DUMMY_SPAN);
+        };
+
+        debug_fmt_salsa_id(f, "DurableSpan", present.0.0, |f, _db| {
+            present.undurable().format(f)
+        })
+    }
+}
+
+impl From<Option<PresentDurableSpan>> for DurableSpan {
+    fn from(value: Option<PresentDurableSpan>) -> Self {
+        Self(value)
+    }
+}
+
+impl From<PresentDurableSpan> for DurableSpan {
+    fn from(value: PresentDurableSpan) -> Self {
+        Self(Some(value))
+    }
+}
+
+impl DurableSpan {
+    pub const DUMMY: Self = Self::from_option(None);
+
+    pub const fn present(value: PresentDurableSpan) -> Self {
+        Self(Some(value))
+    }
+
+    pub const fn from_option(value: Option<PresentDurableSpan>) -> Self {
+        Self(value)
+    }
+
+    pub const fn as_option(self) -> Option<PresentDurableSpan> {
+        self.0
+    }
+
+    pub fn unwrap_present(self) -> PresentDurableSpan {
+        self.as_option().unwrap()
+    }
+
+    pub fn map(self, f: impl FnOnce(PresentDurableSpan) -> PresentDurableSpan) -> Self {
+        Self::from_option(self.as_option().map(f))
+    }
+
+    pub fn map_pair(
+        self,
+        other: Self,
+        f: impl FnOnce(PresentDurableSpan, PresentDurableSpan) -> PresentDurableSpan,
+    ) -> Self {
+        match (self.as_option(), other.as_option()) {
+            (Some(lhs), Some(rhs)) => Self::present(f(lhs, rhs)),
+            (_, None) | (None, _) => Self::DUMMY,
+        }
+    }
+
+    pub fn eq(self, other: Self) -> bool {
+        match (self.as_option(), other.as_option()) {
+            (None, None) => true,
+            (None, _) | (_, None) => false,
+            (Some(lhs), Some(rhs)) => lhs.eq(rhs),
+        }
+    }
+
+    pub fn undurable(self) -> UndurableSpan {
+        UndurableSpan::from_option(self.as_option().map(|v| v.undurable()))
+    }
+}
+
+#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+pub struct PresentDurableSpan(DurableSpanIntern);
 
 #[salsa::interned(no_lifetime)]
-struct DurableSpanInner {
+struct DurableSpanIntern {
     #[returns(copy)]
     lo_hi: [DurableFilePos; 2],
 }
 
-impl fmt::Debug for DurableSpan {
+impl fmt::Debug for PresentDurableSpan {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        debug_fmt_salsa_id(f, "DurableSpan", self.0.0, |f, _db| {
+        debug_fmt_salsa_id(f, "PresentDurableSpan", self.0.0, |f, _db| {
             self.undurable().format(f)
         })
     }
 }
 
-impl DurableSpan {
+impl PresentDurableSpan {
     pub fn new(first: DurableFilePos, second: DurableFilePos) -> Self {
         let [lo, hi] = sort_pair_using(first.assert_cmp(second), [first, second]);
 
-        Session::with_attached(|s| Self(DurableSpanInner::new(s, [lo, hi])))
+        Session::with_attached(|s| Self(DurableSpanIntern::new(s, [lo, hi])))
     }
 
     pub fn lo_hi(self) -> [DurableFilePos; 2] {
@@ -336,13 +494,13 @@ impl DurableSpan {
         hi
     }
 
-    pub fn undurable(self) -> UndurableSpan {
+    pub fn undurable(self) -> PresentUndurableSpan {
         let [lo, hi] = self.lo_hi();
 
         let lo = lo.undurable();
         let hi = hi.undurable();
 
-        UndurableSpan {
+        PresentUndurableSpan {
             file: lo.file(),
             lo: lo.pos,
             hi: hi.pos,
@@ -365,24 +523,36 @@ impl DurableSpan {
     }
 }
 
+// === Span === //
+
 pub trait HasSpan {
     fn span(&self) -> Span;
 }
 
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
 pub enum Span {
-    Undurable(UndurableSpan),
-    Durable(DurableSpan),
+    Undurable(PresentUndurableSpan),
+    Durable(PresentDurableSpan),
+    Dummy,
 }
 
 impl From<UndurableSpan> for Span {
     fn from(value: UndurableSpan) -> Self {
+        match value.as_option() {
+            Some(present) => Self::Undurable(present),
+            None => Self::Dummy,
+        }
+    }
+}
+
+impl From<PresentUndurableSpan> for Span {
+    fn from(value: PresentUndurableSpan) -> Self {
         Self::Undurable(value)
     }
 }
 
-impl From<DurableSpan> for Span {
-    fn from(value: DurableSpan) -> Self {
+impl From<PresentDurableSpan> for Span {
+    fn from(value: PresentDurableSpan) -> Self {
         Self::Durable(value)
     }
 }
@@ -392,31 +562,36 @@ impl fmt::Debug for Span {
         match self {
             Self::Undurable(span) => span.fmt(f),
             Self::Durable(span) => span.fmt(f),
+            Self::Dummy => f.write_str(DUMMY_SPAN),
         }
     }
 }
 
 impl Span {
-    pub fn dummy() -> Self {
-        todo!()
-    }
+    pub const DUMMY: Self = Self::Dummy;
 
     pub fn undurable(self) -> UndurableSpan {
         match self {
-            Span::Undurable(undurable) => undurable,
-            Span::Durable(durable) => durable.undurable(),
+            Span::Undurable(undurable) => UndurableSpan::present(undurable),
+            Span::Durable(durable) => UndurableSpan::present(durable.undurable()),
+            Span::Dummy => UndurableSpan::DUMMY,
         }
     }
 
     pub fn durable(self, stable_owner_id: u64) -> DurableSpan {
         match self {
-            Span::Undurable(undurable) => undurable.make_durable(stable_owner_id),
-            Span::Durable(durable) => durable,
+            Span::Undurable(undurable) => {
+                DurableSpan::present(undurable.make_durable(stable_owner_id))
+            }
+            Span::Durable(durable) => DurableSpan::present(durable),
+            Span::Dummy => DurableSpan::DUMMY,
         }
     }
 
     pub fn eq(self, other: Self) -> bool {
         match (self, other) {
+            (Span::Dummy, Span::Dummy) => true,
+            (Span::Dummy, _) | (_, Span::Dummy) => false,
             (Span::Undurable(_), _) | (_, Span::Undurable(_)) => {
                 self.undurable() == other.undurable()
             }
@@ -424,10 +599,16 @@ impl Span {
         }
     }
 
-    pub fn fallback_if_dummy(self, db: &dyn Database, other: Self) -> Self {
-        todo!()
+    pub fn is_dummy(self) -> bool {
+        matches!(self, Self::Dummy)
+    }
+
+    pub fn fallback_if_dummy(self, other: Self) -> Self {
+        if self.is_dummy() { other } else { self }
     }
 }
+
+// === Operations === //
 
 macro_rules! impl_shrinkers {
     ($($name:ident),*$(,)?) => {$(
@@ -443,13 +624,14 @@ macro_rules! impl_shrinkers {
     )*};
 }
 
-impl_shrinkers!(UndurableSpan, DurableSpan);
+impl_shrinkers!(PresentUndurableSpan, PresentDurableSpan);
 
 impl Span {
     pub fn shrink_to_lo(self) -> Self {
         match self {
             Span::Undurable(span) => span.shrink_to_lo().into(),
             Span::Durable(span) => span.shrink_to_lo().into(),
+            Span::Dummy => Span::Dummy,
         }
     }
 
@@ -457,6 +639,7 @@ impl Span {
         match self {
             Span::Undurable(span) => span.shrink_to_hi().into(),
             Span::Durable(span) => span.shrink_to_hi().into(),
+            Span::Dummy => Span::Dummy,
         }
     }
 }
@@ -473,7 +656,7 @@ macro_rules! impl_joiners {
             fn $name:ident = $to:expr;
         )*
     ) => {
-        impl UndurableSpan {
+        impl PresentUndurableSpan {
             $(
                 $(#[$($attr)*])*
                 #[allow(unused)]
@@ -490,7 +673,17 @@ macro_rules! impl_joiners {
             )*
         }
 
-        impl DurableSpan {
+        impl UndurableSpan {
+            $(
+                $(#[$($attr)*])*
+                #[allow(unused)]
+                pub fn $name(self, other: Self) -> Self {
+                    self.map_pair(other, |lhs, rhs| lhs.$name(rhs))
+                }
+            )*
+        }
+
+        impl PresentDurableSpan {
             $(
                 $(#[$($attr)*])*
                 #[allow(unused)]
@@ -532,4 +725,20 @@ impl_joiners! {
     fn to = (lhs_lo(), rhs_hi());
     fn between = (lhs_hi(), rhs_lo());
     fn until = (lhs_lo(), rhs_hi());
+}
+
+impl PresentUndurableSpan {
+    pub fn truncate_left(self, len: usize) -> Self {
+        Self {
+            file: self.file,
+            lo: self.lo,
+            hi: (self.lo + len).min(self.hi),
+        }
+    }
+}
+
+impl UndurableSpan {
+    pub fn truncate_left(self, len: usize) -> Self {
+        self.map(|present| present.truncate_left(len))
+    }
 }

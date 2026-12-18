@@ -23,59 +23,59 @@ pub fn synthesize_bootstrap_crate(hir_builder: &ObjBuilder) -> Obj<Crate> {
     let types = [
         (
             symbol!("u8"),
-            SigTyKind::Simple(SimpleTyKind::Uint(IntKind::S8)).wrap(s, Span::dummy()),
+            SigTyKind::Simple(SimpleTyKind::Uint(IntKind::S8)).wrap(s, Span::DUMMY),
         ),
         (
             symbol!("u16"),
-            SigTyKind::Simple(SimpleTyKind::Uint(IntKind::S16)).wrap(s, Span::dummy()),
+            SigTyKind::Simple(SimpleTyKind::Uint(IntKind::S16)).wrap(s, Span::DUMMY),
         ),
         (
             symbol!("u32"),
-            SigTyKind::Simple(SimpleTyKind::Uint(IntKind::S32)).wrap(s, Span::dummy()),
+            SigTyKind::Simple(SimpleTyKind::Uint(IntKind::S32)).wrap(s, Span::DUMMY),
         ),
         (
             symbol!("u64"),
-            SigTyKind::Simple(SimpleTyKind::Uint(IntKind::S64)).wrap(s, Span::dummy()),
+            SigTyKind::Simple(SimpleTyKind::Uint(IntKind::S64)).wrap(s, Span::DUMMY),
         ),
         (
             symbol!("i8"),
-            SigTyKind::Simple(SimpleTyKind::Int(IntKind::S8)).wrap(s, Span::dummy()),
+            SigTyKind::Simple(SimpleTyKind::Int(IntKind::S8)).wrap(s, Span::DUMMY),
         ),
         (
             symbol!("i16"),
-            SigTyKind::Simple(SimpleTyKind::Int(IntKind::S16)).wrap(s, Span::dummy()),
+            SigTyKind::Simple(SimpleTyKind::Int(IntKind::S16)).wrap(s, Span::DUMMY),
         ),
         (
             symbol!("i32"),
-            SigTyKind::Simple(SimpleTyKind::Int(IntKind::S32)).wrap(s, Span::dummy()),
+            SigTyKind::Simple(SimpleTyKind::Int(IntKind::S32)).wrap(s, Span::DUMMY),
         ),
         (
             symbol!("i64"),
-            SigTyKind::Simple(SimpleTyKind::Int(IntKind::S64)).wrap(s, Span::dummy()),
+            SigTyKind::Simple(SimpleTyKind::Int(IntKind::S64)).wrap(s, Span::DUMMY),
         ),
         (
             symbol!("f32"),
-            SigTyKind::Simple(SimpleTyKind::Float(FloatKind::S32)).wrap(s, Span::dummy()),
+            SigTyKind::Simple(SimpleTyKind::Float(FloatKind::S32)).wrap(s, Span::DUMMY),
         ),
         (
             symbol!("f64"),
-            SigTyKind::Simple(SimpleTyKind::Float(FloatKind::S64)).wrap(s, Span::dummy()),
+            SigTyKind::Simple(SimpleTyKind::Float(FloatKind::S64)).wrap(s, Span::DUMMY),
         ),
         (
             symbol!("bool"),
-            SigTyKind::Simple(SimpleTyKind::Bool).wrap(s, Span::dummy()),
+            SigTyKind::Simple(SimpleTyKind::Bool).wrap(s, Span::DUMMY),
         ),
         (
             symbol!("char"),
-            SigTyKind::Simple(SimpleTyKind::Char).wrap(s, Span::dummy()),
+            SigTyKind::Simple(SimpleTyKind::Char).wrap(s, Span::DUMMY),
         ),
         (
             symbol!("str"),
-            SigTyKind::Simple(SimpleTyKind::Str).wrap(s, Span::dummy()),
+            SigTyKind::Simple(SimpleTyKind::Str).wrap(s, Span::DUMMY),
         ),
         (
             symbol!("Never"),
-            SigTyKind::Simple(SimpleTyKind::Never).wrap(s, Span::dummy()),
+            SigTyKind::Simple(SimpleTyKind::Never).wrap(s, Span::DUMMY),
         ),
     ];
 
@@ -88,11 +88,11 @@ pub fn synthesize_bootstrap_crate(hir_builder: &ObjBuilder) -> Obj<Crate> {
             builder.push_named_item(
                 BuilderItemId::ROOT,
                 AstVisibility {
-                    span: Span::dummy(),
+                    span: Span::DUMMY,
                     kind: AstVisibilityKind::Pub,
                 },
                 ItemCategory::TypeAlias,
-                Ident::new(Span::dummy(), name),
+                Ident::new(Span::DUMMY, name),
             )
         })
         .collect::<Vec<_>>();

@@ -358,7 +358,7 @@ pub fn parse_impl_ish_member(p: P) -> Option<AstImplLikeMember> {
             AstImplLikeMemberKind::TypeInherits(
                 name,
                 AstTraitClauseList {
-                    span: Span::dummy(),
+                    span: Span::DUMMY,
                     clauses: Vec::new(),
                 },
             ),

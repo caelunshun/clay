@@ -276,7 +276,7 @@ impl<'sess, 'ast> UseLowerCtxt<'sess, 'ast> {
                     let variant_id = self.tree.push_named_item(
                         item_id,
                         AstVisibility {
-                            span: Span::dummy(),
+                            span: Span::DUMMY,
                             kind: AstVisibilityKind::Pub,
                         },
                         ItemCategory::EnumVariant,
@@ -585,10 +585,10 @@ impl<'sess, 'ast> UseLowerCtxt<'sess, 'ast> {
         self.tree.push_single_external_use(
             BuilderItemId::PRELUDE,
             AstVisibility {
-                span: Span::dummy(),
+                span: Span::DUMMY,
                 kind: AstVisibilityKind::Pub,
             },
-            Ident::new(Span::dummy(), name),
+            Ident::new(Span::DUMMY, name),
             target,
         );
     }
@@ -596,9 +596,9 @@ impl<'sess, 'ast> UseLowerCtxt<'sess, 'ast> {
     pub fn push_prelude_glob(&mut self, target: Obj<Item>) {
         self.tree.push_glob_external_use(
             BuilderItemId::PRELUDE,
-            Span::dummy(),
+            Span::DUMMY,
             AstVisibility {
-                span: Span::dummy(),
+                span: Span::DUMMY,
                 kind: AstVisibilityKind::Pub,
             },
             target,
@@ -1565,7 +1565,7 @@ impl IntraItemLowerCtxt<'_, '_> {
             &def.r(s).ret_ty,
             match &ast.ret_ty {
                 AstReturnTy::Omitted => {
-                    SigTyKind::Tuple(ListIntern::new_empty(s)).wrap(s, Span::dummy())
+                    SigTyKind::Tuple(ListIntern::new_empty(s)).wrap(s, Span::DUMMY)
                 }
                 AstReturnTy::Present(ty) => self.lower_ty(ty),
             },

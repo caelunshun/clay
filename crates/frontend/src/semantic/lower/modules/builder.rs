@@ -93,7 +93,7 @@ impl<'a> BuilderModuleTree<'a> {
                 BuilderItem {
                     direct_parent: None,
                     category: ItemCategory::Module,
-                    name: Some(Ident::new(Span::dummy(), symbol!("prelude"))),
+                    name: Some(Ident::new(Span::DUMMY, symbol!("prelude"))),
                     public_path: None,
                     glob_uses: Vec::new(),
                     direct_uses: FastIndexMap::default(),

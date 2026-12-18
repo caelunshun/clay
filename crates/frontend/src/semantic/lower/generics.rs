@@ -256,11 +256,11 @@ impl IntraItemLowerCtxt<'_, '_> {
                     clauses: self.lower_clauses(clauses),
                 },
                 None => SigHrtbDebruijnDef {
-                    span: Span::dummy(),
+                    span: Span::DUMMY,
                     name: symbol!("error"),
                     kind: TyOrReKind::Ty,
                     clauses: SigTraitClauseList {
-                        span: Span::dummy(),
+                        span: Span::DUMMY,
                         elems: ListIntern::new_empty(s),
                     },
                 },
@@ -673,7 +673,7 @@ impl IntraItemLowerCtxt<'_, '_> {
             .map(|&ty_or_re| SigTraitParamKind::Equals(ty_or_re).wrap(ty_or_re.span(s)))
             .chain(iter::repeat(
                 SigTraitParamKind::Unspecified(SigTraitClauseList {
-                    span: Span::dummy(),
+                    span: Span::DUMMY,
                     elems: ListIntern::new_empty(s),
                 })
                 .wrap(params.segment_span),
