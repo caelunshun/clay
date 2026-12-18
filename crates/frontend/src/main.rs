@@ -1,5 +1,6 @@
+use balsa::{ObjBuilder, Session};
 use clay_frontend::{
-    base::{NaiveSegmenter, Session, SourceFileOrigin},
+    base::{FileId, flush_diagnostics},
     parse::{ast::parse_file, token::tokenize},
     semantic::{
         analysis::TyCtxt,
@@ -9,77 +10,88 @@ use clay_frontend::{
     },
     symbol,
 };
-use std::{env, fs, path::Path, rc::Rc};
+use salsa::{Database, DatabaseImpl};
+use std::{env, fs, path::Path};
 
 fn main() {
     color_eyre::install().unwrap();
 
-    let args = env::args().collect::<Vec<String>>();
-    let args = args.iter().map(|v| v.as_str()).collect::<Vec<&str>>();
-    let args = &args[..];
+    let db = DatabaseImpl::new();
 
-    let [_bin_name, std_entrypoint, app_entrypoint] = args else {
-        panic!("bad usage");
-    };
+    entrypoint(&db);
+}
 
-    let session = Session::new();
-    let _guard = session.clone().bind();
-    let s = &session;
+#[salsa::tracked(returns(copy))]
+fn entrypoint(db: &dyn Database) {
+    Session::acquire(db, |s| {
+        let args = env::args().collect::<Vec<String>>();
+        let args = args.iter().map(|v| v.as_str()).collect::<Vec<&str>>();
+        let args = &args[..];
 
-    let std_entrypoint = Path::new(std_entrypoint);
-    let app_entrypoint = Path::new(app_entrypoint);
+        let [_bin_name, std_entrypoint, app_entrypoint] = args else {
+            panic!("bad usage");
+        };
 
-    let std_span = Session::fetch().source_map.create(
-        &mut NaiveSegmenter,
-        SourceFileOrigin::Fs(std_entrypoint.to_path_buf()),
-        Rc::new(String::from_utf8(fs::read(std_entrypoint).unwrap()).unwrap()),
-    );
+        let std_entrypoint = Path::new(std_entrypoint);
+        let app_entrypoint = Path::new(app_entrypoint);
 
-    let app_span = Session::fetch().source_map.create(
-        &mut NaiveSegmenter,
-        SourceFileOrigin::Fs(app_entrypoint.to_path_buf()),
-        Rc::new(String::from_utf8(fs::read(app_entrypoint).unwrap()).unwrap()),
-    );
+        let std_span = FileId::new(
+            s,
+            std_entrypoint.to_path_buf(),
+            String::from_utf8(fs::read(std_entrypoint).unwrap()).unwrap(),
+        )
+        .full_span(s)
+        .erase_span();
 
-    // Compile standard library
-    let std_tokens = tokenize(std_span);
-    let std_ast = parse_file(&std_tokens);
-    let std_krate = lower_full_ast(s, symbol!("std"), &std_ast, |ctxt| {
-        ctxt.push_prelude_glob(*synthesize_bootstrap_crate(s).r(s).root);
-    });
+        let app_span = FileId::new(
+            s,
+            app_entrypoint.to_path_buf(),
+            String::from_utf8(fs::read(app_entrypoint).unwrap()).unwrap(),
+        )
+        .full_span(s)
+        .erase_span();
 
-    let mut impl_cache = ImplCache::default();
-    impl_cache.populate(s, std_krate);
+        // Compile standard library
+        let std_tokens = tokenize(s, std_span);
+        let std_ast = parse_file(&std_tokens);
+        let std_krate = lower_full_ast(s, symbol!("std"), &std_ast, |ctxt| {
+            let builder = ObjBuilder::new(s, "bootstrap crate", 0);
+            ctxt.push_prelude_glob(*synthesize_bootstrap_crate(&builder).r(s).root);
+        });
 
-    let mut lang_items = LangItems::default();
-    lang_items.populate(s, std_krate);
+        let mut impl_cache = ImplCache::default();
+        impl_cache.populate(s, std_krate);
 
-    TyCtxt {
-        session: s,
-        impl_cache: &impl_cache,
-        lang_items: &lang_items,
-    }
-    .check_crate(std_krate);
+        let mut lang_items = LangItems::default();
+        lang_items.populate(s, std_krate);
 
-    _ = session.diag.finish();
+        TyCtxt {
+            session: s,
+            impl_cache: &impl_cache,
+            lang_items: &lang_items,
+        }
+        .check_crate(std_krate);
 
-    // Compile app
-    let app_tokens = tokenize(app_span);
-    let app_ast = parse_file(&app_tokens);
-    let app_krate = lower_full_ast(s, symbol!("app"), &app_ast, |ctxt| {
-        ctxt.push_prelude_use(symbol!("std"), *std_krate.r(s).root);
-        ctxt.push_prelude_glob(lang_items.std_prelude().unwrap().r(s).item);
-    });
+        flush_diagnostics(s);
 
-    impl_cache.populate(s, app_krate);
-    lang_items.populate(s, app_krate);
+        // Compile app
+        let app_tokens = tokenize(s, app_span);
+        let app_ast = parse_file(&app_tokens);
+        let app_krate = lower_full_ast(s, symbol!("app"), &app_ast, |ctxt| {
+            ctxt.push_prelude_use(symbol!("std"), *std_krate.r(s).root);
+            ctxt.push_prelude_glob(lang_items.std_prelude().unwrap().r(s).item);
+        });
 
-    TyCtxt {
-        session: s,
-        impl_cache: &impl_cache,
-        lang_items: &lang_items,
-    }
-    .check_crate(app_krate);
+        impl_cache.populate(s, app_krate);
+        lang_items.populate(s, app_krate);
 
-    _ = session.diag.finish();
+        TyCtxt {
+            session: s,
+            impl_cache: &impl_cache,
+            lang_items: &lang_items,
+        }
+        .check_crate(app_krate);
+
+        flush_diagnostics(s);
+    })
 }

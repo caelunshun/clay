@@ -1,4 +1,7 @@
-use crate::utils::salsa::{with_attached_database_assert, with_attached_database_opt};
+use crate::{
+    base::{PresentDurableSpan, PresentUndurableSpan, UndurableFilePos},
+    utils::salsa::{with_attached_database_assert, with_attached_database_opt},
+};
 use index_vec::define_index_type;
 use salsa::Database;
 use std::{fmt, path::PathBuf, range::RangeInclusive};
@@ -45,6 +48,15 @@ impl FileId {
     #[salsa::tracked]
     pub fn segment_info(self, db: &dyn Database) -> SegmentInfo {
         SegmentInfo::new(&mut NaiveSegmenter, self.text(db))
+    }
+
+    pub fn lo(self) -> UndurableFilePos {
+        UndurableFilePos::new(self, FileOffset::from_usize(0))
+    }
+
+    #[salsa::tracked(returns(copy))]
+    pub fn full_span(self, db: &dyn Database) -> PresentDurableSpan {
+        PresentUndurableSpan::new_sized(self.lo(), self.text(db).len()).make_durable(0)
     }
 }
 

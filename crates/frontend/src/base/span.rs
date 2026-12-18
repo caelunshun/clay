@@ -292,6 +292,10 @@ impl UndurableSpan {
     pub fn make_durable(self, stable_owner_id: u64) -> DurableSpan {
         DurableSpan::from_option(self.as_option().map(|v| v.make_durable(stable_owner_id)))
     }
+
+    pub fn erase_span(self) -> Span {
+        self.into()
+    }
 }
 
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
@@ -400,6 +404,10 @@ impl PresentUndurableSpan {
             .up_to(self.hi().make_durable(stable_owner_id))
     }
 
+    pub fn erase_span(self) -> Span {
+        self.into()
+    }
+
     fn format(self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         Session::with_attached(|s| {
             let segment_info = self.file.segment_info(s);
@@ -489,6 +497,10 @@ impl DurableSpan {
     pub fn undurable(self) -> UndurableSpan {
         UndurableSpan::from_option(self.as_option().map(|v| v.undurable()))
     }
+
+    pub fn erase_span(self) -> Span {
+        self.into()
+    }
 }
 
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
@@ -556,6 +568,10 @@ impl PresentDurableSpan {
 
         true
     }
+
+    pub fn erase_span(self) -> Span {
+        self.into()
+    }
 }
 
 // === Span === //
@@ -575,6 +591,15 @@ impl From<UndurableSpan> for Span {
     fn from(value: UndurableSpan) -> Self {
         match value.as_option() {
             Some(present) => Self::Undurable(present),
+            None => Self::Dummy,
+        }
+    }
+}
+
+impl From<DurableSpan> for Span {
+    fn from(value: DurableSpan) -> Self {
+        match value.as_option() {
+            Some(present) => Self::Durable(present),
             None => Self::Dummy,
         }
     }
