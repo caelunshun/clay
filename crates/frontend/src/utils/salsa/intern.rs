@@ -52,11 +52,11 @@ macro_rules! value_intern {
                 value: Self::Value,
             ) -> Self
             {
-                Self::new(s, value)
+                Self::new(s.db(), value)
             }
 
             fn r(self, s: &$crate::utils::salsa::value_intern_inner::Session) -> &Self::Value {
-                self.interned(s)
+                self.interned(s.db())
             }
         }
     )*};
@@ -181,11 +181,11 @@ macro_rules! list_intern {
                     + $crate::utils::salsa::list_intern_inner::Lookup<$crate::utils::salsa::list_intern_inner::Vec<Self::Value>>,
                 $crate::utils::salsa::list_intern_inner::Vec<Self::Value>: $crate::utils::salsa::list_intern_inner::HashEqLike<T>,
             {
-                Self::new(s, values)
+                Self::new(s.db(), values)
             }
 
             fn r(self, s: &$crate::utils::salsa::list_intern_inner::Session) -> &[Self::Value] {
-                self.elems(s)
+                self.elems(s.db())
             }
         }
     )*};

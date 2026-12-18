@@ -34,22 +34,22 @@ struct SymbolInner {
 impl Symbol {
     pub fn new(text: &str) -> Self {
         #[derive(Hash)]
-        struct Meow<'a>(&'a str);
+        struct StrHasher<'a>(&'a str);
 
-        impl salsa::Lookup<CompactString> for Meow<'_> {
+        impl salsa::Lookup<CompactString> for StrHasher<'_> {
             fn into_owned(self) -> CompactString {
                 self.0.to_compact_string()
             }
         }
 
-        impl salsa::HashEqLike<Meow<'_>> for CompactString {
-            fn eq(&self, data: &Meow<'_>) -> bool {
+        impl salsa::HashEqLike<StrHasher<'_>> for CompactString {
+            fn eq(&self, data: &StrHasher<'_>) -> bool {
                 self.as_str() == data.0
             }
         }
 
         Session::with_attached(|s| Self {
-            inner: SymbolInner::new(s, Meow(text)),
+            inner: SymbolInner::new(s.db(), StrHasher(text)),
         })
     }
 

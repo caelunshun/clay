@@ -130,7 +130,7 @@ impl<E: EmissionGuarantee> Diag<E> {
             ));
         }
 
-        Session::with_attached(|db| DiagAccum::accumulate(DiagAccum(self.cast()), db));
+        Session::with_attached(|s| DiagAccum::accumulate(DiagAccum(self.cast()), s.db()));
 
         E::new_result(is_fatal.then(ErrorGuaranteed::new_unchecked))
     }

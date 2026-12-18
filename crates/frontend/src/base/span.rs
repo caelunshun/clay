@@ -70,7 +70,7 @@ impl fmt::Display for UndurableFilePos {
 impl UndurableFilePos {
     pub fn new(file: FileId, pos: FileOffset) -> Self {
         assert!(
-            Session::with_attached(|s| file.is_valid_offset_inclusive(s, pos)),
+            Session::with_attached(|s| file.is_valid_offset_inclusive(s.db(), pos)),
             "malformed offset"
         );
 
@@ -121,7 +121,7 @@ impl UndurableFilePos {
     }
 
     pub fn line_col(self) -> LineCol {
-        Session::with_attached(|s| self.file.segment_info(s).offset_to_loc(self.pos))
+        Session::with_attached(|s| self.file.segment_info(s.db()).offset_to_loc(self.pos))
     }
 
     pub fn make_durable(self, stable_owner_id: u64) -> DurableFilePos {
@@ -129,7 +129,14 @@ impl UndurableFilePos {
     }
 
     fn format(self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        Session::with_attached(|s| write!(f, "{}:{}", self.file.path(s).display(), self.line_col()))
+        Session::with_attached(|s| {
+            write!(
+                f,
+                "{}:{}",
+                self.file.path(s.db()).display(),
+                self.line_col()
+            )
+        })
     }
 }
 
@@ -166,11 +173,13 @@ impl fmt::Debug for DurableFilePos {
 
 impl DurableFilePos {
     pub fn new(stable_owner_id: u64, undurable: UndurableFilePos) -> Self {
-        Session::with_attached(|s| Self(DurableFilePosInner::new(s, stable_owner_id, undurable)))
+        Session::with_attached(|s| {
+            Self(DurableFilePosInner::new(s.db(), stable_owner_id, undurable))
+        })
     }
 
     pub fn undurable(self) -> UndurableFilePos {
-        Session::with_attached(|s| self.0.undurable(s))
+        Session::with_attached(|s| self.0.undurable(s.db()))
     }
 
     pub fn partial_cmp(self, other: Self) -> Option<Ordering> {
@@ -184,8 +193,8 @@ impl DurableFilePos {
         }
 
         Session::with_attached(|s| match (self.0.0).cmp(&other.0.0) {
-            Ordering::Less => partial_cmp_inner(s, self, other),
-            Ordering::Greater => partial_cmp_inner(s, other, self).map(|v| v.reverse()),
+            Ordering::Less => partial_cmp_inner(s.db(), self, other),
+            Ordering::Greater => partial_cmp_inner(s.db(), other, self).map(|v| v.reverse()),
             Ordering::Equal => Some(Ordering::Equal),
         })
     }
@@ -333,7 +342,7 @@ impl PresentUndurableSpan {
     pub fn new_offset_range(file: FileId, range: Range<FileOffset>) -> Self {
         assert!(range.start <= range.end, "malformed span (backwards)");
         assert!(
-            Session::with_attached(|s| file.is_valid_offset_inclusive(s, range.end)),
+            Session::with_attached(|s| file.is_valid_offset_inclusive(s.db(), range.end)),
             "malformed span (too big)"
         );
 
@@ -410,12 +419,12 @@ impl PresentUndurableSpan {
 
     fn format(self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         Session::with_attached(|s| {
-            let segment_info = self.file.segment_info(s);
+            let segment_info = self.file.segment_info(s.db());
 
             write!(
                 f,
                 "{}:{}-{}",
-                self.file.path(s).display(),
+                self.file.path(s.db()).display(),
                 segment_info.offset_to_loc(self.lo),
                 segment_info.offset_to_loc(self.hi),
             )
@@ -524,11 +533,11 @@ impl PresentDurableSpan {
     pub fn new(first: DurableFilePos, second: DurableFilePos) -> Self {
         let [lo, hi] = sort_pair_using(first.assert_cmp(second), [first, second]);
 
-        Session::with_attached(|s| Self(DurableSpanIntern::new(s, [lo, hi])))
+        Session::with_attached(|s| Self(DurableSpanIntern::new(s.db(), [lo, hi])))
     }
 
     pub fn lo_hi(self) -> [DurableFilePos; 2] {
-        Session::with_attached(|s| self.0.lo_hi(s))
+        Session::with_attached(|s| self.0.lo_hi(s.db()))
     }
 
     pub fn lo(self) -> DurableFilePos {
@@ -851,7 +860,7 @@ macro_rules! impl_unary_ops {
                     })
                 }
 
-                Session::with_attached(|s| run(s, self.0, $($arg),*))
+                Session::with_attached(|s| run(s.db(), self.0, $($arg),*))
             }
         }
 

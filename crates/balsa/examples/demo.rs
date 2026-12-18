@@ -47,7 +47,7 @@ pub struct UseObj {
 #[salsa::tracked]
 fn use_obj(db: &dyn Database, input: UseObj) {
     Session::acquire(db, |s| {
-        dbg!(&input.ptr(s).r(s).bar);
+        dbg!(&input.ptr(s.db()).r(s).bar);
     })
 }
 
@@ -56,15 +56,15 @@ fn main() {
 
     db.attach(|db| {
         Session::acquire(db, |s| {
-            let obj = make_obj(s);
+            let obj = make_obj(s.db());
             dbg!(&obj.r(s).bar);
             dbg!(&obj.r(s).bar as *const _);
 
-            let obj = make_obj(s);
+            let obj = make_obj(s.db());
             dbg!(&obj.r(s).bar);
             dbg!(&obj.r(s).bar as *const _);
 
-            use_obj(s, UseObj::new(s, obj));
+            use_obj(s.db(), UseObj::new(s.db(), obj));
         });
     });
 }

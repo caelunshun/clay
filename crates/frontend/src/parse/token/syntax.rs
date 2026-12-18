@@ -368,7 +368,7 @@ impl TokenNumLitKind {
                 suffix,
             } => {
                 base.lit_prefix().fmt(f)?;
-                f.write_str(value.text(s))?;
+                f.write_str(value.text(s.db()))?;
 
                 if let Some(suffix) = suffix {
                     suffix.lit_suffix().fmt(f)?;
@@ -382,16 +382,16 @@ impl TokenNumLitKind {
                 exp_part,
                 suffix,
             } => {
-                f.write_str(int_part.text(s))?;
+                f.write_str(int_part.text(s.db()))?;
 
                 if let Some(dec_part) = dec_part {
                     f.write_char('.')?;
-                    f.write_str(dec_part.text(s))?;
+                    f.write_str(dec_part.text(s.db()))?;
                 }
 
                 if let Some(exp_part) = exp_part {
                     f.write_char('e')?;
-                    f.write_str(exp_part.text(s))?;
+                    f.write_str(exp_part.text(s.db()))?;
                 }
 
                 if let Some(suffix) = suffix {

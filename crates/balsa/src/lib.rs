@@ -39,7 +39,7 @@ mod tests {
                 Session::with_opt_attached(|v| assert!(v.is_none()));
             }
 
-            meow(s);
+            meow(s.db());
 
             Session::with_opt_attached(|v| assert!(v.is_some()));
         });

@@ -24,8 +24,8 @@ fn main() {
 #[salsa::tracked(returns(copy))]
 fn another_entrypoint(db: &dyn Database) {
     Session::acquire(db, |s| {
-        entrypoint(s);
-        flush_diagnostics(s, entrypoint::accumulated(s));
+        entrypoint(s.db());
+        flush_diagnostics(s, entrypoint::accumulated(s.db()));
     });
 }
 
@@ -44,19 +44,19 @@ fn entrypoint(db: &dyn Database) {
         let app_entrypoint = Path::new(app_entrypoint);
 
         let std_span = FileId::new(
-            s,
+            s.db(),
             std_entrypoint.to_path_buf(),
             String::from_utf8(fs::read(std_entrypoint).unwrap()).unwrap(),
         )
-        .full_span(s)
+        .full_span(s.db())
         .erase_span();
 
         let app_span = FileId::new(
-            s,
+            s.db(),
             app_entrypoint.to_path_buf(),
             String::from_utf8(fs::read(app_entrypoint).unwrap()).unwrap(),
         )
-        .full_span(s)
+        .full_span(s.db())
         .erase_span();
 
         // Compile standard library

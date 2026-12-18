@@ -45,7 +45,7 @@ impl BodyCtxt<'_, '_> {
 
         let mut receiver_iter = receiver_ty;
 
-        let name_as_idx = name.text.text(s).parse::<u32>().ok();
+        let name_as_idx = name.text.text(s.db()).parse::<u32>().ok();
 
         loop {
             let receiver = self.ccx_mut().peel_ty_infer_var_after_poll(receiver_iter);

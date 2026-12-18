@@ -1,9 +1,6 @@
 use crate::builder::BuilderInner;
 use foldhash::HashMap;
-use salsa::{
-    Database, DatabaseKeyIndex,
-    plumbing::{Zalsa, ZalsaDatabase, ZalsaLocal},
-};
+use salsa::{Database, DatabaseKeyIndex};
 use std::{
     cell::{Cell, RefCell},
     fmt,
@@ -98,30 +95,13 @@ impl Session {
         NonZeroU64::new(id).unwrap()
     }
 
-    pub(crate) fn db(&self) -> &dyn Database {
+    pub fn db(&self) -> &dyn Database {
         unsafe { self.db.as_ref() }
     }
 }
 
 // Safety: we never hand out instances of `Session` to the user.
 unsafe impl Send for Session {}
-
-// Safety: provided by extended `dyn Database` instance.
-unsafe impl ZalsaDatabase for Session {
-    fn zalsa(&self) -> &Zalsa {
-        self.db().zalsa()
-    }
-
-    fn zalsa_mut(&mut self) -> &mut Zalsa {
-        unreachable!()
-    }
-
-    fn zalsa_local(&self) -> &ZalsaLocal {
-        self.db().zalsa_local()
-    }
-}
-
-impl salsa::Database for Session {}
 
 impl Drop for Session {
     fn drop(&mut self) {

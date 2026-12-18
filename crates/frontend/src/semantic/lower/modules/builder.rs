@@ -249,7 +249,7 @@ impl<'a> BuilderModuleTree<'a> {
                     let parent_name = self.items[parent].public_path.unwrap();
 
                     if let Some(own_name) = self.items[item_id].name {
-                        if parent_name.text(s).is_empty() {
+                        if parent_name.text(s.db()).is_empty() {
                             self.items[item_id].public_path = Some(own_name.text);
                         } else {
                             self.items[item_id].public_path =

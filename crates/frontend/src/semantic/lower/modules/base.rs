@@ -218,9 +218,9 @@ pub struct ItemPathFmt {
 impl fmt::Display for ItemPathFmt {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         Session::with_attached(|s| {
-            f.write_str(self.prefix.text(s))?;
+            f.write_str(self.prefix.text(s.db()))?;
 
-            let main_part = self.main_part.text(s);
+            let main_part = self.main_part.text(s.db());
             if !main_part.is_empty() {
                 f.write_str("::")?;
                 f.write_str(main_part)?;

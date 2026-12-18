@@ -18,7 +18,7 @@ type P<'a, 'ch> = &'a mut CharParser<'ch>;
 type C<'a, 'ch> = &'a mut CharCursor<'ch>;
 
 pub fn tokenize(s: &Session, span: Span) -> TokenGroup {
-    let text = span.undurable().unwrap_present().text(s);
+    let text = span.undurable().unwrap_present().text(s.db());
 
     let mut parser = Parser::new(RawCharCursor::new(span, &text));
     let p = &mut parser;
@@ -317,7 +317,7 @@ fn parse_string_lit(
         }
 
         let (prefix_sym, is_raw) = Session::with_attached(|s| {
-            if let Some(prefix_sym) = prefix.text.text(s).strip_prefix('r').map(Symbol::new) {
+            if let Some(prefix_sym) = prefix.text.text(s.db()).strip_prefix('r').map(Symbol::new) {
                 (prefix_sym, true)
             } else {
                 (prefix.text, false)
@@ -799,7 +799,7 @@ fn parse_num_lit_suffix(p: P) -> Option<(Span, IntegralKind)> {
             ("f64", IntegralKind::Float(FloatKind::S64)),
         ]
         .into_iter()
-        .find(|&(text, _kind)| text == ident.text.text(s))
+        .find(|&(text, _kind)| text == ident.text.text(s.db()))
         .map(|v| (ident.span, v.1))
     })
 }

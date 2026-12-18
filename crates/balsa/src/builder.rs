@@ -26,8 +26,8 @@ impl fmt::Debug for ObjBuilder<'_> {
 }
 
 impl<'db> ObjBuilder<'db> {
-    pub fn new(session: &'db Session, friendly_name: impl fmt::Display, namespace: u64) -> Self {
-        let owner = ObjOwner::new(session, namespace, friendly_name.to_string());
+    pub fn new(s: &'db Session, friendly_name: impl fmt::Display, namespace: u64) -> Self {
+        let owner = ObjOwner::new(s.db(), namespace, friendly_name.to_string());
 
         let inner = Rc::new(BuilderInner {
             owner: owner.raw_id(),
@@ -35,12 +35,11 @@ impl<'db> ObjBuilder<'db> {
             entries: RefCell::new(HashMap::default()),
         });
 
-        session
-            .builders
+        s.builders
             .borrow_mut()
             .insert(owner.raw_id(), inner.clone());
 
-        Self { session, inner }
+        Self { session: s, inner }
     }
 
     pub fn session(&self) -> &'db Session {

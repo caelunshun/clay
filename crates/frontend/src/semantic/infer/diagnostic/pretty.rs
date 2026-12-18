@@ -290,7 +290,7 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, HrtbDebruijnDef> {
             clauses,
         } = self.value;
 
-        f.write_str(name.text(s))?;
+        f.write_str(name.text(s.db()))?;
 
         if clauses.r(s).is_empty() {
             return Ok(());
@@ -359,7 +359,7 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, TraitSpec> {
 impl fmt::Display for ClausePrettyFmt<'_, '_, Obj<Item>> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let s = self.cx.session();
-        f.write_str(self.value.r(s).path.text(s))
+        f.write_str(self.value.r(s).path.text(s.db()))
     }
 }
 
