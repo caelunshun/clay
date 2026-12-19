@@ -5,13 +5,14 @@ use crate::cribbed::default_emitter;
 use rustc_ast::Crate;
 use rustc_data_structures::sync::DynSend;
 use rustc_driver::Compilation;
-use rustc_errors::{Diag, DiagInner, ErrCode, Level, emitter::Emitter};
+use rustc_errors::{Diag, DiagInner, ErrCode, Level, Suggestions, emitter::Emitter};
 use rustc_hir::{ItemKind, UseKind, UseTree, def::Res, def_id::LOCAL_CRATE};
 use rustc_interface::interface::Compiler;
 use rustc_lint::Applicability;
 use rustc_middle::ty::TyCtxt;
 use rustc_session::{EarlyDiagCtxt, output::ErrorOutputType};
 use rustc_span::{BytePos, Span, source_map::SourceMap};
+use std::{borrow::Cow, mem};
 
 extern crate rustc_ast;
 extern crate rustc_data_structures;
@@ -63,23 +64,44 @@ impl rustc_driver::Callbacks for MyCallbacks {
         impl Emitter for FixFilterEmitter {
             fn emit_diagnostic(&mut self, mut diag: DiagInner) {
                 let should_include = diag.code == Some(ErrCode::from_u32(433))
+                    || diag.code == Some(ErrCode::from_u32(425))
                     || diag.code == Some(SUGGEST_ERR_CODE);
 
-                let mut empty = [];
+                if !should_include && std::env::var("OMIT_EXCLUDED_DIAGNOSTICS").is_ok() {
+                    return;
+                }
 
-                let suggestions = match &mut diag.suggestions {
-                    rustc_errors::Suggestions::Enabled(suggestions) => &mut *suggestions,
-                    rustc_errors::Suggestions::Sealed(suggestions) => &mut **suggestions,
-                    rustc_errors::Suggestions::Disabled => &mut empty,
+                let mut suggestions = match mem::take(&mut diag.suggestions) {
+                    Suggestions::Enabled(suggestions) => suggestions,
+                    Suggestions::Sealed(suggestions) => suggestions.to_vec(),
+                    Suggestions::Disabled => Vec::new(),
                 };
 
-                for suggestion in suggestions {
+                suggestions.retain_mut(|suggestion| {
+                    suggestion.msg = rustc_errors::DiagMessage::Str(Cow::Owned(
+                        "I have been patched!".to_string(),
+                    ));
+
                     suggestion.applicability = if should_include {
                         Applicability::MachineApplicable
                     } else {
                         Applicability::Unspecified
                     };
-                }
+
+                    // Custom retain rules
+                    if diag.code == Some(ErrCode::from_u32(433))
+                        || diag.code == Some(ErrCode::from_u32(425))
+                    {
+                        suggestion
+                            .substitutions
+                            .iter()
+                            .any(|v| v.parts.iter().any(|v| v.snippet.contains("use")))
+                    } else {
+                        true
+                    }
+                });
+
+                diag.suggestions = Suggestions::Enabled(suggestions);
 
                 self.emitter.emit_diagnostic(diag);
             }
@@ -182,14 +204,28 @@ fn yeet_bad_import<'tcx>(tcx: TyCtxt<'tcx>, use_tree: &UseTree<'tcx>) -> YeetRes
                             }
                         }
 
-                        to_purge.push(full_span(tcx, tree));
+                        let sm = tcx.sess.source_map();
+                        let span = full_span(tcx, tree);
+                        let span = sm
+                            .span_to_source(span, |text, _lo, hi| {
+                                Ok({
+                                    if text[hi..].starts_with(",") {
+                                        span.with_hi(span.hi() + BytePos(1))
+                                    } else {
+                                        span
+                                    }
+                                })
+                            })
+                            .unwrap_or(span);
+
+                        to_purge.push(span);
                     }
                 }
             }
 
             if any_valid {
                 for to_purge in to_purge {
-                    suggest_fix(tcx, to_purge, "{}");
+                    suggest_fix(tcx, to_purge, "");
                 }
 
                 YeetResult::HadCorrectPurgingRemainder
