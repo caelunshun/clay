@@ -1,5 +1,5 @@
 error: 
-- source info: Simple(rest_infers_weirdly.clay:2:5-46)
+- source info: Simple([undurable] rest_infers_weirdly.clay:2:5-46)
   ty and ty region error
   LHS: Invariant<'?3>
   RHS: Invariant<'b>

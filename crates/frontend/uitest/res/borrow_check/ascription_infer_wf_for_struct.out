@@ -1,11 +1,11 @@
-error: value moved or never initialized! _9 = app::MeowStruct { foo: move(_5), bar: move(_5) }; // Simple(ascription_infer_wf_for_struct.clay:6:25-53)
+error: value moved or never initialized! _9 = app::MeowStruct { foo: move(_5), bar: move(_5) }; // Simple([undurable] ascription_infer_wf_for_struct.clay:6:25-53)
 
-error: value moved or never initialized! _9 = app::MeowStruct { foo: move(_5), bar: move(_5) }; // Simple(ascription_infer_wf_for_struct.clay:6:25-53)
+error: value moved or never initialized! _9 = app::MeowStruct { foo: move(_5), bar: move(_5) }; // Simple([undurable] ascription_infer_wf_for_struct.clay:6:25-53)
 
-error: value moved or never initialized! _8 = app::MeowStruct { foo: move(_3), bar: move(_9.bar) }; // Simple(ascription_infer_wf_for_struct.clay:6:5-55)
+error: value moved or never initialized! _8 = app::MeowStruct { foo: move(_3), bar: move(_9.bar) }; // Simple([undurable] ascription_infer_wf_for_struct.clay:6:5-55)
 
 error: 
-- source info: Simple(ascription_infer_wf_for_struct.clay:3:5-28)
+- source info: Simple([undurable] ascription_infer_wf_for_struct.clay:3:5-28)
   ty and ty region error
   LHS: Invariant<'?4>
   RHS: Invariant<'b>
@@ -18,7 +18,7 @@ error:
           to outlive: 'a
 
 error: 
-- source info: Simple(ascription_infer_wf_for_struct.clay:6:5-55)
+- source info: Simple([undurable] ascription_infer_wf_for_struct.clay:6:5-55)
   ty and ty region error
   LHS: Invariant<'?6>
   RHS: Invariant<'?8>
@@ -30,9 +30,9 @@ error:
         - requires var: 'b
           to outlive: 
 
-error: value moved or never initialized! _9 = app::MeowStruct { foo: move(_5), bar: move(_5) }; // Simple(ascription_infer_wf_for_struct.clay:14:25-53)
+error: value moved or never initialized! _9 = app::MeowStruct { foo: move(_5), bar: move(_5) }; // Simple([undurable] ascription_infer_wf_for_struct.clay:14:25-53)
 
-error: value moved or never initialized! _9 = app::MeowStruct { foo: move(_5), bar: move(_5) }; // Simple(ascription_infer_wf_for_struct.clay:14:25-53)
+error: value moved or never initialized! _9 = app::MeowStruct { foo: move(_5), bar: move(_5) }; // Simple([undurable] ascription_infer_wf_for_struct.clay:14:25-53)
 
-error: value moved or never initialized! _8 = app::MeowStruct { foo: move(_3), bar: move(_9.bar) }; // Simple(ascription_infer_wf_for_struct.clay:14:5-55)
+error: value moved or never initialized! _8 = app::MeowStruct { foo: move(_3), bar: move(_9.bar) }; // Simple([undurable] ascription_infer_wf_for_struct.clay:14:5-55)
 

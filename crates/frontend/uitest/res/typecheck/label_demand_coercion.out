@@ -12,7 +12,7 @@ error:
 error: value moved or never initialized! discard(use(move(_3)) :: ()); // Todo
 
 error: 
-- source info: Simple(label_demand_coercion.clay:6:22-26)
+- source info: Simple([undurable] label_demand_coercion.clay:6:22-26)
   ty and ty region error
   LHS: &'?1 ()
   RHS: &'?8 ()

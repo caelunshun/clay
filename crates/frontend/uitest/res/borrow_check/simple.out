@@ -1,5 +1,5 @@
 error: 
-- source info: Simple(simple.clay:12:5-20)
+- source info: Simple([undurable] simple.clay:12:5-20)
   ty and ty region error
   LHS: &'?3 NoCopy
   RHS: &'?5 NoCopy

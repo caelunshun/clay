@@ -129,7 +129,7 @@ error:
                       to outlive: 'a
 
 error: 
-- source info: Simple(ascription_wf.clay:8:5-28)
+- source info: Simple([undurable] ascription_wf.clay:8:5-28)
   ty and ty region error
   LHS: Invariant<'?5>
   RHS: Invariant<'b>

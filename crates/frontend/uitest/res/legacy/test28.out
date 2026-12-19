@@ -1,5 +1,5 @@
 error: 
-- source info: Simple(test28.clay:68:5-16)
+- source info: Simple([undurable] test28.clay:68:5-16)
   ty and ty region error
   LHS: &'?3 i32
   RHS: &'?5 i32

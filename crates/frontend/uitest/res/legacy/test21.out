@@ -10,15 +10,15 @@ error:
       RHS: ops::FnOnce<(u(8) T,), u(8) T>
         - no suitable impl met
 
-error: value moved or never initialized! _9 = &_7; // Simple(test21.clay:32:9-11)
+error: value moved or never initialized! _9 = &_7; // Simple([undurable] test21.clay:32:9-11)
 
-error: value moved or never initialized! _12 = &_8; // Simple(test21.clay:34:14-16)
+error: value moved or never initialized! _12 = &_8; // Simple([undurable] test21.clay:34:14-16)
 
-error: value moved or never initialized! _21 = &_7; // Simple(test21.clay:40:14-16)
+error: value moved or never initialized! _21 = &_7; // Simple([undurable] test21.clay:40:14-16)
 
 error: value moved or never initialized! _18 = call(move(_16), [move(_21)]) goto bb48v1 unwind bb49v1; // Todo
 
-error: value moved or never initialized! _22 = &_8; // Simple(test21.clay:42:14-16)
+error: value moved or never initialized! _22 = &_8; // Simple([undurable] test21.clay:42:14-16)
 
 error: value moved or never initialized! _18 = call(move(_16), [move(_22)]) goto bb55v1 unwind bb56v1; // Todo
 
@@ -56,7 +56,7 @@ error:
     - no suitable impl met
 
 error: 
-- source info: Simple(test21.clay:34:14-16)
+- source info: Simple([undurable] test21.clay:34:14-16)
   ty and ty region error
   LHS: &'?4 Baz
   RHS: &'?19 Baz

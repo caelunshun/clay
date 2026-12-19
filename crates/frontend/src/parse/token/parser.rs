@@ -18,9 +18,10 @@ type P<'a, 'ch> = &'a mut CharParser<'ch>;
 type C<'a, 'ch> = &'a mut CharCursor<'ch>;
 
 pub fn tokenize(s: &Session, span: Span) -> TokenGroup {
-    let text = span.undurable().unwrap_present().text(s.db());
+    let span = span.undurable();
+    let text = span.unwrap_present().text(s.db());
 
-    let mut parser = Parser::new(RawCharCursor::new(span, &text));
+    let mut parser = Parser::new(RawCharCursor::new(span.erase_span(), &text));
     let p = &mut parser;
 
     if p.expect(symbol!("byte order mark"), |c| match_ch(c, '\u{feff}')) {
