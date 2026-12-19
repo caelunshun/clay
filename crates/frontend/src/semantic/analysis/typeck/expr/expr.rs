@@ -19,10 +19,10 @@ use crate::{
 };
 use balsa::{LateInit, Obj, ObjIterExt, ObjPointee as _};
 
-impl BodyCtxt< '_, '_> {
+impl BodyCtxt<'_, '_> {
     pub fn check_expr_inner(
         &mut self,
-        expr: Obj< HirExpr>,
+        expr: Obj<HirExpr>,
         demand_hint: Option<Ty>,
     ) -> TyAndDivergence {
         let s = self.session();

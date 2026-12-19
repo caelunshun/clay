@@ -2,7 +2,7 @@ use crate::{
     base::Span,
     semantic::{
         analysis::borrowck::{
-            lower::driver::MirFromThirCtx,
+            build::driver::MirFromThirCtx,
             scopes::{CanHoistLocals, MirScopedBuilder, MirScopedBuilderRef},
         },
         syntax::{

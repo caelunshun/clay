@@ -2,7 +2,7 @@ use crate::{
     parse::ast::{AstBinOpKind, AstBoolLit, AstLit},
     semantic::{
         analysis::borrowck::{
-            lower::driver::{LabelledScope, MirFromThirCtx, MirRvalueOrPlace},
+            build::driver::{LabelledScope, MirFromThirCtx, MirRvalueOrPlace},
             scopes::{CanHoistLocals, CanOmitDrop, MirScopedBuilder as _, TakenIfEq},
         },
         syntax::{

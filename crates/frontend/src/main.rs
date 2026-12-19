@@ -1,6 +1,6 @@
 use balsa::{ObjBuilder, Session};
 use clay_frontend::{
-    base::{FileId, flush_diagnostics},
+    base::{FileId, flush_diagnostics, flush_diagnostics_in_ice},
     parse::{ast::parse_file, token::tokenize},
     semantic::{
         analysis::TyCtxt,
@@ -11,7 +11,7 @@ use clay_frontend::{
     symbol,
 };
 use salsa::{Database, DatabaseImpl};
-use std::{env, fs, path::Path};
+use std::{env, fs, mem::DropGuard, path::Path, thread::panicking};
 
 fn main() {
     color_eyre::install().unwrap();
@@ -24,6 +24,12 @@ fn main() {
 #[salsa::tracked(returns(copy))]
 fn another_entrypoint(db: &dyn Database) {
     Session::acquire(db, |s| {
+        let _diag_guard = DropGuard::new((), |()| {
+            if panicking() {
+                flush_diagnostics_in_ice(s);
+            }
+        });
+
         entrypoint(s.db());
         flush_diagnostics(s, entrypoint::accumulated(s.db()));
     });

@@ -6,7 +6,13 @@ use crate::{
 use balsa::Session;
 use derive_where::derive_where;
 use salsa::Accumulator as _;
-use std::{fmt, marker::PhantomData, ops, panic::Location};
+use std::{
+    fmt,
+    marker::PhantomData,
+    mem, ops,
+    panic::Location,
+    sync::{Arc, Mutex},
+};
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 #[non_exhaustive]
@@ -42,10 +48,25 @@ impl EmissionGuarantee for ErrorGuaranteed {
 
 // === Context === //
 
-#[salsa::accumulator]
-pub struct DiagAccum(Diag<Option<ErrorGuaranteed>>);
+static SESSIONLESS_DIAG_ACCUM_FOR_ICE: Mutex<Vec<DiagAccum>> = Mutex::new(Vec::new());
 
-pub fn flush_diagnostics(s: &Session, mut diags: Vec<&DiagAccum>) -> Option<ErrorGuaranteed> {
+#[derive(Clone)]
+#[salsa::accumulator]
+pub struct DiagAccum(Arc<Diag<Option<ErrorGuaranteed>>>);
+
+pub fn flush_diagnostics_in_ice(s: &Session) {
+    let diags = mem::take(&mut *SESSIONLESS_DIAG_ACCUM_FOR_ICE.lock().unwrap());
+    flush_diagnostics(s, diags.iter());
+}
+
+pub fn flush_diagnostics<'d>(
+    s: &Session,
+    diags: impl IntoIterator<Item = &'d DiagAccum>,
+) -> Option<ErrorGuaranteed> {
+    SESSIONLESS_DIAG_ACCUM_FOR_ICE.lock().unwrap().clear();
+
+    let mut diags = diags.into_iter().collect::<Vec<_>>();
+
     diags.sort_by_key(|v| {
         v.0.me
             .primary_span()
@@ -165,7 +186,10 @@ impl<E: EmissionGuarantee> Diag<E> {
             ));
         }
 
-        Session::with_attached(|s| DiagAccum::accumulate(DiagAccum(self.cast()), s.db()));
+        let diag = DiagAccum(Arc::new(self.cast()));
+
+        Session::with_attached(|s| DiagAccum::accumulate(diag.clone(), s.db()));
+        SESSIONLESS_DIAG_ACCUM_FOR_ICE.lock().unwrap().push(diag);
 
         E::new_result(is_fatal.then(ErrorGuaranteed::new_unchecked))
     }
