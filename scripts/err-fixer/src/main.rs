@@ -12,7 +12,7 @@ use rustc_lint::Applicability;
 use rustc_middle::ty::TyCtxt;
 use rustc_session::{EarlyDiagCtxt, output::ErrorOutputType};
 use rustc_span::{BytePos, Span, source_map::SourceMap};
-use std::{borrow::Cow, mem};
+use std::mem;
 
 extern crate rustc_ast;
 extern crate rustc_data_structures;
