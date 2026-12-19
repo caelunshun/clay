@@ -3,14 +3,15 @@ use crate::{
         analysis::typeck::{driver::BodyCtxt, infra::confirm::ThirExprConfirmedWithTy},
         infer::{ClauseFuel, HrtbUniverse, SpannedError},
         syntax::{
-            Divergence, DivergenceJoin, HirBlock, HirExpr, HirExprKind, HirPat,
-            InferTyVarSourceInfo, SimpleTyKind, ThirBlock, ThirBlockTrailing, ThirExpr,
-            ThirExprKind, ThirStmt, TraitParam, TraitSpec, Ty, TyKind, TyOrRe,
+            Divergence, DivergenceJoin, HirBlock, HirExpr, HirExprKind, HirLabelledBlock,
+            HirMatchArm, HirPat, InferTyVarSourceInfo, LabelTargetKind, SimpleTyKind, ThirBlock,
+            ThirBlockTrailing, ThirExpr, ThirExprKind, ThirMatchArm, ThirStmt, TraitParam,
+            TraitSpec, Ty, TyKind, TyOrRe,
         },
     },
     utils::salsa::{ListIntern, ListInternExt as _, ValueInternExt as _},
 };
-use balsa::{LateInit, Obj, ObjPointee as _};
+use balsa::{LateInit, Obj, ObjIterExt as _, ObjPointee as _, ObjPtrList};
 
 // === If Expressions === //
 
@@ -18,7 +19,7 @@ impl BodyCtxt<'_, '_> {
     pub fn check_expr_if(
         &mut self,
         expr: Obj<HirExpr>,
-        demand: Option<Ty>,
+        demand_hint: Option<Ty>,
         divergence: &mut Divergence,
     ) -> ThirExprConfirmedWithTy {
         let s = self.session();
@@ -34,7 +35,7 @@ impl BodyCtxt<'_, '_> {
 
         // Check branch type
         let ty = if chain.else_branch.is_some() {
-            self.check_exprs(chain.all_branches(), DivergenceJoin::Choice, demand)
+            self.check_exprs(chain.all_branches(), DivergenceJoin::Choice, demand_hint)
                 .and_do(divergence)
         } else {
             self.check_exprs_demand(
@@ -245,5 +246,107 @@ impl BodyCtxt<'_, '_> {
         let ty = TyKind::Tuple(ListIntern::new_empty(s)).intern(s);
 
         self.put_thir_expr(expr, ty, |bcx| todo!())
+    }
+
+    pub fn check_expr_loop(
+        &mut self,
+        expr: Obj<HirExpr>,
+        block: Obj<HirBlock>,
+        demand_hint: Option<Ty>,
+    ) -> ThirExprConfirmedWithTy {
+        let s = self.session();
+
+        let label = HirLabelledBlock {
+            target: expr,
+            kind: LabelTargetKind::Loop,
+        };
+
+        self.block_break_demands.insert(label, demand_hint);
+        self.check_block_no_trailing(block);
+
+        let ty = if let Some(break_ty) = self.block_break_demands[&label] {
+            break_ty
+        } else {
+            TyKind::Simple(SimpleTyKind::Never).intern(s)
+        };
+
+        self.put_thir_expr(expr, ty, move |bcx| {
+            ThirExprKind::Loop(bcx.create_thir_block_no_trailing(block))
+        })
+    }
+}
+
+// === Match Expression === //
+
+impl BodyCtxt<'_, '_> {
+    pub fn check_expr_match(
+        &mut self,
+        expr: Obj<HirExpr>,
+        scrutinee_expr: Obj<HirExpr>,
+        arms: ObjPtrList<HirMatchArm>,
+        demand_hint: Option<Ty>,
+        divergence: &mut Divergence,
+    ) -> ThirExprConfirmedWithTy {
+        let s = self.session();
+
+        let scrutinee = self.check_expr(scrutinee_expr, None).and_do(divergence);
+
+        let arm_demand = demand_hint.unwrap_or_else(|| {
+            self.ccx_mut().fresh_ty_infer(
+                HrtbUniverse::ROOT,
+                InferTyVarSourceInfo::HoleInfer {
+                    span: expr.r(s).span,
+                },
+            )
+        });
+
+        let mut body_divergence = Divergence::MustDiverge;
+
+        for &arm in arms.r(s) {
+            let HirMatchArm {
+                span: _,
+                pat,
+                guard,
+                body,
+            } = *arm.r(s);
+
+            let mut arm_divergence = Divergence::MayDiverge;
+
+            self.check_pat_demand(pat, scrutinee, None);
+
+            if let Some(guard) = guard {
+                self.check_expr_demand(guard, TyKind::Simple(SimpleTyKind::Bool).intern(s))
+                    .and_do(&mut arm_divergence);
+            }
+
+            self.check_expr_demand(body, arm_demand)
+                .and_do(&mut arm_divergence);
+
+            body_divergence |= arm_divergence;
+        }
+
+        *divergence &= body_divergence;
+
+        self.put_thir_expr(expr, arm_demand, move |bcx| {
+            let s = bcx.session();
+            let builder = bcx.thir_builder();
+
+            ThirExprKind::Match(
+                bcx.confirm_thir_expr_post(scrutinee_expr),
+                arms.r(s)
+                    .iter()
+                    .map(|arm| {
+                        let arm = arm.r(s);
+
+                        ThirMatchArm {
+                            span: arm.span,
+                            pat: bcx.confirm_thir_pat_outer(arm.pat),
+                            guard: bcx.confirm_opt_thir_expr_post(arm.guard),
+                            body: bcx.confirm_thir_expr_post(arm.body),
+                        }
+                    })
+                    .alloc_objs(builder),
+            )
+        })
     }
 }
