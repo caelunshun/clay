@@ -3,7 +3,8 @@ use crate::{
     list_intern,
     parse::ast::{AstBinOpKind, AstLit, AstUnOpKind},
     semantic::syntax::{
-        AdtCtor, AdtCtorOwner, AdtCtorSyntax, DynSiteIdx, Mutability, ResolvedFieldIdx, SigTy,
+        AdtCtor, AdtCtorOwner, AdtCtorSyntax, DynSiteIdx, Mutability, ResolvedFieldIdx,
+        SigPrettyFmt, SigTy,
     },
     utils::{
         format::{IndentedFmt, SimpleListFormatGlue, fmt_write, format_list},
@@ -1538,7 +1539,7 @@ impl<'a> MirPrettyFmt<'a> {
                     )?;
                 }
                 MirRvalue::Ref(muta, place) => {
-                    write!(f, "&{}{}", muta.opt_space_qual(), self.place(*place))?;
+                    write!(f, "&{}{}", muta.opt_qual_space(), self.place(*place))?;
                 }
                 MirRvalue::Zst(ty) => {
                     write!(f, "zst({})", self.ty(*ty))?;
@@ -1579,10 +1580,7 @@ impl<'a> MirPrettyFmt<'a> {
     }
 
     pub fn ty(&self, ty: SigTy) -> impl fmt::Display {
-        fmt::from_fn(move |f| {
-            // TODO
-            f.write_str("<type>")
-        })
+        fmt::from_fn(move |f| SigPrettyFmt::new(self.session()).ty(ty).fmt(f))
     }
 
     pub fn lit(&self, lit: AstLit) -> impl fmt::Display {

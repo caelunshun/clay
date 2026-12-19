@@ -149,7 +149,7 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, Ty> {
                     f,
                     "&{} {}{}",
                     self.cx.wrap(lt),
-                    muta.opt_space_qual(),
+                    muta.opt_qual_space(),
                     self.cx.wrap(pointee)
                 )
             }
@@ -159,7 +159,7 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, Ty> {
                     f,
                     "&{} {}dyn {}",
                     self.cx.wrap(lt),
-                    muta.opt_space_qual(),
+                    muta.opt_qual_space(),
                     self.cx.wrap(clauses)
                 )
             }

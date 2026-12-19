@@ -112,10 +112,17 @@ impl Mutability {
         }
     }
 
-    pub fn opt_space_qual(self) -> Symbol {
+    pub fn opt_qual_space(self) -> Symbol {
         match self {
             Mutability::Not => symbol!(""),
             Mutability::Mut => symbol!("mut "),
+        }
+    }
+
+    pub fn opt_space_qual(self) -> Symbol {
+        match self {
+            Mutability::Not => symbol!(""),
+            Mutability::Mut => symbol!(" mut"),
         }
     }
 }

@@ -1,5 +1,8 @@
 default-uitest-pat := ""
 
+run name:
+    cargo run -p clay-frontend -- "crates/frontend/std/lib.clay" "crates/frontend/uitest/res/{{name}}"
+
 uitest pat=default-uitest-pat:
     cargo nextest run --profile frontend-uitest -- "{{ pat }}"
 
