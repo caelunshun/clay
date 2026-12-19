@@ -78,10 +78,6 @@ impl rustc_driver::Callbacks for MyCallbacks {
                 };
 
                 suggestions.retain_mut(|suggestion| {
-                    suggestion.msg = rustc_errors::DiagMessage::Str(Cow::Owned(
-                        "I have been patched!".to_string(),
-                    ));
-
                     suggestion.applicability = if should_include {
                         Applicability::MachineApplicable
                     } else {
@@ -92,10 +88,11 @@ impl rustc_driver::Callbacks for MyCallbacks {
                     if diag.code == Some(ErrCode::from_u32(433))
                         || diag.code == Some(ErrCode::from_u32(425))
                     {
-                        suggestion
-                            .substitutions
-                            .iter()
-                            .any(|v| v.parts.iter().any(|v| v.snippet.contains("use")))
+                        suggestion.substitutions.retain(|substitution| {
+                            substitution.parts.iter().any(|v| v.snippet.contains("use"))
+                        });
+
+                        suggestion.substitutions.len() <= 1
                     } else {
                         true
                     }
@@ -246,7 +243,7 @@ fn suggest_fix(tcx: TyCtxt<'_>, span: Span, replacement: &str) {
     diag.code(SUGGEST_ERR_CODE);
     diag.span_suggestion(
         span,
-        "let's fix this",
+        "let's fix this!",
         replacement,
         Applicability::MachineApplicable,
     );
