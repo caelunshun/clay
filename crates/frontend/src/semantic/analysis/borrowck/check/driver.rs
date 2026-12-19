@@ -38,8 +38,7 @@ use balsa::{Obj, Session};
 use index_vec::IndexVec;
 use std::{cell::RefCell, fmt};
 
-// TODO: type well-formedness for most objects
-//  - Consider avoiding `import_here` in type-checker entirely.
+// TODO: deduplicate diagnostics for local WF errors
 // TODO: region-aware copy checks
 // TODO: mutability analysis
 impl TyCtxt<'_> {
@@ -208,7 +207,7 @@ impl TyCtxt<'_> {
         let imported_locals = body
             .locals
             .iter()
-            .map(|&local| ccx.import_elsewhere(&env, local.ty))
+            .map(|&local| ccx.import_here(&env, local.ty))
             .collect::<IndexVec<MirLocalIdx, Ty>>();
 
         for &var in env.generics.iter().flat_map(|v| v.substs.r(s)) {
@@ -332,7 +331,7 @@ impl TyCtxt<'_> {
                     refine_outlive_mask(
                         &mut outlive_mask,
                         rhs,
-                        // TODO: use better cache access patterns
+                        // TODO: use better dataflow cache access patterns
                         liveness_iter.natural_after(MirLocationAfter::Stmt(stmt.stmt)),
                         occupancy_iter.natural_after(MirLocationAfter::Stmt(stmt.stmt)),
                     );

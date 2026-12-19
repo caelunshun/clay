@@ -277,18 +277,19 @@ impl<'sess> UnifyCx<'sess> {
                 );
             }
             (TyKind::Adt(lhs), TyKind::Adt(rhs)) if lhs.def == rhs.def => {
-                // TODO: variance
-
                 for (&lhs, &rhs) in lhs.params.r(s).iter().zip(rhs.params.r(s)) {
+                    // TODO: variance
+                    let variance = ReVariance::Invariant;
+
                     match (lhs, rhs) {
                         (TyOrRe::Re(lhs), TyOrRe::Re(rhs)) => {
-                            self.unify_re_and_re(order, mode, [lhs], [rhs])
+                            self.unify_re_and_re(order, mode.with_variance(variance), [lhs], [rhs])
                                 .join(re_collector);
                         }
                         (TyOrRe::Ty(lhs), TyOrRe::Ty(rhs)) => {
                             self.unify_ty_and_ty_inner(
                                 order,
-                                mode,
+                                mode.with_variance(variance),
                                 lhs,
                                 rhs,
                                 ty_culprits,

@@ -1,0 +1,22 @@
+fn without_cst<'a, 'b>(foo: Invariant<'a>, bar: Invariant<'b>) {
+    // Inference seems to act differently than the remainder of `ascription_wf`.
+    MeowStruct { foo, bar };
+
+    // We lower rest expressions slightly differently. Check them!
+    MeowStruct { foo, ..MeowStruct { foo: bar, bar } };
+}
+
+fn with_cst<'a, 'b: &longer 'a>(foo: Invariant<'a>, bar: Invariant<'b>) {
+    // Inference seems to act differently than the remainder of `ascription_wf`.
+    MeowStruct { foo, bar };
+
+    // rustc accepts this.
+    MeowStruct { foo, ..MeowStruct { foo: bar, bar } };
+}
+
+struct MeowStruct<'a, 'b: &longer 'a> {
+    foo: Invariant<'a>,
+    bar: Invariant<'b>,
+}
+
+struct Invariant<'a>;
