@@ -1,0 +1,53 @@
+error: value moved or never initialized! _8 = app::MeowStruct { foo: move(_5), bar: move(_5) }; // Simple(ascription_infer_wf_for_struct.clay:6:25-53)
+
+error: value moved or never initialized! _8 = app::MeowStruct { foo: move(_5), bar: move(_5) }; // Simple(ascription_infer_wf_for_struct.clay:6:25-53)
+
+error: value moved or never initialized! _8.foo = use(move(_3)); // Simple(ascription_infer_wf_for_struct.clay:6:18-21)
+
+error: 
+- source info: Simple(ascription_infer_wf_for_struct.clay:3:5-28)
+  ty and ty region error
+  LHS: Invariant<'?4>
+  RHS: Invariant<'b>
+  mode: RhsOntoLhs
+    - re and re unify error
+      LHS: '?4
+      RHS: 'b
+      mode: Equate
+        - requires var: 'b
+          to outlive: 'a
+
+error: 
+- source info: Simple(ascription_infer_wf_for_struct.clay:6:18-21)
+  ty and ty region error
+  LHS: Invariant<'?5>
+  RHS: Invariant<'a>
+  mode: RhsOntoLhs
+    - re and re unify error
+      LHS: '?5
+      RHS: 'a
+      mode: Equate
+        - requires var: 'b
+          to outlive: 'a
+            - requires var: 'a
+              to outlive: 'b
+
+error: value moved or never initialized! _8 = app::MeowStruct { foo: move(_5), bar: move(_5) }; // Simple(ascription_infer_wf_for_struct.clay:14:25-53)
+
+error: value moved or never initialized! _8 = app::MeowStruct { foo: move(_5), bar: move(_5) }; // Simple(ascription_infer_wf_for_struct.clay:14:25-53)
+
+error: value moved or never initialized! _8.foo = use(move(_3)); // Simple(ascription_infer_wf_for_struct.clay:14:18-21)
+
+error: 
+- source info: Simple(ascription_infer_wf_for_struct.clay:14:18-21)
+  ty and ty region error
+  LHS: Invariant<'?5>
+  RHS: Invariant<'a>
+  mode: RhsOntoLhs
+    - re and re unify error
+      LHS: '?5
+      RHS: 'a
+      mode: Equate
+        - requires var: 'a
+          to outlive: 'b
+

@@ -99,7 +99,8 @@ impl TyCtxt<'_> {
                     .intersects(MirPlaceMentionKind::OCCUPANCY_ACCESS)
                     && !state.has_place(s, place_numbering, mention.place)
                 {
-                    Diag::anon_err(format_args!("oh no! {src_info}")).emit();
+                    Diag::anon_err(format_args!("value moved or never initialized! {src_info}"))
+                        .emit();
                 }
 
                 if mention.kind.intersects(MirPlaceMentionKind::OCCUPANCY_DEAD) {

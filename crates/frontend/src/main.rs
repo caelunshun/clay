@@ -24,7 +24,7 @@ fn main() {
 #[salsa::tracked(returns(copy))]
 fn another_entrypoint(db: &dyn Database) {
     Session::acquire(db, |s| {
-        let _diag_guard = DropGuard::new((), |()| {
+        let _ice_diag_guard = DropGuard::new((), |()| {
             if panicking() {
                 flush_diagnostics_in_ice(s);
             }

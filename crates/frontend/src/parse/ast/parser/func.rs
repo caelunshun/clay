@@ -264,7 +264,7 @@ pub fn parse_expr_pratt_seed(p: P, flags: AstExprFlags) -> Option<AstExpr> {
             }
 
             let rest = match match_punct_seq(puncts!("..")).expect(p2) {
-                Some(sp) => match parse_expr(p, AstExprFlags::ALLOW_REGULAR) {
+                Some(sp) => match parse_expr(p2, AstExprFlags::ALLOW_REGULAR) {
                     Some(exp) => AstStructRest::Base(Box::new(exp)),
                     None => AstStructRest::Rest(sp),
                 },
