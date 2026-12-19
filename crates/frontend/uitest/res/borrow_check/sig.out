@@ -12,3 +12,45 @@ error:
             - requires var: 'b
               to outlive: 'a
 
+error: 
+- bad ref pointee
+  span: sig.clay:1:22-32
+    - general outlives error
+      LHS: &'b ()
+      RHS: 'a
+      Error:
+        - re and re unify error
+          LHS: 'b
+          RHS: 'a
+          mode: LhsOntoRhs
+            - requires var: 'b
+              to outlive: 'a
+
+error: 
+- bad ref pointee
+  span: sig.clay:1:17-20
+    - general outlives error
+      LHS: &'b ()
+      RHS: 'a
+      Error:
+        - re and re unify error
+          LHS: 'b
+          RHS: 'a
+          mode: LhsOntoRhs
+            - requires var: 'b
+              to outlive: 'a
+
+error: 
+- bad ref pointee
+  span: sig.clay:1:17-20
+    - general outlives error
+      LHS: &'b ()
+      RHS: 'a
+      Error:
+        - re and re unify error
+          LHS: 'b
+          RHS: 'a
+          mode: LhsOntoRhs
+            - requires var: 'b
+              to outlive: 'a
+

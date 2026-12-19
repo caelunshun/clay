@@ -1,0 +1,15 @@
+fn should_be_reject<'a, 'b>(foo: Invariant<'a>) {
+    // FIXME
+    MeowStruct { foo, ..obtain_meow::<'b>() };
+}
+
+fn obtain_meow<'c>() -> MeowStruct<'c, 'c> {
+    loop {}
+}
+
+struct MeowStruct<'a, 'b: &longer 'b> {
+    foo: Invariant<'a>,
+    bar: Invariant<'b>,
+}
+
+struct Invariant<'a>;

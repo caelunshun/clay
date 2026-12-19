@@ -6,9 +6,9 @@ use crate::{
             scopes::{CanHoistLocals, CanOmitDrop, MirScopedBuilder as _, TakenIfEq},
         },
         syntax::{
-            MirBinOpKind, MirLocal, MirLocalIdx, MirOperand, MirPlace, MirPlaceElem, MirRvalue,
-            MirScopeIdx, MirSourceInfo, MirUnOpKind, ResolvedFieldIdx, SigTy, ThirBlock,
-            ThirBlockTrailing, ThirExpr, ThirExprKind, ThirStmt,
+            AdtCtorFieldIdx, MirBinOpKind, MirLocal, MirLocalIdx, MirOperand, MirPlace,
+            MirPlaceElem, MirRvalue, MirScopeIdx, MirSourceInfo, MirUnOpKind, ResolvedFieldIdx,
+            SigTy, ThirBlock, ThirBlockTrailing, ThirExpr, ThirExprKind, ThirStmt,
         },
     },
     utils::salsa::ListIntern,
@@ -279,42 +279,37 @@ impl<'sess> MirFromThirCtx<'sess> {
                     .extend(s, [MirPlaceElem::Field(field)]),
             ),
             ThirExprKind::CreateBracedAdt { ctor, fields, rest } => {
-                if let Some(rest) = rest {
-                    let output = self.create_assign_into_place_if_needed(
-                        scope,
-                        &mut assign_into,
-                        expr.r(s).ty,
-                    );
+                let mut field_places = if let Some(rest) = rest {
+                    let rest = self.lower_expr_place(scope, rest, None);
 
-                    self.lower_expr_place(scope, rest, Some(output));
-
-                    for &field in fields.r(s) {
-                        self.lower_expr_place(
-                            scope,
-                            field.init,
-                            Some(output.extend(
+                    (0..ctor.r(s).fields.len())
+                        .map(|idx| {
+                            let field = rest.extend(
                                 s,
-                                [MirPlaceElem::Field(ResolvedFieldIdx::Adt(ctor, field.idx))],
-                            )),
-                        );
-                    }
+                                [MirPlaceElem::Field(ResolvedFieldIdx::Adt(
+                                    ctor,
+                                    AdtCtorFieldIdx::from_usize(idx),
+                                ))],
+                            );
 
-                    MirRvalueOrPlace::Place(output)
+                            Some(MirOperand::Move(field))
+                        })
+                        .collect::<Box<[_]>>()
                 } else {
-                    let mut field_places = (0..ctor.r(s).fields.len())
+                    (0..ctor.r(s).fields.len())
                         .map(|_| None)
-                        .collect::<Box<[_]>>();
+                        .collect::<Box<[_]>>()
+                };
 
-                    for &field in fields.r(s) {
-                        field_places[field.idx.index()] =
-                            Some(self.lower_expr_operand(scope, field.init))
-                    }
-
-                    MirRvalueOrPlace::Rvalue(MirRvalue::Adt(
-                        ctor,
-                        field_places.into_iter().map(|v| v.unwrap()).collect(),
-                    ))
+                for &field in fields.r(s) {
+                    field_places[field.idx.index()] =
+                        Some(self.lower_expr_operand(scope, field.init))
                 }
+
+                MirRvalueOrPlace::Rvalue(MirRvalue::Adt(
+                    ctor,
+                    field_places.into_iter().map(|v| v.unwrap()).collect(),
+                ))
             }
             ThirExprKind::Local(local) => MirRvalueOrPlace::Place(MirPlace::new(
                 self.thir_locals[&local],

@@ -1,6 +1,20 @@
-error: oh no! _14 = call(move(_15), [move(_3), move(_5)]) goto bb25v1 unwind bb26v1; // Todo
+error: value moved or never initialized! _14 = call(move(_15), [move(_3), move(_5)]) goto bb25v1 unwind bb26v1; // Todo
 
-error: oh no! _14 = call(move(_15), [move(_3), move(_5)]) goto bb25v1 unwind bb26v1; // Todo
+error: value moved or never initialized! _14 = call(move(_15), [move(_3), move(_5)]) goto bb25v1 unwind bb26v1; // Todo
+
+error: 
+- bad ref pointee
+  span: ascription_wf.clay:3:9-16
+    - general outlives error
+      LHS: &'b ()
+      RHS: 'a
+      Error:
+        - re and re unify error
+          LHS: 'b
+          RHS: 'a
+          mode: LhsOntoRhs
+            - requires var: 'b
+              to outlive: 'a
 
 error: 
 - bad generics
@@ -33,4 +47,115 @@ error:
                   mode: LhsOntoRhs
                     - requires var: 'b
                       to outlive: 'a
+
+error: 
+- bad generics
+  span: ascription_wf.clay:5:9-16
+    - binder param WF error
+        - idx: 1
+            - general outlives error
+              LHS: 'b
+              RHS: 'a
+              Error:
+                - re and re unify error
+                  LHS: 'b
+                  RHS: 'a
+                  mode: LhsOntoRhs
+                    - requires var: 'b
+                      to outlive: 'a
+
+error: 
+- bad generics
+  span: ascription_wf.clay:5:9-16
+    - binder param WF error
+        - idx: 1
+            - general outlives error
+              LHS: 'b
+              RHS: 'a
+              Error:
+                - re and re unify error
+                  LHS: 'b
+                  RHS: 'a
+                  mode: LhsOntoRhs
+                    - requires var: 'b
+                      to outlive: 'a
+
+error: 
+- bad generics
+  span: ascription_wf.clay:11:5-30
+    - binder param WF error
+        - idx: 1
+            - general outlives error
+              LHS: 'b
+              RHS: 'a
+              Error:
+                - re and re unify error
+                  LHS: 'b
+                  RHS: 'a
+                  mode: LhsOntoRhs
+                    - requires var: 'b
+                      to outlive: 'a
+
+error: 
+- bad generics
+  span: ascription_wf.clay:4:5-18
+    - binder param WF error
+        - idx: 1
+            - general outlives error
+              LHS: 'b
+              RHS: 'a
+              Error:
+                - re and re unify error
+                  LHS: 'b
+                  RHS: 'a
+                  mode: LhsOntoRhs
+                    - requires var: 'b
+                      to outlive: 'a
+
+error: 
+- bad generics
+  span: ascription_wf.clay:5:19-32
+    - binder param WF error
+        - idx: 1
+            - general outlives error
+              LHS: 'b
+              RHS: 'a
+              Error:
+                - re and re unify error
+                  LHS: 'b
+                  RHS: 'a
+                  mode: LhsOntoRhs
+                    - requires var: 'b
+                      to outlive: 'a
+
+error: 
+- source info: Simple(ascription_wf.clay:8:5-28)
+  ty and ty region error
+  LHS: Invariant<'?5>
+  RHS: Invariant<'b>
+  mode: RhsOntoLhs
+    - re and re unify error
+      LHS: '?5
+      RHS: 'b
+      mode: Equate
+        - requires var: 'b
+          to outlive: 'a
+
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ MeowTuple<'?8, '?9>
+  RHS: ops::FnOnce<(Invariant<'a>, Invariant<'b>), MeowTuple<'?6, '?7>>
+    - fn impl unsatisfied
+      unify args:
+        - ty and ty region error
+          LHS: (Invariant<'a>, Invariant<'b>)
+          RHS: (Invariant<'?8>, Invariant<'?9>)
+          mode: Equate
+            - re and re unify error
+              LHS: 'b
+              RHS: '?9
+              mode: Equate
+                - requires var: 'b
+                  to outlive: 'a
 
