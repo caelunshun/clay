@@ -1057,7 +1057,7 @@ fn parse_brace_block(p: P) -> Option<AstBlock> {
 }
 
 fn parse_block(p: P) -> AstBlock {
-    let start = p.next_span();
+    let start = p.prev_span();
 
     let mut stmts = Vec::new();
 
@@ -1170,7 +1170,7 @@ fn parse_block(p: P) -> AstBlock {
     };
 
     AstBlock {
-        span: start.to(p.prev_span()),
+        span: start.to(p.next_span()),
         stmts,
         last_expr,
     }

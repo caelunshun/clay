@@ -23,6 +23,7 @@ mod regions {
         taker_regions(hrtb_regions);
 
         // FIXME: Should be rejected.
+        // (requires HRTB universes to be tracked for regions too)
         taker_regions(hrtb_regions::<'_>);
     }
 }

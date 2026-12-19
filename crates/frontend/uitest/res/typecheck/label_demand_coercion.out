@@ -1,0 +1,26 @@
+error: 
+- span: label_demand_coercion.clay:9:9-12:10
+  cannot unify
+  LHS: ()
+  RHS: &'erased ()
+  mode: Equate
+    - structural error
+        - type mismatch
+          LHS: ()
+          RHS: &'erased ()
+
+error: value moved or never initialized! discard(use(move(_3)) :: ()); // Todo
+
+error: 
+- source info: Simple(label_demand_coercion.clay:6:22-26)
+  ty and ty region error
+  LHS: &'?1 ()
+  RHS: &'?8 ()
+  mode: RhsOntoLhs
+    - re and re unify error
+      LHS: '?1
+      RHS: '?8
+      mode: RhsOntoLhs
+        - requires var: 'u1
+          to outlive: 'u2
+

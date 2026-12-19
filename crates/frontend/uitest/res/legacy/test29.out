@@ -1,5 +1,5 @@
 error: 
-- span: test29.clay:5:5-12
+- span: test29.clay:3:41-6:2
   uninstantiated trait not implemented
   LHS: &'gc dyn for<T> Trait<(T,)>
   RHS: for<T> Trait<(T,)>
@@ -19,7 +19,7 @@ error:
         - u(3) T
 
 error: 
-- span: test29.clay:10:5-12
+- span: test29.clay:8:48-11:2
   uninstantiated trait not implemented
   LHS: &'gc dyn for<T> Trait<(u(0) V,)>
   RHS: for<T> Trait<(u(0) V,)>
@@ -39,7 +39,7 @@ error:
         - u(2) T
 
 error: 
-- span: test29.clay:21:28-31
+- span: test29.clay:21:26-33
   cannot unify
   LHS: (&'gc dyn for<T> Trait<(?(2) _,)>,)
   RHS: (&'gc dyn for<T> Trait<(T,)>,)

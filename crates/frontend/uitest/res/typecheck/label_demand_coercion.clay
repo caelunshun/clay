@@ -10,7 +10,5 @@ fn main() {
             out = ();
             break 'a &mut out;
         }
-
-        // FIXME: no return unify error
     };
 }

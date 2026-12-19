@@ -13,8 +13,8 @@ use crate::{
 };
 use balsa::{Obj, ObjPointee as _};
 
-impl BodyCtxt< '_, '_> {
-    pub fn check_block_no_trailing(&mut self, block: Obj< HirBlock>) -> Divergence {
+impl BodyCtxt<'_, '_> {
+    pub fn check_block_no_trailing(&mut self, block: Obj<HirBlock>) -> Divergence {
         let s = self.session();
 
         let mut divergence = Divergence::MayDiverge;
@@ -31,10 +31,7 @@ impl BodyCtxt< '_, '_> {
         divergence
     }
 
-    pub fn create_thir_block_no_trailing(
-        &mut self,
-        block: Obj< HirBlock>,
-    ) -> Obj< ThirBlock> {
+    pub fn create_thir_block_no_trailing(&mut self, block: Obj<HirBlock>) -> Obj<ThirBlock> {
         let s = self.session();
         let builder = self.thir_builder();
 
@@ -48,8 +45,8 @@ impl BodyCtxt< '_, '_> {
 
     pub fn check_block_expr(
         &mut self,
-        expr: Obj< HirExpr>,
-        block: Obj< HirBlock>,
+        expr: Obj<HirExpr>,
+        block: Obj<HirBlock>,
         demand_hint: Option<Ty>,
         divergence: &mut Divergence,
     ) -> ThirExprConfirmedWithTy {
@@ -166,7 +163,7 @@ impl BodyCtxt< '_, '_> {
         }
     }
 
-    pub fn create_thir_block_stmts(&mut self, hir: Obj< HirBlock>) -> Vec<ThirStmt> {
+    pub fn create_thir_block_stmts(&mut self, hir: Obj<HirBlock>) -> Vec<ThirStmt> {
         let s = self.session();
         let builder = self.thir_builder();
 

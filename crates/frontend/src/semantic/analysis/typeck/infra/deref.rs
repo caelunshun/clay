@@ -6,7 +6,7 @@ use crate::{
     utils::salsa::{ListInternExt as _, ValueInternExt as _},
 };
 
-pub fn attempt_deref(ccx: &mut ClauseCx< '_>, curr: Ty) -> Option<Ty> {
+pub fn attempt_deref(ccx: &mut ClauseCx<'_>, curr: Ty) -> Option<Ty> {
     let mut fork = ccx.clone().with_probe_mode();
 
     let res = attempt_deref_clobber_obligations(&mut fork, curr);
@@ -18,10 +18,7 @@ pub fn attempt_deref(ccx: &mut ClauseCx< '_>, curr: Ty) -> Option<Ty> {
     res
 }
 
-pub fn attempt_deref_clobber_obligations(
-    ccx: &mut ClauseCx< '_>,
-    curr: Ty,
-) -> Option<Ty> {
+pub fn attempt_deref_clobber_obligations(ccx: &mut ClauseCx<'_>, curr: Ty) -> Option<Ty> {
     let s = ccx.session();
     let lang_items = ccx.lang_items();
 

@@ -3,8 +3,8 @@ use crate::{
         analysis::typeck::{driver::BodyCtxt, infra::deref::attempt_deref_clobber_obligations},
         infer::{ClauseCx, ClauseFuel, HrtbUniverse, SpannedError},
         syntax::{
-            Divergence, DivergenceJoin, HirExpr, InferTyVarSourceInfo, Mutability, Re,
-            RelationMode, SimpleTyKind, TraitClauseList, TraitParam, TraitSpec, Ty,
+            Divergence, DivergenceAnd, DivergenceJoin, HirExpr, InferTyVarSourceInfo, Mutability,
+            Re, RelationMode, SimpleTyKind, TraitClauseList, TraitParam, TraitSpec, Ty,
             TyAndDivergence, TyKind, TyOrRe,
         },
     },
@@ -21,6 +21,18 @@ impl BodyCtxt<'_, '_> {
         match demand {
             Some(demand) => self.check_expr_demand(expr, demand),
             None => self.check_expr_inner(expr, None),
+        }
+    }
+
+    pub fn check_exprs(
+        &mut self,
+        exprs: impl IntoIterator<Item = Obj<HirExpr>>,
+        join: DivergenceJoin,
+        demand: Option<Ty>,
+    ) -> TyAndDivergence {
+        match demand {
+            Some(demand) => self.check_exprs_demand(exprs, join, demand),
+            None => self.check_exprs_equate(exprs, join),
         }
     }
 
@@ -57,6 +69,22 @@ impl BodyCtxt<'_, '_> {
         let output = self.apply_coercions(&exprs, glb);
 
         TyAndDivergence::new(output, divergence)
+    }
+
+    pub fn check_exprs_demand(
+        &mut self,
+        exprs: impl IntoIterator<Item = Obj<HirExpr>>,
+        join: DivergenceJoin,
+        demand: Ty,
+    ) -> DivergenceAnd<Ty> {
+        let mut divergence = join.default_divergence();
+
+        for expr in exprs {
+            self.check_expr_demand(expr, demand)
+                .join(join, &mut divergence);
+        }
+
+        TyAndDivergence::new(demand, divergence)
     }
 
     pub fn check_expr_demand(&mut self, expr: Obj<HirExpr>, demand: Ty) -> TyAndDivergence {

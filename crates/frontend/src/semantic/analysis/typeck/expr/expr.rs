@@ -2,22 +2,18 @@ use crate::{
     base::Diag,
     semantic::{
         analysis::typeck::driver::BodyCtxt,
-        infer::{
-            ClauseFuel, ClauseImportEnv, ClausePrettyFmtOpts, FixArity, GenericSubst, HrtbUniverse,
-            SpannedError,
-        },
+        infer::{ClauseImportEnv, ClausePrettyFmtOpts, FixArity, GenericSubst, HrtbUniverse},
         syntax::{
             AdtCtorFieldIdx, AdtCtorSyntax, AdtInstance, Divergence, DivergenceJoin, DynSiteIdx,
             FnInstanceInner, FnOwner, HirExpr, HirExprKind, HirLabelledBlock, HirMatchArm,
             HirRangeExpr, HirStructExpr, InferTyVarSourceInfo, LabelTargetKind, Re, SigAdtInstance,
-            SimpleTyKind, ThirBlock, ThirBlockTrailing, ThirExpr, ThirExprKind, ThirMatchArm,
-            ThirStmt, ThirStructField, TraitParam, TraitSpec, Ty, TyAndDivergence, TyKind, TyOrRe,
-            UniversalTy, UniversalTyRootSourceInfo,
+            SimpleTyKind, ThirExprKind, ThirMatchArm, ThirStructField, Ty, TyAndDivergence, TyKind,
+            TyOrRe, UniversalTy, UniversalTyRootSourceInfo,
         },
     },
-    utils::salsa::{ListIntern, ListInternExt as _, ValueIntern as _, ValueInternExt as _},
+    utils::salsa::{ListInternExt as _, ValueIntern as _, ValueInternExt as _},
 };
-use balsa::{LateInit, Obj, ObjIterExt, ObjPointee as _};
+use balsa::{Obj, ObjIterExt};
 
 impl BodyCtxt<'_, '_> {
     pub fn check_expr_inner(
@@ -191,96 +187,9 @@ impl BodyCtxt<'_, '_> {
                     ),
                 }
             }
-            HirExprKind::If {
-                cond,
-                truthy,
-                falsy,
-            } => {
-                self.check_expr_demand(cond, TyKind::Simple(SimpleTyKind::Bool).intern(s))
-                    .and_do(&mut divergence);
-
-                // TODO: Flatten
-                let ty = self
-                    .check_exprs_equate(
-                        [Some(truthy), falsy].into_iter().flatten(),
-                        DivergenceJoin::Choice,
-                    )
-                    .and_do(&mut divergence);
-
-                self.put_thir_expr(expr, ty, move |bcx| ThirExprKind::If {
-                    cond: bcx.confirm_thir_expr_post(cond),
-                    truthy: bcx.confirm_thir_expr_post(truthy),
-                    falsy: bcx.confirm_opt_thir_expr_post(falsy),
-                })
-            }
+            HirExprKind::If { .. } => self.check_expr_if(expr, demand_hint, &mut divergence),
             HirExprKind::While(cond, block) => {
-                self.check_expr_demand(cond, TyKind::Simple(SimpleTyKind::Bool).intern(s))
-                    .and_do(&mut divergence);
-
-                self.check_block_no_trailing(block);
-
-                let ty = TyKind::Tuple(ListIntern::new_empty(s)).intern(s);
-
-                self.put_thir_expr(expr, ty, move |bcx| {
-                    let s = bcx.session();
-                    let builder = bcx.thir_builder();
-
-                    let span = expr.r(s).span;
-
-                    let unit_ty = bcx.ccx_mut().export(
-                        span,
-                        TyKind::Tuple(ListIntern::new_empty(s)).intern::<Ty>(s),
-                    );
-
-                    ThirExprKind::Loop(
-                        ThirBlock {
-                            span,
-                            stmts: [ThirStmt::Expr(
-                                ThirExpr {
-                                    span,
-                                    ty: unit_ty,
-                                    kind: LateInit::new(ThirExprKind::If {
-                                        cond: bcx.confirm_thir_expr_post(cond),
-                                        truthy: ThirExpr {
-                                            span,
-                                            ty: unit_ty,
-                                            kind: LateInit::new(ThirExprKind::Block(
-                                                ThirBlock {
-                                                    span: block.r(s).span,
-                                                    stmts: bcx.create_thir_block_stmts(block),
-                                                    last_expr: ThirBlockTrailing::Present(
-                                                        bcx.create_thir_unit_ctor(block.r(s).span),
-                                                    ),
-                                                }
-                                                .alloc_obj(builder),
-                                            )),
-                                        }
-                                        .alloc_obj(builder),
-                                        falsy: Some(
-                                            ThirExpr {
-                                                span,
-                                                ty: bcx.ccx_mut().export(
-                                                    span,
-                                                    TyKind::Simple(SimpleTyKind::Never)
-                                                        .intern::<Ty>(s),
-                                                ),
-                                                kind: LateInit::new(ThirExprKind::Break(
-                                                    bcx.confirm_thir_expr_post(expr),
-                                                    bcx.create_thir_unit_ctor(span),
-                                                )),
-                                            }
-                                            .alloc_obj(builder),
-                                        ),
-                                    }),
-                                }
-                                .alloc_obj(builder),
-                            )]
-                            .into(),
-                            last_expr: ThirBlockTrailing::MissingNotApplicable,
-                        }
-                        .alloc_obj(builder),
-                    )
-                })
+                self.check_expr_while(expr, cond, block, &mut divergence)
             }
             HirExprKind::Let(pat, scrutinee_expr) => {
                 let scrutinee = self
@@ -298,43 +207,7 @@ impl BodyCtxt<'_, '_> {
                 })
             }
             HirExprKind::ForLoop { pat, iter, body } => {
-                let iter_ty = self.check_expr(iter, None).and_do(&mut divergence);
-                let elem_ty = self.ccx_mut().fresh_ty_infer(
-                    HrtbUniverse::ROOT,
-                    InferTyVarSourceInfo::ForLoopElem {
-                        span: pat.r(s).span,
-                    },
-                );
-                let into_iter_trait = lang_items.into_iterator_trait().unwrap();
-
-                self.ccx_mut()
-                    .oblige_ty_meets_trait_instantiated(
-                        ClauseFuel::new(),
-                        HrtbUniverse::ROOT,
-                        iter_ty,
-                        TraitSpec {
-                            def: into_iter_trait,
-                            params: [
-                                TraitParam::Unspecified(ListIntern::new_empty(s)),
-                                TraitParam::Equals(TyOrRe::Ty(elem_ty)),
-                            ]
-                            .intern_iter(s),
-                        },
-                    )
-                    // TODO
-                    .map({
-                        let span = iter.r(s).span;
-                        move |_ccx, error| SpannedError(span, error)
-                    })
-                    .report_loud();
-
-                self.check_pat_demand(pat, elem_ty, None);
-
-                self.check_block_no_trailing(body);
-
-                let ty = TyKind::Tuple(ListIntern::new_empty(s)).intern(s);
-
-                self.put_thir_expr(expr, ty, |bcx| todo!())
+                self.check_expr_for(expr, pat, iter, body, &mut divergence)
             }
             HirExprKind::Loop(block) => {
                 let label = HirLabelledBlock {

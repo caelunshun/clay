@@ -1,5 +1,5 @@
 error: 
-- span: block_missing_trailing_expr.clay:1:18-18
+- span: block_missing_trailing_expr.clay:1:17-19
   cannot unify
   LHS: u32
   RHS: ()
