@@ -9,7 +9,7 @@ error:
           var: ?(3) _
           occurs in: CycleBuilder<?(3) _>
 
-error: oh no! _4 = call(move(_5), [move(_2), move(_2)]) goto bb8v1 unwind bb9v1; // Todo
+error: value moved or never initialized! _4 = call(move(_5), [move(_2), move(_2)]) goto bb8v1 unwind bb9v1; // Todo
 
 error: 
 - source info: Todo

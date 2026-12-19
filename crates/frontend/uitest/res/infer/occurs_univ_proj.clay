@@ -7,7 +7,9 @@ struct CycleBuilder<Q>;
 impl<Q> CycleBuilder<Q> {
     fn bind_q<'a: &shorter Self>(&'a self, _: Q) {}
 
-    fn make_proj_of_q<'a: &shorter Self, T: Projector<Q>>(&'a self) -> <T as Projector<Q>>::Assoc {}
+    fn make_proj_of_q<'a: &shorter Self, T: Projector<Q>>(&'a self) -> <T as Projector<Q>>::Assoc {
+        loop {}
+    }
 }
 
 fn main<T: for<V> Projector<V>>() {

@@ -1,4 +1,4 @@
-error: oh no! _7 = (move(_3), move(_5), move(_3)); // Simple(reused_name.clay:2:21-30)
+error: value moved or never initialized! _7 = (move(_3), move(_5), move(_3)); // Simple(reused_name.clay:2:21-30)
 
 error: identifier `a` is bound more than once in the same pattern
   ┌─ reused_name.clay:1:17

@@ -9,17 +9,17 @@ error:
           LHS: f32 | f64
           RHS: str
 
-error: oh no! _25 = call(move(_26), [move(_2)]) goto bb34v1 unwind bb35v1; // Todo
+error: value moved or never initialized! _25 = call(move(_26), [move(_2)]) goto bb34v1 unwind bb35v1; // Todo
 
-error: oh no! _29 = call(move(_30), [move(_2)]) goto bb41v1 unwind bb42v1; // Todo
+error: value moved or never initialized! _29 = call(move(_30), [move(_2)]) goto bb41v1 unwind bb42v1; // Todo
 
-error: oh no! _28 = call(move(_22), [move(_29), move(_31)]) goto bb43v1 unwind bb44v1; // Todo
+error: value moved or never initialized! _28 = call(move(_22), [move(_29), move(_31)]) goto bb43v1 unwind bb44v1; // Todo
 
-error: oh no! _36 = call(move(_37), [move(_2)]) goto bb52v1 unwind bb53v1; // Todo
+error: value moved or never initialized! _36 = call(move(_37), [move(_2)]) goto bb52v1 unwind bb53v1; // Todo
 
-error: oh no! _40 = call(move(_41), [move(_2)]) goto bb59v1 unwind bb60v1; // Todo
+error: value moved or never initialized! _40 = call(move(_41), [move(_2)]) goto bb59v1 unwind bb60v1; // Todo
 
-error: oh no! _39 = call(move(_33), [move(_40), move(_42)]) goto bb61v1 unwind bb62v1; // Todo
+error: value moved or never initialized! _39 = call(move(_33), [move(_40), move(_42)]) goto bb61v1 unwind bb62v1; // Todo
 
 error: 
 - source info: Todo

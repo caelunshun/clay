@@ -30,3 +30,35 @@ error:
                     - requires var: 'a
                       to outlive: 'b + 'c
 
+error: 
+- bad generics
+  span: ty_outlives_complex.clay:7:5-48
+    - binder param WF error
+        - idx: 0
+            - general outlives error
+              LHS: &'d ()
+              RHS: (&'a (), &'b ())
+              Error:
+                - re and re unify error
+                  LHS: 'd
+                  RHS: 'a + 'b
+                  mode: LhsOntoRhs
+                    - requires var: 'd
+                      to outlive: 'b + 'a
+
+error: 
+- bad generics
+  span: ty_outlives_complex.clay:8:5-58
+    - binder param WF error
+        - idx: 0
+            - general outlives error
+              LHS: (&'a (), &'b ())
+              RHS: (&'c (), &'b ())
+              Error:
+                - re and re unify error
+                  LHS: 'a + 'b
+                  RHS: 'c + 'b
+                  mode: LhsOntoRhs
+                    - requires var: 'a
+                      to outlive: 'b + 'c
+

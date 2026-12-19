@@ -94,3 +94,99 @@ error:
                     - requires var: 'e
                       to outlive: 'universal(u(0) U)
 
+error: 
+- bad generics
+  span: generic_lower_upper.clay:16:5-33
+    - binder param WF error
+        - idx: 0
+            - general outlives error
+              LHS: u(0) U
+              RHS: &'c ()
+              Error:
+                - re and re unify error
+                  LHS: 'universal(u(0) U)
+                  RHS: 'c
+                  mode: LhsOntoRhs
+                    - requires var: 'universal(u(0) U)
+                      to outlive: 'c
+
+error: 
+- bad generics
+  span: generic_lower_upper.clay:17:5-33
+    - binder param WF error
+        - idx: 0
+            - general outlives error
+              LHS: &'c ()
+              RHS: u(0) U
+              Error:
+                - re and re unify error
+                  LHS: 'c
+                  RHS: 'universal(u(0) U)
+                  mode: LhsOntoRhs
+                    - requires var: 'c
+                      to outlive: 'universal(u(0) U)
+
+error: 
+- bad generics
+  span: generic_lower_upper.clay:19:5-33
+    - binder param WF error
+        - idx: 0
+            - general outlives error
+              LHS: u(0) U
+              RHS: &'a ()
+              Error:
+                - re and re unify error
+                  LHS: 'universal(u(0) U)
+                  RHS: 'a
+                  mode: LhsOntoRhs
+                    - requires var: 'universal(u(0) U)
+                      to outlive: 'a
+
+error: 
+- bad generics
+  span: generic_lower_upper.clay:20:5-33
+    - binder param WF error
+        - idx: 0
+            - general outlives error
+              LHS: u(0) U
+              RHS: &'b ()
+              Error:
+                - re and re unify error
+                  LHS: 'universal(u(0) U)
+                  RHS: 'b
+                  mode: LhsOntoRhs
+                    - requires var: 'universal(u(0) U)
+                      to outlive: 'b
+
+error: 
+- bad generics
+  span: generic_lower_upper.clay:21:5-33
+    - binder param WF error
+        - idx: 0
+            - general outlives error
+              LHS: &'d ()
+              RHS: u(0) U
+              Error:
+                - re and re unify error
+                  LHS: 'd
+                  RHS: 'universal(u(0) U)
+                  mode: LhsOntoRhs
+                    - requires var: 'd
+                      to outlive: 'universal(u(0) U)
+
+error: 
+- bad generics
+  span: generic_lower_upper.clay:22:5-33
+    - binder param WF error
+        - idx: 0
+            - general outlives error
+              LHS: &'e ()
+              RHS: u(0) U
+              Error:
+                - re and re unify error
+                  LHS: 'e
+                  RHS: 'universal(u(0) U)
+                  mode: LhsOntoRhs
+                    - requires var: 'e
+                      to outlive: 'universal(u(0) U)
+

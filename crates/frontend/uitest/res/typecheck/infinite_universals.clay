@@ -48,7 +48,7 @@ fn uhh<'a, 'b, T: Meow>() {
     // Should be rejected.
     eq(T::get_universal::<'a, u32>(), T::get_universal::<'a, i32>());
 
-    // FIXME: Should be rejected.
+    // Should be rejected.
     eq(T::get_universal::<'a, u32>(), T::get_universal::<'b, u32>());
 
     // Should be accepted.

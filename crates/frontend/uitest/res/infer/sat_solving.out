@@ -1,108 +1,108 @@
-error: oh no! _7 = call(move(_8), [move(_3)]) goto bb15v1 unwind bb16v1; // Todo
+error: value moved or never initialized! _7 = call(move(_8), [move(_3)]) goto bb15v1 unwind bb16v1; // Todo
 
-error: oh no! _15 = call(move(_16), [move(_11)]) goto bb31v1 unwind bb32v1; // Todo
+error: value moved or never initialized! _15 = call(move(_16), [move(_11)]) goto bb31v1 unwind bb32v1; // Todo
 
-error: oh no! _23 = call(move(_24), [move(_19)]) goto bb47v1 unwind bb48v1; // Todo
+error: value moved or never initialized! _23 = call(move(_24), [move(_19)]) goto bb47v1 unwind bb48v1; // Todo
 
-error: oh no! _31 = call(move(_32), [move(_27)]) goto bb63v1 unwind bb64v1; // Todo
+error: value moved or never initialized! _31 = call(move(_32), [move(_27)]) goto bb63v1 unwind bb64v1; // Todo
 
-error: oh no! _33 = call(move(_34), [move(_27)]) goto bb68v1 unwind bb69v1; // Todo
+error: value moved or never initialized! _33 = call(move(_34), [move(_27)]) goto bb68v1 unwind bb69v1; // Todo
 
-error: oh no! _41 = call(move(_42), [move(_37)]) goto bb84v1 unwind bb85v1; // Todo
+error: value moved or never initialized! _41 = call(move(_42), [move(_37)]) goto bb84v1 unwind bb85v1; // Todo
 
-error: oh no! _43 = call(move(_44), [move(_37)]) goto bb89v1 unwind bb90v1; // Todo
+error: value moved or never initialized! _43 = call(move(_44), [move(_37)]) goto bb89v1 unwind bb90v1; // Todo
 
-error: oh no! _45 = call(move(_46), [move(_3), move(_11), move(_19), move(_27), move(_37)]) goto bb94v1 unwind bb95v1; // Todo
+error: value moved or never initialized! _45 = call(move(_46), [move(_3), move(_11), move(_19), move(_27), move(_37)]) goto bb94v1 unwind bb95v1; // Todo
 
-error: oh no! _45 = call(move(_46), [move(_3), move(_11), move(_19), move(_27), move(_37)]) goto bb94v1 unwind bb95v1; // Todo
+error: value moved or never initialized! _45 = call(move(_46), [move(_3), move(_11), move(_19), move(_27), move(_37)]) goto bb94v1 unwind bb95v1; // Todo
 
-error: oh no! _45 = call(move(_46), [move(_3), move(_11), move(_19), move(_27), move(_37)]) goto bb94v1 unwind bb95v1; // Todo
+error: value moved or never initialized! _45 = call(move(_46), [move(_3), move(_11), move(_19), move(_27), move(_37)]) goto bb94v1 unwind bb95v1; // Todo
 
-error: oh no! _45 = call(move(_46), [move(_3), move(_11), move(_19), move(_27), move(_37)]) goto bb94v1 unwind bb95v1; // Todo
+error: value moved or never initialized! _45 = call(move(_46), [move(_3), move(_11), move(_19), move(_27), move(_37)]) goto bb94v1 unwind bb95v1; // Todo
 
-error: oh no! _45 = call(move(_46), [move(_3), move(_11), move(_19), move(_27), move(_37)]) goto bb94v1 unwind bb95v1; // Todo
+error: value moved or never initialized! _45 = call(move(_46), [move(_3), move(_11), move(_19), move(_27), move(_37)]) goto bb94v1 unwind bb95v1; // Todo
 
 error: 
 - source info: Todo
   instantiated trait not implemented
-  LHS: fn @ <Binder<'?59>>::longer<'?61, 'c_t>
-  RHS: ops::FnOnce<(Binder<'?50>,), ()>
+  LHS: fn @ <Binder<'?75>>::longer<'?78, 'c_t>
+  RHS: ops::FnOnce<(Binder<'?64>,), ()>
     - no suitable impl met
 
 error: 
 - source info: Todo
   instantiated trait not implemented
-  LHS: fn @ <Binder<'?56>>::longer<'?58, 'b_f>
-  RHS: ops::FnOnce<(Binder<'?50>,), ()>
+  LHS: fn @ <Binder<'?71>>::longer<'?74, 'b_f>
+  RHS: ops::FnOnce<(Binder<'?64>,), ()>
     - no suitable impl met
 
 error: 
 - source info: Todo
   instantiated trait not implemented
-  LHS: fn @ <Binder<'?53>>::longer<'?55, 'a_f>
-  RHS: ops::FnOnce<(Binder<'?50>,), ()>
+  LHS: fn @ <Binder<'?67>>::longer<'?70, 'a_f>
+  RHS: ops::FnOnce<(Binder<'?64>,), ()>
     - no suitable impl met
 
 error: 
 - source info: Todo
   instantiated trait not implemented
-  LHS: fn @ <Binder<'?45>>::longer<'?47, 'c_t>
-  RHS: ops::FnOnce<(Binder<'?36>,), ()>
+  LHS: fn @ <Binder<'?57>>::longer<'?60, 'c_t>
+  RHS: ops::FnOnce<(Binder<'?46>,), ()>
     - no suitable impl met
 
 error: 
 - source info: Todo
   instantiated trait not implemented
-  LHS: fn @ <Binder<'?42>>::longer<'?44, 'b_f>
-  RHS: ops::FnOnce<(Binder<'?36>,), ()>
+  LHS: fn @ <Binder<'?53>>::longer<'?56, 'b_f>
+  RHS: ops::FnOnce<(Binder<'?46>,), ()>
     - no suitable impl met
 
 error: 
 - source info: Todo
   instantiated trait not implemented
-  LHS: fn @ <Binder<'?39>>::longer<'?41, 'a_t>
-  RHS: ops::FnOnce<(Binder<'?36>,), ()>
+  LHS: fn @ <Binder<'?49>>::longer<'?52, 'a_t>
+  RHS: ops::FnOnce<(Binder<'?46>,), ()>
     - no suitable impl met
 
 error: 
 - source info: Todo
   instantiated trait not implemented
-  LHS: fn @ <Binder<'?31>>::longer<'?33, 'c_f>
-  RHS: ops::FnOnce<(Binder<'?25>,), ()>
+  LHS: fn @ <Binder<'?39>>::longer<'?42, 'c_f>
+  RHS: ops::FnOnce<(Binder<'?32>,), ()>
     - no suitable impl met
 
 error: 
 - source info: Todo
   instantiated trait not implemented
-  LHS: fn @ <Binder<'?28>>::longer<'?30, 'c_t>
-  RHS: ops::FnOnce<(Binder<'?25>,), ()>
+  LHS: fn @ <Binder<'?35>>::longer<'?38, 'c_t>
+  RHS: ops::FnOnce<(Binder<'?32>,), ()>
     - no suitable impl met
 
 error: 
 - source info: Todo
   instantiated trait not implemented
-  LHS: fn @ <Binder<'?20>>::longer<'?22, 'b_f>
-  RHS: ops::FnOnce<(Binder<'?14>,), ()>
+  LHS: fn @ <Binder<'?25>>::longer<'?28, 'b_f>
+  RHS: ops::FnOnce<(Binder<'?18>,), ()>
     - no suitable impl met
 
 error: 
 - source info: Todo
   instantiated trait not implemented
-  LHS: fn @ <Binder<'?17>>::longer<'?19, 'b_t>
-  RHS: ops::FnOnce<(Binder<'?14>,), ()>
+  LHS: fn @ <Binder<'?21>>::longer<'?24, 'b_t>
+  RHS: ops::FnOnce<(Binder<'?18>,), ()>
     - no suitable impl met
 
 error: 
 - source info: Todo
   instantiated trait not implemented
-  LHS: fn @ <Binder<'?9>>::longer<'?11, 'a_f>
-  RHS: ops::FnOnce<(Binder<'?3>,), ()>
+  LHS: fn @ <Binder<'?11>>::longer<'?14, 'a_f>
+  RHS: ops::FnOnce<(Binder<'?4>,), ()>
     - no suitable impl met
 
 error: 
 - source info: Todo
   instantiated trait not implemented
-  LHS: fn @ <Binder<'?6>>::longer<'?8, 'a_t>
-  RHS: ops::FnOnce<(Binder<'?3>,), ()>
+  LHS: fn @ <Binder<'?7>>::longer<'?10, 'a_t>
+  RHS: ops::FnOnce<(Binder<'?4>,), ()>
     - no suitable impl met
 

@@ -165,3 +165,27 @@ error:
                                               LHS: u32
                                               RHS: i32
 
+error: 
+- projection failed
+  span: infinite_universals.clay:49:35-37
+    - trait spec resolution error
+      self ty: u(100) <u(0) T as Meow>::Generator
+      spec: UhOh<'?1, u32>
+        - instantiated trait not implemented
+          LHS: u(100) <u(0) T as Meow>::Generator
+          RHS: UhOh<'?1, u32, Output = u(32) <u(29) <u(0) T as Meow>::Generator as UhOh<'?11, i32>>::Output>
+            - inherent unsatisfied
+              LHS: for<T, a> UhOh<'a, T>
+              RHS: UhOh<'?1, u32, Output = u(32) <u(29) <u(0) T as Meow>::Generator as UhOh<'?11, i32>>::Output>
+              LHS instantiated: UhOh<'?18, u32>
+              Culprits:
+                - idx: 2
+                    - cannot unify
+                      LHS: u(106) <u(100) <u(0) T as Meow>::Generator as UhOh<'?18, u32>>::Output
+                      RHS: u(32) <u(29) <u(0) T as Meow>::Generator as UhOh<'?11, i32>>::Output
+                      mode: Equate
+                        - structural error
+                            - type mismatch
+                              LHS: u32
+                              RHS: i32
+

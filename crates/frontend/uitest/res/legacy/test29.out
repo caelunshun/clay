@@ -31,6 +31,14 @@ error:
         - no suitable impl met
 
 error: 
+- HRTB not covered
+  span: test29.clay:8:36-47
+    - missing coverings
+      in Trait<(u(0) V,)>
+      of...
+        - u(2) T
+
+error: 
 - span: test29.clay:21:28-31
   cannot unify
   LHS: (&'gc dyn for<T> Trait<(?(2) _,)>,)
@@ -40,5 +48,37 @@ error:
         - infer ty leaks HRTB var
           var: ?(2) _
 
-error: oh no! _0 = use(move(_3)); // Simple(test29.clay:22:5-10)
+error: value moved or never initialized! _0 = use(move(_3)); // Simple(test29.clay:22:5-10)
+
+error: 
+- HRTB not covered
+  span: test29.clay:20:9-12
+    - missing coverings
+      in Trait<((),)>
+      of...
+        - u(13) T
+
+error: 
+- HRTB not covered
+  span: test29.clay:20:15-28
+    - missing coverings
+      in Trait<((),)>
+      of...
+        - u(11) T
+
+error: 
+- HRTB not covered
+  span: test29.clay:20:19-26
+    - missing coverings
+      in Trait<((),)>
+      of...
+        - u(9) T
+
+error: 
+- HRTB not covered
+  span: test29.clay:20:9-12
+    - missing coverings
+      in Trait<((),)>
+      of...
+        - u(15) T
 

@@ -22,6 +22,90 @@ error:
 
 error: 
 - projection failed
+  span: test25.clay:9:19-20
+    - trait spec resolution error
+      self ty: u(0) T
+      spec: Meow
+        - instantiated trait not implemented
+          LHS: u(0) T
+          LHS elaboration:
+            - clauses:
+                - ready
+                  binder: Meow
+          RHS: Meow<Out = i32>
+            - inherent unsatisfied
+              LHS: Meow
+              RHS: Meow<Out = i32>
+              LHS instantiated: Meow
+              Culprits:
+                - idx: 0
+                    - cannot unify
+                      LHS: u(1) <u(0) T as Meow>::Out
+                      RHS: i32
+                      mode: Equate
+                        - structural error
+                            - type mismatch
+                              LHS: u(1) <u(0) T as Meow>::Out
+                              RHS: i32
+
+error: 
+- projection failed
+  span: test25.clay:9:19-20
+    - trait spec resolution error
+      self ty: u(0) T
+      spec: Meow
+        - instantiated trait not implemented
+          LHS: u(0) T
+          LHS elaboration:
+            - clauses:
+                - ready
+                  binder: Meow
+          RHS: Meow<Out = i32>
+            - inherent unsatisfied
+              LHS: Meow
+              RHS: Meow<Out = i32>
+              LHS instantiated: Meow
+              Culprits:
+                - idx: 0
+                    - cannot unify
+                      LHS: u(2) <u(0) T as Meow>::Out
+                      RHS: i32
+                      mode: Equate
+                        - structural error
+                            - type mismatch
+                              LHS: u(2) <u(0) T as Meow>::Out
+                              RHS: i32
+
+error: 
+- projection failed
+  span: test25.clay:9:28-32
+    - trait spec resolution error
+      self ty: u(0) T
+      spec: Meow
+        - instantiated trait not implemented
+          LHS: u(0) T
+          LHS elaboration:
+            - clauses:
+                - ready
+                  binder: Meow
+          RHS: Meow<Out = i32>
+            - inherent unsatisfied
+              LHS: Meow
+              RHS: Meow<Out = i32>
+              LHS instantiated: Meow
+              Culprits:
+                - idx: 0
+                    - cannot unify
+                      LHS: u(5) <u(0) T as Meow>::Out
+                      RHS: i32
+                      mode: Equate
+                        - structural error
+                            - type mismatch
+                              LHS: u(5) <u(0) T as Meow>::Out
+                              RHS: i32
+
+error: 
+- projection failed
   span: test25.clay:13:52-56
     - trait spec resolution error
       self ty: u(0) T
@@ -53,4 +137,16 @@ error:
               RHS: Meow<Out = ?(2) <u(0) T as Meow>::Out>
                 - cannot progress
                   elab still resolving
+
+error: 
+- projection failed
+  span: test25.clay:13:52-56
+    - trait spec resolution error
+      self ty: u(0) T
+      spec: Meow
+        - instantiated trait not implemented
+          LHS: u(0) T
+          RHS: Meow<Out = i32>
+            - cannot progress
+              elab still resolving
 
