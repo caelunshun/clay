@@ -9,11 +9,25 @@ error:
           var: ?(6) _
           occurs in: u(1) <u(0) T as Projector<?(6) _>>::Assoc
 
+error: oh no! _4 = call(move(_5), [move(_2), move(_6)]) goto bb10v1 unwind bb9v1; // Todo
+
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ <CycleBuilder<<error>>>::bind_q
+  RHS: ops::FnOnce<(CycleBuilder<<error>>, ?(0) <u(0) T as Projector<<error>>>::Assoc), ()>
+    - no suitable impl met
+
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ <CycleBuilder<<error>>>::make_proj_of_q<'?2, u(0) T>
+  RHS: ops::FnOnce<(CycleBuilder<<error>>,), ?(0) <u(0) T as Projector<<error>>>::Assoc>
+    - no suitable impl met
+
 error: type hints required for this type
    ┌─ occurs_univ_proj.clay:14:9
    │
 14 │     let foo = CycleBuilder::<_>;
    │         ^^^
-
-error: oh no! _4 = call(move(_5), [move(_2), move(_6)]) goto bb10v1 unwind bb9v1; // Todo
 

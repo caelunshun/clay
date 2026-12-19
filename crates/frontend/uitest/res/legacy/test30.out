@@ -1,0 +1,18 @@
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ meow
+  RHS: ops::FnOnce<(&'?4 u32, &'?8 u32), &'?11 u32>
+    - fn impl unsatisfied
+      unify output:
+        - ty and ty region error
+          LHS: &'?11 u32
+          RHS: &'?23 u32
+          mode: Equate
+            - re and re unify error
+              LHS: '?11
+              RHS: '?23
+              mode: Equate
+                - requires var: 'u5
+                  to outlive: 
+

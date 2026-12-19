@@ -62,3 +62,106 @@ error:
           LHS: i32
           RHS: u32
 
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ <u(0) T as Meow>::get_universal<'b, u32>
+  RHS: ops::FnOnce<(), u(18) <u(15) <u(0) T as Meow>::Generator as UhOh<'?9, u32>>::Output>
+    - fn impl unsatisfied
+      resolve fn:
+        - fn instance resolution error
+          instance: fn @ <u(0) T as Meow>::get_universal<'b, u32>
+            - trait fn unsatisfied
+              sig import error:
+                - projection failed
+                  span: infinite_universals.clay:14:48-59
+                    - trait spec resolution error
+                      self ty: u(15) <u(0) T as Meow>::Generator
+                      spec: UhOh<'b, u32>
+                        - instantiated trait not implemented
+                          LHS: u(15) <u(0) T as Meow>::Generator
+                          RHS: UhOh<'b, u32, Output = u(18) <u(15) <u(0) T as Meow>::Generator as UhOh<'?9, u32>>::Output>
+                            - inherent unsatisfied
+                              LHS: for<T, a> UhOh<'a, T>
+                              RHS: UhOh<'b, u32, Output = u(18) <u(15) <u(0) T as Meow>::Generator as UhOh<'?9, u32>>::Output>
+                              LHS instantiated: UhOh<'?9, u32>
+                              Culprits:
+                                - idx: 0
+                                    - re and re unify error
+                                      LHS: '?9
+                                      RHS: 'b
+                                      mode: Equate
+                                        - requires var: 'universal(u(18) <u(15) <u(0) T as Meow>::Generator as UhOh<'?9, u32>>::Output)
+                                          to outlive: 'b + 'universal(u(15) <u(0) T as Meow>::Generator)
+
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ <u(0) T as Meow>::get_universal<'a, u32>
+  RHS: ops::FnOnce<(), u(18) <u(15) <u(0) T as Meow>::Generator as UhOh<'?9, u32>>::Output>
+    - fn impl unsatisfied
+      resolve fn:
+        - fn instance resolution error
+          instance: fn @ <u(0) T as Meow>::get_universal<'a, u32>
+            - trait fn unsatisfied
+              sig import error:
+                - projection failed
+                  span: infinite_universals.clay:14:48-59
+                    - trait spec resolution error
+                      self ty: u(20) <u(0) T as Meow>::Generator
+                      spec: UhOh<'a, u32>
+                        - instantiated trait not implemented
+                          LHS: u(20) <u(0) T as Meow>::Generator
+                          RHS: UhOh<'a, u32, Output = u(18) <u(15) <u(0) T as Meow>::Generator as UhOh<'?9, u32>>::Output>
+                            - inherent unsatisfied
+                              LHS: for<T, a> UhOh<'a, T>
+                              RHS: UhOh<'a, u32, Output = u(18) <u(15) <u(0) T as Meow>::Generator as UhOh<'?9, u32>>::Output>
+                              LHS instantiated: UhOh<'?10, u32>
+                              Culprits:
+                                - idx: 2
+                                    - cannot unify
+                                      LHS: u(25) <u(20) <u(0) T as Meow>::Generator as UhOh<'?10, u32>>::Output
+                                      RHS: u(18) <u(15) <u(0) T as Meow>::Generator as UhOh<'?9, u32>>::Output
+                                      mode: Equate
+                                        - region error
+                                            - re and re unify error
+                                              LHS: '?10
+                                              RHS: '?9
+                                              mode: Equate
+                                                - requires var: 'b
+                                                  to outlive: 
+
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ <u(0) T as Meow>::get_universal<'a, u32>
+  RHS: ops::FnOnce<(), u(32) <u(29) <u(0) T as Meow>::Generator as UhOh<'?11, i32>>::Output>
+    - fn impl unsatisfied
+      resolve fn:
+        - fn instance resolution error
+          instance: fn @ <u(0) T as Meow>::get_universal<'a, u32>
+            - trait fn unsatisfied
+              sig import error:
+                - projection failed
+                  span: infinite_universals.clay:14:48-59
+                    - trait spec resolution error
+                      self ty: u(34) <u(0) T as Meow>::Generator
+                      spec: UhOh<'a, u32>
+                        - instantiated trait not implemented
+                          LHS: u(34) <u(0) T as Meow>::Generator
+                          RHS: UhOh<'a, u32, Output = u(32) <u(29) <u(0) T as Meow>::Generator as UhOh<'?11, i32>>::Output>
+                            - inherent unsatisfied
+                              LHS: for<T, a> UhOh<'a, T>
+                              RHS: UhOh<'a, u32, Output = u(32) <u(29) <u(0) T as Meow>::Generator as UhOh<'?11, i32>>::Output>
+                              LHS instantiated: UhOh<'?12, u32>
+                              Culprits:
+                                - idx: 2
+                                    - cannot unify
+                                      LHS: u(39) <u(34) <u(0) T as Meow>::Generator as UhOh<'?12, u32>>::Output
+                                      RHS: u(32) <u(29) <u(0) T as Meow>::Generator as UhOh<'?11, i32>>::Output
+                                      mode: Equate
+                                        - structural error
+                                            - type mismatch
+                                              LHS: u32
+                                              RHS: i32
+

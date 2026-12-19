@@ -22,3 +22,87 @@ error: oh no! _45 = call(move(_46), [move(_3), move(_11), move(_19), move(_27), 
 
 error: oh no! _45 = call(move(_46), [move(_3), move(_11), move(_19), move(_27), move(_37)]) goto bb94v1 unwind bb95v1; // Todo
 
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ <Binder<'?59>>::longer<'?61, 'c_t>
+  RHS: ops::FnOnce<(Binder<'?50>,), ()>
+    - no suitable impl met
+
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ <Binder<'?56>>::longer<'?58, 'b_f>
+  RHS: ops::FnOnce<(Binder<'?50>,), ()>
+    - no suitable impl met
+
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ <Binder<'?53>>::longer<'?55, 'a_f>
+  RHS: ops::FnOnce<(Binder<'?50>,), ()>
+    - no suitable impl met
+
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ <Binder<'?45>>::longer<'?47, 'c_t>
+  RHS: ops::FnOnce<(Binder<'?36>,), ()>
+    - no suitable impl met
+
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ <Binder<'?42>>::longer<'?44, 'b_f>
+  RHS: ops::FnOnce<(Binder<'?36>,), ()>
+    - no suitable impl met
+
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ <Binder<'?39>>::longer<'?41, 'a_t>
+  RHS: ops::FnOnce<(Binder<'?36>,), ()>
+    - no suitable impl met
+
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ <Binder<'?31>>::longer<'?33, 'c_f>
+  RHS: ops::FnOnce<(Binder<'?25>,), ()>
+    - no suitable impl met
+
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ <Binder<'?28>>::longer<'?30, 'c_t>
+  RHS: ops::FnOnce<(Binder<'?25>,), ()>
+    - no suitable impl met
+
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ <Binder<'?20>>::longer<'?22, 'b_f>
+  RHS: ops::FnOnce<(Binder<'?14>,), ()>
+    - no suitable impl met
+
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ <Binder<'?17>>::longer<'?19, 'b_t>
+  RHS: ops::FnOnce<(Binder<'?14>,), ()>
+    - no suitable impl met
+
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ <Binder<'?9>>::longer<'?11, 'a_f>
+  RHS: ops::FnOnce<(Binder<'?3>,), ()>
+    - no suitable impl met
+
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ <Binder<'?6>>::longer<'?8, 'a_t>
+  RHS: ops::FnOnce<(Binder<'?3>,), ()>
+    - no suitable impl met
+

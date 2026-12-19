@@ -9,11 +9,18 @@ error:
           var: ?(3) _
           occurs in: CycleBuilder<?(3) _>
 
+error: oh no! _4 = call(move(_5), [move(_2), move(_2)]) goto bb8v1 unwind bb9v1; // Todo
+
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ <CycleBuilder<<error>>>::bind
+  RHS: ops::FnOnce<(CycleBuilder<<error>>, CycleBuilder<<error>>), ()>
+    - no suitable impl met
+
 error: type hints required for this type
   ┌─ occurs_simple.clay:8:9
   │
 8 │     let foo = CycleBuilder::<_>;
   │         ^^^
-
-error: oh no! _4 = call(move(_5), [move(_2), move(_2)]) goto bb8v1 unwind bb9v1; // Todo
 

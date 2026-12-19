@@ -421,13 +421,21 @@ impl PresentUndurableSpan {
         Session::with_attached(|s| {
             let segment_info = self.file.segment_info(s.db());
 
-            write!(
-                f,
-                "{}:{}-{}",
-                self.file.path(s.db()).display(),
-                segment_info.offset_to_loc(self.lo),
-                segment_info.offset_to_loc(self.hi),
-            )
+            let path = self.file.path(s.db()).display();
+            let lo = segment_info.offset_to_loc(self.lo);
+            let hi = segment_info.offset_to_loc(self.hi);
+
+            if lo.line == hi.line {
+                write!(
+                    f,
+                    "{path}:{}:{}-{}",
+                    lo.line + 1,
+                    lo.column + 1,
+                    hi.column + 1
+                )
+            } else {
+                write!(f, "{path}:{lo}-{hi}")
+            }
         })
     }
 }

@@ -1,4 +1,11 @@
 error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ Option::Some<&'?2 u(0) T>
+  RHS: ops::FnOnce<(&'?3 u(0) T,), Option<&'a mut u(0) T>>
+    - no suitable impl met
+
+error: 
 - span: test20.clay:46:11-14
   cannot unify
   LHS: Option<&'erased mut ?(4) _>
@@ -8,4 +15,11 @@ error:
         - type mismatch
           LHS: Option<&'erased mut ?(4) _>
           RHS: bool
+
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ <Forever<i32> as Iterator>::next
+  RHS: ops::FnOnce<(Forever<i32>,), Option<&'?2 mut i32>>
+    - no suitable impl met
 

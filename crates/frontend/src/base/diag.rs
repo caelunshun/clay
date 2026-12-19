@@ -1,8 +1,12 @@
-use crate::{base::Span, flags::should_print_diagnostic_origins};
+use crate::{
+    base::{FileId, FileOffset, Span},
+    flags::should_print_diagnostic_origins,
+    utils::lang::RangeExt as _,
+};
 use balsa::Session;
 use derive_where::derive_where;
 use salsa::Accumulator as _;
-use std::{fmt, marker::PhantomData, panic::Location};
+use std::{fmt, marker::PhantomData, ops, panic::Location};
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 #[non_exhaustive]
@@ -41,19 +45,50 @@ impl EmissionGuarantee for ErrorGuaranteed {
 #[salsa::accumulator]
 pub struct DiagAccum(Diag<Option<ErrorGuaranteed>>);
 
-pub fn flush_diagnostics(s: &Session, mut diags: Vec<&DiagAccum>) {
+pub fn flush_diagnostics(s: &Session, mut diags: Vec<&DiagAccum>) -> Option<ErrorGuaranteed> {
     diags.sort_by_key(|v| {
         v.0.me
-            .spans
-            .primary
-            .first()
-            .and_then(|v| v.0.undurable().as_present())
-            .map(|v| v.lo().line_col())
+            .primary_span()
+            .undurable()
+            .as_present()
+            .map(|v| v.lo().line_col().line)
     });
 
-    for diag in diags {
-        dbg!(&diag.0);
+    let mut stream = termcolor::StandardStream::stdout(termcolor::ColorChoice::Auto);
+
+    for DiagAccum(diag) in &diags {
+        if diag.is_delay_bug() {
+            continue;
+        }
+
+        emit_pretty(s, &mut stream, &diag);
     }
+
+    let had_fatal = diags
+        .iter()
+        .find(|DiagAccum(diag)| diag.is_fatal())
+        .is_some();
+
+    let had_true_error = diags
+        .iter()
+        .find(|DiagAccum(diag)| diag.is_fatal() && !diag.is_delay_bug())
+        .is_some();
+
+    if had_fatal && !had_true_error {
+        println!("Had the following delay bugs with a hard error:");
+
+        for DiagAccum(diag) in &diags {
+            if !diag.is_delay_bug() {
+                continue;
+            }
+
+            emit_pretty(s, &mut stream, &diag);
+        }
+
+        panic!("delay bugs encountered without any other hard errors");
+    }
+
+    had_fatal.then(ErrorGuaranteed::new_unchecked)
 }
 
 // === `Diag` Definition === //
@@ -225,6 +260,10 @@ impl LeafDiag {
         }
     }
 
+    pub fn primary_span(&self) -> Span {
+        self.spans.primary_span()
+    }
+
     pub fn span_err(span: Span, message: impl fmt::Display) -> Self {
         Self::new(Level::Error, message).primary(span, "")
     }
@@ -286,9 +325,124 @@ pub struct MultiSpan {
     pub secondary: Vec<(Span, String)>,
 }
 
+impl MultiSpan {
+    pub fn primary_span(&self) -> Span {
+        self.primary
+            .iter()
+            .find(|v| !v.0.is_dummy())
+            .map_or(Span::Dummy, |v| v.0)
+    }
+}
+
 #[track_caller]
 pub fn anon_delay_bug(message: impl fmt::Display) -> ErrorGuaranteed {
     Diag::anon_err(format_args!("{}: {message}", Location::caller()))
         .to_delay_bug()
         .emit()
+}
+
+// === Emission backends === //
+
+pub fn emit_pretty(s: &Session, writer: &mut dyn termcolor::WriteColor, diag: &SoftDiag) {
+    use codespan_reporting::{
+        diagnostic::{Diagnostic, Label, LabelStyle, Severity},
+        files::{Error as FilesError, Files},
+        term::{Config, emit},
+    };
+
+    struct FilesAdapter<'a>(&'a Session);
+
+    impl<'a> Files<'a> for FilesAdapter<'a> {
+        type FileId = FileId;
+        type Name = String;
+        type Source = &'a str;
+
+        fn name(&'a self, id: Self::FileId) -> Result<Self::Name, FilesError> {
+            Ok(id.path(self.0.db()).display().to_string())
+        }
+
+        fn source(&'a self, id: Self::FileId) -> Result<Self::Source, FilesError> {
+            Ok(id.text(self.0.db()))
+        }
+
+        fn line_index(&'a self, id: Self::FileId, byte_index: usize) -> Result<usize, FilesError> {
+            let loc = id
+                .segment_info(self.0.db())
+                .offset_to_loc(FileOffset::from_usize(byte_index));
+
+            Ok(loc.line as usize)
+        }
+
+        fn line_range(
+            &'a self,
+            id: Self::FileId,
+            line_index: usize,
+        ) -> Result<ops::Range<usize>, FilesError> {
+            Ok(id
+                .segment_info(self.0.db())
+                .line_span(line_index as u32)
+                .map(|v| v.index())
+                .to_ops_range())
+        }
+    }
+
+    fn convert_leaf(diag: &LeafDiag) -> Diagnostic<FileId> {
+        Diagnostic::new(match diag.level {
+            Level::Bug => Severity::Bug,
+            Level::Fatal => Severity::Error,
+            Level::Error => Severity::Error,
+            Level::DelayBug => Severity::Bug,
+            Level::Warning => Severity::Warning,
+            Level::Note => Severity::Note,
+            Level::OnceNote => Severity::Note,
+            Level::Help => Severity::Help,
+            Level::OnceHelp => Severity::Help,
+            Level::FailureNote => Severity::Help,
+        })
+        .with_message(&diag.message)
+        .with_labels(
+            diag.spans
+                .primary
+                .iter()
+                .filter_map(|(sp, msg)| {
+                    let sp = sp.undurable().as_present()?;
+
+                    Some(Label {
+                        style: LabelStyle::Primary,
+                        file_id: sp.file(),
+                        range: sp.offset_range().map(|v| v.index()).to_ops_range(),
+                        message: msg.clone(),
+                    })
+                })
+                .chain(diag.spans.secondary.iter().filter_map(|(sp, msg)| {
+                    let sp = sp.undurable().as_present()?;
+
+                    Some(Label {
+                        style: LabelStyle::Secondary,
+                        file_id: sp.file(),
+                        range: sp.offset_range().map(|v| v.index()).to_ops_range(),
+                        message: msg.clone(),
+                    })
+                }))
+                .collect(),
+        )
+    }
+
+    emit(
+        writer,
+        &Config::default(),
+        &FilesAdapter(s),
+        &convert_leaf(&diag.me),
+    )
+    .unwrap();
+
+    for child in &diag.children {
+        emit(
+            writer,
+            &Config::default(),
+            &FilesAdapter(s),
+            &convert_leaf(child),
+        )
+        .unwrap();
+    }
 }

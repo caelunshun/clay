@@ -27,6 +27,35 @@ error: oh no! _28 = call(move(_24), [move(_29)]) goto bb71v1 unwind bb72v1; // T
 error: oh no! _35 = call(move(_31), [move(_36)]) goto bb84v1 unwind bb85v1; // Todo
 
 error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ meow
+  RHS: ops::FnOnce<(&'?11 Baz,), &'?9 Foo>
+    - no suitable impl met
+
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ meow
+  RHS: ops::FnOnce<(&'?10 Bar,), &'?9 Foo>
+    - no suitable impl met
+
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: u(0) F
+  LHS elaboration:
+    - clauses:
+        - ready
+          binder: for<T: Meow> ops::FnOnce<(T,), T>
+            - ready
+              binder: for<T: Meow> ops::FnMut<(T,), T>
+            - ready
+              binder: for<T: Meow> ops::Fn<(T,), T>
+  RHS: ops::FnOnce<(&'?4 Baz,), &'?3 Foo>
+    - no suitable impl met
+
+error: 
 - source info: Simple(test21.clay:34:14-16)
   ty and ty region error
   LHS: &'?4 Baz

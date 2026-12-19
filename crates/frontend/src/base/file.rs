@@ -5,7 +5,7 @@ use crate::{
 use balsa::Session;
 use index_vec::define_index_type;
 use salsa::Database;
-use std::{fmt, path::PathBuf, range::RangeInclusive};
+use std::{fmt, path::PathBuf, range::Range};
 
 // === FileId === //
 
@@ -132,7 +132,7 @@ impl SegmentInfo {
             .unwrap_or_default();
 
         LineCol {
-            column: anchor_loc.column + anchor_pos.raw() + offset.raw(),
+            column: anchor_loc.column + (offset.raw() - anchor_pos.raw()),
             ..anchor_loc
         }
     }
@@ -149,7 +149,7 @@ impl SegmentInfo {
         }
     }
 
-    pub fn line_span(&self, ln_no: u32) -> RangeInclusive<FileOffset> {
+    pub fn line_span(&self, ln_no: u32) -> Range<FileOffset> {
         let lo = self.loc_to_offset(LineCol {
             line: ln_no,
             column: 0,
@@ -160,7 +160,7 @@ impl SegmentInfo {
             column: 0,
         });
 
-        (lo..=hi).into()
+        (lo..hi).into()
     }
 }
 

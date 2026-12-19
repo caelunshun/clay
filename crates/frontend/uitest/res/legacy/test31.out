@@ -1,3 +1,10 @@
+error: 
+- source info: Todo
+  instantiated trait not implemented
+  LHS: fn @ <Counter>::count
+  RHS: ops::FnOnce<(Counter,), u32>
+    - no suitable impl met
+
 error: type must be known by this point
    ┌─ test31.clay:10:22
    │
