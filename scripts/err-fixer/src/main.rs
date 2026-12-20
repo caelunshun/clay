@@ -3,16 +3,22 @@
 
 use crate::cribbed::default_emitter;
 use rustc_ast::Crate;
-use rustc_data_structures::sync::DynSend;
+use rustc_data_structures::{
+    fx::{FxHashMap, FxIndexSet},
+    sync::DynSend,
+};
 use rustc_driver::Compilation;
-use rustc_errors::{Diag, DiagInner, ErrCode, Level, Suggestions, emitter::Emitter};
+use rustc_errors::{Diag, DiagInner, DiagMessage, ErrCode, Level, Suggestions, emitter::Emitter};
 use rustc_hir::{ItemKind, UseKind, UseTree, def::Res, def_id::LOCAL_CRATE};
 use rustc_interface::interface::Compiler;
 use rustc_lint::Applicability;
 use rustc_middle::ty::TyCtxt;
 use rustc_session::{EarlyDiagCtxt, output::ErrorOutputType};
 use rustc_span::{BytePos, Span, source_map::SourceMap};
-use std::mem;
+use std::{
+    mem,
+    sync::{Arc, Mutex},
+};
 
 extern crate rustc_ast;
 extern crate rustc_data_structures;
@@ -45,13 +51,21 @@ fn main() {
     rustc_driver::install_ctrlc_handler();
 
     let exit_code = rustc_driver::catch_with_exit_code(move || {
-        rustc_driver::compiler_entrypoint(&args, &mut MyCallbacks {})
+        rustc_driver::compiler_entrypoint(&args, &mut MyCallbacks::default())
     });
 
     exit_code.exit_process();
 }
 
-struct MyCallbacks {}
+#[derive(Default)]
+struct MyCallbacks {
+    state: Arc<MyCallbacksState>,
+}
+
+#[derive(Default)]
+struct MyCallbacksState {
+    import_buffer: Mutex<FxHashMap<Span, FxIndexSet<String>>>,
+}
 
 impl rustc_driver::Callbacks for MyCallbacks {
     // Thank goodness we don't have to override queries.
@@ -59,46 +73,64 @@ impl rustc_driver::Callbacks for MyCallbacks {
     fn after_crate_root_parsing(&mut self, compiler: &Compiler, _krate: &mut Crate) -> Compilation {
         struct FixFilterEmitter {
             emitter: Box<dyn Emitter + DynSend>,
+            state: Arc<MyCallbacksState>,
         }
 
         impl Emitter for FixFilterEmitter {
             fn emit_diagnostic(&mut self, mut diag: DiagInner) {
-                let should_include = diag.code == Some(ErrCode::from_u32(433))
-                    || diag.code == Some(ErrCode::from_u32(425))
-                    || diag.code == Some(SUGGEST_ERR_CODE);
+                diag.suggestions = match mem::take(&mut diag.suggestions) {
+                    Suggestions::Enabled(suggestions) => Suggestions::Enabled(suggestions),
+                    Suggestions::Sealed(suggestions) => Suggestions::Enabled(suggestions.to_vec()),
+                    Suggestions::Disabled => Suggestions::Enabled(Vec::new()),
+                };
 
-                if !should_include && std::env::var("OMIT_EXCLUDED_DIAGNOSTICS").is_ok() {
+                let Suggestions::Enabled(suggestions) = &mut diag.suggestions else {
+                    unreachable!();
+                };
+
+                // Handle own suggestions
+                if diag.code == Some(SUGGEST_ERR_CODE) {
+                    self.emitter.emit_diagnostic(diag);
                     return;
                 }
 
-                let mut suggestions = match mem::take(&mut diag.suggestions) {
-                    Suggestions::Enabled(suggestions) => suggestions,
-                    Suggestions::Sealed(suggestions) => suggestions.to_vec(),
-                    Suggestions::Disabled => Vec::new(),
-                };
+                // Handle unresolved imports
+                if diag.code == Some(ErrCode::from_u32(433))
+                    || diag.code == Some(ErrCode::from_u32(425))
+                {
+                    let mut suggestions = suggestions.clone();
 
-                suggestions.retain_mut(|suggestion| {
-                    suggestion.applicability = if should_include {
-                        Applicability::MachineApplicable
-                    } else {
-                        Applicability::Unspecified
-                    };
-
-                    // Custom retain rules
-                    if diag.code == Some(ErrCode::from_u32(433))
-                        || diag.code == Some(ErrCode::from_u32(425))
-                    {
+                    suggestions.retain_mut(|suggestion| {
                         suggestion.substitutions.retain(|substitution| {
                             substitution.parts.iter().any(|v| v.snippet.contains("use"))
                         });
 
-                        suggestion.substitutions.len() <= 1
-                    } else {
-                        true
-                    }
-                });
+                        suggestion.substitutions.len() == 1
+                    });
 
-                diag.suggestions = Suggestions::Enabled(suggestions);
+                    if let [suggestion] = &suggestions[..]
+                        && let [substitution] = &suggestion.substitutions[..]
+                        && let [part] = &substitution.parts[..]
+                    {
+                        self.state
+                            .import_buffer
+                            .lock()
+                            .unwrap()
+                            .entry(part.span.shrink_to_lo())
+                            .or_default()
+                            .insert(part.snippet.clone());
+                    }
+                }
+
+                // Handle everything else.
+                if std::env::var("OMIT_EXCLUDED_DIAGNOSTICS").is_ok() {
+                    return;
+                }
+
+                for suggestion in suggestions {
+                    suggestion.applicability = Applicability::Unspecified;
+                    suggestion.msg = DiagMessage::Str("NOT APPLIED!".to_string().into());
+                }
 
                 self.emitter.emit_diagnostic(diag);
             }
@@ -110,27 +142,38 @@ impl rustc_driver::Callbacks for MyCallbacks {
 
         compiler.sess.dcx().set_emitter(Box::new(FixFilterEmitter {
             emitter: default_emitter(&compiler.sess.opts, compiler.sess.psess.clone_source_map()),
+            state: self.state.clone(),
         }));
 
         Compilation::Continue
     }
 
     fn after_expansion<'tcx>(&mut self, _compiler: &Compiler, tcx: TyCtxt<'tcx>) -> Compilation {
-        if tcx.crate_name(LOCAL_CRATE).as_str() != "clay_frontend" {
-            return Compilation::Continue;
+        // Yeet bad imports
+        if tcx.crate_name(LOCAL_CRATE).as_str() == "clay_frontend" {
+            let items = tcx.hir_crate_items(());
+
+            for item_id in items.free_items() {
+                let item = tcx.hir_item(item_id);
+                let ItemKind::Use(use_tree) = &item.kind else {
+                    continue;
+                };
+
+                if let YeetResult::FullyIncorrect = yeet_bad_import(tcx, use_tree) {
+                    suggest_fix(tcx, item.span, "");
+                }
+            }
         }
 
-        let items = tcx.hir_crate_items(());
+        // Flush import suggestions so `cargo fix` can apply them in batch
+        let late_import_suggestions = mem::take(&mut *self.state.import_buffer.lock().unwrap());
 
-        for item_id in items.free_items() {
-            let item = tcx.hir_item(item_id);
-            let ItemKind::Use(use_tree) = &item.kind else {
-                continue;
-            };
-
-            if let YeetResult::FullyIncorrect = yeet_bad_import(tcx, use_tree) {
-                suggest_fix(tcx, item.span, "");
-            }
+        for (span, suggestions) in late_import_suggestions {
+            suggest_fix(
+                tcx,
+                span,
+                &suggestions.into_iter().collect::<Vec<_>>().join(""),
+            );
         }
 
         Compilation::Continue

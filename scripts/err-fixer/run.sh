@@ -24,17 +24,27 @@ git checkout -- ../../crates
 # Print original diagnostics
 # N.B. `cargo` inherits its toolchain from the CWD, which is necessary in order for it to provide
 # sensible rpaths to our custom driver.
-wait "About to print original diagnostics..."
-OMIT_EXCLUDED_DIAGNOSTICS=1 RUSTC="target/debug/err-fixer" CARGO_TARGET_DIR="$PROJ_TARGET_DIR" cargo check --manifest-path="$ROOT_MANIFEST" -p clay-frontend || true
+wait "About to print first pass diagnostics..."
+RUSTC="target/debug/err-fixer" CARGO_TARGET_DIR="$PROJ_TARGET_DIR" cargo check --manifest-path="$ROOT_MANIFEST" -p clay-frontend || true
 
 # Run first pass to remove bad imports.
 # N.B. `cargo` inherits its toolchain from the CWD, which is necessary in order for it to provide
 # sensible rpaths to our custom driver.
 wait "About to run first pass..."
-CARGO_FIX_MAX_RETRIES=1 OMIT_EXCLUDED_DIAGNOSTICS=1 RUSTC="target/debug/err-fixer" CARGO_TARGET_DIR="$PROJ_TARGET_DIR" cargo fix --broken-code --allow-dirty --manifest-path="$ROOT_MANIFEST" -p clay-frontend || true
+CARGO_FIX_MAX_RETRIES=1 RUSTC="target/debug/err-fixer" CARGO_TARGET_DIR="$PROJ_TARGET_DIR" cargo fix --broken-code --allow-dirty --manifest-path="$ROOT_MANIFEST" -p clay-frontend || true
+
+# Print original diagnostics
+# N.B. `cargo` inherits its toolchain from the CWD, which is necessary in order for it to provide
+# sensible rpaths to our custom driver.
+wait "About to print second pass diagnostics..."
+RUSTC="target/debug/err-fixer" CARGO_TARGET_DIR="$PROJ_TARGET_DIR" cargo check --manifest-path="$ROOT_MANIFEST" -p clay-frontend || true
 
 # Run second pass to reintroduce imports.
 # N.B. `cargo` inherits its toolchain from the CWD, which is necessary in order for it to provide
 # sensible rpaths to our custom driver.
 wait "About to run second pass..."
-CARGO_FIX_MAX_RETRIES=1 OMIT_EXCLUDED_DIAGNOSTICS=1 RUSTC="target/debug/err-fixer" CARGO_TARGET_DIR="$PROJ_TARGET_DIR" cargo fix --broken-code --allow-dirty --manifest-path="$ROOT_MANIFEST" -p clay-frontend || true
+CARGO_FIX_MAX_RETRIES=1 RUSTC="target/debug/err-fixer" CARGO_TARGET_DIR="$PROJ_TARGET_DIR" cargo fix --broken-code --allow-dirty --manifest-path="$ROOT_MANIFEST" -p clay-frontend || true
+
+# Run rustfmt
+wait "About to run rustfmt..."
+cargo fmt --manifest-path="$ROOT_MANIFEST" -p clay-frontend
