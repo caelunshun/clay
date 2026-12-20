@@ -2,12 +2,12 @@ use crate::{
     base::{LeafDiag, Level, Span},
     parse::{
         ast::entry::{C, P},
-        utils::Matcher as _,
+        utils::{Matcher as _, TokenMatcher, token_matcher},
     },
     punct, symbol,
     syntax::ast::{
         AnyPunct, GroupDelimiter, Ident, Keyword, Lifetime, Punct, PunctSeq, TokenCharLit,
-        TokenGroup, TokenMatcher, TokenNumLit, TokenPunct, TokenStrLit, WeakKeyword, token_matcher,
+        TokenGroup, TokenNumLit, TokenPunct, TokenStrLit, WeakKeyword,
     },
 };
 use balsa::Session;

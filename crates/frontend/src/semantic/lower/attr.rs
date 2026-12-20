@@ -2,7 +2,7 @@ use crate::{
     base::ErrorGuaranteed,
     parse::{
         ast::utils::{match_eos, match_str_lit},
-        utils::Matcher as _,
+        utils::{Matcher as _, TokenParser},
     },
     semantic::lower::{
         entry::IntraItemLowerCtxt,
@@ -10,7 +10,7 @@ use crate::{
     },
     symbol,
     syntax::{
-        ast::{AstAttribute, TokenParser},
+        ast::AstAttribute,
         defs::{Attribute, AttributeKind, EarlyAttrLang, Item},
     },
 };

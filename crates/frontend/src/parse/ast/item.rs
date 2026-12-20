@@ -11,7 +11,7 @@ use crate::{
                 match_eos, match_group, match_ident, match_kw, match_punct, parse_comma_group,
             },
         },
-        utils::Matcher as _,
+        utils::{Matcher as _, TokenParser},
     },
     punct, symbol,
     syntax::ast::{
@@ -19,7 +19,6 @@ use crate::{
         AstItem, AstItemBase, AstItemEnum, AstItemFn, AstItemImpl, AstItemModule,
         AstItemModuleContents, AstItemStruct, AstItemTrait, AstItemTypeAlias, AstItemUse,
         AstStructAnonField, AstStructKind, AstStructNamedField, AstTraitClauseList, GroupDelimiter,
-        TokenParser,
     },
 };
 
