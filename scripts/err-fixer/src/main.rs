@@ -50,14 +50,26 @@ fn main() {
     rustc_driver::init_rustc_env_logger(&early_dcx);
     rustc_driver::install_ctrlc_handler();
 
-    let exit_code = rustc_driver::catch_with_exit_code(move || {
-        rustc_driver::compiler_entrypoint(&args, &mut MyCallbacks::default())
+    let state = Arc::<MyCallbacksState>::default();
+
+    let exit_code = rustc_driver::catch_with_exit_code(|| {
+        rustc_driver::compiler_entrypoint(
+            &args,
+            &mut MyCallbacks {
+                state: state.clone(),
+            },
+        )
     });
+
+    eprintln!(
+        "[{:?}] end buffer: {:#?}",
+        std::thread::current(),
+        &state.import_buffer.lock().unwrap()
+    );
 
     exit_code.exit_process();
 }
 
-#[derive(Default)]
 struct MyCallbacks {
     state: Arc<MyCallbacksState>,
 }
@@ -101,11 +113,12 @@ impl rustc_driver::Callbacks for MyCallbacks {
                     || diag.code == Some(ErrCode::from_u32(433))
                     || diag.code == Some(ErrCode::from_u32(599))
                 {
-                    let mut suggestions = suggestions.clone();
-
                     suggestions.retain_mut(|suggestion| {
                         suggestion.substitutions.retain(|substitution| {
-                            substitution.parts.iter().any(|v| v.snippet.contains("use"))
+                            substitution
+                                .parts
+                                .iter()
+                                .any(|v| v.snippet.starts_with("use "))
                         });
 
                         suggestion.substitutions.len() == 1
@@ -127,7 +140,7 @@ impl rustc_driver::Callbacks for MyCallbacks {
                         eprintln!("WAS NOT INCLUDED:");
                     }
 
-                    eprintln!("{diag:#?}");
+                    eprintln!("[{:?}] {diag:#?}", std::thread::current());
                 }
 
                 // Handle everything else.
@@ -185,12 +198,18 @@ impl rustc_driver::Callbacks for MyCallbacks {
 
     fn after_analysis<'tcx>(&mut self, _compiler: &Compiler, tcx: TyCtxt<'tcx>) -> Compilation {
         self.flush_suggestions(tcx);
+
         Compilation::Continue
     }
 }
 
 impl MyCallbacks {
     pub fn flush_suggestions(&self, tcx: TyCtxt<'_>) {
+        eprintln!(
+            "[{:?}] === FLUSHING SUGGESTIONS ===",
+            std::thread::current()
+        );
+
         let late_import_suggestions = mem::take(&mut *self.state.import_buffer.lock().unwrap());
 
         for (span, suggestions) in late_import_suggestions {
