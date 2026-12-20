@@ -8,7 +8,9 @@ use rustc_data_structures::{
     sync::DynSend,
 };
 use rustc_driver::Compilation;
-use rustc_errors::{Diag, DiagInner, DiagMessage, ErrCode, Level, Suggestions, emitter::Emitter};
+use rustc_errors::{
+    Diag, DiagInner, DiagMessage, ErrCode, FatalErrorMarker, Level, Suggestions, emitter::Emitter,
+};
 use rustc_hir::{ItemKind, UseKind, UseTree, def::Res, def_id::LOCAL_CRATE};
 use rustc_interface::interface::Compiler;
 use rustc_lint::Applicability;
@@ -17,6 +19,7 @@ use rustc_session::{EarlyDiagCtxt, output::ErrorOutputType};
 use rustc_span::{BytePos, Span, source_map::SourceMap};
 use std::{
     mem,
+    panic::{self, resume_unwind},
     sync::{Arc, Mutex},
 };
 
@@ -188,10 +191,22 @@ impl rustc_driver::Callbacks for MyCallbacks {
         // error which gets caught by `rustc_driver::catch_with_exit_code`, ultimately preventing
         // `after_analysis` to run. To ensure we flush the merged diagnostics produced by the
         // analysis, we run the analysis.
-        tcx.ensure_ok().required_analysis(());
+        let res = panic::catch_unwind(panic::AssertUnwindSafe(|| {
+            tcx.ensure_ok().required_analysis(());
+        }));
 
-        // Flush import suggestions so `cargo fix` can apply them in batch
-        self.flush_suggestions(tcx);
+        match res {
+            Ok(()) => {
+                self.flush_suggestions(tcx);
+            }
+            Err(payload) => {
+                if payload.is::<FatalErrorMarker>() {
+                    self.flush_suggestions(tcx);
+                }
+
+                resume_unwind(payload);
+            }
+        }
 
         Compilation::Continue
     }
