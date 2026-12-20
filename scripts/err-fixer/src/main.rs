@@ -95,8 +95,11 @@ impl rustc_driver::Callbacks for MyCallbacks {
                 }
 
                 // Handle unresolved imports
-                if diag.code == Some(ErrCode::from_u32(433))
+                if diag.code == Some(ErrCode::from_u32(405))
+                    || diag.code == Some(ErrCode::from_u32(422))
                     || diag.code == Some(ErrCode::from_u32(425))
+                    || diag.code == Some(ErrCode::from_u32(433))
+                    || diag.code == Some(ErrCode::from_u32(599))
                 {
                     let mut suggestions = suggestions.clone();
 
@@ -119,13 +122,22 @@ impl rustc_driver::Callbacks for MyCallbacks {
                             .entry(part.span.shrink_to_lo())
                             .or_default()
                             .insert(part.snippet.clone());
+                        eprintln!("WAS INCLUDED:");
+                    } else {
+                        eprintln!("WAS NOT INCLUDED:");
                     }
+
+                    eprintln!("{diag:#?}");
                 }
 
                 // Handle everything else.
                 if std::env::var("OMIT_EXCLUDED_DIAGNOSTICS").is_ok() {
                     return;
                 }
+
+                let Suggestions::Enabled(suggestions) = &mut diag.suggestions else {
+                    unreachable!();
+                };
 
                 for suggestion in suggestions {
                     suggestion.applicability = Applicability::Unspecified;
@@ -166,6 +178,19 @@ impl rustc_driver::Callbacks for MyCallbacks {
         }
 
         // Flush import suggestions so `cargo fix` can apply them in batch
+        self.flush_suggestions(tcx);
+
+        Compilation::Continue
+    }
+
+    fn after_analysis<'tcx>(&mut self, _compiler: &Compiler, tcx: TyCtxt<'tcx>) -> Compilation {
+        self.flush_suggestions(tcx);
+        Compilation::Continue
+    }
+}
+
+impl MyCallbacks {
+    pub fn flush_suggestions(&self, tcx: TyCtxt<'_>) {
         let late_import_suggestions = mem::take(&mut *self.state.import_buffer.lock().unwrap());
 
         for (span, suggestions) in late_import_suggestions {
@@ -175,8 +200,6 @@ impl rustc_driver::Callbacks for MyCallbacks {
                 &suggestions.into_iter().collect::<Vec<_>>().join(""),
             );
         }
-
-        Compilation::Continue
     }
 }
 
