@@ -100,7 +100,7 @@ impl<T> LateInit<T> {
     }
 
     #[track_caller]
-    pub fn init<'me>(me: &'me Self, value: T) -> &'me T {
+    pub fn init(me: &Self, value: T) -> &T {
         let init_ticket_or_status = me.uninit_owner_or_status.load(Relaxed);
 
         match init_ticket_or_status {

@@ -227,19 +227,16 @@ impl BodyCtxt<'_, '_> {
                 &generic_clause_candidates,
             )?;
 
-            let owner = self
-                .ccx_mut()
+            self.ccx_mut()
                 .fresh_type_relative_fn_def_to_fn_owner(
-                    ClauseFuel::new(),
+                    ClauseFuel::fresh(),
                     HrtbUniverse::ROOT_REF,
                     self_ty,
                     resolution,
                 )
                 // TODO
                 .map(move |_ccx, error| SpannedError(assoc_name.span, error))
-                .report_loud();
-
-            owner
+                .report_loud()
         };
 
         let instance = self
@@ -463,7 +460,7 @@ impl<'sess> BodyCtxt<'sess, '_> {
 
                 let expected_owner = fork
                     .fresh_type_relative_fn_def_to_fn_owner(
-                        ClauseFuel::new(),
+                        ClauseFuel::fresh(),
                         HrtbUniverse::ROOT_REF,
                         self_ty,
                         candidate,
@@ -481,7 +478,7 @@ impl<'sess> BodyCtxt<'sess, '_> {
                     ret_ty: _,
                 } = fork
                     .resolve_fn_instance_sig(
-                        ClauseFuel::new(),
+                        ClauseFuel::fresh(),
                         HrtbUniverse::ROOT_REF,
                         expected_instance,
                     )
@@ -497,7 +494,7 @@ impl<'sess> BodyCtxt<'sess, '_> {
             MethodQuery::AssocFn(self_ty) => {
                 let expected_owner = fork
                     .fresh_type_relative_fn_def_to_fn_owner(
-                        ClauseFuel::new(),
+                        ClauseFuel::fresh(),
                         HrtbUniverse::ROOT_REF,
                         self_ty,
                         candidate,
@@ -512,7 +509,7 @@ impl<'sess> BodyCtxt<'sess, '_> {
 
                 // Call for validation side-effect of non-early-bound functions.
                 fork.resolve_fn_instance_sig(
-                    ClauseFuel::new(),
+                    ClauseFuel::fresh(),
                     HrtbUniverse::ROOT_REF,
                     expected_instance,
                 )

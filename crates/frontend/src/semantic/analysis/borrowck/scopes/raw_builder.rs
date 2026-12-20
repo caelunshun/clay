@@ -280,7 +280,7 @@ impl RawMirScopedBuilder<'_> {
 // Code pushing
 impl RawMirScopedBuilder<'_> {
     pub fn push_unreachable(&mut self, expected_top: MirScopeIdx, source_info: MirSourceInfo) {
-        let Some(top) = Self::expect_top_ref(&mut self.scope_stack, expected_top) else {
+        let Some(top) = Self::expect_top_ref(&self.scope_stack, expected_top) else {
             return;
         };
 
@@ -323,7 +323,7 @@ impl RawMirScopedBuilder<'_> {
         target: MirScopeIdx,
         is_continue: bool,
     ) {
-        let Some(top) = Self::expect_top_ref(&mut self.scope_stack, expected_top) else {
+        let Some(top) = Self::expect_top_ref(&self.scope_stack, expected_top) else {
             return;
         };
 
@@ -466,7 +466,7 @@ impl RawMirScopedBuilder<'_> {
     }
 
     pub fn push_stmt(&mut self, expected_top: MirScopeIdx, stmt: impl FnOnce() -> MirStmt) {
-        let Some(top) = Self::expect_top_ref(&mut self.scope_stack, expected_top) else {
+        let Some(top) = Self::expect_top_ref(&self.scope_stack, expected_top) else {
             return;
         };
 

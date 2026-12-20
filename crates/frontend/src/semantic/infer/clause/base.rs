@@ -73,7 +73,7 @@ pub struct ClauseFuel {
 }
 
 impl ClauseFuel {
-    pub fn new() -> Self {
+    pub fn fresh() -> Self {
         static GEN: AtomicU32 = AtomicU32::new(0);
 
         Self {

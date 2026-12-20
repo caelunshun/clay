@@ -499,14 +499,14 @@ impl PathResolver for ModuleTreeSolverCx<'_, '_> {
     fn categorize(&self, def: Self::Item) -> ItemCategory {
         match def {
             AnyItemId::Local(def) => self.builder.items[def].category,
-            AnyItemId::Extern(def) => FrozenModuleResolver(&self.builder.session).categorize(def),
+            AnyItemId::Extern(def) => FrozenModuleResolver(self.builder.session).categorize(def),
         }
     }
 
     fn direct_parent(&self, def: Self::Item) -> Option<Self::Item> {
         match def {
             AnyItemId::Local(def) => self.builder.items[def].direct_parent.map(AnyItemId::Local),
-            AnyItemId::Extern(def) => FrozenModuleResolver(&self.builder.session)
+            AnyItemId::Extern(def) => FrozenModuleResolver(self.builder.session)
                 .direct_parent(def)
                 .map(AnyItemId::Extern),
         }
@@ -515,7 +515,7 @@ impl PathResolver for ModuleTreeSolverCx<'_, '_> {
     fn scope_prelude(&self, def: Self::Item) -> Option<Self::Item> {
         match def {
             AnyItemId::Local(_) => Some(AnyItemId::Local(BuilderItemId::PRELUDE)),
-            AnyItemId::Extern(def) => FrozenModuleResolver(&self.builder.session)
+            AnyItemId::Extern(def) => FrozenModuleResolver(self.builder.session)
                 .scope_prelude(def)
                 .map(AnyItemId::Extern),
         }
@@ -524,7 +524,7 @@ impl PathResolver for ModuleTreeSolverCx<'_, '_> {
     fn path(&self, def: Self::Item) -> ItemPathFmt {
         match def {
             AnyItemId::Local(def) => self.builder.path(symbol!("crate"), def),
-            AnyItemId::Extern(def) => FrozenModuleResolver(&self.builder.session).path(def),
+            AnyItemId::Extern(def) => FrozenModuleResolver(self.builder.session).path(def),
         }
     }
 
@@ -532,7 +532,7 @@ impl PathResolver for ModuleTreeSolverCx<'_, '_> {
         match curr {
             AnyItemId::Local(curr) => self.builder.items[curr].glob_uses.len() as u32,
             AnyItemId::Extern(curr) => {
-                FrozenModuleResolver(&self.builder.session).global_use_count(curr)
+                FrozenModuleResolver(self.builder.session).global_use_count(curr)
             }
         }
     }
@@ -541,7 +541,7 @@ impl PathResolver for ModuleTreeSolverCx<'_, '_> {
         match curr {
             AnyItemId::Local(curr) => self.builder.items[curr].glob_uses[use_idx as usize].span,
             AnyItemId::Extern(curr) => {
-                FrozenModuleResolver(&self.builder.session).global_use_span(curr, use_idx)
+                FrozenModuleResolver(self.builder.session).global_use_span(curr, use_idx)
             }
         }
     }
@@ -555,7 +555,7 @@ impl PathResolver for ModuleTreeSolverCx<'_, '_> {
         let curr = match curr {
             AnyItemId::Local(curr) => curr,
             AnyItemId::Extern(curr) => {
-                return FrozenModuleResolver(&self.builder.session)
+                return FrozenModuleResolver(self.builder.session)
                     .global_use_target(self.wip_root, curr, use_idx)
                     .map(AnyItemId::Extern);
             }
@@ -595,7 +595,7 @@ impl PathResolver for ModuleTreeSolverCx<'_, '_> {
         let curr = match curr {
             AnyItemId::Local(curr) => curr,
             AnyItemId::Extern(curr) => {
-                return FrozenModuleResolver(&self.builder.session)
+                return FrozenModuleResolver(self.builder.session)
                     .lookup_direct(self.wip_root, curr, name)
                     .map(AnyItemId::Extern);
             }

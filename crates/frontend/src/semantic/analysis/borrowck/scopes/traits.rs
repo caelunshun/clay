@@ -45,17 +45,10 @@ impl<'sess> TraitCache<'sess> {
     pub fn can_omit_drop(&mut self, ty: SigTy) -> CanOmitDrop {
         let s = self.session();
 
+        // TODO
         match &ty.r(s).kind {
-            SigTyKind::Tuple(ty) => {
-                if ty.r(s).is_empty() {
-                    return CanOmitDrop::Yes;
-                }
-            }
-            _ => {
-                // (fallthrough)
-            }
+            SigTyKind::Tuple(ty) if ty.r(s).is_empty() => CanOmitDrop::Yes,
+            _ => CanOmitDrop::No,
         }
-
-        CanOmitDrop::No
     }
 }

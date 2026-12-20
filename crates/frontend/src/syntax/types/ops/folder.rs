@@ -342,13 +342,13 @@ impl TyFoldable for HrtbProjection {
     {
         let HrtbProjection {
             target,
-            spec,
+            as_spec: spec,
             assoc_idx,
         } = me;
 
         Ok(HrtbProjection {
             target: folder.fold_fallible(target)?,
-            spec: folder.fold_fallible(spec)?,
+            as_spec: folder.fold_fallible(spec)?,
             assoc_idx,
         })
     }

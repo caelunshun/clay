@@ -119,7 +119,7 @@ pub trait ListIntern: 'static + Copy + hash::Hash + Eq {
     }
 
     fn truncate_to_len(self, s: &Session, len: usize) -> Self {
-        Self::new_iter(s, self.r(s).iter().cloned().take(len))
+        Self::new_iter(s, self.r(s).iter().take(len).cloned())
     }
 
     fn map<O: ListIntern>(self, s: &Session, f: impl FnMut(Self::Value) -> O::Value) -> O {

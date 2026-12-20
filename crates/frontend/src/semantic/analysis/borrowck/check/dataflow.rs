@@ -8,7 +8,7 @@ use crate::{
 use bytemuck::TransparentWrapper;
 use derive_where::derive_where;
 use slotmap::SecondaryMap;
-use std::{collections::VecDeque, marker::PhantomData, mem};
+use std::{collections::VecDeque, marker::PhantomData, mem, ptr};
 
 // === DataflowAnalysis === //
 
@@ -571,7 +571,7 @@ impl<'a, T> DataflowView<'a, T> {
                     .trans_stmt(stmt, &scratch_src.value, scratch_dst);
 
                 if stmt == target {
-                    seek_state.out_in_b = scratch_dst as *mut DataflowOutput<_> == scratch_b_ptr;
+                    seek_state.out_in_b = ptr::eq(scratch_dst, scratch_b_ptr);
                     seek_state.stmt = target;
                     return &scratch_dst.value;
                 }
@@ -613,7 +613,7 @@ impl<'a, T> DataflowView<'a, T> {
                 self.seek_state = Some(DataflowViewSeekState {
                     block,
                     stmt: target,
-                    out_in_b: scratch_dst as *mut DataflowOutput<_> == scratch_b_ptr,
+                    out_in_b: ptr::eq(scratch_dst, scratch_b_ptr),
                 });
 
                 return &scratch_dst.value;

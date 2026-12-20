@@ -179,7 +179,7 @@ impl BodyCtxt<'_, '_> {
 
                                 self.ccx_mut()
                                     .oblige_ty_meets_trait_instantiated(
-                                        ClauseFuel::new(),
+                                        ClauseFuel::fresh(),
                                         HrtbUniverse::ROOT,
                                         output_pointee,
                                         TraitSpec {
@@ -227,7 +227,7 @@ impl BodyCtxt<'_, '_> {
 
                     self.ccx_mut()
                         .oblige_ty_meets_clauses(
-                            ClauseFuel::new(),
+                            ClauseFuel::fresh(),
                             HrtbUniverse::ROOT_REF,
                             actual,
                             to_clauses,

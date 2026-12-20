@@ -154,7 +154,7 @@ impl<'sess> ClauseCx<'sess> {
                 params: hrtbs_as_universals,
                 mapped_binder_defs: binder_defs_as_universals,
             } = self
-                .instantiate_hrtb_universal(ClauseFuel::new(), var_universe.clone(), binder)
+                .instantiate_hrtb_universal(ClauseFuel::fresh(), var_universe.clone(), binder)
                 // TODO
                 .report_delay_bug();
 
@@ -216,7 +216,7 @@ impl<'sess> ClauseCx<'sess> {
             // Explore and push on the elaborated super-trait constraints.
             let inherits = self
                 .importer(
-                    ClauseFuel::new(),
+                    ClauseFuel::fresh(),
                     // Associated types vary in the same way as their parent generic.
                     var_universe.clone(),
                     ClauseImportEnv::new(
@@ -436,7 +436,7 @@ impl<'sess> ClauseCx<'sess> {
                 let regular_generic_count = *instantiated.def.r(s).regular_generic_count as usize;
 
                 let instantiated = self.resolve_elaborated_universal_trait_spec(
-                    ClauseFuel::new(),
+                    ClauseFuel::fresh(),
                     &universe,
                     universal,
                     instantiated,
@@ -712,8 +712,8 @@ impl<'sess> TyFolder<'sess> for HrtbReverseTranscriptase<'_, 'sess> {
                 let as_spec = self.fold(as_spec);
 
                 Ok(TyKind::HrtbProjection(HrtbProjection {
-                    target: target,
-                    spec: as_spec,
+                    target,
+                    as_spec,
                     assoc_idx,
                 })
                 .intern(s))

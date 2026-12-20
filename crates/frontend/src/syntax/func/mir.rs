@@ -59,23 +59,12 @@ pub struct MirLocal {
     pub ty: SigTy,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct MirBody {
     pub locals: IndexVec<MirLocalIdx, MirLocal>,
     pub arg_count: u32,
     pub entry: MirBlockIdx,
     pub cfg: MirBodyCfg,
-}
-
-impl Default for MirBody {
-    fn default() -> Self {
-        Self {
-            locals: IndexVec::default(),
-            arg_count: 0,
-            entry: MirBlockIdx::default(),
-            cfg: MirBodyCfg::default(),
-        }
-    }
 }
 
 impl MirBody {

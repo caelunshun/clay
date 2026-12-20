@@ -170,6 +170,6 @@ pub struct AstImplLikeMember {
 pub enum AstImplLikeMemberKind {
     TypeEquals(Ident, AstTy),
     TypeInherits(Ident, AstTraitClauseList),
-    Fn(AstFnDef),
+    Fn(Box<AstFnDef>),
     Error(ErrorGuaranteed),
 }

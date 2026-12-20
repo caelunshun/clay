@@ -539,7 +539,6 @@ impl<'a, 'sess> BodyCtxt<'a, 'sess> {
                 }
 
                 self.put_thir_pat(pat, demand, move |bcx| {
-                    let s = bcx.session();
                     let builder = bcx.thir_builder();
 
                     ThirPatKind::Adt(

@@ -75,7 +75,7 @@ pub fn synthesize_bootstrap_crate(hir_builder: &ObjBuilder) -> Obj<Crate> {
     ];
 
     // Build crate
-    let mut builder = BuilderModuleTree::new(s.clone());
+    let mut builder = BuilderModuleTree::new(s);
 
     let type_alias_items = types
         .iter()

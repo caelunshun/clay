@@ -105,7 +105,7 @@ impl<T, K> KeyedObj<T, K> {
         Self::new(builder, iter.into_iter().collect())
     }
 
-    pub fn r<'db>(self, s: &'db Session) -> &'db T
+    pub fn r(self, s: &Session) -> &T
     where
         K: ObjKey<Value = T>,
     {

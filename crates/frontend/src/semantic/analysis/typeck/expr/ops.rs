@@ -209,7 +209,7 @@ impl BodyCtxt<'_, '_> {
 
         self.ccx_mut()
             .oblige_ty_meets_trait_instantiated(
-                ClauseFuel::new(),
+                ClauseFuel::fresh(),
                 HrtbUniverse::ROOT,
                 lhs,
                 TraitSpec {
@@ -321,7 +321,7 @@ impl BodyCtxt<'_, '_> {
 
         self.ccx_mut()
             .oblige_ty_meets_trait_instantiated(
-                ClauseFuel::new(),
+                ClauseFuel::fresh(),
                 HrtbUniverse::ROOT,
                 lhs_ty,
                 op_trait_spec,
@@ -441,7 +441,7 @@ impl BodyCtxt<'_, '_> {
 
         self.ccx_mut()
             .oblige_ty_meets_trait_instantiated(
-                ClauseFuel::new(),
+                ClauseFuel::fresh(),
                 HrtbUniverse::ROOT,
                 lhs,
                 op_trait_spec,
@@ -590,7 +590,7 @@ impl BodyCtxt<'_, '_> {
 
         self.ccx_mut()
             .oblige_ty_meets_trait_instantiated(
-                ClauseFuel::new(),
+                ClauseFuel::fresh(),
                 HrtbUniverse::ROOT,
                 target_ty,
                 index_trait_spec,

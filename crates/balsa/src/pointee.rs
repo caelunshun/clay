@@ -15,6 +15,7 @@ struct ObjTlsCacheInner {
 }
 
 impl ObjTlsCache {
+    #[expect(clippy::new_without_default)] // only used in macro
     pub const fn new() -> Self {
         Self {
             value: Cell::new(ObjTlsCacheInner {

@@ -421,7 +421,7 @@ impl ToDebugTree for GeneralOutlivesError {
                     SimpleListFormatGlue::PLUS_LIST
                 )
             ))
-            .with_prose(format!("Error:"))
+            .with_prose("Error:")
             .with_sublist(self.error.to_debug_tree(pretty))
     }
 }
@@ -492,7 +492,7 @@ impl ToDebugTree for ImportError {
         match self {
             ImportError::Projection { ty, error } => DebugTree::new()
                 .with_prose("projection failed")
-                .with_prose(format!("span: {}", ty.spec.span.undurable()))
+                .with_prose(format!("span: {}", ty.as_spec.span.undurable()))
                 .with_sublist(error.to_debug_tree(pretty)),
             ImportError::TraitFnOwner {
                 instance: _,

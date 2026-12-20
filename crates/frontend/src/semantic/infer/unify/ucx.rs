@@ -299,7 +299,7 @@ impl<'sess> UnifyCx<'sess> {
                 }
             }
             (TyKind::HrtbProjection(lhs), TyKind::HrtbProjection(rhs))
-                if lhs.spec.def == rhs.spec.def && lhs.assoc_idx == rhs.assoc_idx =>
+                if lhs.as_spec.def == rhs.as_spec.def && lhs.assoc_idx == rhs.assoc_idx =>
             {
                 self.unify_ty_and_ty_inner(
                     order,
@@ -312,8 +312,8 @@ impl<'sess> UnifyCx<'sess> {
 
                 self.unify_trait_spec_params_inner(
                     order,
-                    lhs.spec.params,
-                    rhs.spec.params,
+                    lhs.as_spec.params,
+                    rhs.as_spec.params,
                     ty_culprits,
                     re_collector,
                 );

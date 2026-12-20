@@ -482,7 +482,6 @@ impl IntraItemLowerCtxt<'_, '_> {
         list: impl IntoIterator<Item = T>,
         mut lower: impl FnMut(&mut Self, T) -> PatOrRest,
     ) -> HirPatListFrontAndTail {
-        let s = self.session;
         let builder = self.hir_builder;
 
         let mut found_rest = None;

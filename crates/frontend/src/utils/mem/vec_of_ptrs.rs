@@ -40,22 +40,22 @@ impl<'a, T: SizedPointer> VecOfPtrScratchBuilder<'a, T> {
 
 impl<'a, T: SizedPointer> Extend<T> for VecOfPtrScratchBuilder<'a, T> {
     fn extend<I: IntoIterator<Item = T>>(&mut self, iter: I) {
-        self.buffer.extend(iter.into_iter().map(|v| v.as_ptr()));
+        self.buffer.extend(iter.into_iter().map(|v| v.to_ptr()));
     }
 }
 
 pub unsafe trait SizedPointer {
-    fn as_ptr(self) -> *mut ();
+    fn to_ptr(self) -> *mut ();
 }
 
-unsafe impl<'a, T> SizedPointer for &'a T {
-    fn as_ptr(self) -> *mut () {
+unsafe impl<T> SizedPointer for &'_ T {
+    fn to_ptr(self) -> *mut () {
         (self as *const T).cast::<()>().cast_mut()
     }
 }
 
-unsafe impl<'a, T> SizedPointer for &'a mut T {
-    fn as_ptr(self) -> *mut () {
+unsafe impl<T> SizedPointer for &'_ mut T {
+    fn to_ptr(self) -> *mut () {
         (self as *mut T).cast()
     }
 }

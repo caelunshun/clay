@@ -319,7 +319,7 @@ impl TyVisitable for HrtbProjection {
     {
         let HrtbProjection {
             target,
-            spec,
+            as_spec: spec,
             assoc_idx: _,
         } = me;
 

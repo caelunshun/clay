@@ -21,7 +21,7 @@ pub fn tokenize(s: &Session, span: Span) -> TokenGroup {
     let span = span.undurable();
     let text = span.unwrap_present().text(s.db());
 
-    let mut parser = Parser::new(RawCharCursor::new(span.erase_span(), &text));
+    let mut parser = Parser::new(RawCharCursor::new(span.erase_span(), text));
     let p = &mut parser;
 
     if p.expect(symbol!("byte order mark"), |c| match_ch(c, '\u{feff}')) {
@@ -270,14 +270,11 @@ fn parse_ident(p: P, visible: bool) -> Option<Ident> {
         return None;
     }
 
-    Some(
-        Ident {
-            span: start.to(p.prev_span()),
-            text: Symbol::new(&accum),
-            raw,
-        }
-        .into(),
-    )
+    Some(Ident {
+        span: start.to(p.prev_span()),
+        text: Symbol::new(&accum),
+        raw,
+    })
 }
 
 fn match_ident_first_char(c: C) -> Option<char> {
@@ -473,7 +470,7 @@ fn parse_char_lit_or_lifetime(p: P) -> Option<TokenTree> {
             Diag::span_err(start.to(p.prev_span()), "lifetime cannot contain escapes").emit();
         }
 
-        if !accum.chars().next().unwrap().is_xid_start() && accum.chars().next().unwrap() != '_' {
+        if !accum.chars().next().unwrap().is_xid_start() && !accum.starts_with("_") {
             Diag::span_err(
                 start.to(p.prev_span()),
                 "lifetime cannot start with that character",

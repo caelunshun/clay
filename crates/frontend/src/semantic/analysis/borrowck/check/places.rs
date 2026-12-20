@@ -100,7 +100,7 @@ impl PlaceNumberingBuilder {
         assert_eq!(child_count, child_len as u32);
         assert!(child_idx < child_len);
 
-        return TrieNodeIdx::from_usize(first_child.index() + child_idx);
+        TrieNodeIdx::from_usize(first_child.index() + child_idx)
     }
 
     pub fn mention(&mut self, s: &Session, place: MirPlace) {

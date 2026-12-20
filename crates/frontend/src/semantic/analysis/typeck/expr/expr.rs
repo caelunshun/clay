@@ -260,7 +260,7 @@ impl BodyCtxt<'_, '_> {
                         bcx.confirm_opt_thir_expr_post(high),
                     ]
                     .into_iter()
-                    .filter_map(|v| v)
+                    .flatten()
                     .enumerate()
                     .map(|(idx, expr)| ThirStructField {
                         span: expr.r(s).span,

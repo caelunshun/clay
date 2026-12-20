@@ -163,7 +163,7 @@ impl ExprPathResolution {
             ExprPathResolution::TypeRelative { .. } => "method or enum variant".to_string(),
             ExprPathResolution::Local(def) => match def.r(s).name {
                 LocalNameIdent::User(ident) => format!("local variable `{}`", ident.text),
-                LocalNameIdent::SelfName(_) => format!("`self`"),
+                LocalNameIdent::SelfName(_) => "`self`".to_string(),
             },
         }
     }

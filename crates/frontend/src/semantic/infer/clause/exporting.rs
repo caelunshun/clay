@@ -228,13 +228,13 @@ impl<'a, 'sess> SigExporter<'a, 'sess> {
     pub fn export_hrtb_projection(&mut self, proj: HrtbProjection) -> SigProjectType {
         let HrtbProjection {
             target,
-            spec,
+            as_spec: spec,
             assoc_idx,
         } = proj;
 
         SigProjectType {
             target: self.export_ty(target),
-            spec: self.export_trait_spec(spec),
+            as_spec: self.export_trait_spec(spec),
             assoc_span: self.span,
             assoc_idx,
         }
@@ -370,7 +370,7 @@ impl<'a, 'sess> SigExporter<'a, 'sess> {
 
                 SigTyKind::Project(SigProjectType {
                     target: self.export_universal_ty(target),
-                    spec: self.export_trait_spec(as_spec),
+                    as_spec: self.export_trait_spec(as_spec),
                     assoc_span: self.span,
                     assoc_idx,
                 })

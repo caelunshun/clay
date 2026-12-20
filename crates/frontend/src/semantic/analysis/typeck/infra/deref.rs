@@ -74,7 +74,7 @@ pub fn attempt_deref_clobber_obligations(ccx: &mut ClauseCx<'_>, curr: Ty) -> Op
     let probe = PromiseProbe::default();
 
     ccx.oblige_ty_meets_trait_instantiated(
-        ClauseFuel::new(),
+        ClauseFuel::fresh(),
         HrtbUniverse::ROOT,
         curr,
         TraitSpec {

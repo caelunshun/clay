@@ -124,7 +124,7 @@ impl<'a> TyCtxt<'a> {
                 let super_clause = ccx.import_elsewhere(&trait_env, super_clause);
 
                 ccx.oblige_ty_meets_clause(
-                    ClauseFuel::new(),
+                    ClauseFuel::fresh(),
                     HrtbUniverse::ROOT_REF,
                     env.unwrap_self_ty(),
                     super_clause,

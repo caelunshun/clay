@@ -91,7 +91,7 @@ impl UndurableFilePos {
             self.pos
                 .index()
                 .checked_add_signed(by)
-                .and_then(|v| FileOffset::try_from(v).ok())
+                .map(FileOffset::from)
                 .expect("invalid offset"),
         )
     }
@@ -503,11 +503,11 @@ impl DurableSpan {
         }
     }
 
-    pub fn eq(self, other: Self) -> bool {
+    pub fn durable_eq(self, other: Self) -> bool {
         match (self.as_option(), other.as_option()) {
             (None, None) => true,
             (None, _) | (_, None) => false,
-            (Some(lhs), Some(rhs)) => lhs.eq(rhs),
+            (Some(lhs), Some(rhs)) => lhs.durable_eq(rhs),
         }
     }
 
@@ -571,7 +571,7 @@ impl PresentDurableSpan {
         }
     }
 
-    pub fn eq(self, other: Self) -> bool {
+    pub fn durable_eq(self, other: Self) -> bool {
         let [lhs_lo, lhs_hi] = self.lo_hi();
         let [rhs_lo, rhs_hi] = other.lo_hi();
 
@@ -665,14 +665,14 @@ impl Span {
         }
     }
 
-    pub fn eq(self, other: Self) -> bool {
+    pub fn durable_eq(self, other: Self) -> bool {
         match (self, other) {
             (Span::Dummy, Span::Dummy) => true,
             (Span::Dummy, _) | (_, Span::Dummy) => false,
             (Span::Undurable(_), _) | (_, Span::Undurable(_)) => {
                 self.undurable() == other.undurable()
             }
-            (Span::Durable(lhs), Span::Durable(rhs)) => lhs.eq(rhs),
+            (Span::Durable(lhs), Span::Durable(rhs)) => lhs.durable_eq(rhs),
         }
     }
 

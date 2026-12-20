@@ -125,20 +125,18 @@ impl BodyCtxt<'_, '_> {
             | TyKind::Tuple(..)
             | TyKind::FnDef(..)
             | TyKind::InferVar(..)
-            | TyKind::Universal(..) => {
-                return Err(Diag::span_err(
-                    span,
-                    format_args!(
-                        "expected ADT constructor; got `{}`",
-                        self.ccx.pretty(ClausePrettyFmtOpts::default()).wrap(ty),
-                    ),
-                )
-                .emit());
-            }
+            | TyKind::Universal(..) => Err(Diag::span_err(
+                span,
+                format_args!(
+                    "expected ADT constructor; got `{}`",
+                    self.ccx.pretty(ClausePrettyFmtOpts::default()).wrap(ty),
+                ),
+            )
+            .emit()),
 
             TyKind::HrtbVar(..) | TyKind::HrtbProjection(..) => unreachable!(),
 
-            TyKind::Error(err) => return Err(err),
+            TyKind::Error(err) => Err(err),
         }
     }
 

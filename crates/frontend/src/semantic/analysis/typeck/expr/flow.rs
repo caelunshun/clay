@@ -222,7 +222,7 @@ impl BodyCtxt<'_, '_> {
 
         self.ccx_mut()
             .oblige_ty_meets_trait_instantiated(
-                ClauseFuel::new(),
+                ClauseFuel::fresh(),
                 HrtbUniverse::ROOT,
                 iter_ty,
                 TraitSpec {

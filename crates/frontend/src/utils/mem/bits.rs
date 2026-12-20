@@ -13,7 +13,7 @@ impl BitRange {
     }
 
     pub fn bit_range(&self) -> Range<u64> {
-        self.0.clone()
+        self.0
     }
 
     pub fn lo_bit(&self) -> u64 {

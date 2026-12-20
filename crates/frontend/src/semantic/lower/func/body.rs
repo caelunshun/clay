@@ -119,7 +119,6 @@ impl IntraItemLowerCtxt<'_, '_> {
     }
 
     pub fn lower_stmt(&mut self, stmt: &AstStmt) -> Option<HirStmt> {
-        let s = self.session;
         let builder = self.hir_builder;
 
         match &stmt.kind {
@@ -533,7 +532,6 @@ impl IntraItemLowerCtxt<'_, '_> {
     }
 
     pub fn lower_let_chain(&mut self, expr: &AstExpr) -> Obj<HirExpr> {
-        let s = self.session;
         let builder = self.hir_builder;
 
         #[derive(Debug, Copy, Clone)]

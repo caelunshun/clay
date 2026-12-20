@@ -182,7 +182,7 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, Ty> {
             TyKind::HrtbVar(var) => self.cx.wrap(var).fmt(f),
             TyKind::HrtbProjection(HrtbProjection {
                 target,
-                spec,
+                as_spec: spec,
                 assoc_idx,
             }) => {
                 write!(

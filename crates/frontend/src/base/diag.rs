@@ -103,7 +103,7 @@ pub fn flush_diagnostics<'d>(
                 continue;
             }
 
-            emit_pretty(s, &mut stream, &diag);
+            emit_pretty(s, &mut stream, diag);
         }
 
         panic!("delay bugs encountered without any other hard errors");

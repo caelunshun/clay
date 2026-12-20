@@ -33,8 +33,8 @@ use std::{convert::Infallible, mem};
 // === Environment === //
 
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct ClauseImportEnv {
-    _private: (),
     pub self_ty: Option<Ty>,
     pub generics: SmallVec<[GenericSubst; Self::SMALL_CAP]>,
     pub dyn_sites: SmallVec<[UniversalTyRoot; Self::SMALL_CAP]>,
@@ -45,7 +45,6 @@ impl ClauseImportEnv {
 
     pub fn new(self_ty: Option<Ty>, substs: impl IntoIterator<Item = GenericSubst>) -> Self {
         Self {
-            _private: (),
             self_ty,
             generics: substs.into_iter().collect(),
             dyn_sites: SmallVec::new(),
@@ -102,19 +101,15 @@ impl ClauseImportEnv {
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+#[non_exhaustive]
 pub struct GenericSubst {
-    _private: (),
     pub binder: Obj<GenericBinder>,
     pub substs: TyOrReList,
 }
 
 impl GenericSubst {
     pub fn new(binder: Obj<GenericBinder>, substs: TyOrReList) -> Self {
-        Self {
-            _private: (),
-            binder,
-            substs,
-        }
+        Self { binder, substs }
     }
 }
 
@@ -159,7 +154,7 @@ impl<'sess> ClauseCx<'sess> {
 
     pub fn importer_here(&mut self, env: &ClauseImportEnv) -> SigImporter<'_, 'sess> {
         self.importer(
-            ClauseFuel::new(),
+            ClauseFuel::fresh(),
             HrtbUniverse::ROOT,
             env.clone(),
             ImportWfMode::ReportHere,
@@ -168,7 +163,7 @@ impl<'sess> ClauseCx<'sess> {
 
     pub fn importer_elsewhere(&mut self, env: &ClauseImportEnv) -> SigImporter<'_, 'sess> {
         self.importer(
-            ClauseFuel::new(),
+            ClauseFuel::fresh(),
             HrtbUniverse::ROOT,
             env.clone(),
             ImportWfMode::ReportElsewhere,
@@ -379,7 +374,7 @@ impl<'a, 'sess> SigImporter<'a, 'sess> {
                             "attempted to expand recursive type alias",
                         );
 
-                        if !ty.r(s).span.eq(span) {
+                        if !ty.r(s).span.durable_eq(span) {
                             diag.push_child(LeafDiag::span_note(span, "reentered here"));
                         }
 
@@ -450,19 +445,19 @@ impl<'a, 'sess> SigImporter<'a, 'sess> {
             SigTyKind::Project(
                 ty @ SigProjectType {
                     target,
-                    spec,
+                    as_spec,
                     assoc_span: _,
                     assoc_idx,
                 },
             ) => 'output: {
                 let target = self.import_ty(target).flat_join(&mut collector);
 
-                let spec_imported = self.import_trait_spec(spec).flat_join(&mut collector);
+                let as_spec = self.import_trait_spec(as_spec).flat_join(&mut collector);
 
                 if self.opts.defer_project_in_binder {
                     break 'output TyKind::HrtbProjection(HrtbProjection {
-                        target: target,
-                        spec: spec_imported,
+                        target,
+                        as_spec,
                         assoc_idx,
                     })
                     .intern(s);
@@ -470,7 +465,7 @@ impl<'a, 'sess> SigImporter<'a, 'sess> {
 
                 let instance = self
                     .ccx
-                    .resolve_trait_spec(self.fuel, &self.opts.universe, target, spec_imported)
+                    .resolve_trait_spec(self.fuel, &self.opts.universe, target, as_spec)
                     .filter_map(move |_ccx, error| {
                         // TODO: filter if we're in no-WF mode
 
@@ -1458,7 +1453,7 @@ impl<'sess> TyFolder<'sess> for HrtbInstantiator<'_, 'sess> {
             }
             TyKind::HrtbProjection(HrtbProjection {
                 target,
-                spec,
+                as_spec: spec,
                 assoc_idx,
             }) if self.top.len() == self.replace_with.r(s).len() => {
                 let instance = self

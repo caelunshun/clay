@@ -47,10 +47,10 @@ impl<'g> BackwardsDataflowAnalysis<'g> for LivenessAnalysis<'g> {
                 );
             }
 
-            if mention.kind.intersects(MirPlaceMentionKind::LIVENESS_INIT) {
-                if is_place_direct(s, mention.place) {
-                    new_output.remove_place(s, self.place_numbering, mention.place);
-                }
+            if mention.kind.intersects(MirPlaceMentionKind::LIVENESS_INIT)
+                && is_place_direct(s, mention.place)
+            {
+                new_output.remove_place(s, self.place_numbering, mention.place);
             }
         }
 
@@ -84,10 +84,10 @@ impl<'g> BackwardsDataflowAnalysis<'g> for LivenessAnalysis<'g> {
                 new_output_unwind.add_place(s, self.place_numbering, place);
             }
 
-            if mention.kind.intersects(MirPlaceMentionKind::LIVENESS_INIT) {
-                if is_place_direct(s, mention.place) {
-                    new_output_success.remove_place(s, self.place_numbering, mention.place);
-                }
+            if mention.kind.intersects(MirPlaceMentionKind::LIVENESS_INIT)
+                && is_place_direct(s, mention.place)
+            {
+                new_output_success.remove_place(s, self.place_numbering, mention.place);
             }
         }
 
@@ -168,16 +168,16 @@ impl<'g> ForwardsDataflowAnalysis<'g> for OccupancyAnalysis<'g> {
         output.clone_from(input);
 
         for mention in stmt.kind().mentions(self.session) {
-            if mention.kind.intersects(MirPlaceMentionKind::OCCUPANCY_ADD) {
-                if is_place_direct(s, mention.place) {
-                    output.add_place(s, self.place_numbering, mention.place);
-                }
+            if mention.kind.intersects(MirPlaceMentionKind::OCCUPANCY_ADD)
+                && is_place_direct(s, mention.place)
+            {
+                output.add_place(s, self.place_numbering, mention.place);
             }
 
-            if mention.kind.intersects(MirPlaceMentionKind::OCCUPANCY_DEAD) {
-                if is_place_direct(s, mention.place) {
-                    output.remove_place(s, self.place_numbering, mention.place);
-                }
+            if mention.kind.intersects(MirPlaceMentionKind::OCCUPANCY_DEAD)
+                && is_place_direct(s, mention.place)
+            {
+                output.remove_place(s, self.place_numbering, mention.place);
             }
         }
     }
@@ -194,17 +194,17 @@ impl<'g> ForwardsDataflowAnalysis<'g> for OccupancyAnalysis<'g> {
         let mut new_output_unwind = input.clone();
 
         for mention in block.terminator_kind().mentions(self.session) {
-            if mention.kind.intersects(MirPlaceMentionKind::OCCUPANCY_ADD) {
-                if is_place_direct(s, mention.place) {
-                    new_output_success.add_place(s, self.place_numbering, mention.place);
-                }
+            if mention.kind.intersects(MirPlaceMentionKind::OCCUPANCY_ADD)
+                && is_place_direct(s, mention.place)
+            {
+                new_output_success.add_place(s, self.place_numbering, mention.place);
             }
 
-            if mention.kind.intersects(MirPlaceMentionKind::OCCUPANCY_DEAD) {
-                if is_place_direct(s, mention.place) {
-                    new_output_success.remove_place(s, self.place_numbering, mention.place);
-                    new_output_unwind.remove_place(s, self.place_numbering, mention.place);
-                }
+            if mention.kind.intersects(MirPlaceMentionKind::OCCUPANCY_DEAD)
+                && is_place_direct(s, mention.place)
+            {
+                new_output_success.remove_place(s, self.place_numbering, mention.place);
+                new_output_unwind.remove_place(s, self.place_numbering, mention.place);
             }
         }
 

@@ -501,7 +501,7 @@ impl<'sess> ClauseCx<'sess> {
                         instance: fn_instance,
                         kind: FnInstanceResolutionErrorKind::Item {
                             early_args_err: early_args_err.map(Box::new),
-                            sig_import_err: sig_import_err,
+                            sig_import_err,
                         }
                     }
                 };

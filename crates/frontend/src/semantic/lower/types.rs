@@ -241,7 +241,7 @@ impl IntraItemLowerCtxt<'_, '_> {
 
                 SigTyKind::Project(SigProjectType {
                     target,
-                    spec,
+                    as_spec: spec,
                     assoc_span: assoc.span,
                     assoc_idx: assoc_generic.r(s).binder.idx,
                 })

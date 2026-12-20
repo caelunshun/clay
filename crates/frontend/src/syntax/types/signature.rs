@@ -221,7 +221,7 @@ pub enum SigFnOwner {
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct SigProjectType {
     pub target: SigTy,
-    pub spec: SigTraitSpec,
+    pub as_spec: SigTraitSpec,
     pub assoc_span: Span,
     pub assoc_idx: u32,
 }
@@ -409,7 +409,7 @@ impl<'a> SigPrettyFmt<'a> {
             match ty.r(s).kind {
                 SigTyKind::SelfTy => f.write_str("Self"),
                 SigTyKind::Generic(generic) => self.ty_generic(generic).fmt(f),
-                SigTyKind::UsedDyn(dyn_site_idx) => todo!(),
+                SigTyKind::UsedDyn(site) => write!(f, "dyn.use#{}", site.index()),
                 SigTyKind::Infer => f.write_str("_"),
                 SigTyKind::Alias(item, generics) => {
                     write!(
@@ -543,7 +543,7 @@ impl<'a> SigPrettyFmt<'a> {
             let s = self.session();
             let SigProjectType {
                 target,
-                spec,
+                as_spec: spec,
                 assoc_span: _,
                 assoc_idx,
             } = project;

@@ -173,7 +173,7 @@ impl RegionFormulaSolver {
         match (lhs.next(), lhs.next()) {
             (None, None) => {
                 // Vacuous
-                return self.true_node;
+                self.true_node
             }
             (Some(node), None) => self.transform_term(node),
             (Some(first), Some(second)) => {

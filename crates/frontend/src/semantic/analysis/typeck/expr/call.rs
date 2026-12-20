@@ -57,7 +57,7 @@ impl BodyCtxt<'_, '_> {
 
         self.ccx_mut()
             .oblige_ty_meets_trait_instantiated(
-                ClauseFuel::new(),
+                ClauseFuel::fresh(),
                 HrtbUniverse::ROOT,
                 callee,
                 TraitSpec {
@@ -153,7 +153,7 @@ impl BodyCtxt<'_, '_> {
         let owner = self
             .ccx_mut()
             .fresh_type_relative_fn_def_to_fn_owner(
-                ClauseFuel::new(),
+                ClauseFuel::fresh(),
                 HrtbUniverse::ROOT_REF,
                 self_ty,
                 resolution,
@@ -173,7 +173,7 @@ impl BodyCtxt<'_, '_> {
             ret_ty: expected_output,
         } = self
             .ccx_mut()
-            .resolve_fn_instance_sig(ClauseFuel::new(), HrtbUniverse::ROOT_REF, instance)
+            .resolve_fn_instance_sig(ClauseFuel::fresh(), HrtbUniverse::ROOT_REF, instance)
             // TODO
             .report_loud();
 

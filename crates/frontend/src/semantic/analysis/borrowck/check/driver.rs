@@ -359,7 +359,7 @@ impl TyCtxt<'_> {
             env,
             atomic_place_universals: &atomic_place_universals,
             imported_locals: &imported_locals,
-            body: &body,
+            body,
         };
 
         // FIXME: more fine-grained
@@ -459,7 +459,7 @@ impl<'a, 'sess> RegionTyCheckCx<'a, 'sess> {
 
                     self.ccx
                         .oblige_ty_meets_trait_instantiated(
-                            ClauseFuel::new(),
+                            ClauseFuel::fresh(),
                             HrtbUniverse::ROOT,
                             callee,
                             TraitSpec {

@@ -369,7 +369,7 @@ pub fn parse_impl_ish_member(p: P) -> Option<AstImplLikeMember> {
 
     match parse_func(p) {
         Ok(Some(def)) => {
-            return make_member(AstImplLikeMemberKind::Fn(def), p);
+            return make_member(AstImplLikeMemberKind::Fn(Box::new(def)), p);
         }
         Ok(None) => {
             // (fallthrough)

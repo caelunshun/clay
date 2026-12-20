@@ -317,7 +317,7 @@ pub struct AdtInstance {
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct HrtbProjection {
     pub target: Ty,
-    pub spec: TraitSpec,
+    pub as_spec: TraitSpec,
     pub assoc_idx: u32,
 }
 
