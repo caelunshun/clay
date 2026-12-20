@@ -20,13 +20,17 @@ use crate::{
             ClauseCx, ClauseFuel, ClauseImportEnv, ClausePrettyFmtOpts, GenericSubst, HrtbUniverse,
             MirSpannedError, RePermissionFlags, ToDebugTree as _, UnifyCxMode,
         },
-        syntax::{
-            AdtInstance, FnDef, MirBlockIdx, MirBody, MirBodyDirection, MirLocalIdx,
-            MirLocationAfter, MirPlace, MirPlaceElem, MirPlaceMention, MirPlaceMentionKind,
-            MirPrettyFmt, MirPrettyFmtHooks, MirRvalue, MirSourceInfo, MirStmtIdx, MirStmtKind,
-            MirStraightBinOpKind, MirStraightUnOpKind, MirTerminatorKind, Re, RelationMode,
-            ResolvedFieldIdx, SimpleTyKind, TraitParam, TraitSpec, TraverseMentions, Ty, TyKind,
-            TyOrRe, UniversalReVarSourceInfo,
+    },
+    syntax::{
+        func::{
+            FnDef, MirBlockIdx, MirBody, MirBodyDirection, MirLocalIdx, MirLocationAfter, MirPlace,
+            MirPlaceElem, MirPlaceMention, MirPlaceMentionKind, MirPrettyFmt, MirPrettyFmtHooks,
+            MirRvalue, MirSourceInfo, MirStmtIdx, MirStmtKind, MirStraightBinOpKind,
+            MirStraightUnOpKind, MirTerminatorKind, ResolvedFieldIdx, TraverseMentions,
+        },
+        types::{
+            AdtInstance, Re, RelationMode, SimpleTyKind, TraitParam, TraitSpec, Ty, TyKind, TyOrRe,
+            UniversalReVarSourceInfo,
         },
     },
     utils::{

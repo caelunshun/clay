@@ -6,7 +6,7 @@ use crate::{
         token::{Ident, Lifetime, Punct, TokenGroup},
     },
     punct,
-    semantic::syntax::Mutability,
+    syntax::types::Mutability,
 };
 use std::rc::Rc;
 

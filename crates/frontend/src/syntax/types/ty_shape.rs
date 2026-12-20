@@ -1,7 +1,7 @@
 use crate::{
     base::Symbol,
     list_intern,
-    semantic::syntax::{AdtItem, Mutability, SimpleTyKind, TraitItem},
+    syntax::types::{AdtItem, Mutability, SimpleTyKind, TraitItem},
 };
 use balsa::Obj;
 

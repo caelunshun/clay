@@ -4,14 +4,12 @@ use crate::{
         ast::{AstBarePath, AstVisibility, AstVisibilityKind},
         token::Ident,
     },
-    semantic::{
-        lower::modules::{
-            FrozenModuleResolver, ItemCategory, ItemPathFmt, ItemPurpose, PathResolver,
-            StepLookupError, VisibilityResolver,
-        },
-        syntax::{Crate, DirectUse, GlobUse, Item, Visibility},
+    semantic::lower::modules::{
+        FrozenModuleResolver, ItemCategory, ItemPathFmt, ItemPurpose, PathResolver,
+        StepLookupError, VisibilityResolver,
     },
     symbol,
+    syntax::defs::{Crate, DirectUse, GlobUse, Item, Visibility},
 };
 use balsa::{LateInit, Obj, ObjBuilder, ObjPointee as _, Session};
 use clay_core::FastIndexMap;

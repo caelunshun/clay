@@ -1,11 +1,9 @@
 use crate::{
     bool_enum,
-    semantic::{
-        analysis::borrowck::scopes::CanOmitDrop,
-        syntax::{
-            MirBlockIdx, MirBody, MirLocalIdx, MirPlace, MirScopeIdx, MirSourceInfo, MirStmt,
-            MirStmtKind, MirTerminator, MirTerminatorKind, MirUnwindBehavior,
-        },
+    semantic::analysis::borrowck::scopes::CanOmitDrop,
+    syntax::func::{
+        MirBlockIdx, MirBody, MirLocalIdx, MirPlace, MirScopeIdx, MirSourceInfo, MirStmt,
+        MirStmtKind, MirTerminator, MirTerminatorKind, MirUnwindBehavior,
     },
 };
 use balsa::Session;

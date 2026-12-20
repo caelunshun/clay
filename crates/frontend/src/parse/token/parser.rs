@@ -8,8 +8,8 @@ use crate::{
         token::{IntegralKind, Lifetime, NumLitBase, TokenNumLit, TokenNumLitKind, punct},
         utils::{CharCursor, CharParser, Parser, RawCharCursor},
     },
-    semantic::syntax::{FloatKind, IntKind},
     symbol,
+    syntax::types::{FloatKind, IntKind},
 };
 use balsa::Session;
 use unicode_xid::UnicodeXID;

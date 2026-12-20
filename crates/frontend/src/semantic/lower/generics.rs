@@ -7,18 +7,19 @@ use crate::{
         },
         token::Ident,
     },
-    semantic::{
-        lower::entry::{
-            DefinedGenericRe, DefinedGenericTy, InterItemLowerCtxt, IntraItemLowerCtxt,
-        },
-        syntax::{
-            AnyGeneric, AnyGenericIdent, GenericBinder, Item, RegionGeneric, SigGenericList,
+    semantic::lower::entry::{
+        DefinedGenericRe, DefinedGenericTy, InterItemLowerCtxt, IntraItemLowerCtxt,
+    },
+    symbol,
+    syntax::{
+        defs::Item,
+        types::{
+            AnyGeneric, AnyGenericIdent, GenericBinder, RegionGeneric, SigGenericList,
             SigHrtbDebruijnDef, SigHrtbDebruijnDefList, SigReKind, SigTraitClauseList,
             SigTraitInstance, SigTraitParam, SigTraitParamKind, SigTraitParamList, SigTyKind,
             SigTyOrRe, TraitItem, TyOrReKind, TypeGeneric,
         },
     },
-    symbol,
     utils::{
         format::{SimpleListFormatGlue, format_list},
         salsa::{ListIntern, ListInternExt as _},

@@ -1,11 +1,12 @@
 use crate::{
     base::Symbol,
-    semantic::{
-        infer::ClauseCx,
-        syntax::{
-            AdtInstance, Crate, FnDef, ImplItem, SigAdtInstance, SigTy, SigTyKind, SigTyOrRe,
-            SolidTyShape, SolidTyShapeKind, TraitItem, TraitParam, TraitSpec, Ty, TyKind, TyOrRe,
-            TyShape,
+    semantic::infer::ClauseCx,
+    syntax::{
+        defs::Crate,
+        func::FnDef,
+        types::{
+            AdtInstance, ImplItem, SigAdtInstance, SigTy, SigTyKind, SigTyOrRe, SolidTyShape,
+            SolidTyShapeKind, TraitItem, TraitParam, TraitSpec, Ty, TyKind, TyOrRe, TyShape,
         },
     },
     utils::{
@@ -498,7 +499,7 @@ impl MapLayer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::semantic::syntax::SimpleTyKind;
+    use crate::syntax::types::SimpleTyKind;
     use clay_core::FastHashSet;
     use salsa::DatabaseImpl;
 

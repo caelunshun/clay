@@ -2,12 +2,14 @@ use crate::{
     semantic::{
         analysis::typeck::{driver::BodyCtxt, infra::confirm::ThirExprConfirmedWithTy},
         infer::{ClauseFuel, HrtbUniverse, SpannedError},
-        syntax::{
+    },
+    syntax::{
+        func::{
             Divergence, DivergenceJoin, HirBlock, HirExpr, HirExprKind, HirLabelledBlock,
-            HirMatchArm, HirPat, InferTyVarSourceInfo, LabelTargetKind, SimpleTyKind, ThirBlock,
-            ThirBlockTrailing, ThirExpr, ThirExprKind, ThirMatchArm, ThirStmt, TraitParam,
-            TraitSpec, Ty, TyKind, TyOrRe,
+            HirMatchArm, HirPat, LabelTargetKind, ThirBlock, ThirBlockTrailing, ThirExpr,
+            ThirExprKind, ThirMatchArm, ThirStmt,
         },
+        types::{InferTyVarSourceInfo, SimpleTyKind, TraitParam, TraitSpec, Ty, TyKind, TyOrRe},
     },
     utils::salsa::{ListIntern, ListInternExt as _, ValueInternExt as _},
 };

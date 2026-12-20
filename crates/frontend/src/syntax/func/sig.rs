@@ -1,9 +1,10 @@
 use crate::{
     base::Span,
     parse::token::Ident,
-    semantic::syntax::{
-        AdtCtor, AdtCtorFieldIdx, GenericBinder, HirExpr, HirPat, ImplItem, Item, MirBody, SigTy,
-        ThirBody, TraitItem, Ty, Visibility,
+    syntax::{
+        defs::{Item, Visibility},
+        func::{HirExpr, HirPat, MirBody, ThirBody},
+        types::{AdtCtor, AdtCtorFieldIdx, GenericBinder, ImplItem, SigTy, TraitItem, Ty},
     },
 };
 use balsa::{LateInit, Obj, ObjList, ObjPointee, ObjPtrList, Session};

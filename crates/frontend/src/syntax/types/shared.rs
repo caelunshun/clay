@@ -1,4 +1,4 @@
-use crate::{base::Symbol, semantic::syntax::DebruijnRelative, symbol};
+use crate::{base::Symbol, symbol, syntax::types::DebruijnRelative};
 use smallvec::{SmallVec, smallvec};
 use std::fmt;
 

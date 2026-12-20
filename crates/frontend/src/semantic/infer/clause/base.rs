@@ -11,11 +11,14 @@ use crate::{
             TyAndTyRegionUnifyError, TyAndTyStructuralUnifyError, TyAndTyUnifyError,
             TyAndTyUnifyErrorKind, UnifyCx, UnifyCxMode, UniversalElaboration,
         },
-        syntax::{
-            InferTyVar, InferTyVarSourceInfo, LangItems, Re, RelationMode, SimpleTySet,
-            TraitClause, TraitClauseList, TraitParam, TraitSpec, Ty, TyKind, TyOrRe, TyOrReList,
-            UniversalReVar, UniversalReVarSourceInfo, UniversalTy, UniversalTyProj,
-            UniversalTyProjIdx, UniversalTyProjInner, UniversalTyRoot, UniversalTyRootSourceInfo,
+    },
+    syntax::{
+        defs::LangItems,
+        types::{
+            InferTyVar, InferTyVarSourceInfo, Re, RelationMode, SimpleTySet, TraitClause,
+            TraitClauseList, TraitParam, TraitSpec, Ty, TyKind, TyOrRe, TyOrReList, UniversalReVar,
+            UniversalReVarSourceInfo, UniversalTy, UniversalTyProj, UniversalTyProjIdx,
+            UniversalTyProjInner, UniversalTyRoot, UniversalTyRootSourceInfo,
         },
     },
     utils::salsa::{ListIntern, ListInternExt, ValueIntern as _, ValueInternExt as _},

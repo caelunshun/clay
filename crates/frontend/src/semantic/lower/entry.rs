@@ -11,23 +11,23 @@ use crate::{
         },
         token::Ident,
     },
-    semantic::{
-        lower::{
-            bootstrap::lower_synthetic_module,
-            func::pat::{PatLocalBranchResolver, PatLowerContext},
-            modules::{
-                BuilderItemId, BuilderModuleTree, FrozenModuleResolver, FrozenVisibilityResolver,
-                ItemCategory, PathResolver, VisibilityResolver,
-            },
-            resolver::NameResolver,
+    semantic::lower::{
+        bootstrap::lower_synthetic_module,
+        func::pat::{PatLocalBranchResolver, PatLowerContext},
+        modules::{
+            BuilderItemId, BuilderModuleTree, FrozenModuleResolver, FrozenVisibilityResolver,
+            ItemCategory, PathResolver, VisibilityResolver,
         },
-        syntax::{
+        resolver::NameResolver,
+    },
+    syntax::{
+        defs::{Crate, EnumVariantItem, Item, ItemKind, ModuleItem, Visibility},
+        func::{FnArg, FnDef, FnDefOwner, FnItem, HirLabelledBlock, HirLocal, LocalNameSymbol},
+        types::{
             AdtCtor, AdtCtorField, AdtCtorFieldIdx, AdtCtorOwner, AdtCtorSyntax, AdtEnumVariant,
-            AdtEnumVariantIdx, AdtItem, AdtKind, AdtKindEnum, AdtKindStruct, AnyGeneric, Crate,
-            DebruijnAbsolute, DebruijnTop, EnumVariantItem, FnArg, FnDef, FnDefOwner, FnItem,
-            GenericBinder, HirLabelledBlock, HirLocal, ImplItem, Item, ItemKind, LocalNameSymbol,
-            ModuleItem, RegionGeneric, SigTy, SigTyKind, TraitItem, TypeAliasItem, TypeGeneric,
-            Visibility,
+            AdtEnumVariantIdx, AdtItem, AdtKind, AdtKindEnum, AdtKindStruct, AnyGeneric,
+            DebruijnAbsolute, DebruijnTop, GenericBinder, ImplItem, RegionGeneric, SigTy,
+            SigTyKind, TraitItem, TypeAliasItem, TypeGeneric,
         },
     },
     utils::{

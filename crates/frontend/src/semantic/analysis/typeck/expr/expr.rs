@@ -3,11 +3,16 @@ use crate::{
     semantic::{
         analysis::typeck::driver::BodyCtxt,
         infer::{ClauseImportEnv, ClausePrettyFmtOpts, FixArity, GenericSubst, HrtbUniverse},
-        syntax::{
-            AdtCtorFieldIdx, AdtCtorSyntax, AdtInstance, Divergence, DivergenceJoin, DynSiteIdx,
-            FnInstanceInner, FnOwner, HirExpr, HirExprKind, HirRangeExpr, HirStructExpr,
-            InferTyVarSourceInfo, Re, SigAdtInstance, SimpleTyKind, ThirExprKind, ThirStructField,
-            Ty, TyAndDivergence, TyKind, TyOrRe, UniversalTy, UniversalTyRootSourceInfo,
+    },
+    syntax::{
+        func::{
+            Divergence, DivergenceJoin, HirExpr, HirExprKind, HirRangeExpr, HirStructExpr,
+            ThirExprKind, ThirStructField, TyAndDivergence,
+        },
+        types::{
+            AdtCtorFieldIdx, AdtCtorSyntax, AdtInstance, DynSiteIdx, FnInstanceInner, FnOwner,
+            InferTyVarSourceInfo, Re, SigAdtInstance, SimpleTyKind, Ty, TyKind, TyOrRe,
+            UniversalTy, UniversalTyRootSourceInfo,
         },
     },
     utils::salsa::{ListInternExt as _, ValueIntern as _, ValueInternExt as _},

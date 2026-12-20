@@ -3,7 +3,10 @@ use crate::{
     semantic::{
         analysis::TyCtxt,
         infer::{ClauseCx, ClauseImportEnv, UnifyCxMode},
-        syntax::{FnDef, MirOperandMode, SigTy, SigTyKind},
+    },
+    syntax::{
+        func::{FnDef, MirOperandMode},
+        types::{SigTy, SigTyKind},
     },
     utils::salsa::{ListIntern as _, ValueIntern as _},
 };

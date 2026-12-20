@@ -1,21 +1,19 @@
 use super::{regions::ReUnifyTracker, types::TyUnifyTracker};
 use crate::{
     base::ErrorGuaranteed,
-    semantic::{
-        infer::{
-            ClauseCx, HrtbUniverse, InferTyLeaksHrtbVarError, InferTyLeaksUniversalError,
-            InferTyOccursError, MultiPromiseBuilder, Promise, PromiseResolutionQueue,
-            ReAndReUnifyError, TyAndSimpleTySetUnifyError, TyAndTyRegionUnifyError,
-            TyAndTyStructuralUnifyError, TyAndTyUnifyCulprit,
-        },
-        syntax::{
-            DebruijnTop, FnInstanceInner, FnOwner, HrtbBinder, InferTyVar, InferTyVarSourceInfo,
-            Mutability, Re, ReVariance, RelationMode, SimpleTySet, TraitClause, TraitClauseList,
-            TraitParam, TraitParamList, Ty, TyFolder, TyFolderExt, TyFolderInfallibleExt, TyKind,
-            TyOrRe, TyVisitor, TyVisitorExt, TyVisitorInfallibleExt, UniversalReVar,
-            UniversalReVarSourceInfo, UniversalTy, UniversalTyProj, UniversalTyProjInner,
-            UniversalTyRoot, UniversalTyRootSourceInfo,
-        },
+    semantic::infer::{
+        ClauseCx, HrtbUniverse, InferTyLeaksHrtbVarError, InferTyLeaksUniversalError,
+        InferTyOccursError, MultiPromiseBuilder, Promise, PromiseResolutionQueue,
+        ReAndReUnifyError, TyAndSimpleTySetUnifyError, TyAndTyRegionUnifyError,
+        TyAndTyStructuralUnifyError, TyAndTyUnifyCulprit,
+    },
+    syntax::types::{
+        DebruijnTop, FnInstanceInner, FnOwner, HrtbBinder, InferTyVar, InferTyVarSourceInfo,
+        Mutability, Re, ReVariance, RelationMode, SimpleTySet, TraitClause, TraitClauseList,
+        TraitParam, TraitParamList, Ty, TyFolder, TyFolderExt, TyFolderInfallibleExt, TyKind,
+        TyOrRe, TyVisitor, TyVisitorExt, TyVisitorInfallibleExt, UniversalReVar,
+        UniversalReVarSourceInfo, UniversalTy, UniversalTyProj, UniversalTyProjInner,
+        UniversalTyRoot, UniversalTyRootSourceInfo,
     },
     utils::salsa::{ListIntern as _, ValueIntern as _, ValueInternExt as _},
 };

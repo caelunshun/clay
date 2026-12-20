@@ -1,13 +1,14 @@
 use crate::{
     bool_enum,
-    semantic::{
-        analysis::borrowck::scopes::{
-            CanHoistLocals, MirScopedBranch, RawMirScopedBuilder, TraitCache,
-        },
-        syntax::{
+    semantic::analysis::borrowck::scopes::{
+        CanHoistLocals, MirScopedBranch, RawMirScopedBuilder, TraitCache,
+    },
+    syntax::{
+        func::{
             MirLocal, MirLocalIdx, MirOperand, MirPlace, MirRvalue, MirScopeIdx, MirSourceInfo,
-            MirStmt, MirStmtKind, MirTerminator, MirTerminatorKind, SigTy,
+            MirStmt, MirStmtKind, MirTerminator, MirTerminatorKind,
         },
+        types::SigTy,
     },
 };
 

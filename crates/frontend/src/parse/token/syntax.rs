@@ -7,8 +7,8 @@ use crate::{
             StuckHinter,
         },
     },
-    semantic::syntax::{FloatKind, IntKind},
     symbol,
+    syntax::types::{FloatKind, IntKind},
     utils::lang::ConstFmt,
 };
 use balsa::Session;

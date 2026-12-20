@@ -2,9 +2,11 @@ use crate::{
     base::{ErrorGuaranteed, Span},
     list_intern,
     parse::ast::{AstBinOpKind, AstLit, AstUnOpKind},
-    semantic::syntax::{
-        AdtCtor, AdtCtorOwner, AdtCtorSyntax, DynSiteIdx, Mutability, ResolvedFieldIdx,
-        SigPrettyFmt, SigTy,
+    syntax::{
+        func::ResolvedFieldIdx,
+        types::{
+            AdtCtor, AdtCtorOwner, AdtCtorSyntax, DynSiteIdx, Mutability, SigPrettyFmt, SigTy,
+        },
     },
     utils::{
         format::{IndentedFmt, SimpleListFormatGlue, fmt_write, format_list},

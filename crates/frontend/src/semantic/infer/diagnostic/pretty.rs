@@ -1,11 +1,12 @@
 use crate::{
     base::Symbol,
-    semantic::{
-        infer::ClauseCx,
-        syntax::{
+    semantic::infer::ClauseCx,
+    syntax::{
+        defs::Item,
+        types::{
             AdtCtor, AdtCtorOwner, AdtInstance, DebruijnMap, FloatKind, FnInstance, FnOwner,
             HrtbBinder, HrtbDebruijn, HrtbDebruijnDef, HrtbProjection, InferReVar, InferTyVar,
-            InferTyVarSourceInfo, IntKind, Item, Re, SimpleTyKind, SimpleTySet, TraitClause,
+            InferTyVarSourceInfo, IntKind, Re, SimpleTyKind, SimpleTySet, TraitClause,
             TraitClauseList, TraitParam, TraitSpec, Ty, TyKind, TyOrRe, TyOrReList, UniversalReVar,
             UniversalReVarSourceInfo, UniversalTy, UniversalTyProj, UniversalTyProjInner,
             UniversalTyRoot, UniversalTyRootSourceInfo,

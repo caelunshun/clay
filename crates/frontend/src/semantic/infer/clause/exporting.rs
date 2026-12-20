@@ -1,18 +1,15 @@
 use crate::{
     base::{Diag, Span},
-    semantic::{
-        infer::{ClauseCx, ClausePrettyFmtOpts},
-        syntax::{
-            AdtInstance, FnInstance, FnInstanceInner, FnOwner, HrtbBinder, HrtbDebruijnDef,
-            HrtbDebruijnDefList, HrtbProjection, Re, RelationMode, SigAdtInstance, SigFnInstance,
-            SigFnOwner, SigGenericList, SigHrtbBinder, SigHrtbDebruijnDef, SigHrtbDebruijnDefList,
-            SigProjectType, SigRe, SigReKind, SigTraitClause, SigTraitClauseKind,
-            SigTraitClauseList, SigTraitParam, SigTraitParamKind, SigTraitParamList, SigTraitSpec,
-            SigTy, SigTyInner, SigTyKind, SigTyList, SigTyOrRe, SigTyOrReList, TraitClause,
-            TraitClauseList, TraitParam, TraitParamList, TraitSpec, Ty, TyKind, TyList, TyOrRe,
-            TyOrReList, UniversalReVarSourceInfo, UniversalTy, UniversalTyProjInner,
-            UniversalTyRootSourceInfo,
-        },
+    semantic::infer::{ClauseCx, ClausePrettyFmtOpts},
+    syntax::types::{
+        AdtInstance, FnInstance, FnInstanceInner, FnOwner, HrtbBinder, HrtbDebruijnDef,
+        HrtbDebruijnDefList, HrtbProjection, Re, RelationMode, SigAdtInstance, SigFnInstance,
+        SigFnOwner, SigGenericList, SigHrtbBinder, SigHrtbDebruijnDef, SigHrtbDebruijnDefList,
+        SigProjectType, SigRe, SigReKind, SigTraitClause, SigTraitClauseKind, SigTraitClauseList,
+        SigTraitParam, SigTraitParamKind, SigTraitParamList, SigTraitSpec, SigTy, SigTyInner,
+        SigTyKind, SigTyList, SigTyOrRe, SigTyOrReList, TraitClause, TraitClauseList, TraitParam,
+        TraitParamList, TraitSpec, Ty, TyKind, TyList, TyOrRe, TyOrReList,
+        UniversalReVarSourceInfo, UniversalTy, UniversalTyProjInner, UniversalTyRootSourceInfo,
     },
     utils::salsa::{ListIntern as _, ListInternExt, ValueIntern as _, ValueInternExt as _},
 };

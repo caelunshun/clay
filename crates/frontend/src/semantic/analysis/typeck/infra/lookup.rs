@@ -8,10 +8,13 @@ use crate::{
             PromiseProbe, SpannedError, UnboundVarHandlingMode,
         },
         lower::modules::{FrozenModuleResolver, PathResolver as _, traits_in_single_scope},
-        syntax::{
-            AdtCtorSyntax, AdtKind, FnDef, FnDefOwner, FnInstanceInner, FnOwner, HirExpr,
-            InferTyVarSourceInfo, InstantiatedFnSig, Mutability, Re, RelationMode,
-            ResolvedFieldIdx, SigGenericList, TraitSpec, Ty, TyFolderInfallibleExt as _, TyKind,
+    },
+    syntax::{
+        func::{FnDef, FnDefOwner, HirExpr, ResolvedFieldIdx},
+        types::{
+            AdtCtorSyntax, AdtKind, FnInstanceInner, FnOwner, InferTyVarSourceInfo,
+            InstantiatedFnSig, Mutability, Re, RelationMode, SigGenericList, TraitSpec, Ty,
+            TyFolderInfallibleExt, TyKind,
         },
     },
     utils::{

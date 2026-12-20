@@ -1,21 +1,18 @@
 //! Logic to implement the type-implements-trait obligation.
 
 use crate::{
-    semantic::{
-        infer::{
-            BlockImplUnsatisfiedError, BlockImplUnsatisfiedErrorCulprit, ClauseCx, ClauseFuel,
-            ClauseObligation, ElaboratedClause, FnImplUnsatisfiedError, HrtbUniverse,
-            HrtbUniverseInfo, InherentImplErrorImplCulprit, InherentImplUnsatisfiedError,
-            InstantiatedImplBlock, InstantiatedTraitImplError, InstantiatedTraitImplErrorKind,
-            InstantiatedTraitSpec, MultiPromise, MultiPromiseBuilder, NotCoveredError,
-            ObligationNotReady, ObligationResult, ObligationTermination, Promise, PromiseHandle,
-            PromiseValue, TraitClauseError, UninstantiatedTraitImplError,
-        },
-        syntax::{
-            HrtbBinder, ImplItem, RelationMode, SimpleTySet, TraitClause, TraitClauseList,
-            TraitParam, TraitSpec, Ty, TyKind, TyOrRe, TyVisitor, TyVisitorInfallibleExt,
-            UniversalTy,
-        },
+    semantic::infer::{
+        BlockImplUnsatisfiedError, BlockImplUnsatisfiedErrorCulprit, ClauseCx, ClauseFuel,
+        ClauseObligation, ElaboratedClause, FnImplUnsatisfiedError, HrtbUniverse, HrtbUniverseInfo,
+        InherentImplErrorImplCulprit, InherentImplUnsatisfiedError, InstantiatedImplBlock,
+        InstantiatedTraitImplError, InstantiatedTraitImplErrorKind, InstantiatedTraitSpec,
+        MultiPromise, MultiPromiseBuilder, NotCoveredError, ObligationNotReady, ObligationResult,
+        ObligationTermination, Promise, PromiseHandle, PromiseValue, TraitClauseError,
+        UninstantiatedTraitImplError,
+    },
+    syntax::types::{
+        HrtbBinder, ImplItem, RelationMode, SimpleTySet, TraitClause, TraitClauseList, TraitParam,
+        TraitSpec, Ty, TyKind, TyOrRe, TyVisitor, TyVisitorInfallibleExt, UniversalTy,
     },
     typed_joiner,
     utils::salsa::{ListIntern as _, ValueIntern as _, ValueInternExt as _},

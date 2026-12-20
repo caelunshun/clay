@@ -1,10 +1,14 @@
 use crate::{
     base::{ErrorGuaranteed, Span, Symbol},
     list_intern,
-    semantic::syntax::{
-        AdtCtor, AdtCtorOwner, AdtItem, DebruijnMap, DynSiteIdx, FnItem, HrtbDebruijn, ImplItem,
-        Item, Mutability, RegionGeneric, RelationDirection, SimpleTyKind, TraitItem, TyOrReKind,
-        TypeAliasItem, TypeGeneric,
+    syntax::{
+        defs::Item,
+        func::FnItem,
+        types::{
+            AdtCtor, AdtCtorOwner, AdtItem, DebruijnMap, DynSiteIdx, HrtbDebruijn, ImplItem,
+            Mutability, RegionGeneric, RelationDirection, SimpleTyKind, TraitItem, TyOrReKind,
+            TypeAliasItem, TypeGeneric,
+        },
     },
     utils::{
         format::{SimpleListFormatGlue, format_list_into},

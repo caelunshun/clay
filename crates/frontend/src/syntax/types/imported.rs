@@ -1,12 +1,14 @@
 use crate::{
     base::{ErrorGuaranteed, Span, Symbol},
-    list_intern,
-    semantic::syntax::{
-        AdtCtor, AdtItem, FloatKind, FnItem, HrtbDebruijn, ImplItem, IntKind, LocalNameIdent,
-        MirPlace, Mutability, RegionGeneric, RelationDirection, SigHrtbBinder,
-        SigTraitClauseListInner, SimpleTyKind, TraitItem, TyOrReKind, TypeGeneric,
+    list_intern, symbol,
+    syntax::{
+        func::{FnItem, LocalNameIdent, MirPlace},
+        types::{
+            AdtCtor, AdtItem, FloatKind, HrtbDebruijn, ImplItem, IntKind, Mutability,
+            RegionGeneric, RelationDirection, SigHrtbBinder, SigTraitClauseListInner, SimpleTyKind,
+            TraitItem, TyOrReKind, TypeGeneric,
+        },
     },
-    symbol,
     utils::salsa::{ListIntern as _, ValueIntern as _, ValueInternExt as _},
     value_intern,
 };

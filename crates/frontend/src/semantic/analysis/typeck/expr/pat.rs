@@ -7,15 +7,20 @@ use crate::{
     semantic::{
         analysis::typeck::{driver::BodyCtxt, infra::confirm::ThirExprConfirmedWithTy},
         infer::{ClauseImportEnv, ClausePrettyFmtOpts, GenericSubst, HrtbUniverse, SpannedError},
-        syntax::{
-            AdtCtorField, AdtCtorInstance, AdtCtorSyntaxStyle, AdtCtorUnresolved, AdtInstance,
-            Divergence, HirExpr, HirLocal, HirPat, HirPatKind, HirPatListFrontAndTail,
-            HirPatNamedField, InferTyVarSourceInfo, LocalNameIdent, Mutability,
-            PatListFrontAndTailLen, Re, RelationMode, ThirBlock, ThirBlockTrailing, ThirExpr,
-            ThirExprKind, ThirLetStmt, ThirPatField, ThirPatKind, ThirStmt, Ty, TyKind, TyOrRe,
-        },
     },
     symbol,
+    syntax::{
+        func::{
+            AdtCtorUnresolved, Divergence, HirExpr, HirLocal, HirPat, HirPatKind,
+            HirPatListFrontAndTail, HirPatNamedField, LocalNameIdent, PatListFrontAndTailLen,
+            ThirBlock, ThirBlockTrailing, ThirExpr, ThirExprKind, ThirLetStmt, ThirPatField,
+            ThirPatKind, ThirStmt,
+        },
+        types::{
+            AdtCtorField, AdtCtorInstance, AdtCtorSyntaxStyle, AdtInstance, InferTyVarSourceInfo,
+            Mutability, Re, RelationMode, Ty, TyKind, TyOrRe,
+        },
+    },
     utils::salsa::{ListIntern, ListInternExt as _, ValueIntern as _, ValueInternExt as _},
 };
 use balsa::{LateInit, Obj, ObjIterExt, ObjList, ObjPointee as _};

@@ -1,15 +1,16 @@
 use crate::{
     parse::ast::{AstBinOpKind, AstBoolLit, AstLit},
-    semantic::{
-        analysis::borrowck::{
-            build::driver::{LabelledScope, MirFromThirCtx, MirRvalueOrPlace},
-            scopes::{CanHoistLocals, CanOmitDrop, MirScopedBuilder as _, TakenIfEq},
+    semantic::analysis::borrowck::{
+        build::driver::{LabelledScope, MirFromThirCtx, MirRvalueOrPlace},
+        scopes::{CanHoistLocals, CanOmitDrop, MirScopedBuilder as _, TakenIfEq},
+    },
+    syntax::{
+        func::{
+            MirBinOpKind, MirLocal, MirLocalIdx, MirOperand, MirPlace, MirPlaceElem, MirRvalue,
+            MirScopeIdx, MirSourceInfo, MirUnOpKind, ResolvedFieldIdx, ThirBlock,
+            ThirBlockTrailing, ThirExpr, ThirExprKind, ThirStmt,
         },
-        syntax::{
-            AdtCtorFieldIdx, MirBinOpKind, MirLocal, MirLocalIdx, MirOperand, MirPlace,
-            MirPlaceElem, MirRvalue, MirScopeIdx, MirSourceInfo, MirUnOpKind, ResolvedFieldIdx,
-            SigTy, ThirBlock, ThirBlockTrailing, ThirExpr, ThirExprKind, ThirStmt,
-        },
+        types::{AdtCtorFieldIdx, SigTy},
     },
     utils::salsa::ListIntern,
 };

@@ -1,14 +1,13 @@
 use crate::{
     base::{Diag, ErrorGuaranteed, HasSpan as _, Span},
     parse::ast::AstUnOpKind,
-    semantic::{
-        analysis::typeck::driver::BodyCtxt,
-        infer::FloatingInferVar,
-        syntax::{
-            FnInstance, HirExpr, HirLabelledBlock, HirLocal, HirPat, HirPatListFrontAndTail,
-            InferTyVar, RelationMode, SigTyKind, ThirExpr, ThirExprKind, ThirLocal, ThirPat,
-            ThirPatKind, ThirPatListFrontAndTail, Ty, TyKind,
+    semantic::{analysis::typeck::driver::BodyCtxt, infer::FloatingInferVar},
+    syntax::{
+        func::{
+            HirExpr, HirLabelledBlock, HirLocal, HirPat, HirPatListFrontAndTail, ThirExpr,
+            ThirExprKind, ThirLocal, ThirPat, ThirPatKind, ThirPatListFrontAndTail,
         },
+        types::{FnInstance, InferTyVar, RelationMode, SigTyKind, Ty, TyKind},
     },
     utils::{
         bump::RcBumpPtr,

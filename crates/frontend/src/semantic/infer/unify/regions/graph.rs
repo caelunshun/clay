@@ -1,12 +1,10 @@
 use crate::{
-    semantic::{
-        infer::{
-            ClauseCx, ClausePrettyFmtOpts, Promise, PromiseHandle, PromiseResolutionQueue,
-            ReAndReUnifyError, ReConstraintOrder, RePermissionFlags,
-            unify::regions::solver::{RegionFormulaSolver, RegionFormulaTerm},
-        },
-        syntax::{InferReVar, Re, RelationMode, UniversalReVar},
+    semantic::infer::{
+        ClauseCx, ClausePrettyFmtOpts, Promise, PromiseHandle, PromiseResolutionQueue,
+        ReAndReUnifyError, ReConstraintOrder, RePermissionFlags,
+        unify::regions::solver::{RegionFormulaSolver, RegionFormulaTerm},
     },
+    syntax::types::{InferReVar, Re, RelationMode, UniversalReVar},
     utils::lang::RangeExt as _,
 };
 use clay_core::{FastHashSet, FastIndexSet};

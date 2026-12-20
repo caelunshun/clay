@@ -1,7 +1,11 @@
 use crate::{
     base::{Diag, ErrorGuaranteed, LeafDiag, Span, Symbol},
-    semantic::syntax::{AdtItem, Crate, HirExpr, Item, ModuleItem, TraitItem},
     symbol,
+    syntax::{
+        defs::{Crate, Item, ModuleItem},
+        func::HirExpr,
+        types::{AdtItem, TraitItem},
+    },
 };
 use balsa::{LateInit, Obj, Session};
 use std::fmt;

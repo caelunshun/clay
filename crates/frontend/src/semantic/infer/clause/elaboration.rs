@@ -1,17 +1,15 @@
 use crate::{
-    semantic::{
-        infer::{
-            ClauseCx, ClauseFuel, ClauseImportEnv, ClauseObligation, GenericSubst, HrtbUniverse,
-            ImportWfMode, InstantiatedTraitSpec, ObligationNotReady, ObligationResult,
-            ObligationTermination, RePermissionFlags,
-        },
-        syntax::{
-            AnyGeneric, DebruijnRelative, DebruijnTop, HrtbBinder, HrtbDebruijn, HrtbDebruijnDef,
-            HrtbProjection, InferTyVar, InferTyVarSourceInfo, Re, RelationMode, TraitClause,
-            TraitInstance, TraitParam, TraitSpec, Ty, TyFolder, TyFolderExt, TyFolderInfallibleExt,
-            TyKind, TyOrRe, TyVisitor, TyVisitorInfallibleExt, UniversalReVarSourceInfo,
-            UniversalTy, UniversalTyOrReRoot, UniversalTyProj, UniversalTyProjInner,
-        },
+    semantic::infer::{
+        ClauseCx, ClauseFuel, ClauseImportEnv, ClauseObligation, GenericSubst, HrtbUniverse,
+        ImportWfMode, InstantiatedTraitSpec, ObligationNotReady, ObligationResult,
+        ObligationTermination, RePermissionFlags,
+    },
+    syntax::types::{
+        AnyGeneric, DebruijnRelative, DebruijnTop, HrtbBinder, HrtbDebruijn, HrtbDebruijnDef,
+        HrtbProjection, InferTyVar, InferTyVarSourceInfo, Re, RelationMode, TraitClause,
+        TraitInstance, TraitParam, TraitSpec, Ty, TyFolder, TyFolderExt, TyFolderInfallibleExt,
+        TyKind, TyOrRe, TyVisitor, TyVisitorInfallibleExt, UniversalReVarSourceInfo, UniversalTy,
+        UniversalTyOrReRoot, UniversalTyProj, UniversalTyProjInner,
     },
     utils::salsa::{ListIntern, ListInternExt, ValueIntern as _, ValueInternExt as _},
 };

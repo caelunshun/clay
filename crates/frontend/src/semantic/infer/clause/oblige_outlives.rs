@@ -1,14 +1,12 @@
 //! Logic to implement the outlives obligation.
 
 use crate::{
-    semantic::{
-        infer::{
-            ClauseCx, ClauseObligation, GeneralOutlivesError, GeneralOutlivesErrorKind,
-            ObligationNotReady, ObligationResult, ObligationTermination, Promise, PromiseHandle,
-            ReConstraintOrder, RePermissionFlags,
-        },
-        syntax::{InferTyVar, Re, RelationMode, SimpleTySet, Ty, TyKind, TyOrRe, TyOrReList},
+    semantic::infer::{
+        ClauseCx, ClauseObligation, GeneralOutlivesError, GeneralOutlivesErrorKind,
+        ObligationNotReady, ObligationResult, ObligationTermination, Promise, PromiseHandle,
+        ReConstraintOrder, RePermissionFlags,
     },
+    syntax::types::{InferTyVar, Re, RelationMode, SimpleTySet, Ty, TyKind, TyOrRe, TyOrReList},
     utils::salsa::{ListIntern as _, ListInternExt as _, ValueIntern as _},
 };
 

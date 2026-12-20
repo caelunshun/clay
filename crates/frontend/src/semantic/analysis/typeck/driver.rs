@@ -1,8 +1,12 @@
-use crate::semantic::{
-    analysis::{TyCtxt, typeck::infra::confirm::BodyCtxtConfirmState},
-    infer::{ClauseCx, ClauseImportEnv, HrtbUniverse, UnifyCxMode},
+use crate::{
+    semantic::{
+        analysis::{TyCtxt, typeck::infra::confirm::BodyCtxtConfirmState},
+        infer::{ClauseCx, ClauseImportEnv, HrtbUniverse, UnifyCxMode},
+    },
     syntax::{
-        FnDef, HirLabelledBlock, HirLocal, InferTyVarSourceInfo, Item, LangItems, ThirBody, Ty,
+        defs::{Item, LangItems},
+        func::{FnDef, HirLabelledBlock, HirLocal, ThirBody},
+        types::{InferTyVarSourceInfo, Ty},
     },
 };
 use balsa::{LateInit, Obj, ObjBuilder, Session};

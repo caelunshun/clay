@@ -7,19 +7,20 @@ use crate::{
         },
         token::Lifetime,
     },
-    semantic::{
-        lower::{
-            entry::{DefinedGenericRe, DefinedGenericTy, IntraItemLowerCtxt},
-            modules::{FrozenModuleResolver, PathResolver as _},
-        },
-        syntax::{
-            AdtItem, HrtbDebruijn, Item, ItemKind, RelationDirection, SigAdtInstance,
-            SigHrtbBinder, SigProjectType, SigRe, SigReKind, SigTraitClause, SigTraitClauseKind,
+    semantic::lower::{
+        entry::{DefinedGenericRe, DefinedGenericTy, IntraItemLowerCtxt},
+        modules::{FrozenModuleResolver, PathResolver as _},
+    },
+    symbol,
+    syntax::{
+        defs::{Item, ItemKind},
+        types::{
+            AdtItem, HrtbDebruijn, RelationDirection, SigAdtInstance, SigHrtbBinder,
+            SigProjectType, SigRe, SigReKind, SigTraitClause, SigTraitClauseKind,
             SigTraitClauseList, SigTraitSpec, SigTy, SigTyKind, SigTyList, SigTyOrRe, TraitItem,
             TypeAliasItem, TypeGeneric,
         },
     },
-    symbol,
     utils::salsa::{ListIntern, ListInternExt},
 };
 use balsa::Obj;

@@ -8,14 +8,12 @@ use crate::{
         token::TokenParser,
         utils::Matcher as _,
     },
-    semantic::{
-        lower::{
-            entry::IntraItemLowerCtxt,
-            modules::{FrozenModuleResolver, PathResolver},
-        },
-        syntax::{Attribute, AttributeKind, EarlyAttrLang, Item},
+    semantic::lower::{
+        entry::IntraItemLowerCtxt,
+        modules::{FrozenModuleResolver, PathResolver},
     },
     symbol,
+    syntax::defs::{Attribute, AttributeKind, EarlyAttrLang, Item},
 };
 use balsa::{LateInit, Obj, ObjPointee as _};
 

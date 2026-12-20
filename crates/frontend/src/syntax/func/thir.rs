@@ -1,9 +1,9 @@
 use crate::{
     base::{ErrorGuaranteed, Span},
     parse::ast::{AstBinOpKind, AstLit, AstUnOpKind},
-    semantic::syntax::{
-        AdtCtor, AdtCtorFieldIdx, DynSiteIdx, LocalNameIdent, Mutability, PatListFrontAndTail,
-        ResolvedFieldIdx, SigTy, SigTyKind, SimpleTyKind,
+    syntax::{
+        func::{LocalNameIdent, PatListFrontAndTail, ResolvedFieldIdx},
+        types::{AdtCtor, AdtCtorFieldIdx, DynSiteIdx, Mutability, SigTy, SigTyKind, SimpleTyKind},
     },
     utils::salsa::ValueIntern as _,
 };

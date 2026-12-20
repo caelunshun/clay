@@ -2,10 +2,12 @@ use crate::{
     semantic::{
         analysis::typeck::{driver::BodyCtxt, infra::deref::attempt_deref_clobber_obligations},
         infer::{ClauseCx, ClauseFuel, HrtbUniverse, SpannedError},
-        syntax::{
-            Divergence, DivergenceAnd, DivergenceJoin, HirExpr, InferTyVarSourceInfo, Mutability,
-            Re, RelationMode, SimpleTyKind, TraitClauseList, TraitParam, TraitSpec, Ty,
-            TyAndDivergence, TyKind, TyOrRe,
+    },
+    syntax::{
+        func::{Divergence, DivergenceAnd, DivergenceJoin, HirExpr, TyAndDivergence},
+        types::{
+            InferTyVarSourceInfo, Mutability, Re, RelationMode, SimpleTyKind, TraitClauseList,
+            TraitParam, TraitSpec, Ty, TyKind, TyOrRe,
         },
     },
     utils::salsa::{ListInternExt as _, ValueIntern as _, ValueInternExt as _},

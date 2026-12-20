@@ -1,20 +1,20 @@
 use crate::{
-    semantic::{
-        infer::{
-            BinderParamWfBinderError, BinderParamWfParamError, BinderParamWfParamErrorKind,
-            ClauseCx, ClauseFuel, ClauseImportEnv, FnInstanceResolutionError,
-            FnInstanceResolutionErrorKind, GenericSubst, HrtbUniverse, ImplBlockSatisfyError,
-            ImplBlockSatisfyErrorCulprit, ImportError, ImportWfMode, InherentImplBlockSatisfyError,
-            MultiPromiseBuilder, MultiPromiseValue, Promise, PromiseValue, RePermissionFlags,
-            TraitSpecResolutionError, TraitSpecResolutionErrorCulprit,
-            TypeRelativeFnDefToOwnerError,
-        },
-        syntax::{
-            AdtInstance, AdtItem, AnyGeneric, FnDef, FnDefOwner, FnInstance, FnOwner,
-            GenericBinder, HrtbBinder, ImplItem, InferTyVarSourceInfo, InstantiatedFnSig,
-            RelationMode, SigTraitClauseKind, TraitClause, TraitInstance, TraitItem, TraitParam,
-            TraitSpec, Ty, TyKind, TyOrRe, TyOrReKind, TyOrReList, TypeAliasItem, TypeGeneric,
-            UniversalReVarSourceInfo, UniversalTy, UniversalTyRootSourceInfo,
+    semantic::infer::{
+        BinderParamWfBinderError, BinderParamWfParamError, BinderParamWfParamErrorKind, ClauseCx,
+        ClauseFuel, ClauseImportEnv, FnInstanceResolutionError, FnInstanceResolutionErrorKind,
+        GenericSubst, HrtbUniverse, ImplBlockSatisfyError, ImplBlockSatisfyErrorCulprit,
+        ImportError, ImportWfMode, InherentImplBlockSatisfyError, MultiPromiseBuilder,
+        MultiPromiseValue, Promise, PromiseValue, RePermissionFlags, TraitSpecResolutionError,
+        TraitSpecResolutionErrorCulprit, TypeRelativeFnDefToOwnerError,
+    },
+    syntax::{
+        func::{FnDef, FnDefOwner},
+        types::{
+            AdtInstance, AdtItem, AnyGeneric, FnInstance, FnOwner, GenericBinder, HrtbBinder,
+            ImplItem, InferTyVarSourceInfo, InstantiatedFnSig, RelationMode, SigTraitClauseKind,
+            TraitClause, TraitInstance, TraitItem, TraitParam, TraitSpec, Ty, TyKind, TyOrRe,
+            TyOrReKind, TyOrReList, TypeAliasItem, TypeGeneric, UniversalReVarSourceInfo,
+            UniversalTy, UniversalTyRootSourceInfo,
         },
     },
     typed_joiner,

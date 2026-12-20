@@ -7,15 +7,16 @@ use crate::{
         },
         token::Ident,
     },
-    semantic::{
-        lower::{
-            entry::{DefinedGenericTy, IntraItemLowerCtxt},
-            modules::{FrozenModuleResolver, IsSearchRoot, PathResolver, StepResolveError},
-        },
-        syntax::{
-            AdtCtorUnresolved, AdtItem, EnumVariantItem, FnItem, HirLocal, Item, ItemKind,
-            LocalNameIdent, LocalNameSymbol, SigAdtInstance, SigGenericList, SigTraitParamList,
-            SigTraitSpec, SigTy, SigTyInner, SigTyKind, TraitItem, TypeAliasItem, TypeGeneric,
+    semantic::lower::{
+        entry::{DefinedGenericTy, IntraItemLowerCtxt},
+        modules::{FrozenModuleResolver, IsSearchRoot, PathResolver, StepResolveError},
+    },
+    syntax::{
+        defs::{EnumVariantItem, Item, ItemKind},
+        func::{AdtCtorUnresolved, FnItem, HirLocal, LocalNameIdent, LocalNameSymbol},
+        types::{
+            AdtItem, SigAdtInstance, SigGenericList, SigTraitParamList, SigTraitSpec, SigTy,
+            SigTyInner, SigTyKind, TraitItem, TypeAliasItem, TypeGeneric,
         },
     },
     utils::salsa::ValueInternExt,

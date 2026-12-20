@@ -1,11 +1,9 @@
 use crate::{
     base::{Span, Symbol},
-    semantic::{
-        lower::modules::{
-            ItemCategory, ItemPathFmt, PathResolver, StepLookupError, VisibilityResolver,
-        },
-        syntax::{Item, TraitItem},
+    semantic::lower::modules::{
+        ItemCategory, ItemPathFmt, PathResolver, StepLookupError, VisibilityResolver,
     },
+    syntax::{defs::Item, types::TraitItem},
 };
 use balsa::{LateInit, Obj, Session};
 use clay_core::FastHashSet;

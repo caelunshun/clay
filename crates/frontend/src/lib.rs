@@ -6,4 +6,5 @@ pub mod base;
 pub mod flags;
 pub mod parse;
 pub mod semantic;
+pub mod syntax;
 pub mod utils;

@@ -1,15 +1,16 @@
 use crate::{
     base::Span,
-    semantic::{
-        analysis::borrowck::{
-            build::driver::MirFromThirCtx,
-            scopes::{CanHoistLocals, MirScopedBuilder, MirScopedBuilderRef},
-        },
-        syntax::{
+    semantic::analysis::borrowck::{
+        build::driver::MirFromThirCtx,
+        scopes::{CanHoistLocals, MirScopedBuilder, MirScopedBuilderRef},
+    },
+    syntax::{
+        func::{
             MirLocal, MirLocalIdx, MirOperand, MirPlace, MirPlaceElem, MirRvalue, MirScopeIdx,
-            MirSourceInfo, Mutability, ResolvedFieldIdx, SigRe, SigReKind, SigTyInner, SigTyKind,
-            ThirExpr, ThirLetStmt, ThirLocal, ThirMatchArm, ThirPat, ThirPatKind,
+            MirSourceInfo, ResolvedFieldIdx, ThirExpr, ThirLetStmt, ThirLocal, ThirMatchArm,
+            ThirPat, ThirPatKind,
         },
+        types::{Mutability, SigRe, SigReKind, SigTyInner, SigTyKind},
     },
     utils::salsa::{ListIntern as _, ValueIntern as _, ValueInternExt},
 };

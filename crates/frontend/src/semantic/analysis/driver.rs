@@ -1,12 +1,14 @@
 use crate::{
-    semantic::{
-        infer::{
-            ClauseCx, ClauseFuel, ClauseImportEnv, GenericSubst, HrtbUniverse, ImplCache,
-            SpannedError, UnifyCxMode,
-        },
-        syntax::{
-            AdtCtor, AdtItem, AdtKind, AnyGeneric, Crate, FnDef, FnItem, GenericBinder, ImplItem,
-            ItemKind, LangItems, TraitItem, TypeAliasItem,
+    semantic::infer::{
+        ClauseCx, ClauseFuel, ClauseImportEnv, GenericSubst, HrtbUniverse, ImplCache, SpannedError,
+        UnifyCxMode,
+    },
+    syntax::{
+        defs::{Crate, ItemKind, LangItems},
+        func::{FnDef, FnItem},
+        types::{
+            AdtCtor, AdtItem, AdtKind, AnyGeneric, GenericBinder, ImplItem, TraitItem,
+            TypeAliasItem,
         },
     },
     utils::salsa::ListIntern as _,

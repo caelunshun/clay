@@ -1,12 +1,12 @@
 use crate::{
     base::{Diag, ErrorGuaranteed, Span},
     parse::token::Ident,
-    semantic::{
-        analysis::typeck::driver::BodyCtxt,
-        infer::ClausePrettyFmtOpts,
-        syntax::{
-            AdtCtor, AdtCtorFieldIdx, AdtCtorInstance, AdtCtorUnresolved, AdtInstance, AdtKind,
-            SigAdtInstance, Ty, TyKind,
+    semantic::{analysis::typeck::driver::BodyCtxt, infer::ClausePrettyFmtOpts},
+    syntax::{
+        func::AdtCtorUnresolved,
+        types::{
+            AdtCtor, AdtCtorFieldIdx, AdtCtorInstance, AdtInstance, AdtKind, SigAdtInstance, Ty,
+            TyKind,
         },
     },
     utils::{

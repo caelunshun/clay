@@ -1,14 +1,16 @@
 use crate::{
     base::{HasSpan, Span, Symbol},
     parse::token::{Ident, Lifetime},
-    semantic::{
-        lower::modules::ItemPathFmt,
-        syntax::{
-            AdtInstance, FnDef, Item, Ty, TyKind, TyOrReKind, TyOrReList, Visibility,
-            types::signature::{SigTraitClauseList, SigTraitInstance, SigTy},
+    semantic::lower::modules::ItemPathFmt,
+    symbol,
+    syntax::{
+        defs::{Item, Visibility},
+        func::FnDef,
+        types::{
+            AdtInstance, SigTraitClauseList, SigTraitInstance, SigTy, Ty, TyKind, TyOrReKind,
+            TyOrReList,
         },
     },
-    symbol,
     utils::salsa::ValueInternExt as _,
 };
 use balsa::{LateInit, Obj, ObjBuilder, ObjPointee as _, Session};

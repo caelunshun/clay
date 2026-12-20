@@ -6,9 +6,9 @@ use clay_frontend::{
         analysis::TyCtxt,
         infer::ImplCache,
         lower::{bootstrap::synthesize_bootstrap_crate, entry::lower_full_ast},
-        syntax::LangItems,
     },
     symbol,
+    syntax::defs::LangItems,
 };
 use salsa::{Database, DatabaseImpl};
 use std::{env, fs, mem::DropGuard, path::Path, thread::panicking};

@@ -10,9 +10,12 @@ use crate::{
             },
         },
         infer::{ClauseFuel, FixArity, HrtbUniverse, SpannedError},
-        syntax::{
-            Divergence, HirExpr, InferTyVarSourceInfo, InstantiatedFnSig, RelationMode,
-            SigGenericList, ThirExpr, ThirExprKind, TraitParam, TraitSpec, Ty, TyKind, TyOrRe,
+    },
+    syntax::{
+        func::{Divergence, HirExpr, ThirExpr, ThirExprKind},
+        types::{
+            InferTyVarSourceInfo, InstantiatedFnSig, RelationMode, SigGenericList, TraitParam,
+            TraitSpec, Ty, TyKind, TyOrRe,
         },
     },
     utils::salsa::{ListIntern as _, ListInternExt, ValueIntern as _, ValueInternExt as _},

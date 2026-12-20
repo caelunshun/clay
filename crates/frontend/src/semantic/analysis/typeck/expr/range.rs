@@ -1,11 +1,10 @@
 use crate::{
     parse::ast::AstRangeLimits,
-    semantic::{
-        analysis::typeck::driver::BodyCtxt,
-        syntax::{
-            AdtInstance, AdtItem, Divergence, DivergenceAnd, DivergenceJoin, HirRangeExpr,
-            LangItems, Ty, TyKind, TyOrRe,
-        },
+    semantic::analysis::typeck::driver::BodyCtxt,
+    syntax::{
+        defs::LangItems,
+        func::{Divergence, DivergenceAnd, DivergenceJoin, HirRangeExpr},
+        types::{AdtInstance, AdtItem, Ty, TyKind, TyOrRe},
     },
     utils::salsa::{ListIntern, ListInternExt as _, ValueInternExt as _},
 };

@@ -1,10 +1,8 @@
 use crate::{
     base::ErrorGuaranteed,
     bool_enum,
-    semantic::{
-        infer::ReAndReUnifyErrorCause,
-        syntax::{InferReVar, Re, UniversalReVar},
-    },
+    semantic::infer::ReAndReUnifyErrorCause,
+    syntax::types::{InferReVar, Re, UniversalReVar},
 };
 use index_vec::IndexVec;
 use petgraph::{Graph, graph::NodeIndex};
@@ -196,7 +194,10 @@ impl RegionFormulaSolver {
 
 mod solver_sat {
     use super::*;
-    use crate::semantic::infer::ReAndReUnifyErrorCause;
+    use crate::{
+        semantic::infer::ReAndReUnifyErrorCause,
+        syntax::types::{InferReVar, Re, UniversalReVar},
+    };
     use clay_core::{FastHashSet, FastIndexSet};
     use petgraph::{Direction, algo::TarjanScc, visit::EdgeRef};
     use std::{mem, rc::Rc};

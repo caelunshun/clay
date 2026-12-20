@@ -7,11 +7,12 @@ use crate::{
         },
         token::Ident,
     },
-    semantic::syntax::{
-        EnumVariantItem, FnItem, Mutability, PatListFrontAndTail, SigGenericList, SigTraitSpec,
-        SigTy,
-    },
     symbol,
+    syntax::{
+        defs::EnumVariantItem,
+        func::{FnItem, PatListFrontAndTail},
+        types::{Mutability, SigGenericList, SigTraitSpec, SigTy},
+    },
 };
 use balsa::{LateInit, Obj, ObjList, ObjPtrList};
 use std::fmt;

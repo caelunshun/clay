@@ -1,8 +1,6 @@
 use crate::{
-    semantic::{
-        infer::{ClauseCx, ClauseFuel, HrtbUniverse, PromiseProbe},
-        syntax::{InferTyVarSourceInfo, TraitParam, TraitSpec, Ty, TyKind, TyOrRe},
-    },
+    semantic::infer::{ClauseCx, ClauseFuel, HrtbUniverse, PromiseProbe},
+    syntax::types::{InferTyVarSourceInfo, TraitParam, TraitSpec, Ty, TyKind, TyOrRe},
     utils::salsa::{ListInternExt as _, ValueInternExt as _},
 };
 

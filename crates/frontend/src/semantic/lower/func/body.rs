@@ -8,16 +8,17 @@ use crate::{
         },
         token::Lifetime,
     },
-    semantic::{
-        lower::{
-            entry::IntraItemLowerCtxt,
-            func::{pat::PatOrRest, path::PathResolvedValue},
-        },
-        syntax::{
+    semantic::lower::{
+        entry::IntraItemLowerCtxt,
+        func::{pat::PatOrRest, path::PathResolvedValue},
+    },
+    syntax::{
+        func::{
             HirBlock, HirExpr, HirExprKind, HirLabelledBlock, HirLetStmt, HirMatchArm, HirPat,
             HirPatKind, HirPatListFrontAndTail, HirPatNamedField, HirRangeExpr, HirStmt,
-            HirStructExpr, HirStructNamedField, LabelTargetKind, LocalNameSymbol, SigGenericList,
+            HirStructExpr, HirStructNamedField, LabelTargetKind, LocalNameSymbol,
         },
+        types::SigGenericList,
     },
     utils::salsa::ListIntern,
 };

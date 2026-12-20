@@ -1,7 +1,10 @@
 use crate::{
-    semantic::syntax::{
-        AdtCtorOwner, MirBody, MirBodyDirection, MirPlace, MirPlaceElem, MirPrettyFmt,
-        ResolvedFieldIdx, TraverseMentions,
+    syntax::{
+        func::{
+            MirBody, MirBodyDirection, MirPlace, MirPlaceElem, MirPrettyFmt, ResolvedFieldIdx,
+            TraverseMentions,
+        },
+        types::AdtCtorOwner,
     },
     utils::{
         format::DebugAsDisplay,

@@ -1,14 +1,12 @@
 use crate::{
     flags,
-    semantic::{
-        analysis::{
-            TyCtxt,
-            borrowck::scopes::{MirScopedBuilder, RawMirScopedBuilder, TraitCache},
-        },
-        syntax::{
-            FnDef, MirBody, MirLocal, MirLocalIdx, MirPlace, MirPrettyFmt, MirRvalue, MirScopeIdx,
-            MirSourceInfo, ThirBody, ThirExpr, ThirLocal,
-        },
+    semantic::analysis::{
+        TyCtxt,
+        borrowck::scopes::{MirScopedBuilder, RawMirScopedBuilder, TraitCache},
+    },
+    syntax::func::{
+        FnDef, MirBody, MirLocal, MirLocalIdx, MirPlace, MirPrettyFmt, MirRvalue, MirScopeIdx,
+        MirSourceInfo, ThirBody, ThirExpr, ThirLocal,
     },
 };
 use balsa::{LateInit, Obj, Session};

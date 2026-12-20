@@ -3,11 +3,13 @@ use crate::{
     semantic::{
         analysis::typeck::{driver::BodyCtxt, infra::confirm::ThirExprConfirmedWithTy},
         infer::{HrtbUniverse, SpannedError},
-        syntax::{
-            Divergence, HirBlock, HirExpr, HirLabelledBlock, HirStmt, InferTyVarSourceInfo,
-            LabelTargetKind, RelationMode, SimpleTyKind, ThirBlock, ThirBlockTrailing,
-            ThirExprKind, ThirLetStmt, ThirStmt, Ty, TyKind,
+    },
+    syntax::{
+        func::{
+            Divergence, HirBlock, HirExpr, HirLabelledBlock, HirStmt, LabelTargetKind, ThirBlock,
+            ThirBlockTrailing, ThirExprKind, ThirLetStmt, ThirStmt,
         },
+        types::{InferTyVarSourceInfo, RelationMode, SimpleTyKind, Ty, TyKind},
     },
     utils::salsa::{ListIntern, ValueInternExt as _},
 };

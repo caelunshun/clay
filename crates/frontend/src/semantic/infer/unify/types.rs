@@ -1,10 +1,8 @@
 use crate::{
-    semantic::{
-        infer::{FloatingInferVar, HrtbUniverse},
-        syntax::{
-            InferTyVar, InferTyVarSourceInfo, SimpleTySet, Ty, UniversalTy, UniversalTyRoot,
-            UniversalTyRootSourceInfo,
-        },
+    semantic::infer::{FloatingInferVar, HrtbUniverse},
+    syntax::types::{
+        InferTyVar, InferTyVarSourceInfo, SimpleTySet, Ty, UniversalTy, UniversalTyRoot,
+        UniversalTyRootSourceInfo,
     },
     utils::salsa::ValueIntern as _,
 };

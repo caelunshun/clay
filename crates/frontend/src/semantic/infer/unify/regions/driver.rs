@@ -1,9 +1,9 @@
-use crate::semantic::{
-    infer::{
+use crate::{
+    semantic::infer::{
         ClauseCx, Promise, PromiseResolutionQueue, ReAndReUnifyError, ReConstraintOrder,
         RePermissionFlags, UnifyCxMode, unify::regions::graph::RegionRelationGraph,
     },
-    syntax::{InferReVar, Re, RelationMode, UniversalReVar, UniversalReVarSourceInfo},
+    syntax::types::{InferReVar, Re, RelationMode, UniversalReVar, UniversalReVarSourceInfo},
 };
 use index_vec::IndexVec;
 
@@ -102,10 +102,15 @@ impl<'sess> ReUnifyTracker<'sess> {
 
 #[cfg(test)]
 mod tests {
-    use crate::semantic::{
-        analysis::TyCtxt,
-        infer::{ClauseCx, ImplCache, RePermissionFlags, UnifyCxMode},
-        syntax::{LangItems, RelationMode, UniversalReVarSourceInfo},
+    use crate::{
+        semantic::{
+            analysis::TyCtxt,
+            infer::{ClauseCx, ImplCache, RePermissionFlags, UnifyCxMode},
+        },
+        syntax::{
+            defs::LangItems,
+            types::{RelationMode, UniversalReVarSourceInfo},
+        },
     };
     use balsa::Session;
     use salsa::DatabaseImpl;

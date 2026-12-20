@@ -1,12 +1,13 @@
 use crate::{
     base::{Diag, ErrorGuaranteed, HasSpan as _, LeafDiag, Level, Span},
     parse::ast::{AstOptMutability, AstPat, AstPatFieldKind, AstPatKind},
-    semantic::{
-        lower::{entry::IntraItemLowerCtxt, func::path::ExprPathIdentOrResolution},
-        syntax::{
+    semantic::lower::{entry::IntraItemLowerCtxt, func::path::ExprPathIdentOrResolution},
+    syntax::{
+        func::{
             HirLocal, HirPat, HirPatKind, HirPatListFrontAndTail, HirPatNamedField, LocalNameIdent,
-            LocalNameSymbol, Mutability,
+            LocalNameSymbol,
         },
+        types::Mutability,
     },
 };
 use balsa::{Obj, ObjBuilder, ObjIterExt, ObjPointee as _, ObjPtrList, Session};

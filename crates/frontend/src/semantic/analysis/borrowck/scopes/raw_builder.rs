@@ -1,14 +1,12 @@
 use crate::{
     bool_enum,
-    semantic::{
-        analysis::borrowck::scopes::{
-            CanOmitDrop,
-            drops::{CanPreinsertLocals, DropNodeIdx, DropScheduler, JumpTarget},
-        },
-        syntax::{
-            MirBlockIdx, MirBody, MirLocal, MirLocalIdx, MirScopeIdx, MirSourceInfo, MirStmt,
-            MirStmtKind, MirTerminator, MirTerminatorKind, MirUnwindBehavior,
-        },
+    semantic::analysis::borrowck::scopes::{
+        CanOmitDrop,
+        drops::{CanPreinsertLocals, DropNodeIdx, DropScheduler, JumpTarget},
+    },
+    syntax::func::{
+        MirBlockIdx, MirBody, MirLocal, MirLocalIdx, MirScopeIdx, MirSourceInfo, MirStmt,
+        MirStmtKind, MirTerminator, MirTerminatorKind, MirUnwindBehavior,
     },
 };
 use balsa::Session;

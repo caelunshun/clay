@@ -1,9 +1,9 @@
-use crate::semantic::{
-    analysis::borrowck::check::{
+use crate::{
+    semantic::analysis::borrowck::check::{
         dataflow::{BackwardsDataflowAnalysis, DataflowOutput, ForwardsDataflowAnalysis},
         places::{PlaceNumbering, PlaceSet, is_place_direct, truncate_place_to_direct},
     },
-    syntax::{
+    syntax::func::{
         MirBlockRef, MirBody, MirPlace, MirPlaceMentionKind, MirStmtRef, MirTerminatorSuccessor,
         TraverseMentions,
     },

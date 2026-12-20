@@ -1,5 +1,5 @@
 use crate::{
-    semantic::syntax::{
+    syntax::func::{
         MirBlockIdx, MirBlockRef, MirBody, MirBodyDirection, MirLocationAfter, MirLocationBefore,
         MirStmtIdx, MirStmtRef,
     },

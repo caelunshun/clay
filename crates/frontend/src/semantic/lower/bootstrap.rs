@@ -4,14 +4,12 @@ use crate::{
         ast::{AstVisibility, AstVisibilityKind},
         token::Ident,
     },
-    semantic::{
-        lower::modules::{BuilderItemId, BuilderModuleTree, ItemCategory},
-        syntax::{
-            Crate, FloatKind, GenericBinder, IntKind, Item, ItemKind, ModuleItem, SigTyKind,
-            SimpleTyKind, TypeAliasItem,
-        },
-    },
+    semantic::lower::modules::{BuilderItemId, BuilderModuleTree, ItemCategory},
     symbol,
+    syntax::{
+        defs::{Crate, Item, ItemKind, ModuleItem},
+        types::{FloatKind, GenericBinder, IntKind, SigTyKind, SimpleTyKind, TypeAliasItem},
+    },
 };
 use balsa::{LateInit, Obj, ObjBuilder, ObjPointee as _};
 

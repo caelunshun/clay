@@ -9,14 +9,19 @@ use crate::{
         infer::{
             ClauseCx, ClauseFuel, ClausePrettyFmtOpts, HrtbUniverse, SpannedError, ToDebugTree as _,
         },
-        syntax::{
-            Divergence, FloatKind, FnInstanceInner, FnOwner, HirExpr, InferTyVarSourceInfo,
-            IntKind, LocalNameIdent, Mutability, Re, RelationMode, SimpleTyKind, SimpleTySet,
-            ThirBlock, ThirBlockTrailing, ThirExpr, ThirExprKind, ThirLetStmt, ThirLocal, ThirStmt,
-            TraitItem, TraitParam, TraitSpec, Ty, TyKind, TyOrRe,
-        },
     },
     symbol,
+    syntax::{
+        func::{
+            Divergence, HirExpr, LocalNameIdent, ThirBlock, ThirBlockTrailing, ThirExpr,
+            ThirExprKind, ThirLetStmt, ThirLocal, ThirStmt,
+        },
+        types::{
+            FloatKind, FnInstanceInner, FnOwner, InferTyVarSourceInfo, IntKind, Mutability, Re,
+            RelationMode, SimpleTyKind, SimpleTySet, TraitItem, TraitParam, TraitSpec, Ty, TyKind,
+            TyOrRe,
+        },
+    },
     utils::salsa::{ListIntern, ListInternExt, ValueIntern as _, ValueInternExt as _},
 };
 use balsa::{LateInit, Obj, ObjPointee as _, ObjPtrIterExt};

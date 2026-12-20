@@ -1,12 +1,13 @@
 use crate::{
     base::{Span, Symbol},
     parse::token::Ident,
-    semantic::{
-        lower::modules::{FrozenModuleResolver, ItemCategory, ItemPathFmt, PathResolver as _},
-        syntax::{
-            AdtEnumVariant, AdtItem, AdtKindEnum, Attribute, FnItem, ImplItem, TraitItem,
-            TypeAliasItem,
-        },
+    semantic::lower::modules::{
+        FrozenModuleResolver, ItemCategory, ItemPathFmt, PathResolver as _,
+    },
+    syntax::{
+        defs::Attribute,
+        func::FnItem,
+        types::{AdtEnumVariant, AdtItem, AdtKindEnum, ImplItem, TraitItem, TypeAliasItem},
     },
 };
 use balsa::{LateInit, Obj, Session};

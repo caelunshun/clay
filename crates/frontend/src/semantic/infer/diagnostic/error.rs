@@ -1,15 +1,16 @@
 use crate::{
     base::Span,
-    semantic::{
-        infer::{
-            ClauseFuelKillId, ClauseImportEnv, ClausePrettyFmtCx, ElaboratedClause, HrtbUniverse,
-            UniversalElaboration,
-        },
-        syntax::{
-            FnInstance, GenericBinder, HrtbBinder, ImplItem, InferTyVar, MirSourceInfo, Re,
-            RelationMode, SigGenericList, SigHrtbBinder, SigProjectType, SigTraitSpec, SigTy,
-            SimpleTySet, TraitClauseList, TraitItem, TraitParam, TraitSpec, Ty, TyOrReList,
-            UniversalReVar, UniversalTy,
+    semantic::infer::{
+        ClauseFuelKillId, ClauseImportEnv, ClausePrettyFmtCx, ElaboratedClause, HrtbUniverse,
+        UniversalElaboration,
+    },
+    syntax::{
+        func::MirSourceInfo,
+        types::{
+            FnInstance, GenericBinder, HrtbBinder, ImplItem, InferTyVar, Re, RelationMode,
+            SigGenericList, SigHrtbBinder, SigProjectType, SigTraitSpec, SigTy, SimpleTySet,
+            TraitClauseList, TraitItem, TraitParam, TraitSpec, Ty, TyOrReList, UniversalReVar,
+            UniversalTy,
         },
     },
     utils::{
