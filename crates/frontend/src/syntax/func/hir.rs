@@ -1,14 +1,11 @@
 use crate::{
     base::{ErrorGuaranteed, HasSpan, Span, Symbol},
-    parse::{
-        ast::{
-            AstAssignOpKind, AstBinOpSpanned, AstLit, AstOptMutability, AstPatStructRest,
-            AstRangeLimits, AstUnOpKind,
-        },
-        token::Ident,
-    },
     symbol,
     syntax::{
+        ast::{
+            AstAssignOpKind, AstBinOpSpanned, AstLit, AstOptMutability, AstPatStructRest,
+            AstRangeLimits, AstUnOpKind, Ident,
+        },
         defs::EnumVariantItem,
         func::{FnItem, PatListFrontAndTail},
         types::{Mutability, SigGenericList, SigTraitSpec, SigTy},

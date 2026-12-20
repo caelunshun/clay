@@ -1,6 +1,6 @@
 use crate::{
     base::{Symbol, symbol},
-    parse::token::{Punct, punct},
+    syntax::ast::{Punct, punct},
     utils::lang::{ConstFmt, const_str_eq},
 };
 use std::{fmt, iter, slice};
@@ -116,7 +116,7 @@ define_keywords! {
 #[macro_export]
 macro_rules! kw {
     ($kw:expr) => {
-        const { $crate::parse::ast::Keyword::new($kw) }
+        const { $crate::syntax::ast::Keyword::new($kw) }
     };
 }
 
@@ -125,7 +125,7 @@ pub use kw;
 #[macro_export]
 macro_rules! weak_kw {
     ($kw:expr) => {
-        const { $crate::parse::ast::WeakKeyword::new($kw) }
+        const { $crate::syntax::ast::WeakKeyword::new($kw) }
     };
 }
 
@@ -228,7 +228,7 @@ define_punct_seqs! {
 #[macro_export]
 macro_rules! puncts {
     ($kw:expr) => {
-        const { $crate::parse::ast::PunctSeq::new($kw) }
+        const { $crate::syntax::ast::PunctSeq::new($kw) }
     };
 }
 

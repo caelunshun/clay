@@ -1,15 +1,15 @@
-use super::{
-    GroupDelimiter, Ident, Punct, StrLitKind, TokenCharLit, TokenGroup, TokenPunct, TokenStrLit,
-    TokenStream, TokenTree,
-};
 use crate::{
     base::{Diag, LeafDiag, Span, Symbol},
-    parse::{
-        token::{IntegralKind, Lifetime, NumLitBase, TokenNumLit, TokenNumLitKind, punct},
-        utils::{CharCursor, CharParser, Parser, RawCharCursor},
+    parse::utils::{CharCursor, CharParser, Parser, RawCharCursor},
+    punct, symbol,
+    syntax::{
+        ast::{
+            GroupDelimiter, Ident, IntegralKind, Lifetime, NumLitBase, Punct, StrLitKind,
+            TokenCharLit, TokenGroup, TokenNumLit, TokenNumLitKind, TokenPunct, TokenStrLit,
+            TokenStream, TokenTree,
+        },
+        types::{FloatKind, IntKind},
     },
-    symbol,
-    syntax::types::{FloatKind, IntKind},
 };
 use balsa::Session;
 use unicode_xid::UnicodeXID;

@@ -1,11 +1,8 @@
 use crate::{
     base::{ErrorGuaranteed, Span},
-    parse::{
-        ast::{
-            AstAttribute, AstFnDef, AstGenericParamList, AstTraitClauseList, AstTreePath, AstTy,
-            AstVisibility,
-        },
-        token::Ident,
+    syntax::ast::{
+        AstAttribute, AstFnDef, AstGenericParamList, AstTraitClauseList, AstTreePath, AstTy,
+        AstVisibility, Ident,
     },
 };
 

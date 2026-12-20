@@ -1,12 +1,9 @@
 use crate::{
     base::Span,
-    parse::{
-        ast::{AstVisibility, AstVisibilityKind},
-        token::Ident,
-    },
     semantic::lower::modules::{BuilderItemId, BuilderModuleTree, ItemCategory},
     symbol,
     syntax::{
+        ast::{AstVisibility, AstVisibilityKind, Ident},
         defs::{Crate, Item, ItemKind, ModuleItem},
         types::{FloatKind, GenericBinder, IntKind, SigTyKind, SimpleTyKind, TypeAliasItem},
     },

@@ -3,9 +3,6 @@ use crate::{
     kw,
     parse::{
         ast::{
-            AstGenericParam, AstGenericParamKind, AstGenericParamList, AstHrtbBinder, AstNamedSpec,
-            AstRefPrefix, AstReturnTy, AstTraitClause, AstTraitClauseList, AstTraitImplClause,
-            AstTraitOutlivesClause, AstTy, AstTyKind, AstTyOrRe, OutlivesKind,
             basic::{parse_bare_path, parse_mutability, parse_ref_prefix},
             bp::ty_bp,
             entry::P,
@@ -14,10 +11,15 @@ use crate::{
                 match_weak_kw, parse_comma_group, parse_delimited_until_terminator,
             },
         },
-        token::GroupDelimiter,
         utils::{Bp, Matcher as _},
     },
-    punct, puncts, symbol, weak_kw,
+    punct, puncts, symbol,
+    syntax::ast::{
+        AstGenericParam, AstGenericParamKind, AstGenericParamList, AstHrtbBinder, AstNamedSpec,
+        AstRefPrefix, AstReturnTy, AstTraitClause, AstTraitClauseList, AstTraitImplClause,
+        AstTraitOutlivesClause, AstTy, AstTyKind, AstTyOrRe, GroupDelimiter, OutlivesKind,
+    },
+    weak_kw,
 };
 
 // === Trait Clauses === //

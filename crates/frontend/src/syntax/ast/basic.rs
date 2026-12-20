@@ -1,12 +1,10 @@
 use crate::{
     base::{HasSpan, Span, Symbol},
-    kw,
-    parse::{
-        ast::{AstGenericParamList, Keyword},
-        token::{Ident, Lifetime, Punct, TokenGroup},
+    kw, punct,
+    syntax::{
+        ast::{AstGenericParamList, Ident, Keyword, Lifetime, Punct, TokenGroup},
+        types::Mutability,
     },
-    punct,
-    syntax::types::Mutability,
 };
 use std::rc::Rc;
 

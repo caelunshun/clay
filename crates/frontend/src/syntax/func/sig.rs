@@ -1,7 +1,7 @@
 use crate::{
     base::Span,
-    parse::token::Ident,
     syntax::{
+        ast::Ident,
         defs::{Item, Visibility},
         func::{HirExpr, HirPat, MirBody, ThirBody},
         types::{AdtCtor, AdtCtorFieldIdx, GenericBinder, ImplItem, SigTy, TraitItem, Ty},

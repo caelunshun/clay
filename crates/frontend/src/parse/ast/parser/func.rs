@@ -3,12 +3,6 @@ use crate::{
     kw,
     parse::{
         ast::{
-            AstAssignOpKind, AstBinOpKind, AstBinOpSpanned, AstBindingMode, AstBlock, AstBoolLit,
-            AstExpr, AstExprField, AstExprKind, AstExprPath, AstExprPathKind, AstFnArg, AstFnDef,
-            AstGenericParam, AstGenericParamKind, AstLit, AstMatchArm, AstOptMutability, AstPat,
-            AstPatField, AstPatFieldKind, AstPatKind, AstPatStructRest, AstQualification,
-            AstRangeExpr, AstRangeLimits, AstStmt, AstStmtKind, AstStmtLet, AstStructRest, AstTy,
-            AstTyKind, AstUnOpKind,
             basic::{
                 parse_mutability, parse_paramed_path, parse_paramed_path_no_guard, parse_ref_prefix,
             },
@@ -23,10 +17,17 @@ use crate::{
                 parse_delimited_until_terminator,
             },
         },
-        token::{GroupDelimiter, Ident, Lifetime},
         utils::{Bp, InfixBp, Matcher},
     },
     punct, puncts, symbol,
+    syntax::ast::{
+        AstAssignOpKind, AstBinOpKind, AstBinOpSpanned, AstBindingMode, AstBlock, AstBoolLit,
+        AstExpr, AstExprField, AstExprKind, AstExprPath, AstExprPathKind, AstFnArg, AstFnDef,
+        AstGenericParam, AstGenericParamKind, AstLit, AstMatchArm, AstOptMutability, AstPat,
+        AstPatField, AstPatFieldKind, AstPatKind, AstPatStructRest, AstQualification, AstRangeExpr,
+        AstRangeLimits, AstStmt, AstStmtKind, AstStmtLet, AstStructRest, AstTy, AstTyKind,
+        AstUnOpKind, GroupDelimiter, Ident, Lifetime,
+    },
 };
 use balsa::Session;
 use bitflags::bitflags;

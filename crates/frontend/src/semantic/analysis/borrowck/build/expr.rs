@@ -1,10 +1,10 @@
 use crate::{
-    parse::ast::{AstBinOpKind, AstBoolLit, AstLit},
     semantic::analysis::borrowck::{
         build::driver::{LabelledScope, MirFromThirCtx, MirRvalueOrPlace},
         scopes::{CanHoistLocals, CanOmitDrop, MirScopedBuilder as _, TakenIfEq},
     },
     syntax::{
+        ast::{AstBinOpKind, AstBoolLit, AstLit},
         func::{
             MirBinOpKind, MirLocal, MirLocalIdx, MirOperand, MirPlace, MirPlaceElem, MirRvalue,
             MirScopeIdx, MirSourceInfo, MirUnOpKind, ResolvedFieldIdx, ThirBlock,

@@ -1,13 +1,11 @@
 use crate::{
     base::{ErrorGuaranteed, HasSpan, Span},
-    parse::{
-        ast::{
-            AnyPunct, AstGenericParamList, AstItem, AstOptMutability, AstParamedPath,
-            AstParamedPathSegment, AstPathPart, AstReturnTy, AstTy,
-        },
-        token::{Ident, Lifetime, TokenCharLit, TokenNumLit, TokenStrLit},
-    },
     punct, puncts, symbol,
+    syntax::ast::{
+        AnyPunct, AstGenericParamList, AstItem, AstOptMutability, AstParamedPath,
+        AstParamedPathSegment, AstPathPart, AstReturnTy, AstTy, Ident, Lifetime, TokenCharLit,
+        TokenNumLit, TokenStrLit,
+    },
 };
 use std::rc::Rc;
 

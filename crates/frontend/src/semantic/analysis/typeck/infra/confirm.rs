@@ -1,8 +1,8 @@
 use crate::{
     base::{Diag, ErrorGuaranteed, HasSpan as _, Span},
-    parse::ast::AstUnOpKind,
     semantic::{analysis::typeck::driver::BodyCtxt, infer::FloatingInferVar},
     syntax::{
+        ast::AstUnOpKind,
         func::{
             HirExpr, HirLabelledBlock, HirLocal, HirPat, HirPatListFrontAndTail, ThirExpr,
             ThirExprKind, ThirLocal, ThirPat, ThirPatKind, ThirPatListFrontAndTail,

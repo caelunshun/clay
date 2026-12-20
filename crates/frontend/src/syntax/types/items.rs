@@ -1,9 +1,9 @@
 use crate::{
     base::{HasSpan, Span, Symbol},
-    parse::token::{Ident, Lifetime},
     semantic::lower::modules::ItemPathFmt,
     symbol,
     syntax::{
+        ast::{Ident, Lifetime},
         defs::{Item, Visibility},
         func::FnDef,
         types::{

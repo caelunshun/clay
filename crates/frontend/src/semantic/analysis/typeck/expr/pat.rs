@@ -1,15 +1,12 @@
 use crate::{
     base::{Diag, ErrorGuaranteed, HasSpan as _, Span},
-    parse::{
-        ast::{AstMutability, AstPatStructRest},
-        token::Ident,
-    },
     semantic::{
         analysis::typeck::{driver::BodyCtxt, infra::confirm::ThirExprConfirmedWithTy},
         infer::{ClauseImportEnv, ClausePrettyFmtOpts, GenericSubst, HrtbUniverse, SpannedError},
     },
     symbol,
     syntax::{
+        ast::{AstMutability, AstPatStructRest, Ident},
         func::{
             AdtCtorUnresolved, Divergence, HirExpr, HirLocal, HirPat, HirPatKind,
             HirPatListFrontAndTail, HirPatNamedField, LocalNameIdent, PatListFrontAndTailLen,

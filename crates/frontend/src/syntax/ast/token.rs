@@ -1,14 +1,13 @@
 use crate::{
     base::{HasSpan, Span, Symbol},
-    parse::{
-        ast::Keyword,
-        utils::{
-            AtomSimplify, Cursor, Delimited, LookaheadResult, Matcher, Parser, ParserLike,
-            StuckHinter,
-        },
+    parse::utils::{
+        AtomSimplify, Cursor, Delimited, LookaheadResult, Matcher, Parser, ParserLike, StuckHinter,
     },
     symbol,
-    syntax::types::{FloatKind, IntKind},
+    syntax::{
+        ast::Keyword,
+        types::{FloatKind, IntKind},
+    },
     utils::lang::ConstFmt,
 };
 use balsa::Session;
@@ -572,7 +571,7 @@ define_puncts! {
 #[macro_export]
 macro_rules! punct {
     ($ch:expr) => {
-        const { $crate::parse::token::Punct::new($ch) }
+        const { $crate::syntax::ast::Punct::new($ch) }
     };
 }
 

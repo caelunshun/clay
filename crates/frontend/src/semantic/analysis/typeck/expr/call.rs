@@ -1,6 +1,5 @@
 use crate::{
     base::Diag,
-    parse::token::Ident,
     semantic::{
         analysis::typeck::{
             driver::BodyCtxt,
@@ -12,6 +11,7 @@ use crate::{
         infer::{ClauseFuel, FixArity, HrtbUniverse, SpannedError},
     },
     syntax::{
+        ast::Ident,
         func::{Divergence, HirExpr, ThirExpr, ThirExprKind},
         types::{
             InferTyVarSourceInfo, InstantiatedFnSig, RelationMode, SigGenericList, TraitParam,

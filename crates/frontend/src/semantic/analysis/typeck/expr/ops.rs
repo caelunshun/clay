@@ -1,9 +1,5 @@
 use crate::{
     base::{Diag, Span},
-    parse::{
-        ast::{AstAssignOpKind, AstBinOpKind, AstBinOpSpanned, AstLit, AstUnOpKind},
-        token::{Ident, IntegralKind, NumLitBase, TokenNumLitKind},
-    },
     semantic::{
         analysis::typeck::{driver::BodyCtxt, infra::confirm::ThirExprConfirmedWithTy},
         infer::{
@@ -12,6 +8,10 @@ use crate::{
     },
     symbol,
     syntax::{
+        ast::{
+            AstAssignOpKind, AstBinOpKind, AstBinOpSpanned, AstLit, AstUnOpKind, Ident,
+            IntegralKind, NumLitBase, TokenNumLitKind,
+        },
         func::{
             Divergence, HirExpr, LocalNameIdent, ThirBlock, ThirBlockTrailing, ThirExpr,
             ThirExprKind, ThirLetStmt, ThirLocal, ThirStmt,

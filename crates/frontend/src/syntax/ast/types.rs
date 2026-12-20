@@ -1,9 +1,6 @@
 use crate::{
     base::{ErrorGuaranteed, HasSpan, Span},
-    parse::{
-        ast::{AstBarePath, AstOptMutability},
-        token::{Ident, Lifetime},
-    },
+    syntax::ast::{AstBarePath, AstOptMutability, Ident, Lifetime},
 };
 
 // === Clauses === //

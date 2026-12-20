@@ -1,8 +1,8 @@
 use crate::{
     base::{ErrorGuaranteed, Span},
     list_intern,
-    parse::ast::{AstBinOpKind, AstLit, AstUnOpKind},
     syntax::{
+        ast::{AstBinOpKind, AstLit, AstUnOpKind},
         func::ResolvedFieldIdx,
         types::{
             AdtCtor, AdtCtorOwner, AdtCtorSyntax, DynSiteIdx, Mutability, SigPrettyFmt, SigTy,

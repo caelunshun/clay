@@ -1,17 +1,14 @@
 use crate::{
     base::{Diag, ErrorGuaranteed, HasSpan as _, LeafDiag},
-    parse::{
-        ast::{
-            AstExprPath, AstExprPathKind, AstParamedPath, AstParamedPathSegment, AstPathPartKind,
-            AstPathPartKw, AstTyKind,
-        },
-        token::Ident,
-    },
     semantic::lower::{
         entry::{DefinedGenericTy, IntraItemLowerCtxt},
         modules::{FrozenModuleResolver, IsSearchRoot, PathResolver, StepResolveError},
     },
     syntax::{
+        ast::{
+            AstExprPath, AstExprPathKind, AstParamedPath, AstParamedPathSegment, AstPathPartKind,
+            AstPathPartKw, AstTyKind, Ident,
+        },
         defs::{EnumVariantItem, Item, ItemKind},
         func::{AdtCtorUnresolved, FnItem, HirLocal, LocalNameIdent, LocalNameSymbol},
         types::{

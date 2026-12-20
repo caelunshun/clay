@@ -3,10 +3,6 @@ use crate::{
     kw,
     parse::{
         ast::{
-            AstAttribute, AstEnumVariant, AstImplLikeBody, AstImplLikeMember,
-            AstImplLikeMemberKind, AstItem, AstItemBase, AstItemEnum, AstItemFn, AstItemImpl,
-            AstItemModule, AstItemModuleContents, AstItemStruct, AstItemTrait, AstItemTypeAlias,
-            AstItemUse, AstStructAnonField, AstStructKind, AstStructNamedField, AstTraitClauseList,
             basic::{parse_attributes, parse_tree_path, parse_visibility},
             entry::P,
             func::parse_func,
@@ -15,10 +11,16 @@ use crate::{
                 match_eos, match_group, match_ident, match_kw, match_punct, parse_comma_group,
             },
         },
-        token::{GroupDelimiter, TokenParser},
         utils::Matcher as _,
     },
     punct, symbol,
+    syntax::ast::{
+        AstAttribute, AstEnumVariant, AstImplLikeBody, AstImplLikeMember, AstImplLikeMemberKind,
+        AstItem, AstItemBase, AstItemEnum, AstItemFn, AstItemImpl, AstItemModule,
+        AstItemModuleContents, AstItemStruct, AstItemTrait, AstItemTypeAlias, AstItemUse,
+        AstStructAnonField, AstStructKind, AstStructNamedField, AstTraitClauseList, GroupDelimiter,
+        TokenParser,
+    },
 };
 
 pub fn parse_mod_contents(p: P) -> AstItemModuleContents {

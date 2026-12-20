@@ -1,17 +1,14 @@
 use crate::{
     base::{Diag, ErrorGuaranteed, LeafDiag, Level, Span, Symbol},
-    parse::{
-        ast::{
-            AstGenericDef, AstGenericParam, AstGenericParamKind, AstGenericParamList,
-            AstImplLikeBody, AstImplLikeMemberKind, AstTraitClauseList, AstTy, AstTyKind,
-        },
-        token::Ident,
-    },
     semantic::lower::entry::{
         DefinedGenericRe, DefinedGenericTy, InterItemLowerCtxt, IntraItemLowerCtxt,
     },
     symbol,
     syntax::{
+        ast::{
+            AstGenericDef, AstGenericParam, AstGenericParamKind, AstGenericParamList,
+            AstImplLikeBody, AstImplLikeMemberKind, AstTraitClauseList, AstTy, AstTyKind, Ident,
+        },
         defs::Item,
         types::{
             AnyGeneric, AnyGenericIdent, GenericBinder, RegionGeneric, SigGenericList,

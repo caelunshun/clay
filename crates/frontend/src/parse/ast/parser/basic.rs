@@ -3,9 +3,6 @@ use crate::{
     kw,
     parse::{
         ast::{
-            AstAttribute, AstBarePath, AstMutability, AstOptMutability, AstParamedPath,
-            AstParamedPathSegment, AstPathPart, AstRefPrefix, AstRefPrefixKind, AstTreePath,
-            AstTreePathKind, AstVisibility, AstVisibilityKind, Keyword,
             entry::P,
             types::parse_generic_param_list,
             utils::{
@@ -13,13 +10,15 @@ use crate::{
                 match_punct_seq, parse_delimited_until_terminator,
             },
         },
-        token::{
-            GroupDelimiter, Lifetime, TokenCursor, TokenGroup, TokenMatcher, TokenParserLike,
-            TokenStream, token_matcher,
-        },
         utils::Matcher as _,
     },
     punct, puncts, symbol,
+    syntax::ast::{
+        AstAttribute, AstBarePath, AstMutability, AstOptMutability, AstParamedPath,
+        AstParamedPathSegment, AstPathPart, AstRefPrefix, AstRefPrefixKind, AstTreePath,
+        AstTreePathKind, AstVisibility, AstVisibilityKind, GroupDelimiter, Keyword, Lifetime,
+        TokenCursor, TokenGroup, TokenMatcher, TokenParserLike, TokenStream, token_matcher,
+    },
 };
 use std::rc::Rc;
 

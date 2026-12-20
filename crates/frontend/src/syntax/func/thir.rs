@@ -1,7 +1,7 @@
 use crate::{
     base::{ErrorGuaranteed, Span},
-    parse::ast::{AstBinOpKind, AstLit, AstUnOpKind},
     syntax::{
+        ast::{AstBinOpKind, AstLit, AstUnOpKind},
         func::{LocalNameIdent, PatListFrontAndTail, ResolvedFieldIdx},
         types::{AdtCtor, AdtCtorFieldIdx, DynSiteIdx, Mutability, SigTy, SigTyKind, SimpleTyKind},
     },

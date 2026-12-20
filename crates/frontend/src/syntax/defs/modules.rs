@@ -1,10 +1,10 @@
 use crate::{
     base::{Span, Symbol},
-    parse::token::Ident,
     semantic::lower::modules::{
         FrozenModuleResolver, ItemCategory, ItemPathFmt, PathResolver as _,
     },
     syntax::{
+        ast::Ident,
         defs::Attribute,
         func::FnItem,
         types::{AdtEnumVariant, AdtItem, AdtKindEnum, ImplItem, TraitItem, TypeAliasItem},

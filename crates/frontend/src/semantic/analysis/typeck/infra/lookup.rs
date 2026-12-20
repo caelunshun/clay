@@ -1,6 +1,5 @@
 use crate::{
     base::{Diag, ErrorGuaranteed, LeafDiag},
-    parse::token::Ident,
     semantic::{
         analysis::typeck::{driver::BodyCtxt, infra::deref::attempt_deref},
         infer::{
@@ -10,6 +9,7 @@ use crate::{
         lower::modules::{FrozenModuleResolver, PathResolver as _, traits_in_single_scope},
     },
     syntax::{
+        ast::Ident,
         func::{FnDef, FnDefOwner, HirExpr, ResolvedFieldIdx},
         types::{
             AdtCtorSyntax, AdtKind, FnInstanceInner, FnOwner, InferTyVarSourceInfo,

@@ -1,18 +1,15 @@
 use crate::{
     base::{Diag, ErrorGuaranteed, LeafDiag, Span},
-    parse::{
-        ast::{
-            AstBinOpKind, AstBinOpSpanned, AstBlock, AstExpr, AstExprKind, AstMatchArm,
-            AstPatStructRest, AstRangeExpr, AstRangeLimits, AstStmt, AstStmtKind, AstStmtLet,
-            AstStructRest, AstUnOpKind,
-        },
-        token::Lifetime,
-    },
     semantic::lower::{
         entry::IntraItemLowerCtxt,
         func::{pat::PatOrRest, path::PathResolvedValue},
     },
     syntax::{
+        ast::{
+            AstBinOpKind, AstBinOpSpanned, AstBlock, AstExpr, AstExprKind, AstMatchArm,
+            AstPatStructRest, AstRangeExpr, AstRangeLimits, AstStmt, AstStmtKind, AstStmtLet,
+            AstStructRest, AstUnOpKind, Lifetime,
+        },
         func::{
             HirBlock, HirExpr, HirExprKind, HirLabelledBlock, HirLetStmt, HirMatchArm, HirPat,
             HirPatKind, HirPatListFrontAndTail, HirPatNamedField, HirRangeExpr, HirStmt,

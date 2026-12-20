@@ -1,8 +1,7 @@
 use crate::{
     base::{Diag, ErrorGuaranteed, HasSpan as _, LeafDiag, Span, Symbol},
-    bool_enum,
-    parse::ast::{AstBarePath, AstPathPart, AstPathPartKind, AstPathPartKw},
-    symbol,
+    bool_enum, symbol,
+    syntax::ast::{AstBarePath, AstPathPart, AstPathPartKind, AstPathPartKw},
     utils::mem::Handle,
 };
 use balsa::Session;

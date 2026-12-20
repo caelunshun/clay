@@ -1,11 +1,7 @@
 use crate::{
     base::ErrorGuaranteed,
     parse::{
-        ast::{
-            AstAttribute,
-            utils::{match_eos, match_str_lit},
-        },
-        token::TokenParser,
+        ast::utils::{match_eos, match_str_lit},
         utils::Matcher as _,
     },
     semantic::lower::{
@@ -13,7 +9,10 @@ use crate::{
         modules::{FrozenModuleResolver, PathResolver},
     },
     symbol,
-    syntax::defs::{Attribute, AttributeKind, EarlyAttrLang, Item},
+    syntax::{
+        ast::{AstAttribute, TokenParser},
+        defs::{Attribute, AttributeKind, EarlyAttrLang, Item},
+    },
 };
 use balsa::{LateInit, Obj, ObjPointee as _};
 

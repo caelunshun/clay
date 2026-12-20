@@ -1,7 +1,7 @@
 use crate::{
-    parse::ast::AstRangeLimits,
     semantic::analysis::typeck::driver::BodyCtxt,
     syntax::{
+        ast::AstRangeLimits,
         defs::LangItems,
         func::{Divergence, DivergenceAnd, DivergenceJoin, HirRangeExpr},
         types::{AdtInstance, AdtItem, Ty, TyKind, TyOrRe},

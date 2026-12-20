@@ -1,16 +1,5 @@
 use crate::{
     base::{Diag, HasSpan as _, LeafDiag, Span, Symbol},
-    parse::{
-        ast::{
-            AstAttribute, AstBarePath, AstBlock, AstExpr, AstExprField, AstExprKind, AstFnDef,
-            AstImplLikeMemberKind, AstItem, AstItemEnum, AstItemFn, AstItemImpl,
-            AstItemModuleContents, AstItemStruct, AstItemTrait, AstItemTypeAlias, AstMatchArm,
-            AstPathPart, AstPathPartKind, AstPathPartKw, AstRangeExpr, AstReturnTy, AstStmtKind,
-            AstStructKind, AstStructRest, AstTraitClauseList, AstTreePath, AstTreePathKind, AstTy,
-            AstVisibility, AstVisibilityKind,
-        },
-        token::Ident,
-    },
     semantic::lower::{
         bootstrap::lower_synthetic_module,
         func::pat::{PatLocalBranchResolver, PatLowerContext},
@@ -21,6 +10,14 @@ use crate::{
         resolver::NameResolver,
     },
     syntax::{
+        ast::{
+            AstAttribute, AstBarePath, AstBlock, AstExpr, AstExprField, AstExprKind, AstFnDef,
+            AstImplLikeMemberKind, AstItem, AstItemEnum, AstItemFn, AstItemImpl,
+            AstItemModuleContents, AstItemStruct, AstItemTrait, AstItemTypeAlias, AstMatchArm,
+            AstPathPart, AstPathPartKind, AstPathPartKw, AstRangeExpr, AstReturnTy, AstStmtKind,
+            AstStructKind, AstStructRest, AstTraitClauseList, AstTreePath, AstTreePathKind, AstTy,
+            AstVisibility, AstVisibilityKind, Ident,
+        },
         defs::{Crate, EnumVariantItem, Item, ItemKind, ModuleItem, Visibility},
         func::{FnArg, FnDef, FnDefOwner, FnItem, HirLabelledBlock, HirLocal, LocalNameSymbol},
         types::{

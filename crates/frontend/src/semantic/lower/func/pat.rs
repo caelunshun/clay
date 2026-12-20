@@ -1,8 +1,8 @@
 use crate::{
     base::{Diag, ErrorGuaranteed, HasSpan as _, LeafDiag, Level, Span},
-    parse::ast::{AstOptMutability, AstPat, AstPatFieldKind, AstPatKind},
     semantic::lower::{entry::IntraItemLowerCtxt, func::path::ExprPathIdentOrResolution},
     syntax::{
+        ast::{AstOptMutability, AstPat, AstPatFieldKind, AstPatKind},
         func::{
             HirLocal, HirPat, HirPatKind, HirPatListFrontAndTail, HirPatNamedField, LocalNameIdent,
             LocalNameSymbol,

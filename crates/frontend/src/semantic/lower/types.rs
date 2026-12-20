@@ -1,18 +1,15 @@
 use crate::{
     base::{Diag, ErrorGuaranteed, HasSpan as _, LeafDiag, Level, Span},
-    parse::{
-        ast::{
-            AstBarePath, AstNamedSpec, AstTraitClause, AstTraitClauseList, AstTraitOutlivesClause,
-            AstTy, AstTyKind, AstTyOrRe, OutlivesKind,
-        },
-        token::Lifetime,
-    },
     semantic::lower::{
         entry::{DefinedGenericRe, DefinedGenericTy, IntraItemLowerCtxt},
         modules::{FrozenModuleResolver, PathResolver as _},
     },
     symbol,
     syntax::{
+        ast::{
+            AstBarePath, AstNamedSpec, AstTraitClause, AstTraitClauseList, AstTraitOutlivesClause,
+            AstTy, AstTyKind, AstTyOrRe, Lifetime, OutlivesKind,
+        },
         defs::{Item, ItemKind},
         types::{
             AdtItem, HrtbDebruijn, RelationDirection, SigAdtInstance, SigHrtbBinder,

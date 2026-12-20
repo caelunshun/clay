@@ -1,6 +1,6 @@
-use crate::parse::{
-    ast::{AstItemModuleContents, item::parse_mod_contents},
-    token::{TokenCursor, TokenGroup, TokenParser},
+use crate::{
+    parse::ast::item::parse_mod_contents,
+    syntax::ast::{AstItemModuleContents, TokenCursor, TokenGroup, TokenParser},
 };
 
 pub type P<'a, 'g> = &'a mut TokenParser<'g>;

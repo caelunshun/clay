@@ -1,8 +1,8 @@
 use crate::{
     base::{Diag, ErrorGuaranteed, Span},
-    parse::token::Ident,
     semantic::{analysis::typeck::driver::BodyCtxt, infer::ClausePrettyFmtOpts},
     syntax::{
+        ast::Ident,
         func::AdtCtorUnresolved,
         types::{
             AdtCtor, AdtCtorFieldIdx, AdtCtorInstance, AdtInstance, AdtKind, SigAdtInstance, Ty,
