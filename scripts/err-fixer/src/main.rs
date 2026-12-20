@@ -13,10 +13,14 @@ use rustc_hir::{ItemKind, UseKind, UseTree, def::Res, def_id::LOCAL_CRATE};
 use rustc_interface::interface::Compiler;
 use rustc_lint::Applicability;
 use rustc_middle::ty::TyCtxt;
-use rustc_session::{EarlyDiagCtxt, output::ErrorOutputType};
+use rustc_session::{
+    EarlyDiagCtxt,
+    output::{ErrorOutputType, OutputType},
+};
 use rustc_span::{BytePos, Span, source_map::SourceMap};
 use std::{
     mem,
+    panic::Location,
     sync::{Arc, Mutex},
 };
 
@@ -128,6 +132,13 @@ impl rustc_driver::Callbacks for MyCallbacks {
                         && let [substitution] = &suggestion.substitutions[..]
                         && let [part] = &substitution.parts[..]
                     {
+                        eprintln!(
+                            "[{:?}] including snippet {:?}: {:?}",
+                            std::thread::current(),
+                            part.span.shrink_to_lo(),
+                            part.snippet.clone(),
+                        );
+
                         self.state
                             .import_buffer
                             .lock()
@@ -135,12 +146,12 @@ impl rustc_driver::Callbacks for MyCallbacks {
                             .entry(part.span.shrink_to_lo())
                             .or_default()
                             .insert(part.snippet.clone());
-                        eprintln!("WAS INCLUDED:");
                     } else {
-                        eprintln!("WAS NOT INCLUDED:");
+                        eprintln!(
+                            "[{:?}] excluding diagnostic {diag:#?}",
+                            std::thread::current()
+                        );
                     }
-
-                    eprintln!("[{:?}] {diag:#?}", std::thread::current());
                 }
 
                 // Handle everything else.
@@ -193,10 +204,20 @@ impl rustc_driver::Callbacks for MyCallbacks {
         // Flush import suggestions so `cargo fix` can apply them in batch
         self.flush_suggestions(tcx);
 
+        dbg!(
+            tcx.sess
+                .opts
+                .output_types
+                .contains_key(&OutputType::DepInfo)
+                && tcx.sess.opts.output_types.len() == 1
+        );
+        dbg!(tcx.sess.opts.unstable_opts.no_analysis);
+
         Compilation::Continue
     }
 
     fn after_analysis<'tcx>(&mut self, _compiler: &Compiler, tcx: TyCtxt<'tcx>) -> Compilation {
+        println!("After analysis!!!!!!!!!!!!");
         self.flush_suggestions(tcx);
 
         Compilation::Continue
@@ -204,10 +225,12 @@ impl rustc_driver::Callbacks for MyCallbacks {
 }
 
 impl MyCallbacks {
+    #[track_caller]
     pub fn flush_suggestions(&self, tcx: TyCtxt<'_>) {
         eprintln!(
-            "[{:?}] === FLUSHING SUGGESTIONS ===",
-            std::thread::current()
+            "[{:?}] === FLUSHING SUGGESTIONS {} ===",
+            std::thread::current(),
+            Location::caller(),
         );
 
         let late_import_suggestions = mem::take(&mut *self.state.import_buffer.lock().unwrap());

@@ -30,19 +30,28 @@ RUSTC="target/debug/err-fixer" CARGO_TARGET_DIR="$PROJ_TARGET_DIR" cargo check -
 # Run first pass to remove bad imports.
 # N.B. `cargo` inherits its toolchain from the CWD, which is necessary in order for it to provide
 # sensible rpaths to our custom driver.
+wait "About to print first pass diagnostics..."
+RUSTC="target/debug/err-fixer" CARGO_TARGET_DIR="$PROJ_TARGET_DIR" cargo check --manifest-path="$ROOT_MANIFEST" -p clay-frontend || true
+
 wait "About to run first pass..."
 CARGO_FIX_MAX_RETRIES=1 RUSTC="target/debug/err-fixer" CARGO_TARGET_DIR="$PROJ_TARGET_DIR" cargo fix --broken-code --allow-dirty --manifest-path="$ROOT_MANIFEST" -p clay-frontend || true
 
-# Print original diagnostics
+# Run second pass to reintroduce item imports.
 # N.B. `cargo` inherits its toolchain from the CWD, which is necessary in order for it to provide
 # sensible rpaths to our custom driver.
 wait "About to print second pass diagnostics..."
 RUSTC="target/debug/err-fixer" CARGO_TARGET_DIR="$PROJ_TARGET_DIR" cargo check --manifest-path="$ROOT_MANIFEST" -p clay-frontend || true
 
-# Run second pass to reintroduce imports.
+wait "About to run second pass..."
+CARGO_FIX_MAX_RETRIES=1 RUSTC="target/debug/err-fixer" CARGO_TARGET_DIR="$PROJ_TARGET_DIR" cargo fix --broken-code --allow-dirty --manifest-path="$ROOT_MANIFEST" -p clay-frontend || true
+
+# Run third pass to reintroduce trait imports.
 # N.B. `cargo` inherits its toolchain from the CWD, which is necessary in order for it to provide
 # sensible rpaths to our custom driver.
-wait "About to run second pass..."
+wait "About to print third pass diagnostics..."
+RUSTC="target/debug/err-fixer" CARGO_TARGET_DIR="$PROJ_TARGET_DIR" cargo check --manifest-path="$ROOT_MANIFEST" -p clay-frontend || true
+
+wait "About to run third pass..."
 CARGO_FIX_MAX_RETRIES=1 RUSTC="target/debug/err-fixer" CARGO_TARGET_DIR="$PROJ_TARGET_DIR" cargo fix --broken-code --allow-dirty --manifest-path="$ROOT_MANIFEST" -p clay-frontend || true
 
 # Run rustfmt
