@@ -1,6 +1,7 @@
-use crate::base::Symbol;
+use crate::base::{Span, Symbol};
 use balsa::LateInit;
 use clay_core::FastHashMap;
+use salsa::Database;
 
 #[salsa::tracked(no_lifetime)]
 pub struct CrateId {
@@ -11,7 +12,7 @@ pub struct CrateId {
     pub root: LateInit<DefId>,
 
     #[tracked]
-    pub prelude: LateInit<Vec<DefId>>,
+    pub prelude: LateInit<DefId>,
 
     #[tracked]
     pub all_def_ids: LateInit<Vec<DefId>>,
@@ -50,11 +51,19 @@ pub struct DefId {
     pub disamb: DefIdDisamb,
 
     #[tracked]
-    single_children: FastHashMap<Symbol, DefId>,
+    single_children: FastHashMap<Symbol, DefSingleChild<DefId>>,
 
     #[tracked]
     #[returns(deref)]
-    glob_children: Vec<DefId>,
+    glob_children: Vec<DefLink<DefId>>,
+}
+
+#[salsa::tracked]
+impl DefId {
+    #[salsa::tracked(returns(copy))]
+    pub fn single_child(self, db: &dyn Database, name: Symbol) -> Option<DefSingleChild<DefId>> {
+        self.single_children(db).get(&name).copied()
+    }
 }
 
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
@@ -85,4 +94,29 @@ pub enum DefIdDisamb {
         for_adt: Option<DefId>,
     },
     BlockScope,
+}
+
+#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+pub struct DefSingleChild<R> {
+    pub kind: DefSingleChildKind,
+    pub link: DefLink<R>,
+}
+
+#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+pub enum DefSingleChildKind {
+    Owned,
+    Use,
+}
+
+#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+pub struct DefLink<R> {
+    pub span: Span,
+    pub target: R,
+    pub visibility: Visibility<R>,
+}
+
+#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+pub enum Visibility<R> {
+    Pub,
+    PubIn(R),
 }
