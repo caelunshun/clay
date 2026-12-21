@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, LeafDiag, Span, Symbol},
+    base::{Diag, HardDiag, LeafDiag, Span, Symbol},
     bool_enum,
     hir_builder::resolver::{
         BaseModuleTree, FrozenModuleTree, PathModuleTree, VisibilityModuleTree,
@@ -17,21 +17,6 @@ use clay_core::FastIndexMap;
 use index_vec::{IndexSlice, IndexVec, define_index_type};
 use salsa::AsId as _;
 use std::mem;
-
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-enum AnyDefId {
-    Local(BuilderDefId),
-    Extern(DefId),
-}
-
-impl AnyDefId {
-    pub fn as_frozen(self, mapping: &IndexSlice<BuilderDefId, [DefId]>) -> DefId {
-        match self {
-            AnyDefId::Local(builder_id) => mapping[builder_id],
-            AnyDefId::Extern(frozen) => frozen,
-        }
-    }
-}
 
 define_index_type! {
     pub struct BuilderDefId = u32;
@@ -108,6 +93,21 @@ impl BuilderVisibility {
             BuilderVisibility::Pub => Visibility::Pub,
             BuilderVisibility::PubInResolved(target) => Visibility::PubIn(target),
             BuilderVisibility::PubInUnresolved(_) => unreachable!(),
+        }
+    }
+}
+
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+enum AnyDefId {
+    Local(BuilderDefId),
+    Extern(DefId),
+}
+
+impl AnyDefId {
+    pub fn as_frozen(self, mapping: &IndexSlice<BuilderDefId, [DefId]>) -> DefId {
+        match self {
+            AnyDefId::Local(builder_id) => mapping[builder_id],
+            AnyDefId::Extern(frozen) => frozen,
         }
     }
 }
@@ -456,12 +456,15 @@ impl<'a> BuilderModuleTree<'a> {
         krate
     }
 
-    fn local_path(&self, target: BuilderDefId) -> String {
-        // ItemPathFmt {
-        //     prefix,
-        //     main_part: self.items[target].canonical_path.unwrap(),
-        // }
-        todo!()
+    fn local_path(&self, def: BuilderDefId) -> String {
+        let db = self.session.db();
+        let main_part = self.definitions[def].canonical_path.unwrap().text(db);
+
+        if !main_part.is_empty() {
+            format!("crate::{main_part}")
+        } else {
+            "crate".to_string()
+        }
     }
 }
 
@@ -658,7 +661,7 @@ impl ModuleTreeSolverCx<'_, '_> {
             match self.resolve_path(AnyDefId::Local(path_owner), path.parts.iter().copied()) {
                 Ok(target) => target,
                 Err(err) => {
-                    // TODO: emit diagnostic
+                    err.to_diag(self).emit();
 
                     // (leave the path as `Ignore`)
                     return None;
@@ -667,7 +670,14 @@ impl ModuleTreeSolverCx<'_, '_> {
 
         if for_glob_use.is_truthy() {
             if target == AnyDefId::Local(path_owner) {
-                // TODO: emit diagnostic
+                HardDiag::span_err(
+                    path.span,
+                    format_args!(
+                        "cannot glob-import {} into itself",
+                        self.kind(target).a_what(),
+                    ),
+                )
+                .emit();
 
                 // (leave the path as `Ignore`)
                 return None;
@@ -676,7 +686,11 @@ impl ModuleTreeSolverCx<'_, '_> {
             if let kind = self.disamb(target).kind()
                 && !kind.can_be_glob_imported()
             {
-                // TODO: emit diagnostic
+                HardDiag::span_err(
+                    path.span,
+                    format_args!("cannot glob-import {}", self.kind(target).a_what()),
+                )
+                .emit();
 
                 // (leave the path as `Ignore`)
                 return None;

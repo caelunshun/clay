@@ -1,7 +1,8 @@
+use self::fsm::{ResolveFsmAction, ResolveFsmError, ResolveFsmState};
 use crate::{
-    base::{Span, Symbol},
+    base::{HardDiag, HasSpan, LeafDiag, Span, Symbol},
     syntax::{
-        ast::{AstPathPart, AstPathPartKind, AstPathPartKw},
+        ast::AstPathPart,
         defs2::{DefIdDisamb, DefIdKind, DefLink, DefSingleChild, Visibility},
     },
     utils::mem::Handle,
@@ -108,120 +109,7 @@ pub trait PathModuleTree: BaseModuleTree {
     }
 }
 
-// === Common Resolver === //
-
-#[derive(Debug, Copy, Clone, Default)]
-pub enum ResolveFsmState {
-    #[default]
-    Start,
-    AcceptingSuper,
-    AcceptingPath,
-}
-
-#[derive(Debug, Copy, Clone)]
-pub enum ResolveFsmAction {
-    /// Warp to the root of the crate.
-    WarpToCrateRoot,
-
-    /// Warp to the parent module of the finger. If the finger is on a non-module, it should
-    /// traverse to its first module ancestor, and find the parent of that—which is possibly not a
-    /// module at all!
-    WarpToModuleParent,
-
-    /// Keep the finger (mostly) where it is.
-    KeepAtSelf {
-        /// If `true`, the finger should be normalized to the first ancestor which is actually a
-        /// module.
-        normalize_to_module: bool,
-    },
-
-    /// Lookup a child for the module.
-    LookupChild {
-        /// When this is `true`, if the finger is not a module, continue scanning its ancestors
-        /// until we reach a module and, if that still fails to find anything, scan the prelude.
-        scan_full_env: bool,
-
-        /// The name of the child to lookup.
-        name: Symbol,
-    },
-}
-
-#[derive(Debug, Copy, Clone)]
-pub enum ResolveFsmError {
-    // `crate` in paths can only be used in start position
-    CrateCannotAppearHere,
-
-    // `super` in paths can only be used in start position, after `self`, or after another `super`
-    SuperCannotAppearHere,
-}
-
-impl ResolveFsmState {
-    pub fn transition(&mut self, part: AstPathPart) -> Result<ResolveFsmAction, ResolveFsmError> {
-        use ResolveFsmAction::*;
-        use ResolveFsmState::*;
-
-        let (next_state, action) = match part.kind() {
-            AstPathPartKind::Keyword(_, AstPathPartKw::Crate) => match *self {
-                Start => (AcceptingPath, WarpToCrateRoot),
-                AcceptingSuper | AcceptingPath => {
-                    return Err(ResolveFsmError::CrateCannotAppearHere);
-                }
-            },
-            AstPathPartKind::Keyword(_, AstPathPartKw::Super) => match *self {
-                Start | AcceptingSuper => (AcceptingSuper, WarpToModuleParent),
-                AcceptingPath => {
-                    return Err(ResolveFsmError::SuperCannotAppearHere);
-                }
-            },
-            AstPathPartKind::Keyword(_, AstPathPartKw::Self_) => match *self {
-                Start => (
-                    AcceptingSuper,
-                    KeepAtSelf {
-                        normalize_to_module: true,
-                    },
-                ),
-                AcceptingSuper => (
-                    AcceptingPath,
-                    KeepAtSelf {
-                        normalize_to_module: false,
-                    },
-                ),
-                AcceptingPath => (
-                    AcceptingPath,
-                    KeepAtSelf {
-                        normalize_to_module: false,
-                    },
-                ),
-            },
-            AstPathPartKind::Regular(name) => match *self {
-                Start => (
-                    AcceptingPath,
-                    LookupChild {
-                        scan_full_env: true,
-                        name: name.text,
-                    },
-                ),
-                AcceptingSuper => (
-                    AcceptingPath,
-                    LookupChild {
-                        scan_full_env: false,
-                        name: name.text,
-                    },
-                ),
-                AcceptingPath => (
-                    AcceptingPath,
-                    LookupChild {
-                        scan_full_env: false,
-                        name: name.text,
-                    },
-                ),
-            },
-        };
-
-        *self = next_state;
-        Ok(action)
-    }
-}
+// === Errors === //
 
 #[derive(Debug, Copy, Clone)]
 pub struct ResolverError<D> {
@@ -239,17 +127,22 @@ pub enum ResolverErrorKind<D> {
     // `super` in paths can only be used in start position, after `self`, or after another `super`
     SuperCannotAppearHere,
 
-    // too many leading `super` keywords within `...`
+    // too many leading `super` keywords within `<start path>`
     TooManySuper,
 
     // visibilities can only be restricted to ancestor modules
     NotAncestorForVisibility,
 
+    // `<name>` not found in <kind> `<finger path>`
     NoSuchName,
+
+    // `<name>` in `<finger path>` is not visible to `<start path>`
     NotVisible {
-        span: Span,
+        link_span: Span,
         visibility: Visibility<D>,
     },
+
+    // `<name>` in `<finger path>` is ambiguous
     AmbiguousByGlob {
         ambiguities: [(D, Span); 2],
     },
@@ -271,9 +164,13 @@ impl<D> From<ResolverLookupError<D>> for ResolverErrorKind<D> {
                 ResolverErrorKind::NotAncestorForVisibility
             }
             ResolverLookupError::NoSuchName => ResolverErrorKind::NoSuchName,
-            ResolverLookupError::NotVisible { span, visibility } => {
-                ResolverErrorKind::NotVisible { span, visibility }
-            }
+            ResolverLookupError::NotVisible {
+                link_span,
+                visibility,
+            } => ResolverErrorKind::NotVisible {
+                link_span,
+                visibility,
+            },
             ResolverLookupError::AmbiguousByGlob { ambiguities } => {
                 ResolverErrorKind::AmbiguousByGlob { ambiguities }
             }
@@ -281,17 +178,218 @@ impl<D> From<ResolverLookupError<D>> for ResolverErrorKind<D> {
     }
 }
 
-#[derive(Debug, Copy, Clone)]
-pub enum ResolverLookupError<D> {
-    NotAncestorForVisibility,
-    NoSuchName,
-    NotVisible {
-        span: Span,
-        visibility: Visibility<D>,
-    },
-    AmbiguousByGlob {
-        ambiguities: [(D, Span); 2],
-    },
+impl<D: Handle> ResolverError<D> {
+    pub fn to_diag(self, tree: &mut (impl ?Sized + PathModuleTree<Def = D>)) -> HardDiag {
+        match self.kind {
+            ResolverErrorKind::CrateCannotAppearHere => HardDiag::span_err(
+                self.part.span(),
+                "`crate` in paths can only be used in start position",
+            ),
+            ResolverErrorKind::SuperCannotAppearHere => HardDiag::span_err(
+                self.part.span(),
+                "`super` in paths can only be used in start position, after `self`, or after another `super`",
+            ),
+            ResolverErrorKind::TooManySuper => HardDiag::span_err(
+                self.part.span(),
+                format_args!(
+                    "too many leading `super` keywords within `{}`",
+                    tree.display_path(self.starting_at),
+                ),
+            ),
+            ResolverErrorKind::NotAncestorForVisibility => HardDiag::span_err(
+                self.part.span(),
+                "visibilities can only be restricted to ancestor modules",
+            ),
+            ResolverErrorKind::NoSuchName => HardDiag::span_err(
+                self.part.span(),
+                format_args!(
+                    "`{}` not found in {} `{}`",
+                    self.part.raw().text,
+                    tree.kind(self.at_finger).bare_what(),
+                    tree.display_path(self.at_finger),
+                ),
+            ),
+            ResolverErrorKind::NotVisible {
+                link_span,
+                visibility,
+            } => {
+                let Visibility::PubIn(scope) = visibility else {
+                    unreachable!()
+                };
+
+                HardDiag::span_err(
+                    self.part.span(),
+                    format_args!(
+                        "`{}` in `{}` is not visible to `{}`",
+                        self.part.raw().text,
+                        tree.display_path(self.at_finger),
+                        tree.display_path(self.starting_at),
+                    ),
+                )
+                .child(LeafDiag::span_note(
+                    link_span,
+                    format_args!(
+                        "this is only visible to descendants of {} `{}`",
+                        tree.kind(scope).bare_what(),
+                        tree.display_path(scope),
+                    ),
+                ))
+            }
+            ResolverErrorKind::AmbiguousByGlob { ambiguities } => {
+                let [(first, first_span), (other, other_span)] = ambiguities;
+
+                HardDiag::span_err(
+                    self.part.span(),
+                    format_args!(
+                        "`{}` in `{}` is ambiguous",
+                        self.part.raw().text,
+                        tree.display_path(self.at_finger)
+                    ),
+                )
+                .child(LeafDiag::span_note(
+                    first_span,
+                    format_args!(
+                        "first glob import resolves to {} `{}`",
+                        tree.kind(first).bare_what(),
+                        tree.display_path(first),
+                    ),
+                ))
+                .child(LeafDiag::span_note(
+                    other_span,
+                    format_args!(
+                        "second glob import resolves to {} `{}`",
+                        tree.kind(other).bare_what(),
+                        tree.display_path(other),
+                    ),
+                ))
+            }
+        }
+    }
+}
+
+// === Common Resolver === //
+
+mod fsm {
+    use crate::{
+        base::Symbol,
+        syntax::ast::{AstPathPart, AstPathPartKind, AstPathPartKw},
+    };
+
+    #[derive(Debug, Copy, Clone, Default)]
+    pub enum ResolveFsmState {
+        #[default]
+        Start,
+        AcceptingSuper,
+        AcceptingPath,
+    }
+
+    #[derive(Debug, Copy, Clone)]
+    pub enum ResolveFsmAction {
+        /// Warp to the root of the crate.
+        WarpToCrateRoot,
+
+        /// Warp to the parent module of the finger. If the finger is on a non-module, it should
+        /// traverse to its first module ancestor, and find the parent of that—which is possibly not a
+        /// module at all!
+        WarpToModuleParent,
+
+        /// Keep the finger (mostly) where it is.
+        KeepAtSelf {
+            /// If `true`, the finger should be normalized to the first ancestor which is actually a
+            /// module.
+            normalize_to_module: bool,
+        },
+
+        /// Lookup a child for the module.
+        LookupChild {
+            /// When this is `true`, if the finger is not a module, continue scanning its ancestors
+            /// until we reach a module and, if that still fails to find anything, scan the prelude.
+            scan_full_env: bool,
+
+            /// The name of the child to lookup.
+            name: Symbol,
+        },
+    }
+
+    #[derive(Debug, Copy, Clone)]
+    pub enum ResolveFsmError {
+        // `crate` in paths can only be used in start position
+        CrateCannotAppearHere,
+
+        // `super` in paths can only be used in start position, after `self`, or after another `super`
+        SuperCannotAppearHere,
+    }
+
+    impl ResolveFsmState {
+        pub fn transition(
+            &mut self,
+            part: AstPathPart,
+        ) -> Result<ResolveFsmAction, ResolveFsmError> {
+            use ResolveFsmAction::*;
+            use ResolveFsmState::*;
+
+            let (next_state, action) = match part.kind() {
+                AstPathPartKind::Keyword(_, AstPathPartKw::Crate) => match *self {
+                    Start => (AcceptingPath, WarpToCrateRoot),
+                    AcceptingSuper | AcceptingPath => {
+                        return Err(ResolveFsmError::CrateCannotAppearHere);
+                    }
+                },
+                AstPathPartKind::Keyword(_, AstPathPartKw::Super) => match *self {
+                    Start | AcceptingSuper => (AcceptingSuper, WarpToModuleParent),
+                    AcceptingPath => {
+                        return Err(ResolveFsmError::SuperCannotAppearHere);
+                    }
+                },
+                AstPathPartKind::Keyword(_, AstPathPartKw::Self_) => match *self {
+                    Start => (
+                        AcceptingSuper,
+                        KeepAtSelf {
+                            normalize_to_module: true,
+                        },
+                    ),
+                    AcceptingSuper => (
+                        AcceptingPath,
+                        KeepAtSelf {
+                            normalize_to_module: false,
+                        },
+                    ),
+                    AcceptingPath => (
+                        AcceptingPath,
+                        KeepAtSelf {
+                            normalize_to_module: false,
+                        },
+                    ),
+                },
+                AstPathPartKind::Regular(name) => match *self {
+                    Start => (
+                        AcceptingPath,
+                        LookupChild {
+                            scan_full_env: true,
+                            name: name.text,
+                        },
+                    ),
+                    AcceptingSuper => (
+                        AcceptingPath,
+                        LookupChild {
+                            scan_full_env: false,
+                            name: name.text,
+                        },
+                    ),
+                    AcceptingPath => (
+                        AcceptingPath,
+                        LookupChild {
+                            scan_full_env: false,
+                            name: name.text,
+                        },
+                    ),
+                },
+            };
+
+            *self = next_state;
+            Ok(action)
+        }
+    }
 }
 
 pub trait ResolverMode<T>: Sized + 'static
@@ -304,6 +402,19 @@ where
         finger: T::Def,
         name: Symbol,
     ) -> Result<T::Def, ResolverLookupError<T::Def>>;
+}
+
+#[derive(Debug, Copy, Clone)]
+pub enum ResolverLookupError<D> {
+    NotAncestorForVisibility,
+    NoSuchName,
+    NotVisible {
+        link_span: Span,
+        visibility: Visibility<D>,
+    },
+    AmbiguousByGlob {
+        ambiguities: [(D, Span); 2],
+    },
 }
 
 #[derive_where(Clone; D)]
@@ -365,7 +476,10 @@ where
         T: ?Sized + BaseModuleTree<Def = D>,
         M: ResolverMode<T>,
     {
-        let action = self.fsm_state.transition(part)?;
+        let action = self.fsm_state.transition(part).map_err(|err| match err {
+            ResolveFsmError::CrateCannotAppearHere => ResolverErrorKind::CrateCannotAppearHere,
+            ResolveFsmError::SuperCannotAppearHere => ResolverErrorKind::SuperCannotAppearHere,
+        })?;
 
         match action {
             ResolveFsmAction::WarpToCrateRoot => {
@@ -493,7 +607,7 @@ fn path_lookup_no_scan_inner<T: ?Sized + PathModuleTree>(
     if let Some(child) = tree.single_child(finger, name) {
         if !tree.is_visible(start, child.link.visibility) {
             return Err(ResolverLookupError::NotVisible {
-                span: child.link.span,
+                link_span: child.link.span,
                 visibility: child.link.visibility,
             });
         }
