@@ -13,8 +13,8 @@ use std::marker::PhantomData;
 
 // === Traits === //
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum ResolverCategory {
+#[derive(Debug, Copy, Clone)]
+pub enum ResolverDefCategory {
     Module,
     Impl,
     Trait,
@@ -25,30 +25,34 @@ pub enum ResolverCategory {
     TypeAlias,
 }
 
-impl ResolverCategory {
+impl ResolverDefCategory {
+    pub fn is_module(self) -> bool {
+        matches!(self, ResolverDefCategory::Module)
+    }
+
     pub fn bare_what(self) -> Symbol {
         match self {
-            ResolverCategory::Module => symbol!("module"),
-            ResolverCategory::Impl => symbol!("impl"),
-            ResolverCategory::Trait => symbol!("trait"),
-            ResolverCategory::Struct => symbol!("struct"),
-            ResolverCategory::Enum => symbol!("enum"),
-            ResolverCategory::EnumVariant => symbol!("enum variant"),
-            ResolverCategory::Fn => symbol!("function"),
-            ResolverCategory::TypeAlias => symbol!("type"),
+            ResolverDefCategory::Module => symbol!("module"),
+            ResolverDefCategory::Impl => symbol!("impl"),
+            ResolverDefCategory::Trait => symbol!("trait"),
+            ResolverDefCategory::Struct => symbol!("struct"),
+            ResolverDefCategory::Enum => symbol!("enum"),
+            ResolverDefCategory::EnumVariant => symbol!("enum variant"),
+            ResolverDefCategory::Fn => symbol!("function"),
+            ResolverDefCategory::TypeAlias => symbol!("type"),
         }
     }
 
     pub fn a_what(self) -> Symbol {
         match self {
-            ResolverCategory::Module => symbol!("a module"),
-            ResolverCategory::Impl => symbol!("an impl"),
-            ResolverCategory::Trait => symbol!("a trait"),
-            ResolverCategory::Struct => symbol!("a struct"),
-            ResolverCategory::Enum => symbol!("an enum"),
-            ResolverCategory::EnumVariant => symbol!("an enum variant"),
-            ResolverCategory::Fn => symbol!("a function"),
-            ResolverCategory::TypeAlias => symbol!("a type"),
+            ResolverDefCategory::Module => symbol!("a module"),
+            ResolverDefCategory::Impl => symbol!("an impl"),
+            ResolverDefCategory::Trait => symbol!("a trait"),
+            ResolverDefCategory::Struct => symbol!("a struct"),
+            ResolverDefCategory::Enum => symbol!("an enum"),
+            ResolverDefCategory::EnumVariant => symbol!("an enum variant"),
+            ResolverDefCategory::Fn => symbol!("a function"),
+            ResolverDefCategory::TypeAlias => symbol!("a type"),
         }
     }
 }
@@ -58,7 +62,7 @@ pub trait BaseResolver<'sess> {
 
     fn session(&self) -> &'sess Session;
 
-    fn categorize(&self, def: Self::Def) -> ResolverCategory;
+    fn categorize(&self, def: Self::Def) -> ResolverDefCategory;
 
     fn display_path(&self, def: Self::Def) -> String;
 
@@ -68,8 +72,22 @@ pub trait BaseResolver<'sess> {
 
     fn prelude_root(&self) -> Self::Def;
 
+    fn is_descendant_of(&self, ancestor: Self::Def, mut descendant: Self::Def) -> bool {
+        loop {
+            if ancestor == descendant {
+                return true;
+            }
+
+            let Some(parent) = self.parent(descendant) else {
+                return false;
+            };
+
+            descendant = parent;
+        }
+    }
+
     fn normalize_to_module(&self, mut def: Self::Def) -> Self::Def {
-        while self.categorize(def) != ResolverCategory::Module {
+        while !self.categorize(def).is_module() {
             def = self.parent(def).unwrap();
         }
 
@@ -78,9 +96,9 @@ pub trait BaseResolver<'sess> {
 }
 
 pub trait VisibilityResolver<'sess>: BaseResolver<'sess> {
-    fn module_child(&self, def: Self::Def, name: Symbol) -> Option<Self::Def>;
+    fn direct_module_child(&self, def: Self::Def, name: Symbol) -> Option<Self::Def>;
 
-    fn resolver(&self, start: Self::Def) -> VisResolverState<'_, 'sess, Self> {
+    fn vis_resolver(&self, start: Self::Def) -> VisResolverState<'_, 'sess, Self> {
         ResolverState::new(self, start)
     }
 }
@@ -90,7 +108,7 @@ pub trait PathResolver<'sess>: BaseResolver<'sess> {
 
     fn glob_children(&self, def: Self::Def) -> &[DefLink<Self::Def>];
 
-    fn resolver(&self, start: Self::Def) -> PathResolverState<'_, 'sess, Self> {
+    fn path_resolver(&self, start: Self::Def) -> PathResolverState<'_, 'sess, Self> {
         ResolverState::new(self, start)
     }
 }
@@ -367,7 +385,7 @@ where
                     match self.lookup_no_scan(name) {
                         Ok(()) => return Ok(()),
                         Err(ResolverModeLookupError::NoSuchName) => {
-                            if self.resolver.categorize(self.finger) == ResolverCategory::Module {
+                            if self.resolver.categorize(self.finger).is_module() {
                                 break;
                             }
 
@@ -415,7 +433,17 @@ where
         finger: R::Def,
         name: Symbol,
     ) -> Result<R::Def, ResolverModeLookupError<R::Def>> {
-        todo!()
+        assert!(resolver.is_descendant_of(start, finger));
+
+        let child = resolver
+            .direct_module_child(finger, name)
+            .ok_or(ResolverModeLookupError::NoSuchName)?;
+
+        if !resolver.is_descendant_of(start, child) {
+            return Err(ResolverModeLookupError::NotAncestorForVisibility);
+        }
+
+        return Ok(child);
     }
 }
 
