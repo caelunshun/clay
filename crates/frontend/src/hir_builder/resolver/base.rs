@@ -3,18 +3,18 @@ use crate::{
     symbol,
     syntax::{
         ast::{AstPathPart, AstPathPartKind, AstPathPartKw},
-        defs2::{DefLink, DefSingleChild},
+        defs2::{DefLink, DefSingleChild, Visibility},
     },
     utils::mem::Handle,
 };
-use balsa::Session;
+use clay_core::FastHashSet;
 use derive_where::derive_where;
 use std::marker::PhantomData;
 
 // === Traits === //
 
 #[derive(Debug, Copy, Clone)]
-pub enum ResolverDefCategory {
+pub enum ModuleItemCategory {
     Module,
     Impl,
     Trait,
@@ -25,54 +25,52 @@ pub enum ResolverDefCategory {
     TypeAlias,
 }
 
-impl ResolverDefCategory {
+impl ModuleItemCategory {
     pub fn is_module(self) -> bool {
-        matches!(self, ResolverDefCategory::Module)
+        matches!(self, ModuleItemCategory::Module)
     }
 
     pub fn bare_what(self) -> Symbol {
         match self {
-            ResolverDefCategory::Module => symbol!("module"),
-            ResolverDefCategory::Impl => symbol!("impl"),
-            ResolverDefCategory::Trait => symbol!("trait"),
-            ResolverDefCategory::Struct => symbol!("struct"),
-            ResolverDefCategory::Enum => symbol!("enum"),
-            ResolverDefCategory::EnumVariant => symbol!("enum variant"),
-            ResolverDefCategory::Fn => symbol!("function"),
-            ResolverDefCategory::TypeAlias => symbol!("type"),
+            ModuleItemCategory::Module => symbol!("module"),
+            ModuleItemCategory::Impl => symbol!("impl"),
+            ModuleItemCategory::Trait => symbol!("trait"),
+            ModuleItemCategory::Struct => symbol!("struct"),
+            ModuleItemCategory::Enum => symbol!("enum"),
+            ModuleItemCategory::EnumVariant => symbol!("enum variant"),
+            ModuleItemCategory::Fn => symbol!("function"),
+            ModuleItemCategory::TypeAlias => symbol!("type"),
         }
     }
 
     pub fn a_what(self) -> Symbol {
         match self {
-            ResolverDefCategory::Module => symbol!("a module"),
-            ResolverDefCategory::Impl => symbol!("an impl"),
-            ResolverDefCategory::Trait => symbol!("a trait"),
-            ResolverDefCategory::Struct => symbol!("a struct"),
-            ResolverDefCategory::Enum => symbol!("an enum"),
-            ResolverDefCategory::EnumVariant => symbol!("an enum variant"),
-            ResolverDefCategory::Fn => symbol!("a function"),
-            ResolverDefCategory::TypeAlias => symbol!("a type"),
+            ModuleItemCategory::Module => symbol!("a module"),
+            ModuleItemCategory::Impl => symbol!("an impl"),
+            ModuleItemCategory::Trait => symbol!("a trait"),
+            ModuleItemCategory::Struct => symbol!("a struct"),
+            ModuleItemCategory::Enum => symbol!("an enum"),
+            ModuleItemCategory::EnumVariant => symbol!("an enum variant"),
+            ModuleItemCategory::Fn => symbol!("a function"),
+            ModuleItemCategory::TypeAlias => symbol!("a type"),
         }
     }
 }
 
-pub trait BaseResolver<'sess> {
+pub trait BaseModuleTree {
     type Def: Handle;
 
-    fn session(&self) -> &'sess Session;
+    fn categorize(&mut self, def: Self::Def) -> ModuleItemCategory;
 
-    fn categorize(&self, def: Self::Def) -> ResolverDefCategory;
+    fn display_path(&mut self, def: Self::Def) -> String;
 
-    fn display_path(&self, def: Self::Def) -> String;
+    fn parent(&mut self, def: Self::Def) -> Option<Self::Def>;
 
-    fn parent(&self, def: Self::Def) -> Option<Self::Def>;
+    fn krate_root(&mut self) -> Self::Def;
 
-    fn krate_root(&self) -> Self::Def;
+    fn prelude_root(&mut self) -> Self::Def;
 
-    fn prelude_root(&self) -> Self::Def;
-
-    fn is_descendant_of(&self, ancestor: Self::Def, mut descendant: Self::Def) -> bool {
+    fn is_descendant_of(&mut self, ancestor: Self::Def, mut descendant: Self::Def) -> bool {
         loop {
             if ancestor == descendant {
                 return true;
@@ -86,37 +84,54 @@ pub trait BaseResolver<'sess> {
         }
     }
 
-    fn normalize_to_module(&self, mut def: Self::Def) -> Self::Def {
+    fn normalize_to_module(&mut self, mut def: Self::Def) -> Self::Def {
         while !self.categorize(def).is_module() {
             def = self.parent(def).unwrap();
         }
 
         def
     }
-}
 
-pub trait VisibilityResolver<'sess>: BaseResolver<'sess> {
-    fn direct_module_child(&self, def: Self::Def, name: Symbol) -> Option<Self::Def>;
-
-    fn vis_resolver(&self, start: Self::Def) -> VisResolverState<'_, 'sess, Self> {
-        ResolverState::new(self, start)
+    fn is_visible(&mut self, start: Self::Def, visibility: Visibility<Self::Def>) -> bool {
+        match visibility {
+            Visibility::Pub => true,
+            Visibility::PubIn(target) => self.is_descendant_of(target, start),
+        }
     }
 }
 
-pub trait PathResolver<'sess>: BaseResolver<'sess> {
-    fn single_child(&self, def: Self::Def, name: Symbol) -> Option<DefSingleChild<Self::Def>>;
+pub trait VisibilityModuleTree: BaseModuleTree {
+    fn direct_module_child(&mut self, def: Self::Def, name: Symbol) -> Option<Self::Def>;
 
-    fn glob_children(&self, def: Self::Def) -> &[DefLink<Self::Def>];
+    fn resolve_visibility(
+        &mut self,
+        start: Self::Def,
+        path: impl IntoIterator<Item = AstPathPart>,
+    ) -> Result<Self::Def, ResolverError<Self::Def>> {
+        VisibilityResolverState::new(start).step(self, path)
+    }
+}
 
-    fn path_resolver(&self, start: Self::Def) -> PathResolverState<'_, 'sess, Self> {
-        ResolverState::new(self, start)
+pub trait PathModuleTree: BaseModuleTree {
+    fn single_child(&mut self, def: Self::Def, name: Symbol) -> Option<DefSingleChild<Self::Def>>;
+
+    fn glob_child_count(&mut self, def: Self::Def) -> usize;
+
+    fn glob_child(&mut self, def: Self::Def, idx: usize) -> DefLink<Self::Def>;
+
+    fn resolve_path(
+        &mut self,
+        start: Self::Def,
+        path: impl IntoIterator<Item = AstPathPart>,
+    ) -> Result<Self::Def, ResolverError<Self::Def>> {
+        PathResolver::new(start).step(self, path)
     }
 }
 
 // === Common Resolver === //
 
 #[derive(Debug, Copy, Clone, Default)]
-pub enum PathResolveFsmState {
+pub enum ResolveFsmState {
     #[default]
     Start,
     AcceptingSuper,
@@ -124,7 +139,7 @@ pub enum PathResolveFsmState {
 }
 
 #[derive(Debug, Copy, Clone)]
-pub enum PathResolveFsmAction {
+pub enum ResolveFsmAction {
     /// Warp to the root of the crate.
     WarpToCrateRoot,
 
@@ -152,7 +167,7 @@ pub enum PathResolveFsmAction {
 }
 
 #[derive(Debug, Copy, Clone)]
-pub enum PathResolveFsmError {
+pub enum ResolveFsmError {
     // `crate` in paths can only be used in start position
     CrateCannotAppearHere,
 
@@ -160,25 +175,22 @@ pub enum PathResolveFsmError {
     SuperCannotAppearHere,
 }
 
-impl PathResolveFsmState {
-    pub fn transition(
-        &mut self,
-        part: AstPathPart,
-    ) -> Result<PathResolveFsmAction, PathResolveFsmError> {
-        use PathResolveFsmAction::*;
-        use PathResolveFsmState::*;
+impl ResolveFsmState {
+    pub fn transition(&mut self, part: AstPathPart) -> Result<ResolveFsmAction, ResolveFsmError> {
+        use ResolveFsmAction::*;
+        use ResolveFsmState::*;
 
         let (next_state, action) = match part.kind() {
             AstPathPartKind::Keyword(_, AstPathPartKw::Crate) => match *self {
                 Start => (AcceptingPath, WarpToCrateRoot),
                 AcceptingSuper | AcceptingPath => {
-                    return Err(PathResolveFsmError::CrateCannotAppearHere);
+                    return Err(ResolveFsmError::CrateCannotAppearHere);
                 }
             },
             AstPathPartKind::Keyword(_, AstPathPartKw::Super) => match *self {
                 Start | AcceptingSuper => (AcceptingSuper, WarpToModuleParent),
                 AcceptingPath => {
-                    return Err(PathResolveFsmError::SuperCannotAppearHere);
+                    return Err(ResolveFsmError::SuperCannotAppearHere);
                 }
             },
             AstPathPartKind::Keyword(_, AstPathPartKw::Self_) => match *self {
@@ -254,164 +266,188 @@ pub enum ResolverErrorKind<D> {
     NotAncestorForVisibility,
 
     NoSuchName,
-    AmbiguousByGlob([(Span, D); 2]),
+    NotVisible {
+        span: Span,
+        visibility: Visibility<D>,
+    },
+    AmbiguousByGlob {
+        ambiguities: [(D, Span); 2],
+    },
 }
 
-impl<D> From<PathResolveFsmError> for ResolverErrorKind<D> {
-    fn from(err: PathResolveFsmError) -> Self {
+impl<D> From<ResolveFsmError> for ResolverErrorKind<D> {
+    fn from(err: ResolveFsmError) -> Self {
         match err {
-            PathResolveFsmError::CrateCannotAppearHere => ResolverErrorKind::CrateCannotAppearHere,
-            PathResolveFsmError::SuperCannotAppearHere => ResolverErrorKind::SuperCannotAppearHere,
+            ResolveFsmError::CrateCannotAppearHere => ResolverErrorKind::CrateCannotAppearHere,
+            ResolveFsmError::SuperCannotAppearHere => ResolverErrorKind::SuperCannotAppearHere,
         }
     }
 }
 
-impl<D> From<ResolverModeLookupError<D>> for ResolverErrorKind<D> {
-    fn from(err: ResolverModeLookupError<D>) -> Self {
+impl<D> From<ResolverLookupError<D>> for ResolverErrorKind<D> {
+    fn from(err: ResolverLookupError<D>) -> Self {
         match err {
-            ResolverModeLookupError::NotAncestorForVisibility => {
+            ResolverLookupError::NotAncestorForVisibility => {
                 ResolverErrorKind::NotAncestorForVisibility
             }
-            ResolverModeLookupError::NoSuchName => ResolverErrorKind::NoSuchName,
-            ResolverModeLookupError::AmbiguousByGlob(v) => ResolverErrorKind::AmbiguousByGlob(v),
+            ResolverLookupError::NoSuchName => ResolverErrorKind::NoSuchName,
+            ResolverLookupError::NotVisible { span, visibility } => {
+                ResolverErrorKind::NotVisible { span, visibility }
+            }
+            ResolverLookupError::AmbiguousByGlob { ambiguities } => {
+                ResolverErrorKind::AmbiguousByGlob { ambiguities }
+            }
         }
     }
 }
 
 #[derive(Debug, Copy, Clone)]
-pub enum ResolverModeLookupError<D> {
+pub enum ResolverLookupError<D> {
     NotAncestorForVisibility,
     NoSuchName,
-    AmbiguousByGlob([(Span, D); 2]),
+    NotVisible {
+        span: Span,
+        visibility: Visibility<D>,
+    },
+    AmbiguousByGlob {
+        ambiguities: [(D, Span); 2],
+    },
 }
 
-pub trait ResolverStateMode<'sess, R>: Sized + 'static
+pub trait ResolverMode<T>: Sized + 'static
 where
-    R: ?Sized + BaseResolver<'sess>,
+    T: ?Sized + BaseModuleTree,
 {
-    fn lookup(
-        resolver: &R,
-        start: R::Def,
-        finger: R::Def,
+    fn lookup_no_scan(
+        tree: &mut T,
+        start: T::Def,
+        finger: T::Def,
         name: Symbol,
-    ) -> Result<R::Def, ResolverModeLookupError<R::Def>>;
+    ) -> Result<T::Def, ResolverLookupError<T::Def>>;
 }
 
-#[derive_where(Clone)]
-pub struct ResolverState<'a, 'sess, R, M>
-where
-    R: ?Sized + BaseResolver<'sess>,
-    M: ResolverStateMode<'sess, R>,
-{
-    _marker: PhantomData<fn(M) -> M>,
-    _session: PhantomData<&'sess Session>,
-    resolver: &'a R,
-    start: R::Def,
-    finger: R::Def,
-    fsm_state: PathResolveFsmState,
+#[derive_where(Clone; D)]
+pub struct Resolver<D, M> {
+    _mode: PhantomData<fn(M) -> M>,
+    start: D,
+    finger: D,
+    fsm_state: ResolveFsmState,
 }
 
-impl<'a, 'sess, R, M> ResolverState<'a, 'sess, R, M>
+impl<'a, D, M> Resolver<D, M>
 where
-    R: ?Sized + BaseResolver<'sess>,
-    M: ResolverStateMode<'sess, R>,
+    D: Handle,
 {
-    pub fn new(resolver: &'a R, start: R::Def) -> Self {
+    pub fn new(start: D) -> Self {
         Self {
-            _marker: PhantomData,
-            _session: PhantomData,
-            resolver,
+            _mode: PhantomData,
             start,
             finger: start,
-            fsm_state: PathResolveFsmState::default(),
+            fsm_state: ResolveFsmState::default(),
         }
     }
 
-    pub fn resolver(&self) -> &'a R {
-        self.resolver
-    }
-
-    pub fn session(&self) -> &'sess Session {
-        self.resolver.session()
-    }
-
-    pub fn start(&self) -> R::Def {
+    pub fn start(&self) -> D {
         self.start
     }
 
-    pub fn finger(&self) -> R::Def {
+    pub fn finger(&self) -> D {
         self.finger
     }
 
-    pub fn step(&mut self, part: AstPathPart) -> Result<R::Def, ResolverError<R::Def>> {
-        match self.step_inner(part) {
-            Ok(()) => Ok(self.finger),
-            Err(kind) => Err(ResolverError {
+    pub fn step<T>(
+        &mut self,
+        tree: &mut T,
+        parts: impl IntoIterator<Item = AstPathPart>,
+    ) -> Result<D, ResolverError<D>>
+    where
+        T: ?Sized + BaseModuleTree<Def = D>,
+        M: ResolverMode<T>,
+    {
+        for part in parts {
+            self.step_inner(tree, part).map_err(|kind| ResolverError {
                 starting_at: self.start,
                 at_finger: self.finger,
                 part,
                 kind,
-            }),
+            })?;
         }
+
+        Ok(self.finger)
     }
 
-    fn step_inner(&mut self, part: AstPathPart) -> Result<(), ResolverErrorKind<R::Def>> {
+    fn step_inner<T>(
+        &mut self,
+        tree: &mut T,
+        part: AstPathPart,
+    ) -> Result<(), ResolverErrorKind<T::Def>>
+    where
+        T: ?Sized + BaseModuleTree<Def = D>,
+        M: ResolverMode<T>,
+    {
         let action = self.fsm_state.transition(part)?;
 
         match action {
-            PathResolveFsmAction::WarpToCrateRoot => {
-                self.finger = self.resolver.krate_root();
+            ResolveFsmAction::WarpToCrateRoot => {
+                self.finger = tree.krate_root();
             }
-            PathResolveFsmAction::WarpToModuleParent => {
-                self.finger = self.resolver.normalize_to_module(self.finger);
-                self.finger = self
-                    .resolver
+            ResolveFsmAction::WarpToModuleParent => {
+                self.finger = tree.normalize_to_module(self.finger);
+                self.finger = tree
                     .parent(self.finger)
                     .ok_or(ResolverErrorKind::TooManySuper)?;
             }
-            PathResolveFsmAction::KeepAtSelf {
+            ResolveFsmAction::KeepAtSelf {
                 normalize_to_module,
             } => {
                 if normalize_to_module {
-                    self.finger = self.resolver.normalize_to_module(self.finger);
+                    self.finger = tree.normalize_to_module(self.finger);
                 }
             }
-            PathResolveFsmAction::LookupChild {
+            ResolveFsmAction::LookupChild {
                 scan_full_env: true,
                 name,
             } => {
                 // Scan the whole scope.
                 loop {
-                    match self.lookup_no_scan(name) {
+                    match self.lookup_no_scan(tree, name) {
                         Ok(()) => return Ok(()),
-                        Err(ResolverModeLookupError::NoSuchName) => {
-                            if self.resolver.categorize(self.finger).is_module() {
+                        Err(ResolverLookupError::NoSuchName) => {
+                            if tree.categorize(self.finger).is_module() {
                                 break;
                             }
 
-                            self.finger = self.resolver.parent(self.finger).unwrap();
+                            self.finger = tree.parent(self.finger).unwrap();
                         }
                         Err(err) => return Err(err.into()),
                     }
                 }
 
                 // Try the prelude in a last-ditch effort.
-                self.finger = self.resolver.prelude_root();
-                return self.lookup_no_scan(name).map_err(From::from);
+                self.finger = tree.prelude_root();
+                return self.lookup_no_scan(tree, name).map_err(From::from);
             }
-            PathResolveFsmAction::LookupChild {
+            ResolveFsmAction::LookupChild {
                 scan_full_env: false,
                 name,
             } => {
-                return self.lookup_no_scan(name).map_err(From::from);
+                return self.lookup_no_scan(tree, name).map_err(From::from);
             }
         }
 
         Ok(())
     }
 
-    fn lookup_no_scan(&mut self, name: Symbol) -> Result<(), ResolverModeLookupError<R::Def>> {
-        let target = M::lookup(self.resolver, self.start, self.finger, name)?;
+    fn lookup_no_scan<T>(
+        &mut self,
+        tree: &mut T,
+        name: Symbol,
+    ) -> Result<(), ResolverLookupError<D>>
+    where
+        T: ?Sized + BaseModuleTree<Def = D>,
+        M: ResolverMode<T>,
+    {
+        let target = M::lookup_no_scan(tree, self.start, self.finger, name)?;
         self.finger = target;
         Ok(())
     }
@@ -419,28 +455,28 @@ where
 
 // === Visibility Resolver === //
 
-pub type VisResolverState<'a, 'sess, R> = ResolverState<'a, 'sess, R, ResolverModeVis>;
+pub type VisibilityResolverState<D> = Resolver<D, ResolverModeVisibility>;
 
-pub struct ResolverModeVis(!);
+pub struct ResolverModeVisibility(!);
 
-impl<'sess, R> ResolverStateMode<'sess, R> for ResolverModeVis
+impl<T> ResolverMode<T> for ResolverModeVisibility
 where
-    R: ?Sized + VisibilityResolver<'sess>,
+    T: ?Sized + VisibilityModuleTree,
 {
-    fn lookup(
-        resolver: &R,
-        start: R::Def,
-        finger: R::Def,
+    fn lookup_no_scan(
+        tree: &mut T,
+        start: T::Def,
+        finger: T::Def,
         name: Symbol,
-    ) -> Result<R::Def, ResolverModeLookupError<R::Def>> {
-        assert!(resolver.is_descendant_of(start, finger));
+    ) -> Result<T::Def, ResolverLookupError<T::Def>> {
+        assert!(tree.is_descendant_of(start, finger));
 
-        let child = resolver
+        let child = tree
             .direct_module_child(finger, name)
-            .ok_or(ResolverModeLookupError::NoSuchName)?;
+            .ok_or(ResolverLookupError::NoSuchName)?;
 
-        if !resolver.is_descendant_of(start, child) {
-            return Err(ResolverModeLookupError::NotAncestorForVisibility);
+        if !tree.is_descendant_of(start, child) {
+            return Err(ResolverLookupError::NotAncestorForVisibility);
         }
 
         return Ok(child);
@@ -449,20 +485,101 @@ where
 
 // === Path Resolver === //
 
-pub type PathResolverState<'a, 'sess, R> = ResolverState<'a, 'sess, R, ResolverModePath>;
+pub type PathResolver<D> = Resolver<D, ResolverModePath>;
 
 pub struct ResolverModePath(!);
 
-impl<'sess, R> ResolverStateMode<'sess, R> for ResolverModePath
+impl<T> ResolverMode<T> for ResolverModePath
 where
-    R: ?Sized + PathResolver<'sess>,
+    T: ?Sized + PathModuleTree,
 {
-    fn lookup(
-        resolver: &R,
-        start: R::Def,
-        finger: R::Def,
+    fn lookup_no_scan(
+        tree: &mut T,
+        start: T::Def,
+        finger: T::Def,
         name: Symbol,
-    ) -> Result<R::Def, ResolverModeLookupError<R::Def>> {
-        todo!()
+    ) -> Result<T::Def, ResolverLookupError<T::Def>> {
+        path_lookup_no_scan_inner(tree, start, finger, name, &mut FastHashSet::default())
     }
+}
+
+fn path_lookup_no_scan_inner<T: ?Sized + PathModuleTree>(
+    tree: &mut T,
+    start: T::Def,
+    finger: T::Def,
+    name: Symbol,
+    reentrant_glob_lookups: &mut FastHashSet<T::Def>,
+) -> Result<T::Def, ResolverLookupError<T::Def>> {
+    // Attempt to resolve a direct link.
+    if let Some(child) = tree.single_child(finger, name) {
+        if !tree.is_visible(start, child.link.visibility) {
+            return Err(ResolverLookupError::NotVisible {
+                span: child.link.span,
+                visibility: child.link.visibility,
+            });
+        }
+
+        return Ok(child.link.target);
+    }
+
+    // Otherwise, attempt to follow a global import.
+    'glob_import: {
+        // Ensure that we're not reentrantly trying to glob-import from the same module.
+        if !reentrant_glob_lookups.insert(finger) {
+            break 'glob_import;
+        }
+
+        // Collect resolutions
+        let mut first_resolution = None::<(T::Def, Span)>;
+
+        for link_idx in 0..tree.glob_child_count(finger) {
+            let link = tree.glob_child(finger, link_idx);
+
+            if !tree.is_visible(start, link.visibility) {
+                continue;
+            }
+
+            let resolution = match path_lookup_no_scan_inner(
+                tree,
+                start,
+                finger,
+                name,
+                reentrant_glob_lookups,
+            ) {
+                Ok(v) => v,
+                Err(err @ ResolverLookupError::AmbiguousByGlob { .. }) => {
+                    return Err(err);
+                }
+                Err(ResolverLookupError::NotVisible { .. } | ResolverLookupError::NoSuchName) => {
+                    continue;
+                }
+                Err(ResolverLookupError::NotAncestorForVisibility) => unreachable!(),
+            };
+
+            if let Some((first_resolution, first_resolution_span)) = first_resolution {
+                if resolution != first_resolution {
+                    return Err(ResolverLookupError::AmbiguousByGlob {
+                        ambiguities: [
+                            (first_resolution, first_resolution_span),
+                            (resolution, link.span),
+                        ],
+                    });
+                }
+            } else {
+                first_resolution = Some((resolution, link.span));
+            }
+        }
+
+        reentrant_glob_lookups.remove(&finger);
+
+        // Ensure that our resolution is unambiguous.
+        let Some((first, _first_span)) = first_resolution else {
+            break 'glob_import;
+        };
+
+        return Ok(first);
+    }
+
+    // Nothing could provide this path part!
+    Err(ResolverLookupError::NoSuchName)
 }

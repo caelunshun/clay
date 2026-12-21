@@ -96,26 +96,26 @@ pub enum DefIdDisamb {
     BlockScope,
 }
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct DefSingleChild<R> {
     pub kind: DefSingleChildKind,
     pub link: DefLink<R>,
 }
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum DefSingleChildKind {
     Owned,
     Use,
 }
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct DefLink<R> {
     pub span: Span,
     pub target: R,
     pub visibility: Visibility<R>,
 }
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum Visibility<R> {
     Pub,
     PubIn(R),
