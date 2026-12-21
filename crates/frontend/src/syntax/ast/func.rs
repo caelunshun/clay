@@ -7,11 +7,11 @@ use crate::{
         TokenNumLit, TokenStrLit,
     },
 };
-use std::rc::Rc;
+use std::sync::Arc;
 
 // === Functions === //
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstFnDef {
     pub span: Span,
     pub name: Ident,
@@ -21,34 +21,34 @@ pub struct AstFnDef {
     pub body: Option<AstExpr>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstFnArg {
     pub span: Span,
     pub pat: Box<AstPat>,
     pub ty: Box<AstTy>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstBlock {
     pub span: Span,
     pub stmts: Vec<AstStmt>,
     pub last_expr: Option<AstExpr>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstStmt {
     pub span: Span,
     pub kind: AstStmtKind,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub enum AstStmtKind {
     Expr(AstExpr),
     Let(AstStmtLet),
     Item(Box<AstItem>),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstStmtLet {
     pub pat: Box<AstPat>,
     pub ascription: Option<Box<AstTy>>,
@@ -56,14 +56,14 @@ pub struct AstStmtLet {
     pub else_clause: Option<Box<AstBlock>>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstExpr {
     pub span: Span,
     pub kind: AstExprKind,
 }
 
 // Adapted from: https://github.com/rust-lang/rust/blob/2286e5d224b3413484cf4f398a9f078487e7b49d/compiler/rustc_ast/src/ast.rs#L1731
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub enum AstExprKind {
     Array(Vec<AstExpr>),
     Call(Box<AstExpr>, Vec<AstExpr>),
@@ -158,7 +158,7 @@ impl AstExprKind {
     }
 }
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum AstLit {
     Number(TokenNumLit),
     Char(TokenCharLit),
@@ -183,7 +183,7 @@ pub struct AstBoolLit {
     pub value: bool,
 }
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct AstBinOpSpanned {
     pub span: Span,
     pub kind: AstBinOpKind,
@@ -315,7 +315,7 @@ impl AstUnOpKind {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstRangeExpr {
     pub low: Option<Box<AstExpr>>,
     pub high: Option<Box<AstExpr>>,
@@ -330,13 +330,13 @@ pub enum AstRangeLimits {
     Closed,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstExprField {
     pub name: Ident,
     pub expr: Option<Box<AstExpr>>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub enum AstStructRest {
     /// `..x`.
     Base(Box<AstExpr>),
@@ -346,13 +346,13 @@ pub enum AstStructRest {
     None,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstExprPath {
     pub span: Span,
     pub kind: AstExprPathKind,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub enum AstExprPathKind {
     /// A bare path with some generic parameterizations.
     Bare(AstParamedPath),
@@ -367,7 +367,7 @@ pub enum AstExprPathKind {
     Error(ErrorGuaranteed),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstQualification {
     pub span: Span,
     pub self_ty: AstTy,
@@ -376,13 +376,13 @@ pub struct AstQualification {
 
 // === Patterns === //
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstPat {
     pub span: Span,
     pub kind: AstPatKind,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub enum AstPatKind {
     Hole,
     Path {
@@ -414,7 +414,7 @@ impl AstPatKind {
                 span,
                 kind: AstExprPathKind::Bare(AstParamedPath {
                     span,
-                    segments: Rc::from_iter([AstParamedPathSegment {
+                    segments: Arc::from_iter([AstParamedPathSegment {
                         part: AstPathPart::wrap_raw(Ident {
                             span,
                             text: symbol!("self"),
@@ -452,7 +452,7 @@ impl AstPatKind {
     }
 }
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct AstBindingMode {
     pub by_ref: AstOptMutability,
     pub local_muta: AstOptMutability,
@@ -474,26 +474,26 @@ impl HasSpan for AstBindingMode {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstPatField {
     pub span: Span,
     pub name: Ident,
     pub kind: AstPatFieldKind,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub enum AstPatFieldKind {
     Bare(AstOptMutability),
     WithPat(Box<AstPat>),
 }
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum AstPatStructRest {
     Rest(Span),
     None,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstMatchArm {
     pub span: Span,
     pub pat: Box<AstPat>,

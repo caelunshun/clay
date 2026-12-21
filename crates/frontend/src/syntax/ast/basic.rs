@@ -6,11 +6,11 @@ use crate::{
         types::Mutability,
     },
 };
-use std::rc::Rc;
+use std::sync::Arc;
 
 // === Attributes === //
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstAttribute {
     pub span: Span,
     pub is_inner: bool,
@@ -21,10 +21,10 @@ pub struct AstAttribute {
 // === Paths === //
 
 // Bare
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstBarePath {
     pub span: Span,
-    pub parts: Rc<[AstPathPart]>,
+    pub parts: Arc<[AstPathPart]>,
 }
 
 impl AstBarePath {
@@ -45,14 +45,14 @@ impl AstBarePath {
 }
 
 // Tree
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstTreePath {
     pub span: Span,
-    pub base: Rc<[AstPathPart]>,
+    pub base: Arc<[AstPathPart]>,
     pub kind: AstTreePathKind,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub enum AstTreePathKind {
     Direct(Option<Ident>),
     Wild(Span),
@@ -60,13 +60,13 @@ pub enum AstTreePathKind {
 }
 
 // Paramed
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstParamedPath {
     pub span: Span,
-    pub segments: Rc<[AstParamedPathSegment]>,
+    pub segments: Arc<[AstParamedPathSegment]>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstParamedPathSegment {
     pub part: AstPathPart,
     pub args: Option<Box<AstGenericParamList>>,
@@ -229,13 +229,13 @@ impl AstOptMutability {
 
 // === Visibility === //
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstVisibility {
     pub span: Span,
     pub kind: AstVisibilityKind,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub enum AstVisibilityKind {
     Implicit,
     Priv,
@@ -251,7 +251,7 @@ impl AstVisibilityKind {
 
 // === Reference Prefix === //
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct AstRefPrefix {
     pub kind: AstRefPrefixKind,
     pub lifetime: Option<Lifetime>,

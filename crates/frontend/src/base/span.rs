@@ -597,6 +597,11 @@ pub trait HasSpan {
     fn span(&self) -> Span;
 }
 
+pub trait EnsureDurable {
+    #[must_use]
+    fn ensure_durable(self, stable_owner_id: u64) -> Self;
+}
+
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
 pub enum Span {
     Undurable(PresentUndurableSpan),
@@ -647,10 +652,6 @@ impl fmt::Debug for Span {
 impl Span {
     pub const DUMMY: Self = Self::Dummy;
 
-    pub fn ensure_durable(self, stable_owner_id: u64) -> Span {
-        self.durable(stable_owner_id).erase_span()
-    }
-
     pub fn undurable(self) -> UndurableSpan {
         match self {
             Span::Undurable(undurable) => UndurableSpan::present(undurable),
@@ -686,6 +687,12 @@ impl Span {
 
     pub fn fallback_if_dummy(self, other: Self) -> Self {
         if self.is_dummy() { other } else { self }
+    }
+}
+
+impl EnsureDurable for Span {
+    fn ensure_durable(self, stable_owner_id: u64) -> Self {
+        self.durable(stable_owner_id).erase_span()
     }
 }
 

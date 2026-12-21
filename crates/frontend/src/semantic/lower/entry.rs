@@ -36,7 +36,7 @@ use balsa::{LateInit, Obj, ObjBuilder, ObjIterExt, ObjPointee as _, Session};
 use clay_core::FastHashMap;
 use hashbrown::hash_map;
 use index_vec::{IndexSlice, IndexVec};
-use std::{cell::Cell, rc::Rc};
+use std::{cell::Cell, sync::Arc};
 
 // === Driver === //
 
@@ -554,7 +554,7 @@ impl<'sess, 'ast> UseLowerCtxt<'sess, 'ast> {
                     name,
                     AstBarePath {
                         span: ast.span,
-                        parts: Rc::from(prefix.as_slice()),
+                        parts: Arc::from(prefix.as_slice()),
                     },
                 );
             }
@@ -564,7 +564,7 @@ impl<'sess, 'ast> UseLowerCtxt<'sess, 'ast> {
                     visibility.clone(),
                     AstBarePath {
                         span: *span,
-                        parts: Rc::from(prefix.as_slice()),
+                        parts: Arc::from(prefix.as_slice()),
                     },
                 );
             }

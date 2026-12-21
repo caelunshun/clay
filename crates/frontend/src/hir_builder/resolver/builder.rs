@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, HardDiag, LeafDiag, Span, Symbol},
+    base::{Diag, EnsureDurable as _, HardDiag, LeafDiag, Span, Symbol},
     bool_enum,
     hir_builder::resolver::{
         BaseModuleTree, FrozenModuleTree, PathModuleTree, VisibilityModuleTree,
@@ -27,7 +27,7 @@ impl BuilderDefId {
     pub const PRELUDE: Self = BuilderDefId { _raw: 1 };
 }
 
-pub struct BuilderModuleTree<'sess> {
+pub struct ModuleTreeBuilder<'sess> {
     session: &'sess Session,
     definitions: IndexVec<BuilderDefId, BuilderDef>,
 }
@@ -119,7 +119,7 @@ bool_enum! {
     }
 }
 
-impl<'a> BuilderModuleTree<'a> {
+impl<'a> ModuleTreeBuilder<'a> {
     pub fn new(s: &'a Session) -> Self {
         Self {
             session: s,
@@ -273,7 +273,7 @@ impl<'a> BuilderModuleTree<'a> {
         )
     }
 
-    pub fn freeze_and_check(mut self, crate_name: Symbol) -> CrateId {
+    pub fn finish(mut self, crate_name: Symbol) -> CrateId {
         let s = self.session;
         let db = s.db();
 
@@ -303,9 +303,9 @@ impl<'a> BuilderModuleTree<'a> {
         // Resolve visibilities.
         for def_id in self.definitions.indices() {
             fn resolve_visibility(
-                tree: &mut BuilderModuleTree,
+                tree: &mut ModuleTreeBuilder,
                 within: BuilderDefId,
-                fetch: impl for<'a> Fn(&'a mut BuilderModuleTree<'_>) -> &'a mut BuilderVisibility,
+                fetch: impl for<'a> Fn(&'a mut ModuleTreeBuilder<'_>) -> &'a mut BuilderVisibility,
             ) {
                 let vis = fetch(tree);
 
@@ -429,7 +429,7 @@ impl<'a> BuilderModuleTree<'a> {
                     .glob_children
                     .iter()
                     .filter_map(|child| {
-                        let span = child.span;
+                        let span = child.span.ensure_durable(frozen_def.as_id().as_bits());
                         let target = child.target.unwrap_resolved()?.as_frozen(&frozen_def_map);
                         let visibility = child
                             .visibility
@@ -469,7 +469,7 @@ impl<'a> BuilderModuleTree<'a> {
 }
 
 #[derive(Copy, Clone)]
-struct ModuleTreeVisibilityCx<'a>(&'a BuilderModuleTree<'a>);
+struct ModuleTreeVisibilityCx<'a>(&'a ModuleTreeBuilder<'a>);
 
 impl BaseModuleTree for ModuleTreeVisibilityCx<'_> {
     type Def = BuilderDefId;
@@ -508,7 +508,7 @@ impl VisibilityModuleTree for ModuleTreeVisibilityCx<'_> {
     }
 }
 
-struct ModuleTreeSolverCx<'a, 'b>(&'a mut BuilderModuleTree<'b>);
+struct ModuleTreeSolverCx<'a, 'b>(&'a mut ModuleTreeBuilder<'b>);
 
 impl BaseModuleTree for ModuleTreeSolverCx<'_, '_> {
     type Def = AnyDefId;

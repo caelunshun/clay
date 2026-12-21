@@ -8,7 +8,7 @@ use crate::{
 
 // === Item === //
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub enum AstItem {
     Mod(AstItemModule),
     Use(AstItemUse),
@@ -37,33 +37,33 @@ impl AstItem {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstItemBase {
     pub span: Span,
     pub outer_attrs: Vec<AstAttribute>,
     pub vis: AstVisibility,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstItemModule {
     pub base: AstItemBase,
     pub name: Ident,
     pub contents: Option<AstItemModuleContents>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstItemModuleContents {
     pub inner_attrs: Vec<AstAttribute>,
     pub items: Vec<AstItem>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstItemUse {
     pub base: AstItemBase,
     pub path: AstTreePath,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstItemTypeAlias {
     pub base: AstItemBase,
     pub name: Ident,
@@ -71,7 +71,7 @@ pub struct AstItemTypeAlias {
     pub body: Box<AstTy>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstItemTrait {
     pub base: AstItemBase,
     pub name: Ident,
@@ -80,7 +80,7 @@ pub struct AstItemTrait {
     pub body: AstImplLikeBody,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstItemImpl {
     pub base: AstItemBase,
     pub generics: Option<AstGenericParamList>,
@@ -89,13 +89,13 @@ pub struct AstItemImpl {
     pub body: AstImplLikeBody,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstItemFn {
     pub base: AstItemBase,
     pub def: AstFnDef,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstItemStruct {
     pub base: AstItemBase,
     pub name: Ident,
@@ -103,7 +103,7 @@ pub struct AstItemStruct {
     pub kind: AstStructKind,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub enum AstStructKind {
     Unit,
     Tuple(Vec<AstStructAnonField>),
@@ -120,14 +120,14 @@ impl AstStructKind {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstStructAnonField {
     pub span: Span,
     pub vis: AstVisibility,
     pub ty: AstTy,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstStructNamedField {
     pub span: Span,
     pub vis: AstVisibility,
@@ -135,7 +135,7 @@ pub struct AstStructNamedField {
     pub ty: AstTy,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstItemEnum {
     pub base: AstItemBase,
     pub name: Ident,
@@ -143,7 +143,7 @@ pub struct AstItemEnum {
     pub variants: Vec<AstEnumVariant>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstEnumVariant {
     pub span: Span,
     pub name: Ident,
@@ -152,13 +152,13 @@ pub struct AstEnumVariant {
 
 // === Impl-like Bodies === //
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstImplLikeBody {
     pub span: Span,
     pub members: Vec<AstImplLikeMember>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstImplLikeMember {
     pub span: Span,
     pub attrs: Vec<AstAttribute>,
@@ -166,7 +166,7 @@ pub struct AstImplLikeMember {
     pub kind: AstImplLikeMemberKind,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub enum AstImplLikeMemberKind {
     TypeEquals(Ident, AstTy),
     TypeInherits(Ident, AstTraitClauseList),

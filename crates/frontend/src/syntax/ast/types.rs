@@ -6,7 +6,7 @@ use crate::{
 // === Clauses === //
 
 /// A path with some generic parameters (e.g. `MyStruct<'a, B, C>`, `MyTrait<'a, B, C = D, E: F>`).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstNamedSpec {
     pub span: Span,
     pub path: AstBarePath,
@@ -14,20 +14,20 @@ pub struct AstNamedSpec {
 }
 
 /// A list of trait clauses (e.g. `'a + MyImplClause + for<'b> MyOtherClause<'b>`).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstTraitClauseList {
     pub span: Span,
     pub clauses: Vec<Result<AstTraitClause, ErrorGuaranteed>>,
 }
 
 /// A singular trait clause (e.g. `'a`, `MyImplClause`, `for<'b> MyOtherClause<'b>`).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub enum AstTraitClause {
     Outlives(AstTraitOutlivesClause),
     Trait(AstTraitImplClause),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstTraitOutlivesClause {
     pub span: Span,
     pub kind: OutlivesKind,
@@ -41,7 +41,7 @@ pub enum OutlivesKind {
 }
 
 /// A trait clause with an optional HRTB binder.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstTraitImplClause {
     pub span: Span,
     pub binder: Option<AstHrtbBinder>,
@@ -49,25 +49,25 @@ pub struct AstTraitImplClause {
 }
 
 /// An HRTB binder (e.g. `for<'a, 'b: 'a, T: Spec>`).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstHrtbBinder {
     pub span: Span,
     pub params: AstGenericParamList,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstGenericParamList {
     pub span: Span,
     pub list: Vec<AstGenericParam>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstGenericParam {
     pub span: Span,
     pub kind: AstGenericParamKind,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub enum AstGenericParamKind {
     /// A bare type (e.g. `u32`, `(u32, &'a i32)?`).
     PositionalTy(AstTy),
@@ -85,13 +85,13 @@ pub enum AstGenericParamKind {
     TyEquals(Ident, AstTy),
 }
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum AstGenericDef<'a> {
     Ty(Ident, Option<&'a AstTraitClauseList>),
     Re(Lifetime, Option<&'a AstTraitClauseList>),
 }
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum AstGenericPositional<'a> {
     Ty(&'a AstTy),
     Re(&'a Lifetime),
@@ -127,7 +127,7 @@ impl AstGenericParamKind {
 
 // === Types === //
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub enum AstTyOrRe {
     Re(Lifetime),
     Ty(AstTy),
@@ -142,13 +142,13 @@ impl HasSpan for AstTyOrRe {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub struct AstTy {
     pub span: Span,
     pub kind: AstTyKind,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub enum AstTyKind {
     This,
     Name(AstBarePath, Option<AstGenericParamList>),
@@ -174,7 +174,7 @@ impl AstTy {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub enum AstReturnTy {
     Omitted,
     Present(AstTy),

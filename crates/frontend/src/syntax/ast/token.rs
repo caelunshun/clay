@@ -12,14 +12,14 @@ use smallvec::SmallVec;
 use std::{
     fmt::{self, Display, Write},
     ops::Deref,
-    rc::Rc,
     slice, str,
+    sync::Arc,
 };
 
 // === TokenStream === //
 
 #[derive(Debug, Clone, Hash, Eq, PartialEq, Default)]
-pub struct TokenStream(Rc<Vec<TokenTree>>);
+pub struct TokenStream(Arc<Vec<TokenTree>>);
 
 impl TokenStream {
     pub fn new() -> Self {
@@ -27,7 +27,7 @@ impl TokenStream {
     }
 
     pub fn tokens_mut(&mut self) -> &mut Vec<TokenTree> {
-        Rc::make_mut(&mut self.0)
+        Arc::make_mut(&mut self.0)
     }
 
     pub fn push(&mut self, token: impl Into<TokenTree>) {

@@ -20,7 +20,7 @@ use crate::{
         TokenGroup, TokenStream,
     },
 };
-use std::rc::Rc;
+use std::sync::Arc;
 
 pub fn parse_attributes(p: P) -> Vec<AstAttribute> {
     let mut attrs = Vec::new();
@@ -107,7 +107,7 @@ pub fn parse_bare_path(p: P) -> Option<AstBarePath> {
 
     Some(AstBarePath {
         span: start.to(p.prev_span()),
-        parts: Rc::from(parts),
+        parts: Arc::from(parts),
     })
 }
 
@@ -153,7 +153,7 @@ pub fn parse_tree_path(p: P) -> Option<AstTreePath> {
     {
         return Some(AstTreePath {
             span: start.to(p.prev_span()),
-            base: Rc::from(parts),
+            base: Arc::from(parts),
             kind: AstTreePathKind::Wild(punct.span),
         });
     }
@@ -165,7 +165,7 @@ pub fn parse_tree_path(p: P) -> Option<AstTreePath> {
 
         return Some(AstTreePath {
             span: start.to(p.prev_span()),
-            base: Rc::from(parts),
+            base: Arc::from(parts),
             kind: AstTreePathKind::Direct(rename),
         });
     }
@@ -185,7 +185,7 @@ pub fn parse_tree_path(p: P) -> Option<AstTreePath> {
 
         return Some(AstTreePath {
             span: start.to(p.prev_span()),
-            base: Rc::from(parts),
+            base: Arc::from(parts),
             kind: AstTreePathKind::Tree(children.elems.into_iter().flatten().collect()),
         });
     }
@@ -198,7 +198,7 @@ pub fn parse_tree_path(p: P) -> Option<AstTreePath> {
 
     Some(AstTreePath {
         span: start.to(p.prev_span()),
-        base: Rc::from(parts),
+        base: Arc::from(parts),
         kind: AstTreePathKind::Direct(None),
     })
 }
@@ -245,7 +245,7 @@ pub fn parse_paramed_path_no_guard(p: P) -> Option<AstParamedPath> {
 
     Some(AstParamedPath {
         span: start.to(p.prev_span()),
-        segments: Rc::from(parts),
+        segments: Arc::from(parts),
     })
 }
 
@@ -406,7 +406,7 @@ pub fn parse_visibility_shortcut(p: P, name: Symbol, kw: Keyword) -> Option<AstV
         span: start.to(p.prev_span()),
         kind: AstVisibilityKind::PubIn(AstBarePath {
             span: ident.span,
-            parts: Rc::from_iter([AstPathPart::wrap_raw(ident)]),
+            parts: Arc::from_iter([AstPathPart::wrap_raw(ident)]),
         }),
     })
 }
