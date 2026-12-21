@@ -1,7 +1,12 @@
-use crate::base::{Span, Symbol};
-use balsa::LateInit;
+use crate::{
+    base::{Span, Symbol},
+    hir_builder::resolver::{BaseModuleTree as _, FrozenModuleTree},
+    utils::format::{SimpleListFormatGlue, format_list_into},
+};
+use balsa::{LateInit, Session};
 use clay_core::FastHashMap;
 use salsa::Database;
+use std::fmt;
 
 #[salsa::tracked(no_lifetime)]
 pub struct CrateId {
@@ -51,11 +56,38 @@ pub struct DefId {
     pub disamb: DefIdDisamb,
 
     #[tracked]
-    single_children: FastHashMap<Symbol, DefSingleChild<DefId>>,
+    pub single_children: FastHashMap<Symbol, DefSingleChild<DefId>>,
 
     #[tracked]
     #[returns(deref)]
-    glob_children: Vec<DefLink<DefId>>,
+    pub glob_children: Vec<DefLink<DefId>>,
+}
+
+impl fmt::Debug for DefId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        Session::with_attached(|s| {
+            let mut ancestors = FrozenModuleTree(s).ancestors(*self);
+            ancestors.reverse();
+
+            format_list_into(
+                f,
+                ancestors.iter().map(|v| {
+                    fmt::from_fn(|f| match v.disamb(s.db()) {
+                        DefIdDisamb::Module { name }
+                        | DefIdDisamb::Trait { name }
+                        | DefIdDisamb::Struct { name }
+                        | DefIdDisamb::Enum { name }
+                        | DefIdDisamb::EnumVariant { name }
+                        | DefIdDisamb::Fn { name }
+                        | DefIdDisamb::TypeAlias { name } => write!(f, "{name}"),
+                        DefIdDisamb::Impl { .. } => write!(f, "impl"),
+                        DefIdDisamb::BlockScope { idx } => write!(f, "scope#{idx}"),
+                    })
+                }),
+                SimpleListFormatGlue::TURBO_LIST,
+            )
+        })
+    }
 }
 
 #[salsa::tracked]
@@ -93,7 +125,9 @@ pub enum DefIdDisamb {
         of_trait: Option<DefId>,
         for_adt: Option<DefId>,
     },
-    BlockScope,
+    BlockScope {
+        idx: u32,
+    },
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
@@ -108,6 +142,15 @@ pub enum DefSingleChildKind {
     Use,
 }
 
+impl<R> DefSingleChild<R> {
+    pub fn map_target<V>(self, mut f: impl FnMut(R) -> V) -> DefSingleChild<V> {
+        DefSingleChild {
+            kind: self.kind,
+            link: self.link.map_target(f),
+        }
+    }
+}
+
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct DefLink<R> {
     pub span: Span,
@@ -115,8 +158,27 @@ pub struct DefLink<R> {
     pub visibility: Visibility<R>,
 }
 
+impl<R> DefLink<R> {
+    pub fn map_target<V>(self, mut f: impl FnMut(R) -> V) -> DefLink<V> {
+        DefLink {
+            span: self.span,
+            target: f(self.target),
+            visibility: self.visibility.map_target(f),
+        }
+    }
+}
+
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum Visibility<R> {
     Pub,
     PubIn(R),
+}
+
+impl<R> Visibility<R> {
+    pub fn map_target<V>(self, f: impl FnOnce(R) -> V) -> Visibility<V> {
+        match self {
+            Visibility::Pub => Visibility::Pub,
+            Visibility::PubIn(target) => Visibility::PubIn(f(target)),
+        }
+    }
 }

@@ -64,6 +64,8 @@ impl<'a> SimpleListFormatGlue<'a> {
 
     pub const PIPE_LIST: SimpleListFormatGlue<'static> = SimpleListFormatGlue::new_delimited(" | ");
 
+    pub const TURBO_LIST: SimpleListFormatGlue<'static> = SimpleListFormatGlue::new_delimited("::");
+
     pub const fn new_delimited(delimiter: &'a str) -> Self {
         Self {
             comma: delimiter,

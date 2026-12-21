@@ -14,7 +14,7 @@ use std::marker::PhantomData;
 // === Traits === //
 
 #[derive(Debug, Copy, Clone)]
-pub enum ModuleItemCategory {
+pub enum ResolverCategory {
     Module,
     Impl,
     Trait,
@@ -23,36 +23,39 @@ pub enum ModuleItemCategory {
     EnumVariant,
     Fn,
     TypeAlias,
+    BlockScope,
 }
 
-impl ModuleItemCategory {
+impl ResolverCategory {
     pub fn is_module(self) -> bool {
-        matches!(self, ModuleItemCategory::Module)
+        matches!(self, ResolverCategory::Module)
     }
 
     pub fn bare_what(self) -> Symbol {
         match self {
-            ModuleItemCategory::Module => symbol!("module"),
-            ModuleItemCategory::Impl => symbol!("impl"),
-            ModuleItemCategory::Trait => symbol!("trait"),
-            ModuleItemCategory::Struct => symbol!("struct"),
-            ModuleItemCategory::Enum => symbol!("enum"),
-            ModuleItemCategory::EnumVariant => symbol!("enum variant"),
-            ModuleItemCategory::Fn => symbol!("function"),
-            ModuleItemCategory::TypeAlias => symbol!("type"),
+            ResolverCategory::Module => symbol!("module"),
+            ResolverCategory::Impl => symbol!("impl"),
+            ResolverCategory::Trait => symbol!("trait"),
+            ResolverCategory::Struct => symbol!("struct"),
+            ResolverCategory::Enum => symbol!("enum"),
+            ResolverCategory::EnumVariant => symbol!("enum variant"),
+            ResolverCategory::Fn => symbol!("function"),
+            ResolverCategory::TypeAlias => symbol!("type"),
+            ResolverCategory::BlockScope => symbol!("block scope"),
         }
     }
 
     pub fn a_what(self) -> Symbol {
         match self {
-            ModuleItemCategory::Module => symbol!("a module"),
-            ModuleItemCategory::Impl => symbol!("an impl"),
-            ModuleItemCategory::Trait => symbol!("a trait"),
-            ModuleItemCategory::Struct => symbol!("a struct"),
-            ModuleItemCategory::Enum => symbol!("an enum"),
-            ModuleItemCategory::EnumVariant => symbol!("an enum variant"),
-            ModuleItemCategory::Fn => symbol!("a function"),
-            ModuleItemCategory::TypeAlias => symbol!("a type"),
+            ResolverCategory::Module => symbol!("a module"),
+            ResolverCategory::Impl => symbol!("an impl"),
+            ResolverCategory::Trait => symbol!("a trait"),
+            ResolverCategory::Struct => symbol!("a struct"),
+            ResolverCategory::Enum => symbol!("an enum"),
+            ResolverCategory::EnumVariant => symbol!("an enum variant"),
+            ResolverCategory::Fn => symbol!("a function"),
+            ResolverCategory::TypeAlias => symbol!("a type"),
+            ResolverCategory::BlockScope => symbol!("a block scope"),
         }
     }
 }
@@ -60,15 +63,15 @@ impl ModuleItemCategory {
 pub trait BaseModuleTree {
     type Def: Handle;
 
-    fn categorize(&mut self, def: Self::Def) -> ModuleItemCategory;
+    fn categorize(&mut self, def: Self::Def) -> ResolverCategory;
 
     fn display_path(&mut self, def: Self::Def) -> String;
 
-    fn parent(&mut self, def: Self::Def) -> Option<Self::Def>;
+    fn direct_parent(&mut self, def: Self::Def) -> Option<Self::Def>;
 
-    fn krate_root(&mut self) -> Self::Def;
+    fn krate_root(&mut self, def: Self::Def) -> Self::Def;
 
-    fn prelude_root(&mut self) -> Self::Def;
+    fn prelude_root(&mut self, def: Self::Def) -> Self::Def;
 
     fn is_descendant_of(&mut self, ancestor: Self::Def, mut descendant: Self::Def) -> bool {
         loop {
@@ -76,7 +79,7 @@ pub trait BaseModuleTree {
                 return true;
             }
 
-            let Some(parent) = self.parent(descendant) else {
+            let Some(parent) = self.direct_parent(descendant) else {
                 return false;
             };
 
@@ -86,10 +89,15 @@ pub trait BaseModuleTree {
 
     fn normalize_to_module(&mut self, mut def: Self::Def) -> Self::Def {
         while !self.categorize(def).is_module() {
-            def = self.parent(def).unwrap();
+            def = self.direct_parent(def).unwrap();
         }
 
         def
+    }
+
+    fn module_parent(&mut self, def: Self::Def) -> Option<Self::Def> {
+        let def = self.normalize_to_module(def);
+        self.direct_parent(def)
     }
 
     fn is_visible(&mut self, start: Self::Def, visibility: Visibility<Self::Def>) -> bool {
@@ -97,6 +105,22 @@ pub trait BaseModuleTree {
             Visibility::Pub => true,
             Visibility::PubIn(target) => self.is_descendant_of(target, start),
         }
+    }
+
+    fn ancestors(&mut self, mut def: Self::Def) -> Vec<Self::Def> {
+        let mut collector = Vec::new();
+
+        loop {
+            collector.push(def);
+
+            let Some(parent) = self.direct_parent(def) else {
+                break;
+            };
+
+            def = parent;
+        }
+
+        collector
     }
 }
 
@@ -117,7 +141,7 @@ pub trait PathModuleTree: BaseModuleTree {
 
     fn glob_child_count(&mut self, def: Self::Def) -> usize;
 
-    fn glob_child(&mut self, def: Self::Def, idx: usize) -> DefLink<Self::Def>;
+    fn glob_child(&mut self, def: Self::Def, idx: usize) -> Option<DefLink<Self::Def>>;
 
     fn resolve_path(
         &mut self,
@@ -389,12 +413,11 @@ where
 
         match action {
             ResolveFsmAction::WarpToCrateRoot => {
-                self.finger = tree.krate_root();
+                self.finger = tree.krate_root(self.finger);
             }
             ResolveFsmAction::WarpToModuleParent => {
-                self.finger = tree.normalize_to_module(self.finger);
                 self.finger = tree
-                    .parent(self.finger)
+                    .module_parent(self.finger)
                     .ok_or(ResolverErrorKind::TooManySuper)?;
             }
             ResolveFsmAction::KeepAtSelf {
@@ -417,14 +440,14 @@ where
                                 break;
                             }
 
-                            self.finger = tree.parent(self.finger).unwrap();
+                            self.finger = tree.direct_parent(self.finger).unwrap();
                         }
                         Err(err) => return Err(err.into()),
                     }
                 }
 
                 // Try the prelude in a last-ditch effort.
-                self.finger = tree.prelude_root();
+                self.finger = tree.prelude_root(self.finger);
                 return self.lookup_no_scan(tree, name).map_err(From::from);
             }
             ResolveFsmAction::LookupChild {
@@ -533,7 +556,9 @@ fn path_lookup_no_scan_inner<T: ?Sized + PathModuleTree>(
         let mut first_resolution = None::<(T::Def, Span)>;
 
         for link_idx in 0..tree.glob_child_count(finger) {
-            let link = tree.glob_child(finger, link_idx);
+            let Some(link) = tree.glob_child(finger, link_idx) else {
+                continue;
+            };
 
             if !tree.is_visible(start, link.visibility) {
                 continue;
