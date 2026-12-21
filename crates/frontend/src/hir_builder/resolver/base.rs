@@ -1,5 +1,5 @@
 use crate::{
-    base::Symbol,
+    base::{Span, Symbol},
     symbol,
     syntax::{
         ast::{AstPathPart, AstPathPartKind, AstPathPartKw},
@@ -65,25 +65,33 @@ pub trait BaseResolver<'sess> {
     fn parent(&self, def: Self::Def) -> Option<Self::Def>;
 
     fn krate_root(&self) -> Self::Def;
+
+    fn prelude_root(&self) -> Self::Def;
+
+    fn normalize_to_module(&self, mut def: Self::Def) -> Self::Def {
+        while self.categorize(def) != ResolverCategory::Module {
+            def = self.parent(def).unwrap();
+        }
+
+        def
+    }
 }
 
 pub trait VisibilityResolver<'sess>: BaseResolver<'sess> {
     fn module_child(&self, def: Self::Def, name: Symbol) -> Option<Self::Def>;
 
-    fn resolver(&self, scope: Self::Def) -> VisResolverState<'_, 'sess, Self> {
-        ResolverState::new(self, scope)
+    fn resolver(&self, start: Self::Def) -> VisResolverState<'_, 'sess, Self> {
+        ResolverState::new(self, start)
     }
 }
 
 pub trait PathResolver<'sess>: BaseResolver<'sess> {
-    fn prelude(&self) -> Self::Def;
-
     fn single_child(&self, def: Self::Def, name: Symbol) -> Option<DefSingleChild<Self::Def>>;
 
     fn glob_children(&self, def: Self::Def) -> &[DefLink<Self::Def>];
 
-    fn resolver(&self, scope: Self::Def) -> PathResolverState<'_, 'sess, Self> {
-        ResolverState::new(self, scope)
+    fn resolver(&self, start: Self::Def) -> PathResolverState<'_, 'sess, Self> {
+        ResolverState::new(self, start)
     }
 }
 
@@ -99,10 +107,30 @@ pub enum PathResolveFsmState {
 
 #[derive(Debug, Copy, Clone)]
 pub enum PathResolveFsmAction {
+    /// Warp to the root of the crate.
     WarpToCrateRoot,
+
+    /// Warp to the parent module of the finger. If the finger is on a non-module, it should
+    /// traverse to its first module ancestor, and find the parent of that—which is possibly not a
+    /// module at all!
     WarpToModuleParent,
-    LookupChild(Symbol),
-    NoOpKeepFinger,
+
+    /// Keep the finger (mostly) where it is.
+    KeepAtSelf {
+        /// If `true`, the finger should be normalized to the first ancestor which is actually a
+        /// module.
+        normalize_to_module: bool,
+    },
+
+    /// Lookup a child for the module.
+    LookupChild {
+        /// When this is `true`, if the finger is not a module, continue scanning its ancestors
+        /// until we reach a module and, if that still fails to find anything, scan the prelude.
+        scan_full_env: bool,
+
+        /// The name of the child to lookup.
+        name: Symbol,
+    },
 }
 
 #[derive(Debug, Copy, Clone)]
@@ -136,11 +164,48 @@ impl PathResolveFsmState {
                 }
             },
             AstPathPartKind::Keyword(_, AstPathPartKw::Self_) => match *self {
-                Start => (AcceptingSuper, NoOpKeepFinger),
-                AcceptingSuper => (AcceptingPath, NoOpKeepFinger),
-                AcceptingPath => (AcceptingPath, NoOpKeepFinger),
+                Start => (
+                    AcceptingSuper,
+                    KeepAtSelf {
+                        normalize_to_module: true,
+                    },
+                ),
+                AcceptingSuper => (
+                    AcceptingPath,
+                    KeepAtSelf {
+                        normalize_to_module: false,
+                    },
+                ),
+                AcceptingPath => (
+                    AcceptingPath,
+                    KeepAtSelf {
+                        normalize_to_module: false,
+                    },
+                ),
             },
-            AstPathPartKind::Regular(child) => (AcceptingPath, LookupChild(child.text)),
+            AstPathPartKind::Regular(name) => match *self {
+                Start => (
+                    AcceptingPath,
+                    LookupChild {
+                        scan_full_env: true,
+                        name: name.text,
+                    },
+                ),
+                AcceptingSuper => (
+                    AcceptingPath,
+                    LookupChild {
+                        scan_full_env: false,
+                        name: name.text,
+                    },
+                ),
+                AcceptingPath => (
+                    AcceptingPath,
+                    LookupChild {
+                        scan_full_env: false,
+                        name: name.text,
+                    },
+                ),
+            },
         };
 
         *self = next_state;
@@ -148,13 +213,70 @@ impl PathResolveFsmState {
     }
 }
 
-pub trait ResolverStateMode<'sess, R: ?Sized + BaseResolver<'sess>>: Sized + 'static {
-    type Error;
+#[derive(Debug, Copy, Clone)]
+pub struct ResolverError<D> {
+    pub starting_at: D,
+    pub at_finger: D,
+    pub part: AstPathPart,
+    pub kind: ResolverErrorKind<D>,
+}
 
-    fn step(
-        this: &mut ResolverState<'_, 'sess, R, Self>,
-        part: AstPathPart,
-    ) -> Result<R::Def, Self::Error>;
+#[derive(Debug, Copy, Clone)]
+pub enum ResolverErrorKind<D> {
+    // `crate` in paths can only be used in start position
+    CrateCannotAppearHere,
+
+    // `super` in paths can only be used in start position, after `self`, or after another `super`
+    SuperCannotAppearHere,
+
+    // too many leading `super` keywords within `...`
+    TooManySuper,
+
+    // visibilities can only be restricted to ancestor modules
+    NotAncestorForVisibility,
+
+    NoSuchName,
+    AmbiguousByGlob([(Span, D); 2]),
+}
+
+impl<D> From<PathResolveFsmError> for ResolverErrorKind<D> {
+    fn from(err: PathResolveFsmError) -> Self {
+        match err {
+            PathResolveFsmError::CrateCannotAppearHere => ResolverErrorKind::CrateCannotAppearHere,
+            PathResolveFsmError::SuperCannotAppearHere => ResolverErrorKind::SuperCannotAppearHere,
+        }
+    }
+}
+
+impl<D> From<ResolverModeLookupError<D>> for ResolverErrorKind<D> {
+    fn from(err: ResolverModeLookupError<D>) -> Self {
+        match err {
+            ResolverModeLookupError::NotAncestorForVisibility => {
+                ResolverErrorKind::NotAncestorForVisibility
+            }
+            ResolverModeLookupError::NoSuchName => ResolverErrorKind::NoSuchName,
+            ResolverModeLookupError::AmbiguousByGlob(v) => ResolverErrorKind::AmbiguousByGlob(v),
+        }
+    }
+}
+
+#[derive(Debug, Copy, Clone)]
+pub enum ResolverModeLookupError<D> {
+    NotAncestorForVisibility,
+    NoSuchName,
+    AmbiguousByGlob([(Span, D); 2]),
+}
+
+pub trait ResolverStateMode<'sess, R>: Sized + 'static
+where
+    R: ?Sized + BaseResolver<'sess>,
+{
+    fn lookup(
+        resolver: &R,
+        start: R::Def,
+        finger: R::Def,
+        name: Symbol,
+    ) -> Result<R::Def, ResolverModeLookupError<R::Def>>;
 }
 
 #[derive_where(Clone)]
@@ -166,7 +288,7 @@ where
     _marker: PhantomData<fn(M) -> M>,
     _session: PhantomData<&'sess Session>,
     resolver: &'a R,
-    scope: R::Def,
+    start: R::Def,
     finger: R::Def,
     fsm_state: PathResolveFsmState,
 }
@@ -176,13 +298,13 @@ where
     R: ?Sized + BaseResolver<'sess>,
     M: ResolverStateMode<'sess, R>,
 {
-    pub fn new(resolver: &'a R, scope: R::Def) -> Self {
+    pub fn new(resolver: &'a R, start: R::Def) -> Self {
         Self {
             _marker: PhantomData,
             _session: PhantomData,
             resolver,
-            scope,
-            finger: scope,
+            start,
+            finger: start,
             fsm_state: PathResolveFsmState::default(),
         }
     }
@@ -195,16 +317,85 @@ where
         self.resolver.session()
     }
 
-    pub fn scope(&self) -> R::Def {
-        self.scope
+    pub fn start(&self) -> R::Def {
+        self.start
     }
 
     pub fn finger(&self) -> R::Def {
         self.finger
     }
 
-    pub fn step(&mut self, part: AstPathPart) -> Result<R::Def, M::Error> {
-        M::step(self, part)
+    pub fn step(&mut self, part: AstPathPart) -> Result<R::Def, ResolverError<R::Def>> {
+        match self.step_inner(part) {
+            Ok(()) => Ok(self.finger),
+            Err(kind) => Err(ResolverError {
+                starting_at: self.start,
+                at_finger: self.finger,
+                part,
+                kind,
+            }),
+        }
+    }
+
+    fn step_inner(&mut self, part: AstPathPart) -> Result<(), ResolverErrorKind<R::Def>> {
+        let action = self.fsm_state.transition(part)?;
+
+        match action {
+            PathResolveFsmAction::WarpToCrateRoot => {
+                self.finger = self.resolver.krate_root();
+            }
+            PathResolveFsmAction::WarpToModuleParent => {
+                self.finger = self.resolver.normalize_to_module(self.finger);
+                self.finger = self
+                    .resolver
+                    .parent(self.finger)
+                    .ok_or(ResolverErrorKind::TooManySuper)?;
+            }
+            PathResolveFsmAction::KeepAtSelf {
+                normalize_to_module,
+            } => {
+                if normalize_to_module {
+                    self.finger = self.resolver.normalize_to_module(self.finger);
+                }
+            }
+            PathResolveFsmAction::LookupChild {
+                scan_full_env: true,
+                name,
+            } => {
+                // Scan the whole scope.
+                loop {
+                    match self.lookup_no_scan(name) {
+                        Ok(()) => return Ok(()),
+                        Err(ResolverModeLookupError::NoSuchName) => {
+                            if self.resolver.categorize(self.finger) == ResolverCategory::Module {
+                                break;
+                            }
+
+                            self.finger = self.resolver.parent(self.finger).unwrap();
+                        }
+                        Err(err) => return Err(err.into()),
+                    }
+                }
+
+                // Try the prelude in a last-ditch effort.
+                self.finger = self.resolver.prelude_root();
+                return self.lookup_no_scan(name).map_err(From::from);
+            }
+            PathResolveFsmAction::LookupChild {
+                scan_full_env: false,
+                name,
+            } => {
+                return self.lookup_no_scan(name).map_err(From::from);
+            }
+        }
+
+        Ok(())
+    }
+
+    fn lookup_no_scan(&mut self, name: Symbol) -> Result<(), ResolverModeLookupError<R::Def>> {
+        let target = M::lookup(self.resolver, self.start, self.finger, name)?;
+        self.finger = target;
+        Ok(())
     }
 }
 
@@ -218,12 +409,12 @@ impl<'sess, R> ResolverStateMode<'sess, R> for ResolverModeVis
 where
     R: ?Sized + VisibilityResolver<'sess>,
 {
-    type Error = ();
-
-    fn step(
-        this: &mut ResolverState<'_, 'sess, R, Self>,
-        part: AstPathPart,
-    ) -> Result<R::Def, Self::Error> {
+    fn lookup(
+        resolver: &R,
+        start: R::Def,
+        finger: R::Def,
+        name: Symbol,
+    ) -> Result<R::Def, ResolverModeLookupError<R::Def>> {
         todo!()
     }
 }
@@ -238,12 +429,12 @@ impl<'sess, R> ResolverStateMode<'sess, R> for ResolverModePath
 where
     R: ?Sized + PathResolver<'sess>,
 {
-    type Error = ();
-
-    fn step(
-        this: &mut ResolverState<'_, 'sess, R, Self>,
-        part: AstPathPart,
-    ) -> Result<R::Def, Self::Error> {
+    fn lookup(
+        resolver: &R,
+        start: R::Def,
+        finger: R::Def,
+        name: Symbol,
+    ) -> Result<R::Def, ResolverModeLookupError<R::Def>> {
         todo!()
     }
 }
