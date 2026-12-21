@@ -1,10 +1,11 @@
 use crate::{
     base::{Span, Symbol},
     hir_builder::resolver::{BaseModuleTree as _, FrozenModuleTree},
+    symbol,
     utils::format::{SimpleListFormatGlue, format_list_into},
 };
 use balsa::{LateInit, Session};
-use clay_core::FastHashMap;
+use clay_core::FastIndexMap;
 use salsa::Database;
 use std::fmt;
 
@@ -56,11 +57,13 @@ pub struct DefId {
     pub disamb: DefIdDisamb,
 
     #[tracked]
-    pub single_children: FastHashMap<Symbol, DefSingleChild<DefId>>,
+    pub span: LateInit<Span>,
 
     #[tracked]
-    #[returns(deref)]
-    pub glob_children: Vec<DefLink<DefId>>,
+    pub single_children: LateInit<FastIndexMap<Symbol, DefSingleChild<DefId>>>,
+
+    #[tracked]
+    pub glob_children: LateInit<Vec<DefLink<DefId>>>,
 }
 
 impl fmt::Debug for DefId {
@@ -71,19 +74,28 @@ impl fmt::Debug for DefId {
 
             format_list_into(
                 f,
-                ancestors.iter().map(|v| {
-                    fmt::from_fn(|f| match v.disamb(s.db()) {
-                        DefIdDisamb::Module { name }
-                        | DefIdDisamb::Trait { name }
-                        | DefIdDisamb::Struct { name }
-                        | DefIdDisamb::Enum { name }
-                        | DefIdDisamb::EnumVariant { name }
-                        | DefIdDisamb::Fn { name }
-                        | DefIdDisamb::TypeAlias { name } => write!(f, "{name}"),
-                        DefIdDisamb::Impl { .. } => write!(f, "impl"),
-                        DefIdDisamb::BlockScope { idx } => write!(f, "scope#{idx}"),
+                ancestors
+                    .iter()
+                    .filter(|ancestor| {
+                        !matches!(
+                            ancestor.disamb(s.db()),
+                            DefIdDisamb::ModuleRoot | DefIdDisamb::PreludeRoot
+                        )
                     })
-                }),
+                    .map(|ancestor| {
+                        fmt::from_fn(|f| match ancestor.disamb(s.db()) {
+                            DefIdDisamb::Module { name }
+                            | DefIdDisamb::Trait { name }
+                            | DefIdDisamb::Struct { name }
+                            | DefIdDisamb::Enum { name }
+                            | DefIdDisamb::EnumVariant { name }
+                            | DefIdDisamb::Fn { name }
+                            | DefIdDisamb::TypeAlias { name } => write!(f, "{name}"),
+                            DefIdDisamb::Impl { .. } => write!(f, "impl"),
+                            DefIdDisamb::BlockScope { idx } => write!(f, "scope#{idx}"),
+                            DefIdDisamb::ModuleRoot | DefIdDisamb::PreludeRoot => unreachable!(),
+                        })
+                    }),
                 SimpleListFormatGlue::TURBO_LIST,
             )
         })
@@ -98,36 +110,104 @@ impl DefId {
     }
 }
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum DefIdDisamb {
-    Module {
-        name: Symbol,
-    },
-    Trait {
-        name: Symbol,
-    },
-    Struct {
-        name: Symbol,
-    },
-    Enum {
-        name: Symbol,
-    },
-    EnumVariant {
-        name: Symbol,
-    },
-    Fn {
-        name: Symbol,
-    },
-    TypeAlias {
-        name: Symbol,
-    },
-    Impl {
-        of_trait: Option<DefId>,
-        for_adt: Option<DefId>,
-    },
-    BlockScope {
-        idx: u32,
-    },
+    ModuleRoot,
+    PreludeRoot,
+    Module { name: Symbol },
+    Trait { name: Symbol },
+    Struct { name: Symbol },
+    Enum { name: Symbol },
+    EnumVariant { name: Symbol },
+    Fn { name: Symbol },
+    TypeAlias { name: Symbol },
+    Impl { of_trait: Symbol, for_adt: Symbol },
+    BlockScope { idx: u32 },
+}
+
+impl DefIdDisamb {
+    pub fn name(self) -> Option<Symbol> {
+        match self {
+            DefIdDisamb::Module { name }
+            | DefIdDisamb::Trait { name }
+            | DefIdDisamb::Struct { name }
+            | DefIdDisamb::Enum { name }
+            | DefIdDisamb::EnumVariant { name }
+            | DefIdDisamb::Fn { name }
+            | DefIdDisamb::TypeAlias { name } => Some(name),
+            DefIdDisamb::ModuleRoot
+            | DefIdDisamb::PreludeRoot
+            | DefIdDisamb::Impl { .. }
+            | DefIdDisamb::BlockScope { .. } => None,
+        }
+    }
+
+    pub fn kind(self) -> DefIdKind {
+        match self {
+            DefIdDisamb::ModuleRoot | DefIdDisamb::PreludeRoot | DefIdDisamb::Module { .. } => {
+                DefIdKind::Module
+            }
+            DefIdDisamb::Trait { .. } => DefIdKind::Trait,
+            DefIdDisamb::Struct { .. } => DefIdKind::Struct,
+            DefIdDisamb::Enum { .. } => DefIdKind::Enum,
+            DefIdDisamb::EnumVariant { .. } => DefIdKind::EnumVariant,
+            DefIdDisamb::Fn { .. } => DefIdKind::Fn,
+            DefIdDisamb::TypeAlias { .. } => DefIdKind::TypeAlias,
+            DefIdDisamb::Impl { .. } => DefIdKind::Impl,
+            DefIdDisamb::BlockScope { .. } => DefIdKind::BlockScope,
+        }
+    }
+}
+
+#[derive(Debug, Copy, Clone)]
+pub enum DefIdKind {
+    Module,
+    Trait,
+    Struct,
+    Enum,
+    EnumVariant,
+    Fn,
+    TypeAlias,
+    Impl,
+    BlockScope,
+}
+
+impl DefIdKind {
+    pub fn is_module(self) -> bool {
+        matches!(self, DefIdKind::Module)
+    }
+
+    pub fn can_be_glob_imported(self) -> bool {
+        matches!(self, DefIdKind::Module | DefIdKind::Enum)
+    }
+
+    pub fn bare_what(self) -> Symbol {
+        match self {
+            DefIdKind::Module => symbol!("module"),
+            DefIdKind::Trait => symbol!("trait"),
+            DefIdKind::Struct => symbol!("struct"),
+            DefIdKind::Enum => symbol!("enum"),
+            DefIdKind::EnumVariant => symbol!("enum variant"),
+            DefIdKind::Fn => symbol!("function"),
+            DefIdKind::TypeAlias => symbol!("type"),
+            DefIdKind::Impl => symbol!("impl"),
+            DefIdKind::BlockScope => symbol!("block scope"),
+        }
+    }
+
+    pub fn a_what(self) -> Symbol {
+        match self {
+            DefIdKind::Module => symbol!("a module"),
+            DefIdKind::Trait => symbol!("a trait"),
+            DefIdKind::Struct => symbol!("a struct"),
+            DefIdKind::Enum => symbol!("an enum"),
+            DefIdKind::EnumVariant => symbol!("an enum variant"),
+            DefIdKind::Fn => symbol!("a function"),
+            DefIdKind::TypeAlias => symbol!("a type"),
+            DefIdKind::Impl => symbol!("an impl"),
+            DefIdKind::BlockScope => symbol!("a block scope"),
+        }
+    }
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
@@ -143,7 +223,7 @@ pub enum DefSingleChildKind {
 }
 
 impl<R> DefSingleChild<R> {
-    pub fn map_target<V>(self, mut f: impl FnMut(R) -> V) -> DefSingleChild<V> {
+    pub fn map_target<V>(self, f: impl FnMut(R) -> V) -> DefSingleChild<V> {
         DefSingleChild {
             kind: self.kind,
             link: self.link.map_target(f),

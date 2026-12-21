@@ -1,8 +1,6 @@
 use crate::{
     base::Symbol,
-    hir_builder::resolver::{
-        BaseModuleTree, PathModuleTree, ResolverCategory, VisibilityModuleTree,
-    },
+    hir_builder::resolver::{BaseModuleTree, PathModuleTree, VisibilityModuleTree},
     syntax::defs2::{DefId, DefIdDisamb, DefLink, DefSingleChild, DefSingleChildKind},
 };
 use balsa::Session;
@@ -13,18 +11,8 @@ pub struct FrozenModuleTree<'a>(pub &'a Session);
 impl BaseModuleTree for FrozenModuleTree<'_> {
     type Def = DefId;
 
-    fn categorize(&mut self, def: Self::Def) -> ResolverCategory {
-        match def.disamb(self.0.db()) {
-            DefIdDisamb::Module { .. } => ResolverCategory::Module,
-            DefIdDisamb::Trait { .. } => ResolverCategory::Trait,
-            DefIdDisamb::Struct { .. } => ResolverCategory::Struct,
-            DefIdDisamb::Enum { .. } => ResolverCategory::Enum,
-            DefIdDisamb::EnumVariant { .. } => ResolverCategory::EnumVariant,
-            DefIdDisamb::Fn { .. } => ResolverCategory::Fn,
-            DefIdDisamb::TypeAlias { .. } => ResolverCategory::TypeAlias,
-            DefIdDisamb::Impl { .. } => ResolverCategory::Impl,
-            DefIdDisamb::BlockScope { .. } => ResolverCategory::BlockScope,
-        }
+    fn disamb(&mut self, def: Self::Def) -> DefIdDisamb {
+        def.disamb(self.0.db())
     }
 
     fn display_path(&mut self, def: Self::Def) -> String {

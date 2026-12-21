@@ -2,23 +2,35 @@ use crate::{
     base::{Diag, LeafDiag, Span, Symbol},
     bool_enum,
     hir_builder::resolver::{
-        BaseModuleTree, FrozenModuleTree, PathModuleTree, ResolverCategory, VisibilityModuleTree,
+        BaseModuleTree, FrozenModuleTree, PathModuleTree, VisibilityModuleTree,
     },
     symbol,
     syntax::{
         ast::{AstBarePath, AstVisibility, AstVisibilityKind, Ident},
-        defs2::{CrateId, DefId, DefLink, DefSingleChild, DefSingleChildKind, Visibility},
+        defs2::{
+            CrateId, DefId, DefIdDisamb, DefLink, DefSingleChild, DefSingleChildKind, Visibility,
+        },
     },
 };
-use balsa::Session;
+use balsa::{LateInit, Session};
 use clay_core::FastIndexMap;
-use index_vec::{IndexVec, define_index_type};
+use index_vec::{IndexSlice, IndexVec, define_index_type};
+use salsa::AsId as _;
 use std::mem;
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum AnyDefId {
+enum AnyDefId {
     Local(BuilderDefId),
     Extern(DefId),
+}
+
+impl AnyDefId {
+    pub fn as_frozen(self, mapping: &IndexSlice<BuilderDefId, [DefId]>) -> DefId {
+        match self {
+            AnyDefId::Local(builder_id) => mapping[builder_id],
+            AnyDefId::Extern(frozen) => frozen,
+        }
+    }
 }
 
 define_index_type! {
@@ -37,8 +49,8 @@ pub struct BuilderModuleTree<'sess> {
 
 struct BuilderDef {
     parent: Option<BuilderDefId>,
-    category: ResolverCategory,
-    name: Option<Ident>,
+    span: Span,
+    disamb: DefIdDisamb,
     canonical_path: Option<Symbol>,
     single_children: FastIndexMap<Symbol, BuilderSingleChild>,
     glob_children: Vec<BuilderGlobChild>,
@@ -48,7 +60,7 @@ struct BuilderSingleChild {
     name: Ident,
     visibility: BuilderVisibility,
     target: CachedPath,
-    child_kind: DefSingleChildKind,
+    kind: DefSingleChildKind,
 }
 
 struct BuilderGlobChild {
@@ -61,6 +73,16 @@ enum CachedPath {
     Ignore,
     Unresolved(AstBarePath),
     Resolved(AnyDefId),
+}
+
+impl CachedPath {
+    fn unwrap_resolved(&self) -> Option<AnyDefId> {
+        match *self {
+            CachedPath::Ignore => None,
+            CachedPath::Resolved(def_id) => Some(def_id),
+            CachedPath::Unresolved(_) => unreachable!(),
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -90,6 +112,13 @@ impl BuilderVisibility {
     }
 }
 
+bool_enum! {
+    pub enum CanPushUse {
+        true => PushIfPossible;
+        false => NeverPush;
+    }
+}
+
 impl<'a> BuilderModuleTree<'a> {
     pub fn new(s: &'a Session) -> Self {
         Self {
@@ -97,16 +126,16 @@ impl<'a> BuilderModuleTree<'a> {
             definitions: IndexVec::from_iter([
                 BuilderDef {
                     parent: None,
-                    category: ResolverCategory::Module,
-                    name: None,
+                    span: Span::DUMMY,
+                    disamb: DefIdDisamb::ModuleRoot,
                     canonical_path: None,
                     glob_children: Vec::new(),
                     single_children: FastIndexMap::default(),
                 },
                 BuilderDef {
                     parent: None,
-                    category: ResolverCategory::Module,
-                    name: Some(Ident::new(Span::DUMMY, symbol!("prelude"))),
+                    span: Span::DUMMY,
+                    disamb: DefIdDisamb::PreludeRoot,
                     canonical_path: None,
                     glob_children: Vec::new(),
                     single_children: FastIndexMap::default(),
@@ -115,8 +144,42 @@ impl<'a> BuilderModuleTree<'a> {
         }
     }
 
-    fn push_direct_use(&mut self, target: BuilderDefId, direct: BuilderSingleChild) {
-        let target_category = self.definitions[target].category;
+    pub fn push_child(
+        &mut self,
+        parent: BuilderDefId,
+        visibility: AstVisibility,
+        span: Span,
+        disamb: DefIdDisamb,
+        can_push_use: CanPushUse,
+    ) -> BuilderDefId {
+        let child = self.definitions.push(BuilderDef {
+            parent: Some(parent),
+            span,
+            disamb,
+            canonical_path: None,
+            glob_children: Vec::new(),
+            single_children: FastIndexMap::default(),
+        });
+
+        if can_push_use.is_truthy()
+            && let Some(name) = disamb.name()
+        {
+            self.push_single_child(
+                parent,
+                BuilderSingleChild {
+                    name: Ident::new(span, name),
+                    visibility: BuilderVisibility::from_ast(parent, visibility),
+                    target: CachedPath::Resolved(AnyDefId::Local(child)),
+                    kind: DefSingleChildKind::Owned,
+                },
+            );
+        }
+
+        child
+    }
+
+    fn push_single_child(&mut self, target: BuilderDefId, direct: BuilderSingleChild) {
+        let target_kind = self.definitions[target].disamb.kind();
 
         match self.definitions[target]
             .single_children
@@ -131,7 +194,7 @@ impl<'a> BuilderModuleTree<'a> {
                     format_args!(
                         "name `{}` used more than once in {}",
                         direct.name.text,
-                        target_category.bare_what(),
+                        target_kind.bare_what(),
                     ),
                 )
                 .child(LeafDiag::span_note(
@@ -141,51 +204,6 @@ impl<'a> BuilderModuleTree<'a> {
                 .emit();
             }
         }
-    }
-
-    pub fn push_named_item(
-        &mut self,
-        parent: BuilderDefId,
-        visibility: AstVisibility,
-        category: ResolverCategory,
-        name: Ident,
-    ) -> BuilderDefId {
-        let child = self.definitions.push(BuilderDef {
-            parent: Some(parent),
-            category,
-            name: Some(name),
-            canonical_path: None,
-            glob_children: Vec::new(),
-            single_children: FastIndexMap::default(),
-        });
-
-        self.push_direct_use(
-            parent,
-            BuilderSingleChild {
-                name,
-                visibility: BuilderVisibility::from_ast(parent, visibility),
-                target: CachedPath::Resolved(AnyDefId::Local(child)),
-                child_kind: DefSingleChildKind::Owned,
-            },
-        );
-
-        child
-    }
-
-    pub fn push_unnamed_item(
-        &mut self,
-        parent: BuilderDefId,
-        category: ResolverCategory,
-        name: Option<Ident>,
-    ) -> BuilderDefId {
-        self.definitions.push(BuilderDef {
-            parent: Some(parent),
-            category,
-            name,
-            canonical_path: None,
-            glob_children: Vec::new(),
-            single_children: FastIndexMap::default(),
-        })
     }
 
     pub fn push_glob_use(
@@ -226,13 +244,13 @@ impl<'a> BuilderModuleTree<'a> {
         name: Ident,
         path: AstBarePath,
     ) {
-        self.push_direct_use(
+        self.push_single_child(
             parent,
             BuilderSingleChild {
                 name,
                 visibility: BuilderVisibility::from_ast(parent, visibility),
                 target: CachedPath::Unresolved(path),
-                child_kind: DefSingleChildKind::Use,
+                kind: DefSingleChildKind::Use,
             },
         )
     }
@@ -244,18 +262,18 @@ impl<'a> BuilderModuleTree<'a> {
         name: Ident,
         target: DefId,
     ) {
-        self.push_direct_use(
+        self.push_single_child(
             parent,
             BuilderSingleChild {
                 name,
                 visibility: BuilderVisibility::from_ast(parent, visibility),
                 target: CachedPath::Resolved(AnyDefId::Extern(target)),
-                child_kind: DefSingleChildKind::Use,
+                kind: DefSingleChildKind::Use,
             },
         )
     }
 
-    pub fn freeze_and_check(mut self) -> CrateId {
+    pub fn freeze_and_check(mut self, crate_name: Symbol) -> CrateId {
         let s = self.session;
         let db = s.db();
 
@@ -265,12 +283,12 @@ impl<'a> BuilderModuleTree<'a> {
                 Some(parent) => {
                     let parent_name = self.definitions[parent].canonical_path.unwrap();
 
-                    if let Some(own_name) = self.definitions[def_id].name {
+                    if let Some(own_name) = self.definitions[def_id].disamb.name() {
                         if parent_name.text(s.db()).is_empty() {
-                            self.definitions[def_id].canonical_path = Some(own_name.text);
+                            self.definitions[def_id].canonical_path = Some(own_name);
                         } else {
                             self.definitions[def_id].canonical_path =
-                                Some(Symbol::new(&format!("{parent_name}::{}", own_name.text)));
+                                Some(Symbol::new(&format!("{parent_name}::{}", own_name)));
                         }
                     } else {
                         self.definitions[def_id].canonical_path = Some(parent_name);
@@ -344,7 +362,98 @@ impl<'a> BuilderModuleTree<'a> {
         }
 
         // Create the entire frozen graph
-        todo!()
+        let mut frozen_def_map = IndexVec::<BuilderDefId, DefId>::new();
+
+        let krate = CrateId::new(
+            db,
+            crate_name,
+            LateInit::uninit(),
+            LateInit::uninit(),
+            LateInit::uninit(),
+        );
+
+        for builder_def in &self.definitions {
+            let frozen_def = DefId::new(
+                db,
+                krate,
+                builder_def.parent.map(|idx| frozen_def_map[idx.index()]),
+                builder_def.disamb,
+                LateInit::uninit(),
+                LateInit::uninit(),
+                LateInit::uninit(),
+            );
+
+            LateInit::init(
+                frozen_def.span(db),
+                builder_def
+                    .span
+                    .ensure_durable(frozen_def.as_id().as_bits()),
+            );
+
+            frozen_def_map.push(frozen_def);
+        }
+
+        for (builder_def, frozen_def) in self.definitions.iter().zip(frozen_def_map.iter().copied())
+        {
+            LateInit::init(
+                frozen_def.single_children(db),
+                builder_def
+                    .single_children
+                    .iter()
+                    .filter_map(|(&name, child)| {
+                        let span = child.name.span.ensure_durable(frozen_def.as_id().as_bits());
+                        let target = child.target.unwrap_resolved()?.as_frozen(&frozen_def_map);
+                        let visibility = child
+                            .visibility
+                            .unwrap_resolved()
+                            .map_target(|target| frozen_def_map[target]);
+
+                        Some((
+                            name,
+                            DefSingleChild {
+                                kind: child.kind,
+                                link: DefLink {
+                                    span,
+                                    target,
+                                    visibility,
+                                },
+                            },
+                        ))
+                    })
+                    .collect::<FastIndexMap<Symbol, DefSingleChild<DefId>>>(),
+            );
+
+            LateInit::init(
+                frozen_def.glob_children(db),
+                builder_def
+                    .glob_children
+                    .iter()
+                    .filter_map(|child| {
+                        let span = child.span;
+                        let target = child.target.unwrap_resolved()?.as_frozen(&frozen_def_map);
+                        let visibility = child
+                            .visibility
+                            .unwrap_resolved()
+                            .map_target(|target| frozen_def_map[target]);
+
+                        Some(DefLink {
+                            span,
+                            target,
+                            visibility,
+                        })
+                    })
+                    .collect::<Vec<DefLink<DefId>>>(),
+            );
+        }
+
+        LateInit::init(&krate.root(db), frozen_def_map[BuilderDefId::ROOT.index()]);
+        LateInit::init(
+            &krate.prelude(db),
+            frozen_def_map[BuilderDefId::PRELUDE.index()],
+        );
+        LateInit::init(&krate.all_def_ids(db), frozen_def_map.raw);
+
+        krate
     }
 
     fn local_path(&self, target: BuilderDefId) -> String {
@@ -362,8 +471,8 @@ struct ModuleTreeVisibilityCx<'a>(&'a BuilderModuleTree<'a>);
 impl BaseModuleTree for ModuleTreeVisibilityCx<'_> {
     type Def = BuilderDefId;
 
-    fn categorize(&mut self, def: Self::Def) -> ResolverCategory {
-        self.0.definitions[def].category
+    fn disamb(&mut self, def: Self::Def) -> DefIdDisamb {
+        self.0.definitions[def].disamb
     }
 
     fn display_path(&mut self, def: Self::Def) -> String {
@@ -388,7 +497,7 @@ impl VisibilityModuleTree for ModuleTreeVisibilityCx<'_> {
         self.0.definitions[def]
             .single_children
             .get(&name)
-            .filter(|node| node.child_kind == DefSingleChildKind::Owned)
+            .filter(|node| node.kind == DefSingleChildKind::Owned)
             .map(|node| match node.target {
                 CachedPath::Resolved(AnyDefId::Local(child)) => child,
                 _ => unreachable!(),
@@ -401,10 +510,10 @@ struct ModuleTreeSolverCx<'a, 'b>(&'a mut BuilderModuleTree<'b>);
 impl BaseModuleTree for ModuleTreeSolverCx<'_, '_> {
     type Def = AnyDefId;
 
-    fn categorize(&mut self, def: Self::Def) -> ResolverCategory {
+    fn disamb(&mut self, def: Self::Def) -> DefIdDisamb {
         match def {
-            AnyDefId::Local(def) => self.0.definitions[def].category,
-            AnyDefId::Extern(def) => FrozenModuleTree(self.0.session).categorize(def),
+            AnyDefId::Local(def) => self.0.definitions[def].disamb,
+            AnyDefId::Extern(def) => FrozenModuleTree(self.0.session).disamb(def),
         }
     }
 
@@ -456,7 +565,7 @@ impl PathModuleTree for ModuleTreeSolverCx<'_, '_> {
 
         let single_child = self.0.definitions[def].single_children.get(&name)?;
 
-        let kind = single_child.child_kind;
+        let kind = single_child.kind;
         let span = single_child.name.span;
         let visibility = single_child
             .visibility
@@ -564,22 +673,13 @@ impl ModuleTreeSolverCx<'_, '_> {
                 return None;
             }
 
-            match self.categorize(target) {
-                ResolverCategory::Module | ResolverCategory::Enum => {
-                    // (fallthrough)
-                }
-                ResolverCategory::Impl
-                | ResolverCategory::Trait
-                | ResolverCategory::Struct
-                | ResolverCategory::EnumVariant
-                | ResolverCategory::Fn
-                | ResolverCategory::TypeAlias
-                | ResolverCategory::BlockScope => {
-                    // TODO: emit diagnostic
+            if let kind = self.disamb(target).kind()
+                && !kind.can_be_glob_imported()
+            {
+                // TODO: emit diagnostic
 
-                    // (leave the path as `Ignore`)
-                    return None;
-                }
+                // (leave the path as `Ignore`)
+                return None;
             }
         }
 

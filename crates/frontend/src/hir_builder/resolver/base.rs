@@ -1,9 +1,8 @@
 use crate::{
     base::{Span, Symbol},
-    symbol,
     syntax::{
         ast::{AstPathPart, AstPathPartKind, AstPathPartKw},
-        defs2::{DefLink, DefSingleChild, Visibility},
+        defs2::{DefIdDisamb, DefIdKind, DefLink, DefSingleChild, Visibility},
     },
     utils::mem::Handle,
 };
@@ -13,57 +12,10 @@ use std::marker::PhantomData;
 
 // === Traits === //
 
-#[derive(Debug, Copy, Clone)]
-pub enum ResolverCategory {
-    Module,
-    Impl,
-    Trait,
-    Struct,
-    Enum,
-    EnumVariant,
-    Fn,
-    TypeAlias,
-    BlockScope,
-}
-
-impl ResolverCategory {
-    pub fn is_module(self) -> bool {
-        matches!(self, ResolverCategory::Module)
-    }
-
-    pub fn bare_what(self) -> Symbol {
-        match self {
-            ResolverCategory::Module => symbol!("module"),
-            ResolverCategory::Impl => symbol!("impl"),
-            ResolverCategory::Trait => symbol!("trait"),
-            ResolverCategory::Struct => symbol!("struct"),
-            ResolverCategory::Enum => symbol!("enum"),
-            ResolverCategory::EnumVariant => symbol!("enum variant"),
-            ResolverCategory::Fn => symbol!("function"),
-            ResolverCategory::TypeAlias => symbol!("type"),
-            ResolverCategory::BlockScope => symbol!("block scope"),
-        }
-    }
-
-    pub fn a_what(self) -> Symbol {
-        match self {
-            ResolverCategory::Module => symbol!("a module"),
-            ResolverCategory::Impl => symbol!("an impl"),
-            ResolverCategory::Trait => symbol!("a trait"),
-            ResolverCategory::Struct => symbol!("a struct"),
-            ResolverCategory::Enum => symbol!("an enum"),
-            ResolverCategory::EnumVariant => symbol!("an enum variant"),
-            ResolverCategory::Fn => symbol!("a function"),
-            ResolverCategory::TypeAlias => symbol!("a type"),
-            ResolverCategory::BlockScope => symbol!("a block scope"),
-        }
-    }
-}
-
 pub trait BaseModuleTree {
     type Def: Handle;
 
-    fn categorize(&mut self, def: Self::Def) -> ResolverCategory;
+    fn disamb(&mut self, def: Self::Def) -> DefIdDisamb;
 
     fn display_path(&mut self, def: Self::Def) -> String;
 
@@ -72,6 +24,10 @@ pub trait BaseModuleTree {
     fn krate_root(&mut self, def: Self::Def) -> Self::Def;
 
     fn prelude_root(&mut self, def: Self::Def) -> Self::Def;
+
+    fn kind(&mut self, def: Self::Def) -> DefIdKind {
+        self.disamb(def).kind()
+    }
 
     fn is_descendant_of(&mut self, ancestor: Self::Def, mut descendant: Self::Def) -> bool {
         loop {
@@ -88,7 +44,7 @@ pub trait BaseModuleTree {
     }
 
     fn normalize_to_module(&mut self, mut def: Self::Def) -> Self::Def {
-        while !self.categorize(def).is_module() {
+        while !self.kind(def).is_module() {
             def = self.direct_parent(def).unwrap();
         }
 
@@ -436,7 +392,7 @@ where
                     match self.lookup_no_scan(tree, name) {
                         Ok(()) => return Ok(()),
                         Err(ResolverLookupError::NoSuchName) => {
-                            if tree.categorize(self.finger).is_module() {
+                            if tree.disamb(self.finger).kind().is_module() {
                                 break;
                             }
 

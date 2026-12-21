@@ -647,6 +647,10 @@ impl fmt::Debug for Span {
 impl Span {
     pub const DUMMY: Self = Self::Dummy;
 
+    pub fn ensure_durable(self, stable_owner_id: u64) -> Span {
+        self.durable(stable_owner_id).erase_span()
+    }
+
     pub fn undurable(self) -> UndurableSpan {
         match self {
             Span::Undurable(undurable) => UndurableSpan::present(undurable),
