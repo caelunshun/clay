@@ -6,7 +6,7 @@ use crate::{
     },
 };
 use balsa::Session;
-use salsa::Database;
+use salsa::{AsId, Database};
 use std::{cmp::Ordering, fmt, range::Range};
 
 const DISJOINT_FILE_ERR: &str = "positions must come from the same file";
@@ -150,7 +150,7 @@ impl PartialOrd for UndurableFilePos {
     }
 }
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Copy, Clone, Hash, Eq, PartialEq, salsa::Supertype)]
 pub struct DurableFilePos(DurableFilePosInner);
 
 #[salsa::tracked(no_lifetime)]
@@ -165,7 +165,7 @@ struct DurableFilePosInner {
 
 impl fmt::Debug for DurableFilePos {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        debug_fmt_salsa_id(f, "DurableFilePos", self.0.0, |f, _| {
+        debug_fmt_salsa_id(f, "DurableFilePos", self.as_id(), |f, _| {
             self.undurable().format(f)
         })
     }
@@ -192,7 +192,7 @@ impl DurableFilePos {
             lhs.0.undurable(db).partial_cmp(&rhs.0.undurable(db))
         }
 
-        Session::with_attached(|s| match (self.0.0).cmp(&other.0.0) {
+        Session::with_attached(|s| match (self.as_id()).cmp(&other.as_id()) {
             Ordering::Less => partial_cmp_inner(s.db(), self, other),
             Ordering::Greater => partial_cmp_inner(s.db(), other, self).map(|v| v.reverse()),
             Ordering::Equal => Some(Ordering::Equal),
@@ -451,7 +451,7 @@ impl fmt::Debug for DurableSpan {
             return f.write_str(DUMMY_SPAN);
         };
 
-        debug_fmt_salsa_id(f, "DurableSpan", present.0.0, |f, _db| {
+        debug_fmt_salsa_id(f, "DurableSpan", present.0.as_id(), |f, _db| {
             present.undurable().format(f)
         })
     }
@@ -520,7 +520,7 @@ impl DurableSpan {
     }
 }
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+#[derive(Copy, Clone, Hash, Eq, PartialEq, salsa::Supertype)]
 pub struct PresentDurableSpan(DurableSpanIntern);
 
 #[salsa::interned(no_lifetime)]
@@ -531,7 +531,7 @@ struct DurableSpanIntern {
 
 impl fmt::Debug for PresentDurableSpan {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        debug_fmt_salsa_id(f, "PresentDurableSpan", self.0.0, |f, _db| {
+        debug_fmt_salsa_id(f, "PresentDurableSpan", self.as_id(), |f, _db| {
             self.undurable().format(f)
         })
     }

@@ -10,12 +10,22 @@ use crate::{
             AstMatchArm, AstPathPart, AstPathPartKind, AstPathPartKw, AstRangeExpr, AstStmtKind,
             AstStmtLet, AstStructRest, AstTreePath, AstTreePathKind, AstVisibility, Ident,
         },
-        defs2::{CrateId, DefIdDisamb},
+        defs2::{CrateId, DefIdDisamb, TypeAliasId},
     },
 };
 use balsa::Session;
 use salsa::Database;
 use std::sync::Arc;
+
+// === AST specify queries === //
+
+#[salsa::tracked(specify)]
+pub fn ast_for_type_alias(db: &dyn Database, id: TypeAliasId) -> AstItemTypeAlias {
+    _ = (db, id);
+    unreachable!("never initialized");
+}
+
+// === Resolution === //
 
 #[salsa::tracked(no_lifetime)]
 pub struct AstModuleNoEqWrapper {

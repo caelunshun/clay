@@ -947,7 +947,6 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 [[package]]
 name = "salsa"
 version = "0.28.7"
-source = "git+https://github.com/Radbuglet/salsa.git?branch=expose-as-id#cbc8a34edd4b64456f8ad1d4cda3f16ebb387747"
 dependencies = [
  "boxcar",
  "crossbeam-queue",
@@ -971,12 +970,10 @@ dependencies = [
 [[package]]
 name = "salsa-macro-rules"
 version = "0.28.7"
-source = "git+https://github.com/Radbuglet/salsa.git?branch=expose-as-id#cbc8a34edd4b64456f8ad1d4cda3f16ebb387747"
 
 [[package]]
 name = "salsa-macros"
 version = "0.28.7"
-source = "git+https://github.com/Radbuglet/salsa.git?branch=expose-as-id#cbc8a34edd4b64456f8ad1d4cda3f16ebb387747"
 dependencies = [
  "proc-macro2",
  "quote",

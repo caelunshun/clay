@@ -1,17 +1,15 @@
 use crate::utils::salsa::{debug_fmt_salsa_id, with_attached_database_assert};
 use balsa::Session;
 use compact_str::{CompactString, ToCompactString as _};
-use salsa::Database;
+use salsa::{AsId, Database};
 use std::fmt::{self, Write};
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq)]
-pub struct Symbol {
-    inner: SymbolInner,
-}
+#[derive(Copy, Clone, Hash, Eq, PartialEq, salsa::Supertype)]
+pub struct Symbol(SymbolInner);
 
 impl fmt::Debug for Symbol {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        debug_fmt_salsa_id(f, "Symbol", self.inner.0, |f, db| {
+        debug_fmt_salsa_id(f, "Symbol", self.as_id(), |f, db| {
             f.write_str(self.text(db))?;
             f.write_char('#')?;
             Ok(())
@@ -48,13 +46,11 @@ impl Symbol {
             }
         }
 
-        Session::with_attached(|s| Self {
-            inner: SymbolInner::new(s.db(), StrHasher(text)),
-        })
+        Session::with_attached(|s| Self(SymbolInner::new(s.db(), StrHasher(text))))
     }
 
     pub fn text(self, db: &dyn Database) -> &str {
-        self.inner.text(db)
+        self.0.text(db)
     }
 }
 

@@ -13,16 +13,6 @@ pub struct ObjOwner {
     pub friendly_name: String,
 }
 
-impl ObjOwner {
-    pub const fn from_raw_id(id: salsa::Id) -> Self {
-        Self(id, PhantomData)
-    }
-
-    pub const fn raw_id(self) -> salsa::Id {
-        self.0
-    }
-}
-
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct ObjSlot(u32);
 

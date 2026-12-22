@@ -49,9 +49,9 @@ z3 = "0.23.0"
 
 [workspace.dependencies.salsa]
 version = "0.28.7"
-git = "https://github.com/Radbuglet/salsa.git"
-branch = "expose-as-id"                        # -> `cbc8a34edd4b64456f8ad1d4cda3f16ebb387747`
-# path = "../salsa"
+# git = "https://github.com/Radbuglet/salsa.git"
+# branch = "allow-supertype-on-struct" # -> `5f4ec01e3c63dc75a3d6fe5a7f19e527dfe1668e`
+path = "../salsa"
 
 [workspace.dependencies.bumpalo]
 version = "3.20.3"

@@ -297,7 +297,7 @@ macro_rules! define_kinds {
             )*}
 
             $(
-                #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+                #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, salsa::Supertype)]
                 pub struct [<$name Id>](DefId);
 
                 impl [<$name Id>] {

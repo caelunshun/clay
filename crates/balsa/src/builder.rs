@@ -1,6 +1,6 @@
 use crate::{KeyedObj, ObjKey, ObjOwner, ObjSlot, Session};
 use bumpalo::Bump;
-use salsa::Database;
+use salsa::{AsId, Database, FromId};
 use std::{any::TypeId, cell::RefCell, collections::HashMap, fmt, rc::Rc};
 
 pub struct ObjBuilder<'db> {
@@ -30,14 +30,12 @@ impl<'db> ObjBuilder<'db> {
         let owner = ObjOwner::new(s.db(), namespace, friendly_name.to_string());
 
         let inner = Rc::new(BuilderInner {
-            owner: owner.raw_id(),
+            owner: owner.as_id(),
             tmp_bump: Bump::new(),
             entries: RefCell::new(HashMap::default()),
         });
 
-        s.builders
-            .borrow_mut()
-            .insert(owner.raw_id(), inner.clone());
+        s.builders.borrow_mut().insert(owner.as_id(), inner.clone());
 
         Self { session: s, inner }
     }
@@ -47,7 +45,7 @@ impl<'db> ObjBuilder<'db> {
     }
 
     pub fn owner(&self) -> ObjOwner {
-        ObjOwner::from_raw_id(self.inner.owner)
+        ObjOwner::from_id(self.inner.owner)
     }
 
     pub fn alloc<K: ObjKey>(&self, value: K::Value) -> KeyedObj<K::Value, K> {
@@ -61,7 +59,7 @@ impl<'db> ObjBuilder<'db> {
                 })
                 .collect::<Vec<_>>();
 
-            K::specify(db, ObjOwner::from_raw_id(owner), values);
+            K::specify(db, ObjOwner::from_id(owner), values);
         }
 
         let value = self.inner.tmp_bump.alloc(value) as *const K::Value;

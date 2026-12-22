@@ -1,5 +1,5 @@
 use crate::{KeyedObj, Obj, ObjBuilder, ObjList, ObjOwner, ObjPtrList, Session};
-use salsa::Database;
+use salsa::{AsId, Database};
 use std::{any::TypeId, cell::Cell, num::NonZeroU64, ptr, slice, thread::LocalKey};
 
 pub struct ObjTlsCache {
@@ -57,7 +57,7 @@ pub trait ObjKey: 'static + Sized + ObjKeyInternal<Value_ = Self::Value> {
         #[inline(never)]
         fn slow_fetch<K: ObjKey>(s: &Session, ptr: KeyedObj<K::Value, K>) -> &K::Value {
             // Attempt to resolve the pointer locally.
-            if let Some(builder) = s.builders.borrow_mut().get(&ptr.owner().raw_id()) {
+            if let Some(builder) = s.builders.borrow_mut().get(&ptr.owner().as_id()) {
                 let ptr =
                     builder.entries.borrow()[&K::KEY].values[ptr.slot().index()].cast::<K::Value>();
 
@@ -70,7 +70,7 @@ pub trait ObjKey: 'static + Sized + ObjKeyInternal<Value_ = Self::Value> {
             K::TLS_CACHE.with(|cache| {
                 cache.value.set(ObjTlsCacheInner {
                     tag: Some(s.session_uid),
-                    owner: Some(ptr.owner().raw_id()),
+                    owner: Some(ptr.owner().as_id()),
                     slice_base: resolved.as_ptr().cast(),
                     slice_len: resolved.len(),
                 })
@@ -81,7 +81,7 @@ pub trait ObjKey: 'static + Sized + ObjKeyInternal<Value_ = Self::Value> {
 
         let entry = Self::TLS_CACHE.with(|cache| cache.value.get());
 
-        if entry.tag != Some(s.session_uid) || entry.owner != Some(obj.owner().raw_id()) {
+        if entry.tag != Some(s.session_uid) || entry.owner != Some(obj.owner().as_id()) {
             return slow_fetch(s, obj);
         }
 
