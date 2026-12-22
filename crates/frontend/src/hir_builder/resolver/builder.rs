@@ -27,6 +27,33 @@ impl BuilderDefId {
     pub const PRELUDE: Self = BuilderDefId { _raw: 1 };
 }
 
+#[derive(Clone)]
+pub enum BuilderVisibility {
+    Pub,
+    PubInResolved(BuilderDefId),
+    PubInUnresolved(AstBarePath),
+}
+
+impl BuilderVisibility {
+    pub fn from_ast(self_mod: BuilderDefId, ast: AstVisibility) -> Self {
+        match ast.kind {
+            AstVisibilityKind::Implicit | AstVisibilityKind::Priv => {
+                BuilderVisibility::PubInResolved(self_mod)
+            }
+            AstVisibilityKind::Pub => BuilderVisibility::Pub,
+            AstVisibilityKind::PubIn(path) => BuilderVisibility::PubInUnresolved(path),
+        }
+    }
+
+    pub fn unwrap_resolved(&self) -> Visibility<BuilderDefId> {
+        match *self {
+            BuilderVisibility::Pub => Visibility::Pub,
+            BuilderVisibility::PubInResolved(target) => Visibility::PubIn(target),
+            BuilderVisibility::PubInUnresolved(_) => unreachable!(),
+        }
+    }
+}
+
 pub struct ModuleTreeBuilder<'sess> {
     session: &'sess Session,
     definitions: IndexVec<BuilderDefId, BuilderDef>,
@@ -70,33 +97,6 @@ impl CachedPath {
     }
 }
 
-#[derive(Clone)]
-enum BuilderVisibility {
-    Pub,
-    PubInResolved(BuilderDefId),
-    PubInUnresolved(AstBarePath),
-}
-
-impl BuilderVisibility {
-    fn from_ast(self_mod: BuilderDefId, ast: AstVisibility) -> Self {
-        match ast.kind {
-            AstVisibilityKind::Implicit | AstVisibilityKind::Priv => {
-                BuilderVisibility::PubInResolved(self_mod)
-            }
-            AstVisibilityKind::Pub => BuilderVisibility::Pub,
-            AstVisibilityKind::PubIn(path) => BuilderVisibility::PubInUnresolved(path),
-        }
-    }
-
-    fn unwrap_resolved(&self) -> Visibility<BuilderDefId> {
-        match *self {
-            BuilderVisibility::Pub => Visibility::Pub,
-            BuilderVisibility::PubInResolved(target) => Visibility::PubIn(target),
-            BuilderVisibility::PubInUnresolved(_) => unreachable!(),
-        }
-    }
-}
-
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 enum AnyDefId {
     Local(BuilderDefId),
@@ -112,15 +112,8 @@ impl AnyDefId {
     }
 }
 
-bool_enum! {
-    pub enum CanPushUse {
-        true => PushIfPossible;
-        false => NeverPush;
-    }
-}
-
-impl<'a> ModuleTreeBuilder<'a> {
-    pub fn new(s: &'a Session) -> Self {
+impl<'sess> ModuleTreeBuilder<'sess> {
+    pub fn new(s: &'sess Session) -> Self {
         Self {
             session: s,
             definitions: IndexVec::from_iter([
@@ -144,13 +137,16 @@ impl<'a> ModuleTreeBuilder<'a> {
         }
     }
 
+    pub fn session(&self) -> &'sess Session {
+        self.session
+    }
+
     pub fn push_child(
         &mut self,
         parent: BuilderDefId,
-        visibility: AstVisibility,
         span: Span,
+        push_with_visibility: Option<BuilderVisibility>,
         disamb: DefIdDisamb,
-        can_push_use: CanPushUse,
     ) -> BuilderDefId {
         let child = self.definitions.push(BuilderDef {
             parent: Some(parent),
@@ -161,14 +157,14 @@ impl<'a> ModuleTreeBuilder<'a> {
             single_children: FastIndexMap::default(),
         });
 
-        if can_push_use.is_truthy()
+        if let Some(visibility) = push_with_visibility
             && let Some(name) = disamb.name()
         {
             self.push_single_child(
                 parent,
                 BuilderSingleChild {
                     name: Ident::new(span, name),
-                    visibility: BuilderVisibility::from_ast(parent, visibility),
+                    visibility,
                     target: CachedPath::Resolved(AnyDefId::Local(child)),
                     kind: DefSingleChildKind::Owned,
                 },

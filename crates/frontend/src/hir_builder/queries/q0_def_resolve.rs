@@ -1,10 +1,21 @@
 use crate::{
-    base::Symbol,
-    hir_builder::resolver::ModuleTreeBuilder,
-    syntax::{ast::AstItemModuleContents, defs2::CrateId},
+    base::{Diag, HasSpan as _, Symbol},
+    hir_builder::resolver::{BuilderDefId, BuilderVisibility, ModuleTreeBuilder},
+    symbol,
+    syntax::{
+        ast::{
+            AstBarePath, AstBlock, AstExpr, AstExprField, AstExprKind, AstFnDef, AstImplLikeBody,
+            AstImplLikeMemberKind, AstItem, AstItemEnum, AstItemFn, AstItemImpl, AstItemModule,
+            AstItemModuleContents, AstItemStruct, AstItemTrait, AstItemTypeAlias, AstItemUse,
+            AstMatchArm, AstPathPart, AstPathPartKind, AstPathPartKw, AstRangeExpr, AstStmtKind,
+            AstStmtLet, AstStructRest, AstTreePath, AstTreePathKind, AstVisibility, Ident,
+        },
+        defs2::{CrateId, DefIdDisamb},
+    },
 };
 use balsa::Session;
 use salsa::Database;
+use std::sync::Arc;
 
 #[salsa::tracked(no_lifetime)]
 pub struct AstModuleNoEqWrapper {
@@ -23,6 +34,429 @@ pub fn resolve_ast_to_crate(
         let mut builder = ModuleTreeBuilder::new(s);
         let module_root = module_root.ast(s.db());
 
+        DefBuildCtxt(&mut builder).build_mod_children(BuilderDefId::ROOT, module_root);
+
         builder.finish(crate_name)
     })
+}
+
+struct DefBuildCtxt<'a, 'sess>(&'a mut ModuleTreeBuilder<'sess>);
+
+impl<'a, 'sess> DefBuildCtxt<'a, 'sess> {
+    fn build_mod_children(&mut self, owner: BuilderDefId, ast: &AstItemModuleContents) {
+        for item in &ast.items {
+            self.build_item(owner, item);
+        }
+    }
+
+    fn build_item(&mut self, owner: BuilderDefId, ast: &AstItem) {
+        match ast {
+            AstItem::Mod(ast) => self.build_mod(owner, ast),
+            AstItem::Use(ast) => self.build_use(owner, ast),
+            AstItem::Trait(ast) => self.build_trait(owner, ast),
+            AstItem::Impl(ast) => self.build_impl(owner, ast),
+            AstItem::Fn(ast) => self.build_fn_item(owner, ast),
+            AstItem::Struct(ast) => self.build_struct_item(owner, ast),
+            AstItem::Enum(ast) => self.build_enum_item(owner, ast),
+            AstItem::TypeAlias(ast) => self.build_type_alias_item(owner, ast),
+            AstItem::Error(_item, _err) => {
+                // (empty)
+            }
+        }
+    }
+
+    fn build_mod(&mut self, owner: BuilderDefId, ast: &AstItemModule) {
+        let owner = self.0.push_child(
+            owner,
+            ast.name.span,
+            Some(BuilderVisibility::from_ast(owner, ast.base.vis.clone())),
+            DefIdDisamb::Module {
+                name: ast.name.text,
+            },
+        );
+
+        self.build_mod_children(owner, ast.contents.as_ref().expect("never completed?"));
+    }
+
+    fn build_use(&mut self, owner: BuilderDefId, ast: &AstItemUse) {
+        self.build_use_tree(owner, &ast.base.vis, &mut Vec::new(), &ast.path);
+    }
+
+    fn build_use_tree(
+        &mut self,
+        owner: BuilderDefId,
+        visibility: &AstVisibility,
+        prefix: &mut Vec<AstPathPart>,
+        ast: &AstTreePath,
+    ) {
+        let old_len = prefix.len();
+        prefix.extend_from_slice(&ast.base);
+
+        match &ast.kind {
+            AstTreePathKind::Direct(rename) => 'direct: {
+                let name = rename
+                    .map(AstPathPart::new_ident)
+                    .unwrap_or(prefix.last().copied().unwrap());
+
+                let name = match name.kind() {
+                    AstPathPartKind::Keyword(_, AstPathPartKw::Crate) => {
+                        Diag::span_err(
+                            name.span(),
+                            "crate root imports need to be explicitly named",
+                        )
+                        .emit();
+
+                        break 'direct;
+                    }
+                    AstPathPartKind::Keyword(_, AstPathPartKw::Super) => {
+                        Diag::span_err(name.span(), "invalid name for import").emit();
+
+                        break 'direct;
+                    }
+                    AstPathPartKind::Keyword(_, AstPathPartKw::Self_) => {
+                        let Some(new_name) = prefix[..prefix.len() - 1]
+                            .last()
+                            .copied()
+                            .and_then(|name| name.ident())
+                        else {
+                            Diag::span_err(
+                                name.span(),
+                                "`self` imports are only allowed after an identifier",
+                            )
+                            .emit();
+
+                            break 'direct;
+                        };
+
+                        Ident {
+                            span: name.span(),
+                            text: new_name.text,
+                            raw: new_name.raw,
+                        }
+                    }
+                    AstPathPartKind::Regular(ident) => ident,
+                };
+
+                self.0.push_single_use(
+                    owner,
+                    visibility.clone(),
+                    name,
+                    AstBarePath {
+                        span: ast.span,
+                        parts: Arc::from(prefix.as_slice()),
+                    },
+                );
+            }
+            AstTreePathKind::Wild(span) => {
+                self.0.push_glob_use(
+                    owner,
+                    visibility.clone(),
+                    AstBarePath {
+                        span: *span,
+                        parts: Arc::from(prefix.as_slice()),
+                    },
+                );
+            }
+            AstTreePathKind::Tree(children) => {
+                for child in children.iter() {
+                    self.build_use_tree(owner, visibility, prefix, child);
+                }
+            }
+        }
+
+        prefix.truncate(old_len);
+    }
+
+    fn build_trait(&mut self, owner: BuilderDefId, ast: &AstItemTrait) {
+        let owner = self.0.push_child(
+            owner,
+            ast.name.span,
+            Some(BuilderVisibility::from_ast(owner, ast.base.vis.clone())),
+            DefIdDisamb::Trait {
+                name: ast.name.text,
+            },
+        );
+
+        self.build_impl_body(owner, &ast.body);
+    }
+
+    fn build_impl(&mut self, owner: BuilderDefId, ast: &AstItemImpl) {
+        let owner = self.0.push_child(
+            owner,
+            ast.base.span,
+            Some(BuilderVisibility::from_ast(owner, ast.base.vis.clone())),
+            // TODO: better disamb keys
+            DefIdDisamb::Impl {
+                of_trait: symbol!(""),
+                for_adt: symbol!(""),
+            },
+        );
+
+        self.build_impl_body(owner, &ast.body);
+    }
+
+    fn build_impl_body(&mut self, owner: BuilderDefId, ast: &AstImplLikeBody) {
+        for member in &ast.members {
+            match &member.kind {
+                AstImplLikeMemberKind::Fn(ast) => self.build_fn_def(owner, None, ast),
+                AstImplLikeMemberKind::Error(_)
+                | AstImplLikeMemberKind::TypeEquals(_, _)
+                | AstImplLikeMemberKind::TypeInherits(_, _) => {
+                    // (empty)
+                }
+            }
+        }
+    }
+
+    fn build_fn_item(&mut self, owner: BuilderDefId, ast: &AstItemFn) {
+        self.build_fn_def(
+            owner,
+            Some(BuilderVisibility::from_ast(owner, ast.base.vis.clone())),
+            &ast.def,
+        );
+    }
+
+    fn build_fn_def(
+        &mut self,
+        owner: BuilderDefId,
+        push_with_visibility: Option<BuilderVisibility>,
+        def_ast: &AstFnDef,
+    ) {
+        let def = self.0.push_child(
+            owner,
+            def_ast.name.span,
+            push_with_visibility,
+            DefIdDisamb::Trait {
+                name: def_ast.name.text,
+            },
+        );
+
+        if let Some(body) = &def_ast.body {
+            self.build_expr(def, body);
+        }
+    }
+
+    fn build_exprs<'b>(&mut self, owner: BuilderDefId, ast: impl IntoIterator<Item = &'b AstExpr>) {
+        for ast in ast {
+            self.build_expr(owner, ast);
+        }
+    }
+
+    fn build_expr(&mut self, owner: BuilderDefId, ast: &AstExpr) {
+        match &ast.kind {
+            AstExprKind::Array(elems) => {
+                self.build_exprs(owner, elems);
+            }
+            AstExprKind::Call(callee, args) => {
+                self.build_expr(owner, callee);
+                self.build_exprs(owner, args);
+            }
+            AstExprKind::GenericMethodCall {
+                target,
+                method: _,
+                generics: _,
+                args,
+            } => {
+                self.build_expr(owner, target);
+                self.build_exprs(owner, args);
+            }
+            AstExprKind::Paren(expr) => {
+                self.build_expr(owner, expr);
+            }
+            AstExprKind::Tuple(elems) => {
+                self.build_exprs(owner, elems);
+            }
+            AstExprKind::Binary(_op, lhs, rhs) => {
+                self.build_expr(owner, lhs);
+                self.build_expr(owner, rhs);
+            }
+            AstExprKind::Unary(_op, expr) => {
+                self.build_expr(owner, expr);
+            }
+            AstExprKind::Lit(_lit) => todo!(),
+            AstExprKind::Cast(expr, _ty) => {
+                self.build_expr(owner, expr);
+            }
+            AstExprKind::Use(expr) => {
+                self.build_expr(owner, expr);
+            }
+            AstExprKind::Let(_pat, expr, _span) => {
+                self.build_expr(owner, expr);
+            }
+            AstExprKind::If {
+                cond,
+                truthy,
+                falsy,
+            } => {
+                self.build_expr(owner, cond);
+                self.build_block(owner, truthy);
+                self.build_exprs(owner, falsy.as_deref());
+            }
+            AstExprKind::While {
+                cond,
+                block,
+                label: _,
+            } => {
+                self.build_expr(owner, cond);
+                self.build_block(owner, block);
+            }
+            AstExprKind::ForLoop {
+                pat: _,
+                iter,
+                body,
+                label: _,
+            } => {
+                self.build_expr(owner, iter);
+                self.build_block(owner, body);
+            }
+            AstExprKind::Loop(body, _label) => {
+                self.build_block(owner, body);
+            }
+            AstExprKind::Match(scrutinee, arms) => {
+                self.build_expr(owner, scrutinee);
+
+                for AstMatchArm {
+                    span: _,
+                    pat: _,
+                    guard,
+                    body,
+                } in arms
+                {
+                    self.build_exprs(owner, guard.as_deref());
+                    self.build_expr(owner, body);
+                }
+            }
+            AstExprKind::Block(block, _label) => {
+                self.build_block(owner, block);
+            }
+            AstExprKind::Assign(lhs, rhs) => {
+                self.build_expr(owner, lhs);
+                self.build_expr(owner, rhs);
+            }
+            AstExprKind::AssignOp(_op, lhs, rhs) => {
+                self.build_expr(owner, lhs);
+                self.build_expr(owner, rhs);
+            }
+            AstExprKind::Field(expr, _name) => {
+                self.build_expr(owner, expr);
+            }
+            AstExprKind::Index(expr, index) => {
+                self.build_expr(owner, expr);
+                self.build_expr(owner, index);
+            }
+            AstExprKind::Range(AstRangeExpr {
+                low,
+                high,
+                limits: _,
+            }) => {
+                self.build_exprs(owner, low.as_deref());
+                self.build_exprs(owner, high.as_deref());
+            }
+            AstExprKind::AddrOf(_muta, expr) => {
+                self.build_expr(owner, expr);
+            }
+            AstExprKind::Break(_label, expr) => {
+                self.build_exprs(owner, expr.as_deref());
+            }
+            AstExprKind::Return(expr) => {
+                self.build_exprs(owner, expr.as_deref());
+            }
+            AstExprKind::Struct(_path, fields, rest) => {
+                self.build_exprs(
+                    owner,
+                    fields
+                        .iter()
+                        .flat_map(|AstExprField { name: _, expr }| expr.as_deref()),
+                );
+
+                match rest {
+                    AstStructRest::Base(expr) => {
+                        self.build_expr(owner, expr);
+                    }
+                    AstStructRest::Rest(_) | AstStructRest::None => {
+                        // (empty)
+                    }
+                }
+            }
+            AstExprKind::Error(_)
+            | AstExprKind::Underscore
+            | AstExprKind::Path(_)
+            | AstExprKind::Continue(_) => {
+                // (empty)
+            }
+        }
+    }
+
+    fn build_block(&mut self, owner: BuilderDefId, ast: &AstBlock) {
+        let owner = self
+            .0
+            .push_child(owner, ast.span, None, DefIdDisamb::BlockScope);
+
+        for stmt in &ast.stmts {
+            match &stmt.kind {
+                AstStmtKind::Expr(expr) => {
+                    self.build_expr(owner, expr);
+                }
+                AstStmtKind::Let(AstStmtLet {
+                    pat: _,
+                    ascription: _,
+                    init,
+                    else_clause,
+                }) => {
+                    self.build_exprs(owner, init.as_deref());
+
+                    if let Some(else_clause) = else_clause {
+                        self.build_block(owner, else_clause);
+                    }
+                }
+                AstStmtKind::Item(item) => {
+                    self.build_item(owner, item);
+                }
+            }
+        }
+    }
+
+    fn build_struct_item(&mut self, owner: BuilderDefId, ast: &AstItemStruct) {
+        let def = self.0.push_child(
+            owner,
+            ast.name.span,
+            Some(BuilderVisibility::from_ast(owner, ast.base.vis.clone())),
+            DefIdDisamb::Struct {
+                name: ast.name.text,
+            },
+        );
+    }
+
+    fn build_enum_item(&mut self, owner: BuilderDefId, ast: &AstItemEnum) {
+        let enum_def = self.0.push_child(
+            owner,
+            ast.name.span,
+            Some(BuilderVisibility::from_ast(owner, ast.base.vis.clone())),
+            DefIdDisamb::Enum {
+                name: ast.name.text,
+            },
+        );
+
+        for variant in &ast.variants {
+            let variant_def = self.0.push_child(
+                enum_def,
+                variant.name.span,
+                Some(BuilderVisibility::Pub),
+                DefIdDisamb::EnumVariant {
+                    name: variant.name.text,
+                },
+            );
+        }
+    }
+
+    fn build_type_alias_item(&mut self, owner: BuilderDefId, ast: &AstItemTypeAlias) {
+        let owner = self.0.push_child(
+            owner,
+            ast.name.span,
+            Some(BuilderVisibility::from_ast(owner, ast.base.vis.clone())),
+            DefIdDisamb::TypeAlias {
+                name: ast.name.text,
+            },
+        );
+    }
 }

@@ -92,7 +92,7 @@ impl fmt::Debug for DefId {
                             | DefIdDisamb::Fn { name }
                             | DefIdDisamb::TypeAlias { name } => write!(f, "{name}"),
                             DefIdDisamb::Impl { .. } => write!(f, "impl"),
-                            DefIdDisamb::BlockScope { idx } => write!(f, "scope#{idx}"),
+                            DefIdDisamb::BlockScope => write!(f, "scope"),
                             DefIdDisamb::ModuleRoot | DefIdDisamb::PreludeRoot => unreachable!(),
                         })
                     }),
@@ -122,7 +122,7 @@ pub enum DefIdDisamb {
     Fn { name: Symbol },
     TypeAlias { name: Symbol },
     Impl { of_trait: Symbol, for_adt: Symbol },
-    BlockScope { idx: u32 },
+    BlockScope,
 }
 
 impl DefIdDisamb {
