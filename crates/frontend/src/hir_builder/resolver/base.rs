@@ -3,7 +3,7 @@ use crate::{
     base::{HardDiag, HasSpan, LeafDiag, Span, Symbol},
     syntax::{
         ast::AstPathPart,
-        defs2::{DefIdDisamb, DefIdKind, DefLink, DefSingleChild, Visibility},
+        defs2::{DefIdDisamb, DefKind, DefLink, DefSingleChild, Visibility},
     },
     utils::mem::Handle,
 };
@@ -26,7 +26,7 @@ pub trait BaseModuleTree {
 
     fn prelude_root(&mut self, def: Self::Def) -> Self::Def;
 
-    fn kind(&mut self, def: Self::Def) -> DefIdKind {
+    fn kind(&mut self, def: Self::Def) -> DefKind {
         self.disamb(def).kind()
     }
 

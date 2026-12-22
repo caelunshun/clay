@@ -34,13 +34,18 @@ pub fn resolve_ast_to_crate(
         let mut builder = ModuleTreeBuilder::new(s);
         let module_root = module_root.ast(s.db());
 
-        DefBuildCtxt(&mut builder).build_mod_children(BuilderDefId::ROOT, module_root);
+        DefBuildCtxt {
+            builder: &mut builder,
+        }
+        .build_mod_children(BuilderDefId::ROOT, module_root);
 
         builder.finish(crate_name)
     })
 }
 
-struct DefBuildCtxt<'a, 'sess>(&'a mut ModuleTreeBuilder<'sess>);
+struct DefBuildCtxt<'a, 'sess> {
+    builder: &'a mut ModuleTreeBuilder<'sess>,
+}
 
 impl<'a, 'sess> DefBuildCtxt<'a, 'sess> {
     fn build_mod_children(&mut self, owner: BuilderDefId, ast: &AstItemModuleContents) {
@@ -66,7 +71,7 @@ impl<'a, 'sess> DefBuildCtxt<'a, 'sess> {
     }
 
     fn build_mod(&mut self, owner: BuilderDefId, ast: &AstItemModule) {
-        let owner = self.0.push_child(
+        let owner = self.builder.push_child(
             owner,
             ast.name.span,
             Some(BuilderVisibility::from_ast(owner, ast.base.vis.clone())),
@@ -137,7 +142,7 @@ impl<'a, 'sess> DefBuildCtxt<'a, 'sess> {
                     AstPathPartKind::Regular(ident) => ident,
                 };
 
-                self.0.push_single_use(
+                self.builder.push_single_use(
                     owner,
                     visibility.clone(),
                     name,
@@ -148,7 +153,7 @@ impl<'a, 'sess> DefBuildCtxt<'a, 'sess> {
                 );
             }
             AstTreePathKind::Wild(span) => {
-                self.0.push_glob_use(
+                self.builder.push_glob_use(
                     owner,
                     visibility.clone(),
                     AstBarePath {
@@ -168,7 +173,7 @@ impl<'a, 'sess> DefBuildCtxt<'a, 'sess> {
     }
 
     fn build_trait(&mut self, owner: BuilderDefId, ast: &AstItemTrait) {
-        let owner = self.0.push_child(
+        let owner = self.builder.push_child(
             owner,
             ast.name.span,
             Some(BuilderVisibility::from_ast(owner, ast.base.vis.clone())),
@@ -181,7 +186,7 @@ impl<'a, 'sess> DefBuildCtxt<'a, 'sess> {
     }
 
     fn build_impl(&mut self, owner: BuilderDefId, ast: &AstItemImpl) {
-        let owner = self.0.push_child(
+        let owner = self.builder.push_child(
             owner,
             ast.base.span,
             Some(BuilderVisibility::from_ast(owner, ast.base.vis.clone())),
@@ -222,7 +227,7 @@ impl<'a, 'sess> DefBuildCtxt<'a, 'sess> {
         push_with_visibility: Option<BuilderVisibility>,
         def_ast: &AstFnDef,
     ) {
-        let def = self.0.push_child(
+        let def = self.builder.push_child(
             owner,
             def_ast.name.span,
             push_with_visibility,
@@ -389,7 +394,7 @@ impl<'a, 'sess> DefBuildCtxt<'a, 'sess> {
 
     fn build_block(&mut self, owner: BuilderDefId, ast: &AstBlock) {
         let owner = self
-            .0
+            .builder
             .push_child(owner, ast.span, None, DefIdDisamb::BlockScope);
 
         for stmt in &ast.stmts {
@@ -417,7 +422,7 @@ impl<'a, 'sess> DefBuildCtxt<'a, 'sess> {
     }
 
     fn build_struct_item(&mut self, owner: BuilderDefId, ast: &AstItemStruct) {
-        let def = self.0.push_child(
+        let def = self.builder.push_child(
             owner,
             ast.name.span,
             Some(BuilderVisibility::from_ast(owner, ast.base.vis.clone())),
@@ -428,7 +433,7 @@ impl<'a, 'sess> DefBuildCtxt<'a, 'sess> {
     }
 
     fn build_enum_item(&mut self, owner: BuilderDefId, ast: &AstItemEnum) {
-        let enum_def = self.0.push_child(
+        let enum_def = self.builder.push_child(
             owner,
             ast.name.span,
             Some(BuilderVisibility::from_ast(owner, ast.base.vis.clone())),
@@ -438,7 +443,7 @@ impl<'a, 'sess> DefBuildCtxt<'a, 'sess> {
         );
 
         for variant in &ast.variants {
-            let variant_def = self.0.push_child(
+            let variant_def = self.builder.push_child(
                 enum_def,
                 variant.name.span,
                 Some(BuilderVisibility::Pub),
@@ -450,7 +455,7 @@ impl<'a, 'sess> DefBuildCtxt<'a, 'sess> {
     }
 
     fn build_type_alias_item(&mut self, owner: BuilderDefId, ast: &AstItemTypeAlias) {
-        let owner = self.0.push_child(
+        let owner = self.builder.push_child(
             owner,
             ast.name.span,
             Some(BuilderVisibility::from_ast(owner, ast.base.vis.clone())),

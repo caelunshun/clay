@@ -9,6 +9,8 @@ use clay_core::FastIndexMap;
 use salsa::Database;
 use std::fmt;
 
+// === DefId === //
+
 #[salsa::tracked(no_lifetime)]
 pub struct CrateId {
     #[returns(copy)]
@@ -102,6 +104,16 @@ impl fmt::Debug for DefId {
     }
 }
 
+impl DefId {
+    pub fn kind(self, s: &Session) -> DefKind {
+        self.disamb(s.db()).kind()
+    }
+
+    pub fn typed(self, s: &Session) -> TypedDefId {
+        TypedDefId::new(s, self)
+    }
+}
+
 #[salsa::tracked]
 impl DefId {
     #[salsa::tracked(returns(copy))]
@@ -142,70 +154,19 @@ impl DefIdDisamb {
         }
     }
 
-    pub fn kind(self) -> DefIdKind {
+    pub fn kind(self) -> DefKind {
         match self {
             DefIdDisamb::ModuleRoot | DefIdDisamb::PreludeRoot | DefIdDisamb::Module { .. } => {
-                DefIdKind::Module
+                DefKind::Module
             }
-            DefIdDisamb::Trait { .. } => DefIdKind::Trait,
-            DefIdDisamb::Struct { .. } => DefIdKind::Struct,
-            DefIdDisamb::Enum { .. } => DefIdKind::Enum,
-            DefIdDisamb::EnumVariant { .. } => DefIdKind::EnumVariant,
-            DefIdDisamb::Fn { .. } => DefIdKind::Fn,
-            DefIdDisamb::TypeAlias { .. } => DefIdKind::TypeAlias,
-            DefIdDisamb::Impl { .. } => DefIdKind::Impl,
-            DefIdDisamb::BlockScope { .. } => DefIdKind::BlockScope,
-        }
-    }
-}
-
-#[derive(Debug, Copy, Clone)]
-pub enum DefIdKind {
-    Module,
-    Trait,
-    Struct,
-    Enum,
-    EnumVariant,
-    Fn,
-    TypeAlias,
-    Impl,
-    BlockScope,
-}
-
-impl DefIdKind {
-    pub fn is_module(self) -> bool {
-        matches!(self, DefIdKind::Module)
-    }
-
-    pub fn can_be_glob_imported(self) -> bool {
-        matches!(self, DefIdKind::Module | DefIdKind::Enum)
-    }
-
-    pub fn bare_what(self) -> Symbol {
-        match self {
-            DefIdKind::Module => symbol!("module"),
-            DefIdKind::Trait => symbol!("trait"),
-            DefIdKind::Struct => symbol!("struct"),
-            DefIdKind::Enum => symbol!("enum"),
-            DefIdKind::EnumVariant => symbol!("enum variant"),
-            DefIdKind::Fn => symbol!("function"),
-            DefIdKind::TypeAlias => symbol!("type"),
-            DefIdKind::Impl => symbol!("impl"),
-            DefIdKind::BlockScope => symbol!("block scope"),
-        }
-    }
-
-    pub fn a_what(self) -> Symbol {
-        match self {
-            DefIdKind::Module => symbol!("a module"),
-            DefIdKind::Trait => symbol!("a trait"),
-            DefIdKind::Struct => symbol!("a struct"),
-            DefIdKind::Enum => symbol!("an enum"),
-            DefIdKind::EnumVariant => symbol!("an enum variant"),
-            DefIdKind::Fn => symbol!("a function"),
-            DefIdKind::TypeAlias => symbol!("a type"),
-            DefIdKind::Impl => symbol!("an impl"),
-            DefIdKind::BlockScope => symbol!("a block scope"),
+            DefIdDisamb::Trait { .. } => DefKind::Trait,
+            DefIdDisamb::Struct { .. } => DefKind::Struct,
+            DefIdDisamb::Enum { .. } => DefKind::Enum,
+            DefIdDisamb::EnumVariant { .. } => DefKind::EnumVariant,
+            DefIdDisamb::Fn { .. } => DefKind::Fn,
+            DefIdDisamb::TypeAlias { .. } => DefKind::TypeAlias,
+            DefIdDisamb::Impl { .. } => DefKind::Impl,
+            DefIdDisamb::BlockScope { .. } => DefKind::BlockScope,
         }
     }
 }
@@ -259,6 +220,157 @@ impl<R> Visibility<R> {
         match self {
             Visibility::Pub => Visibility::Pub,
             Visibility::PubIn(target) => Visibility::PubIn(f(target)),
+        }
+    }
+}
+
+// === DefKind === //
+
+macro_rules! define_kinds {
+    ($($name:ident),*$(,)?) => {
+        #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+        pub enum DefKind {
+            $($name),*
+        }
+
+        paste::paste! {
+            #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+            pub enum TypedDefId {
+                $($name([<$name Id>]),)*
+            }
+
+            $(
+                impl From<[<$name Id>]> for TypedDefId {
+                    fn from(value: [<$name Id>]) -> Self {
+                        Self::$name(value)
+                    }
+                }
+            )*
+
+            impl TypedDefId {
+                pub fn new(s: &Session, id: DefId) -> Self {
+                    Self::from_parts(id.kind(s), id)
+                }
+
+                pub const fn from_parts(kind: DefKind, id: DefId) -> Self {
+                    match kind {
+                        $(DefKind::$name => Self::$name([<$name Id>]::new_unchecked(id)),)*
+                    }
+                }
+
+                pub const fn raw(self) -> DefId {
+                    match self {
+                        $(Self::$name(v) => v.raw(),)*
+                    }
+                }
+
+                pub const fn kind(self) -> DefKind {
+                    match self {
+                        $(Self::$name(_) => DefKind::$name,)*
+                    }
+                }
+
+                $(
+                    pub const fn [< as_ $name:lower>](self) -> Option<[<$name Id>]> {
+                        match self {
+                            Self::$name(v) => Some(v),
+                            _ => None,
+                        }
+                    }
+
+                    #[track_caller]
+                    pub fn [< expect_ $name:lower>](self) -> [<$name Id>] {
+                        self.[< as_ $name:lower>]().unwrap_or_else(|| panic!("{:?} is {}", self.raw(), self.kind().a_what()))
+                    }
+                )*
+            }
+
+            impl DefId {$(
+                pub fn [< as_ $name:lower>](self, s: &Session) -> Option<[<$name Id>]> {
+                    self.typed(s).[< as_ $name:lower>]()
+                }
+
+                #[track_caller]
+                pub fn [< expect_ $name:lower>](self, s: &Session) -> [<$name Id>] {
+                    self.[< as_ $name:lower>](s).unwrap_or_else(|| panic!("{:?} is {}", self, self.kind(s).a_what()))
+                }
+            )*}
+
+            $(
+                #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+                pub struct [<$name Id>](DefId);
+
+                impl [<$name Id>] {
+                    pub const KIND: DefKind = DefKind::$name;
+
+                    pub fn new(s: &Session, id: DefId) -> Self {
+                        assert_eq!(id.kind(s), Self::KIND);
+                        Self(id)
+                    }
+
+                    pub const fn new_unchecked(id: DefId) -> Self {
+                        Self(id)
+                    }
+
+                    pub const fn any_type(self) -> TypedDefId {
+                        TypedDefId::$name(self)
+                    }
+
+                    pub const fn raw(self) -> DefId {
+                        self.0
+                    }
+                }
+            )*
+        }
+    };
+}
+
+define_kinds! {
+    Module,
+    Trait,
+    Struct,
+    Enum,
+    EnumVariant,
+    Fn,
+    TypeAlias,
+    Impl,
+    BlockScope,
+}
+
+impl DefKind {
+    pub fn is_module(self) -> bool {
+        matches!(self, DefKind::Module)
+    }
+
+    pub fn can_be_glob_imported(self) -> bool {
+        matches!(self, DefKind::Module | DefKind::Enum)
+    }
+
+    pub fn bare_what(self) -> Symbol {
+        match self {
+            DefKind::Module => symbol!("module"),
+            DefKind::Trait => symbol!("trait"),
+            DefKind::Struct => symbol!("struct"),
+            DefKind::Enum => symbol!("enum"),
+            DefKind::EnumVariant => symbol!("enum variant"),
+            DefKind::Fn => symbol!("function"),
+            DefKind::TypeAlias => symbol!("type"),
+            DefKind::Impl => symbol!("impl"),
+            DefKind::BlockScope => symbol!("block scope"),
+        }
+    }
+
+    pub fn a_what(self) -> Symbol {
+        match self {
+            DefKind::Module => symbol!("a module"),
+            DefKind::Trait => symbol!("a trait"),
+            DefKind::Struct => symbol!("a struct"),
+            DefKind::Enum => symbol!("an enum"),
+            DefKind::EnumVariant => symbol!("an enum variant"),
+            DefKind::Fn => symbol!("a function"),
+            DefKind::TypeAlias => symbol!("a type"),
+            DefKind::Impl => symbol!("an impl"),
+            DefKind::BlockScope => symbol!("a block scope"),
         }
     }
 }
