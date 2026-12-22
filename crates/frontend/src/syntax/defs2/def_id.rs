@@ -271,7 +271,7 @@ macro_rules! define_kinds {
                 }
 
                 $(
-                    pub const fn [< as_ $name:lower>](self) -> Option<[<$name Id>]> {
+                    pub const fn [< as_ $name:snake>](self) -> Option<[<$name Id>]> {
                         match self {
                             Self::$name(v) => Some(v),
                             _ => None,
@@ -279,20 +279,20 @@ macro_rules! define_kinds {
                     }
 
                     #[track_caller]
-                    pub fn [< expect_ $name:lower>](self) -> [<$name Id>] {
-                        self.[< as_ $name:lower>]().unwrap_or_else(|| panic!("{:?} is {}", self.raw(), self.kind().a_what()))
+                    pub fn [< expect_ $name:snake>](self) -> [<$name Id>] {
+                        self.[< as_ $name:snake>]().unwrap_or_else(|| panic!("{:?} is {}", self.raw(), self.kind().a_what()))
                     }
                 )*
             }
 
             impl DefId {$(
-                pub fn [< as_ $name:lower>](self, s: &Session) -> Option<[<$name Id>]> {
-                    self.typed(s).[< as_ $name:lower>]()
+                pub fn [< as_ $name:snake>](self, s: &Session) -> Option<[<$name Id>]> {
+                    self.typed(s).[< as_ $name:snake>]()
                 }
 
                 #[track_caller]
-                pub fn [< expect_ $name:lower>](self, s: &Session) -> [<$name Id>] {
-                    self.[< as_ $name:lower>](s).unwrap_or_else(|| panic!("{:?} is {}", self, self.kind(s).a_what()))
+                pub fn [< expect_ $name:snake>](self, s: &Session) -> [<$name Id>] {
+                    self.[< as_ $name:snake>](s).unwrap_or_else(|| panic!("{:?} is {}", self, self.kind(s).a_what()))
                 }
             )*}
 

@@ -25,6 +25,7 @@ petgraph.workspace = true
 salsa.workspace = true
 scopeguard.workspace = true
 slotmap.workspace = true
+smallbox = "0.8.9"
 smallvec.workspace = true
 termcolor.workspace = true
 thiserror.workspace = true
