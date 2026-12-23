@@ -101,6 +101,10 @@ impl AstPathPart {
         self.raw
     }
 
+    pub fn raw_mut(&mut self) -> &mut Ident {
+        &mut self.raw
+    }
+
     pub fn kind(self) -> AstPathPartKind {
         if self.raw.matches_kw(kw!("crate")) {
             return AstPathPartKind::Keyword(self.raw.span, AstPathPartKw::Crate);

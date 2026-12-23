@@ -278,7 +278,6 @@ macro_rules! define_kinds {
                         }
                     }
 
-                    #[track_caller]
                     pub fn [< expect_ $name:snake>](self) -> [<$name Id>] {
                         self.[< as_ $name:snake>]().unwrap_or_else(|| panic!("{:?} is {}", self.raw(), self.kind().a_what()))
                     }
@@ -304,8 +303,18 @@ macro_rules! define_kinds {
                     pub const KIND: DefKind = DefKind::$name;
 
                     pub fn new(s: &Session, id: DefId) -> Self {
-                        assert_eq!(id.kind(s), Self::KIND);
-                        Self(id)
+                        let real_kind = id.kind(s);
+
+                        if real_kind != Self::KIND {
+                            panic!("{id:?} is {}", real_kind.a_what());
+                        }
+
+                        Self::new_unchecked(id)
+                    }
+
+                    pub fn try_new(s: &Session, id: DefId) -> Option<Self> {
+                        let real_kind = id.kind(s);
+                        (real_kind == Self::KIND).then_some(Self::new_unchecked(id))
                     }
 
                     pub const fn new_unchecked(id: DefId) -> Self {

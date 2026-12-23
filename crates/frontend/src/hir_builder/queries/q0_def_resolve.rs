@@ -4,14 +4,14 @@ use crate::{
     symbol,
     syntax::{
         ast::{
-            AstBarePath, AstBlock, AstEnumVariant, AstExpr, AstExprField, AstExprKind, AstFnDef,
-            AstImplLikeBody, AstImplLikeMemberKind, AstItem, AstItemEnum, AstItemFn, AstItemImpl,
-            AstItemModule, AstItemModuleContents, AstItemStruct, AstItemTrait, AstItemTypeAlias,
-            AstItemUse, AstMatchArm, AstPathPart, AstPathPartKind, AstPathPartKw, AstRangeExpr,
-            AstStmtKind, AstStmtLet, AstStructRest, AstTreePath, AstTreePathKind, AstVisibility,
-            Ident,
+            AstBarePath, AstBlock, AstExpr, AstExprField, AstExprKind, AstFnDef, AstImplLikeBody,
+            AstImplLikeMemberKind, AstItem, AstItemEnum, AstItemFn, AstItemImpl, AstItemModule,
+            AstItemModuleContents, AstItemStruct, AstItemTrait, AstItemTypeAlias, AstItemUse,
+            AstMatchArm, AstPathPart, AstPathPartKind, AstPathPartKw, AstRangeExpr, AstStmtKind,
+            AstStmtLet, AstStructRest, AstTreePath, AstTreePathKind, AstVisibility, Ident,
         },
-        defs2::{CrateId, DefId, DefIdDisamb, EnumVariantId, TypeAliasId},
+        defs2::{CrateId, DefId, DefIdDisamb, EnumId, EnumVariantId, StructId, TypeAliasId},
+        types::AdtEnumVariantIdx,
     },
 };
 use balsa::Session;
@@ -22,13 +22,25 @@ use std::sync::Arc;
 // === AST specify queries === //
 
 #[salsa::tracked(specify)]
-pub fn ast_for_type_alias(db: &dyn Database, id: TypeAliasId) -> AstItemTypeAlias {
+pub fn ast_for_struct(db: &dyn Database, id: StructId) -> AstItemStruct {
     _ = (db, id);
     unreachable!("never initialized");
 }
 
 #[salsa::tracked(specify)]
-pub fn ast_for_enum_variant(db: &dyn Database, id: EnumVariantId) -> AstEnumVariant {
+pub fn ast_for_enum(db: &dyn Database, id: EnumId) -> AstItemEnum {
+    _ = (db, id);
+    unreachable!("never initialized");
+}
+
+#[salsa::tracked(specify)]
+pub fn index_of_enum_variant(db: &dyn Database, id: EnumVariantId) -> AdtEnumVariantIdx {
+    _ = (db, id);
+    unreachable!("never initialized");
+}
+
+#[salsa::tracked(specify)]
+pub fn ast_for_type_alias(db: &dyn Database, id: TypeAliasId) -> AstItemTypeAlias {
     _ = (db, id);
     unreachable!("never initialized");
 }
@@ -481,7 +493,7 @@ impl<'ast, 'sess> DefBuildCtxt<'ast, 'sess> {
     }
 
     pub fn build_struct_item(&mut self, owner: BuilderDefId, ast: &'ast AstItemStruct) {
-        let def = self.builder.push_child(
+        let owner = self.builder.push_child(
             owner,
             ast.name.span,
             Some(BuilderVisibility::from_ast(owner, ast.base.vis.clone())),
@@ -489,10 +501,14 @@ impl<'ast, 'sess> DefBuildCtxt<'ast, 'sess> {
                 name: ast.name.text,
             },
         );
+
+        self.queue_specify(owner, |s, id| {
+            ast_for_struct::specify(s.db(), id.expect_struct(s), ast.clone());
+        });
     }
 
     pub fn build_enum_item(&mut self, owner: BuilderDefId, ast: &'ast AstItemEnum) {
-        let enum_def = self.builder.push_child(
+        let owner = self.builder.push_child(
             owner,
             ast.name.span,
             Some(BuilderVisibility::from_ast(owner, ast.base.vis.clone())),
@@ -501,9 +517,13 @@ impl<'ast, 'sess> DefBuildCtxt<'ast, 'sess> {
             },
         );
 
-        for variant in &ast.variants {
+        self.queue_specify(owner, |s, id| {
+            ast_for_enum::specify(s.db(), id.expect_enum(s), ast.clone());
+        });
+
+        for (idx, variant) in ast.variants.iter().enumerate() {
             let variant_def = self.builder.push_child(
-                enum_def,
+                owner,
                 variant.name.span,
                 Some(BuilderVisibility::Pub),
                 DefIdDisamb::EnumVariant {
@@ -511,8 +531,12 @@ impl<'ast, 'sess> DefBuildCtxt<'ast, 'sess> {
                 },
             );
 
-            self.queue_specify(variant_def, |s, id| {
-                ast_for_enum_variant::specify(s.db(), id.expect_enum_variant(s), variant.clone());
+            self.queue_specify(variant_def, move |s, id| {
+                index_of_enum_variant::specify(
+                    s.db(),
+                    id.expect_enum_variant(s),
+                    AdtEnumVariantIdx::from_usize(idx),
+                );
             });
         }
     }
