@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, EnsureDurable as _, HardDiag, LeafDiag, Span, Symbol},
+    base::{Diag, HardDiag, LeafDiag, Span, Symbol},
     bool_enum,
     hir_builder::resolver::{
         BaseModuleTree, FrozenModuleTree, PathModuleTree, VisibilityModuleTree,
@@ -383,7 +383,8 @@ impl<'sess> ModuleTreeBuilder<'sess> {
                 frozen_def.span(db),
                 builder_def
                     .span
-                    .ensure_durable(frozen_def.as_id().as_bits()),
+                    .durable(frozen_def.as_id().as_bits())
+                    .erased(),
             );
 
             frozen_def_map.push(frozen_def);
@@ -397,7 +398,11 @@ impl<'sess> ModuleTreeBuilder<'sess> {
                     .single_children
                     .iter()
                     .filter_map(|(&name, child)| {
-                        let span = child.name.span.ensure_durable(frozen_def.as_id().as_bits());
+                        let span = child
+                            .name
+                            .span
+                            .durable(frozen_def.as_id().as_bits())
+                            .erased();
                         let target = child.target.unwrap_resolved()?.as_frozen(&frozen_def_map);
                         let visibility = child
                             .visibility
@@ -425,7 +430,7 @@ impl<'sess> ModuleTreeBuilder<'sess> {
                     .glob_children
                     .iter()
                     .filter_map(|child| {
-                        let span = child.span.ensure_durable(frozen_def.as_id().as_bits());
+                        let span = child.span.durable(frozen_def.as_id().as_bits()).erased();
                         let target = child.target.unwrap_resolved()?.as_frozen(&frozen_def_map);
                         let visibility = child
                             .visibility

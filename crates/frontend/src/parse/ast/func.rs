@@ -23,10 +23,10 @@ use crate::{
     syntax::ast::{
         AstAssignOpKind, AstBinOpKind, AstBinOpSpanned, AstBindingMode, AstBlock, AstBoolLit,
         AstExpr, AstExprField, AstExprKind, AstExprPath, AstExprPathKind, AstFnArg, AstFnDef,
-        AstGenericParam, AstGenericParamKind, AstLit, AstMatchArm, AstOptMutability, AstPat,
-        AstPatField, AstPatFieldKind, AstPatKind, AstPatStructRest, AstQualification, AstRangeExpr,
-        AstRangeLimits, AstStmt, AstStmtKind, AstStmtLet, AstStructRest, AstTy, AstTyKind,
-        AstUnOpKind, GroupDelimiter, Ident, Lifetime,
+        AstGenericParam, AstGenericParamKind, AstItemInStmt, AstLit, AstMatchArm, AstOptMutability,
+        AstPat, AstPatField, AstPatFieldKind, AstPatKind, AstPatStructRest, AstQualification,
+        AstRangeExpr, AstRangeLimits, AstStmt, AstStmtKind, AstStmtLet, AstStructRest, AstTy,
+        AstTyKind, AstUnOpKind, GroupDelimiter, Ident, Lifetime,
     },
 };
 use balsa::Session;
@@ -1135,7 +1135,7 @@ fn parse_block(p: P) -> AstBlock {
             if let Some(item) = parse_item(p, Vec::new()) {
                 stmts.push(AstStmt {
                     span: item.base().span,
-                    kind: AstStmtKind::Item(Box::new(item)),
+                    kind: AstStmtKind::Item(AstItemInStmt::Present(Box::new(item))),
                 });
 
                 continue 'stmt;

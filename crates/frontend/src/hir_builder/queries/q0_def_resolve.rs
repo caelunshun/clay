@@ -1,25 +1,31 @@
 use crate::{
-    base::{Diag, HasSpan as _, Symbol},
+    base::{Diag, HasSpan as _, Span, Symbol},
     hir_builder::resolver::{BuilderDefId, BuilderVisibility, ModuleTreeBuilder},
     symbol,
     syntax::{
         ast::{
-            AstBarePath, AstBlock, AstExpr, AstExprField, AstExprKind, AstFnDef, AstImplLikeBody,
-            AstImplLikeMemberKind, AstItem, AstItemEnum, AstItemFn, AstItemImpl, AstItemModule,
-            AstItemModuleContents, AstItemStruct, AstItemTrait, AstItemTypeAlias, AstItemUse,
-            AstMatchArm, AstPathPart, AstPathPartKind, AstPathPartKw, AstRangeExpr, AstStmtKind,
-            AstStmtLet, AstStructRest, AstTreePath, AstTreePathKind, AstVisibility, Ident,
+            AstBarePath, AstFnDef, AstImplLikeBody, AstImplLikeMemberKind, AstItem, AstItemEnum,
+            AstItemFn, AstItemImpl, AstItemInStmt, AstItemModule, AstItemModuleContents,
+            AstItemStruct, AstItemTrait, AstItemTypeAlias, AstItemUse, AstPathPart,
+            AstPathPartKind, AstPathPartKw, AstTreePath, AstTreePathKind, AstVisibility,
+            AstVisitorFunc, AstVisitorItem, AstVisitorSignature, AstVisitorToken, Ident,
         },
-        defs2::{CrateId, DefId, DefIdDisamb, EnumId, EnumVariantId, StructId, TypeAliasId},
+        defs2::{CrateId, DefId, DefIdDisamb, EnumId, EnumVariantId, FnId, StructId, TypeAliasId},
         types::AdtEnumVariantIdx,
     },
 };
 use balsa::Session;
-use salsa::Database;
+use salsa::{AsId, Database};
 use smallbox::SmallBox;
-use std::sync::Arc;
+use std::{convert::Infallible, mem, ops::ControlFlow, sync::Arc};
 
 // === AST specify queries === //
+
+#[salsa::tracked(specify)]
+pub fn ast_for_fn(db: &dyn Database, id: FnId) -> AstFnDef {
+    _ = (db, id);
+    unreachable!("never initialized");
+}
 
 #[salsa::tracked(specify)]
 pub fn ast_for_struct(db: &dyn Database, id: StructId) -> AstItemStruct {
@@ -61,7 +67,7 @@ pub fn resolve_ast_to_crate(
     module_root: AstModuleNoEqWrapper,
 ) -> CrateId {
     Session::acquire(db, |s| {
-        let module_root = module_root.ast(s.db());
+        let module_root = module_root.ast(s.db()).clone();
 
         let mut ctxt = DefBuildCtxt::new(s);
         ctxt.build_mod_children(BuilderDefId::ROOT, module_root);
@@ -69,15 +75,12 @@ pub fn resolve_ast_to_crate(
     })
 }
 
-pub struct DefBuildCtxt<'ast, 'sess>
-where
-    'ast: 'sess,
-{
+pub struct DefBuildCtxt<'sess> {
     builder: ModuleTreeBuilder<'sess>,
-    specify_queue: Vec<SmallBox<dyn 'ast + FnMut(&'sess Session, &[DefId]), [usize; 3]>>,
+    specify_queue: Vec<SmallBox<dyn 'sess + FnMut(&'sess Session, &[DefId]), [usize; 3]>>,
 }
 
-impl<'ast, 'sess> DefBuildCtxt<'ast, 'sess> {
+impl<'sess> DefBuildCtxt<'sess> {
     pub fn new(s: &'sess Session) -> Self {
         Self {
             builder: ModuleTreeBuilder::new(s),
@@ -92,7 +95,7 @@ impl<'ast, 'sess> DefBuildCtxt<'ast, 'sess> {
     pub fn queue_specify(
         &mut self,
         target: BuilderDefId,
-        task: impl 'ast + FnOnce(&Session, DefId),
+        task: impl 'sess + FnOnce(&Session, DefId),
     ) {
         let mut task = Some(task);
 
@@ -115,13 +118,13 @@ impl<'ast, 'sess> DefBuildCtxt<'ast, 'sess> {
         krate
     }
 
-    pub fn build_mod_children(&mut self, owner: BuilderDefId, ast: &'ast AstItemModuleContents) {
-        for item in &ast.items {
+    pub fn build_mod_children(&mut self, owner: BuilderDefId, ast: AstItemModuleContents) {
+        for item in ast.items {
             self.build_item(owner, item);
         }
     }
 
-    pub fn build_item(&mut self, owner: BuilderDefId, ast: &'ast AstItem) {
+    pub fn build_item(&mut self, owner: BuilderDefId, ast: AstItem) {
         match ast {
             AstItem::Mod(ast) => self.build_mod(owner, ast),
             AstItem::Use(ast) => self.build_use(owner, ast),
@@ -137,7 +140,7 @@ impl<'ast, 'sess> DefBuildCtxt<'ast, 'sess> {
         }
     }
 
-    pub fn build_mod(&mut self, owner: BuilderDefId, ast: &'ast AstItemModule) {
+    pub fn build_mod(&mut self, owner: BuilderDefId, ast: AstItemModule) {
         let owner = self.builder.push_child(
             owner,
             ast.name.span,
@@ -147,19 +150,19 @@ impl<'ast, 'sess> DefBuildCtxt<'ast, 'sess> {
             },
         );
 
-        self.build_mod_children(owner, ast.contents.as_ref().expect("never completed?"));
+        self.build_mod_children(owner, ast.contents.expect("never completed?"));
     }
 
-    pub fn build_use(&mut self, owner: BuilderDefId, ast: &'ast AstItemUse) {
-        self.build_use_tree(owner, &ast.base.vis, &mut Vec::new(), &ast.path);
+    pub fn build_use(&mut self, owner: BuilderDefId, ast: AstItemUse) {
+        self.build_use_tree(owner, &ast.base.vis, &ast.path, &mut Vec::new());
     }
 
     pub fn build_use_tree(
         &mut self,
         owner: BuilderDefId,
-        visibility: &'ast AstVisibility,
+        visibility: &AstVisibility,
+        ast: &AstTreePath,
         prefix: &mut Vec<AstPathPart>,
-        ast: &'ast AstTreePath,
     ) {
         let old_len = prefix.len();
         prefix.extend_from_slice(&ast.base);
@@ -231,7 +234,7 @@ impl<'ast, 'sess> DefBuildCtxt<'ast, 'sess> {
             }
             AstTreePathKind::Tree(children) => {
                 for child in children.iter() {
-                    self.build_use_tree(owner, visibility, prefix, child);
+                    self.build_use_tree(owner, visibility, child, prefix);
                 }
             }
         }
@@ -239,7 +242,7 @@ impl<'ast, 'sess> DefBuildCtxt<'ast, 'sess> {
         prefix.truncate(old_len);
     }
 
-    pub fn build_trait(&mut self, owner: BuilderDefId, ast: &'ast AstItemTrait) {
+    pub fn build_trait(&mut self, owner: BuilderDefId, ast: AstItemTrait) {
         let owner = self.builder.push_child(
             owner,
             ast.name.span,
@@ -249,10 +252,12 @@ impl<'ast, 'sess> DefBuildCtxt<'ast, 'sess> {
             },
         );
 
-        self.build_impl_body(owner, &ast.body);
+        self.build_impl_body(owner, ast.body);
+
+        // TODO: attach to `DefId`
     }
 
-    pub fn build_impl(&mut self, owner: BuilderDefId, ast: &'ast AstItemImpl) {
+    pub fn build_impl(&mut self, owner: BuilderDefId, ast: AstItemImpl) {
         let owner = self.builder.push_child(
             owner,
             ast.base.span,
@@ -264,13 +269,15 @@ impl<'ast, 'sess> DefBuildCtxt<'ast, 'sess> {
             },
         );
 
-        self.build_impl_body(owner, &ast.body);
+        self.build_impl_body(owner, ast.body);
+
+        // TODO: attach to `DefId`
     }
 
-    pub fn build_impl_body(&mut self, owner: BuilderDefId, ast: &'ast AstImplLikeBody) {
-        for member in &ast.members {
-            match &member.kind {
-                AstImplLikeMemberKind::Fn(ast) => self.build_fn_def(owner, None, ast),
+    pub fn build_impl_body(&mut self, owner: BuilderDefId, ast: AstImplLikeBody) {
+        for member in ast.members {
+            match member.kind {
+                AstImplLikeMemberKind::Fn(ast) => self.build_fn_def(owner, None, *ast),
                 AstImplLikeMemberKind::Error(_)
                 | AstImplLikeMemberKind::TypeEquals(_, _)
                 | AstImplLikeMemberKind::TypeInherits(_, _) => {
@@ -280,11 +287,11 @@ impl<'ast, 'sess> DefBuildCtxt<'ast, 'sess> {
         }
     }
 
-    pub fn build_fn_item(&mut self, owner: BuilderDefId, ast: &'ast AstItemFn) {
+    pub fn build_fn_item(&mut self, owner: BuilderDefId, ast: AstItemFn) {
         self.build_fn_def(
             owner,
             Some(BuilderVisibility::from_ast(owner, ast.base.vis.clone())),
-            &ast.def,
+            ast.def,
         );
     }
 
@@ -292,9 +299,9 @@ impl<'ast, 'sess> DefBuildCtxt<'ast, 'sess> {
         &mut self,
         owner: BuilderDefId,
         push_with_visibility: Option<BuilderVisibility>,
-        def_ast: &'ast AstFnDef,
+        mut def_ast: AstFnDef,
     ) {
-        let def = self.builder.push_child(
+        let owner = self.builder.push_child(
             owner,
             def_ast.name.span,
             push_with_visibility,
@@ -303,196 +310,47 @@ impl<'ast, 'sess> DefBuildCtxt<'ast, 'sess> {
             },
         );
 
-        if let Some(body) = &def_ast.body {
-            self.build_expr(def, body);
+        if let Some(body) = &mut def_ast.body {
+            struct SubItemCollector<'a, 'sess> {
+                ctxt: &'a mut DefBuildCtxt<'sess>,
+                owner: BuilderDefId,
+            }
+
+            impl AstVisitorToken<'_> for SubItemCollector<'_, '_> {
+                type Break = Infallible;
+            }
+
+            impl AstVisitorSignature<'_> for SubItemCollector<'_, '_> {}
+
+            impl AstVisitorFunc<'_> for SubItemCollector<'_, '_> {
+                fn visit_block_inner_item(
+                    &mut self,
+                    item: &mut AstItemInStmt,
+                ) -> ControlFlow<Self::Break> {
+                    let AstItemInStmt::Present(item) = mem::replace(item, AstItemInStmt::Taken)
+                    else {
+                        unreachable!();
+                    };
+
+                    self.ctxt.build_item(self.owner, *item);
+                    ControlFlow::Continue(())
+                }
+            }
+
+            SubItemCollector { ctxt: self, owner }.visit_expr(body);
         }
+
+        self.queue_specify(owner, move |s, id| {
+            SpanAdjustVisitor {
+                stable_owner_id: id.as_id().as_bits(),
+            }
+            .visit_fn_def_entirely(&mut def_ast);
+
+            ast_for_fn::specify(s.db(), id.expect_fn(s), def_ast);
+        });
     }
 
-    pub fn build_exprs(
-        &mut self,
-        owner: BuilderDefId,
-        ast: impl IntoIterator<Item = &'ast AstExpr>,
-    ) {
-        for ast in ast {
-            self.build_expr(owner, ast);
-        }
-    }
-
-    pub fn build_expr(&mut self, owner: BuilderDefId, ast: &'ast AstExpr) {
-        match &ast.kind {
-            AstExprKind::Array(elems) => {
-                self.build_exprs(owner, elems);
-            }
-            AstExprKind::Call(callee, args) => {
-                self.build_expr(owner, callee);
-                self.build_exprs(owner, args);
-            }
-            AstExprKind::GenericMethodCall {
-                target,
-                method: _,
-                generics: _,
-                args,
-            } => {
-                self.build_expr(owner, target);
-                self.build_exprs(owner, args);
-            }
-            AstExprKind::Paren(expr) => {
-                self.build_expr(owner, expr);
-            }
-            AstExprKind::Tuple(elems) => {
-                self.build_exprs(owner, elems);
-            }
-            AstExprKind::Binary(_op, lhs, rhs) => {
-                self.build_expr(owner, lhs);
-                self.build_expr(owner, rhs);
-            }
-            AstExprKind::Unary(_op, expr) => {
-                self.build_expr(owner, expr);
-            }
-            AstExprKind::Lit(_lit) => todo!(),
-            AstExprKind::Cast(expr, _ty) => {
-                self.build_expr(owner, expr);
-            }
-            AstExprKind::Use(expr) => {
-                self.build_expr(owner, expr);
-            }
-            AstExprKind::Let(_pat, expr, _span) => {
-                self.build_expr(owner, expr);
-            }
-            AstExprKind::If {
-                cond,
-                truthy,
-                falsy,
-            } => {
-                self.build_expr(owner, cond);
-                self.build_block(owner, truthy);
-                self.build_exprs(owner, falsy.as_deref());
-            }
-            AstExprKind::While {
-                cond,
-                block,
-                label: _,
-            } => {
-                self.build_expr(owner, cond);
-                self.build_block(owner, block);
-            }
-            AstExprKind::ForLoop {
-                pat: _,
-                iter,
-                body,
-                label: _,
-            } => {
-                self.build_expr(owner, iter);
-                self.build_block(owner, body);
-            }
-            AstExprKind::Loop(body, _label) => {
-                self.build_block(owner, body);
-            }
-            AstExprKind::Match(scrutinee, arms) => {
-                self.build_expr(owner, scrutinee);
-
-                for AstMatchArm {
-                    span: _,
-                    pat: _,
-                    guard,
-                    body,
-                } in arms
-                {
-                    self.build_exprs(owner, guard.as_deref());
-                    self.build_expr(owner, body);
-                }
-            }
-            AstExprKind::Block(block, _label) => {
-                self.build_block(owner, block);
-            }
-            AstExprKind::Assign(lhs, rhs) => {
-                self.build_expr(owner, lhs);
-                self.build_expr(owner, rhs);
-            }
-            AstExprKind::AssignOp(_op, lhs, rhs) => {
-                self.build_expr(owner, lhs);
-                self.build_expr(owner, rhs);
-            }
-            AstExprKind::Field(expr, _name) => {
-                self.build_expr(owner, expr);
-            }
-            AstExprKind::Index(expr, index) => {
-                self.build_expr(owner, expr);
-                self.build_expr(owner, index);
-            }
-            AstExprKind::Range(AstRangeExpr {
-                low,
-                high,
-                limits: _,
-            }) => {
-                self.build_exprs(owner, low.as_deref());
-                self.build_exprs(owner, high.as_deref());
-            }
-            AstExprKind::AddrOf(_muta, expr) => {
-                self.build_expr(owner, expr);
-            }
-            AstExprKind::Break(_label, expr) => {
-                self.build_exprs(owner, expr.as_deref());
-            }
-            AstExprKind::Return(expr) => {
-                self.build_exprs(owner, expr.as_deref());
-            }
-            AstExprKind::Struct(_path, fields, rest) => {
-                self.build_exprs(
-                    owner,
-                    fields
-                        .iter()
-                        .flat_map(|AstExprField { name: _, expr }| expr.as_deref()),
-                );
-
-                match rest {
-                    AstStructRest::Base(expr) => {
-                        self.build_expr(owner, expr);
-                    }
-                    AstStructRest::Rest(_) | AstStructRest::None => {
-                        // (empty)
-                    }
-                }
-            }
-            AstExprKind::Error(_)
-            | AstExprKind::Underscore
-            | AstExprKind::Path(_)
-            | AstExprKind::Continue(_) => {
-                // (empty)
-            }
-        }
-    }
-
-    pub fn build_block(&mut self, owner: BuilderDefId, ast: &'ast AstBlock) {
-        let owner = self
-            .builder
-            .push_child(owner, ast.span, None, DefIdDisamb::BlockScope);
-
-        for stmt in &ast.stmts {
-            match &stmt.kind {
-                AstStmtKind::Expr(expr) => {
-                    self.build_expr(owner, expr);
-                }
-                AstStmtKind::Let(AstStmtLet {
-                    pat: _,
-                    ascription: _,
-                    init,
-                    else_clause,
-                }) => {
-                    self.build_exprs(owner, init.as_deref());
-
-                    if let Some(else_clause) = else_clause {
-                        self.build_block(owner, else_clause);
-                    }
-                }
-                AstStmtKind::Item(item) => {
-                    self.build_item(owner, item);
-                }
-            }
-        }
-    }
-
-    pub fn build_struct_item(&mut self, owner: BuilderDefId, ast: &'ast AstItemStruct) {
+    pub fn build_struct_item(&mut self, owner: BuilderDefId, mut ast: AstItemStruct) {
         let owner = self.builder.push_child(
             owner,
             ast.name.span,
@@ -502,12 +360,17 @@ impl<'ast, 'sess> DefBuildCtxt<'ast, 'sess> {
             },
         );
 
-        self.queue_specify(owner, |s, id| {
-            ast_for_struct::specify(s.db(), id.expect_struct(s), ast.clone());
+        self.queue_specify(owner, move |s, id| {
+            SpanAdjustVisitor {
+                stable_owner_id: id.as_id().as_bits(),
+            }
+            .visit_struct(&mut ast);
+
+            ast_for_struct::specify(s.db(), id.expect_struct(s), ast);
         });
     }
 
-    pub fn build_enum_item(&mut self, owner: BuilderDefId, ast: &'ast AstItemEnum) {
+    pub fn build_enum_item(&mut self, owner: BuilderDefId, mut ast: AstItemEnum) {
         let owner = self.builder.push_child(
             owner,
             ast.name.span,
@@ -516,10 +379,6 @@ impl<'ast, 'sess> DefBuildCtxt<'ast, 'sess> {
                 name: ast.name.text,
             },
         );
-
-        self.queue_specify(owner, |s, id| {
-            ast_for_enum::specify(s.db(), id.expect_enum(s), ast.clone());
-        });
 
         for (idx, variant) in ast.variants.iter().enumerate() {
             let variant_def = self.builder.push_child(
@@ -539,9 +398,18 @@ impl<'ast, 'sess> DefBuildCtxt<'ast, 'sess> {
                 );
             });
         }
+
+        self.queue_specify(owner, move |s, id| {
+            SpanAdjustVisitor {
+                stable_owner_id: id.as_id().as_bits(),
+            }
+            .visit_enum(&mut ast);
+
+            ast_for_enum::specify(s.db(), id.expect_enum(s), ast);
+        });
     }
 
-    pub fn build_type_alias_item(&mut self, owner: BuilderDefId, ast: &'ast AstItemTypeAlias) {
+    pub fn build_type_alias_item(&mut self, owner: BuilderDefId, mut ast: AstItemTypeAlias) {
         let owner = self.builder.push_child(
             owner,
             ast.name.span,
@@ -551,8 +419,42 @@ impl<'ast, 'sess> DefBuildCtxt<'ast, 'sess> {
             },
         );
 
-        self.queue_specify(owner, |s, id| {
-            ast_for_type_alias::specify(s.db(), id.expect_type_alias(s), ast.clone());
+        self.queue_specify(owner, move |s, id| {
+            SpanAdjustVisitor {
+                stable_owner_id: id.as_id().as_bits(),
+            }
+            .visit_type_alias(&mut ast);
+
+            ast_for_type_alias::specify(s.db(), id.expect_type_alias(s), ast);
         });
+    }
+}
+
+struct SpanAdjustVisitor {
+    stable_owner_id: u64,
+}
+
+impl AstVisitorToken<'_> for SpanAdjustVisitor {
+    type Break = Infallible;
+
+    fn visit_span(&mut self, span: &mut Span) -> ControlFlow<Self::Break> {
+        *span = span.durable(self.stable_owner_id).erased();
+        ControlFlow::Continue(())
+    }
+}
+
+impl AstVisitorSignature<'_> for SpanAdjustVisitor {}
+
+impl AstVisitorItem<'_> for SpanAdjustVisitor {
+    fn visit_item_inner_fn_def(&mut self, ast: &mut AstFnDef) -> ControlFlow<Self::Break> {
+        self.visit_fn_def_entirely(ast)
+    }
+}
+
+impl AstVisitorFunc<'_> for SpanAdjustVisitor {
+    fn visit_block_inner_item(&mut self, item: &mut AstItemInStmt) -> ControlFlow<Self::Break> {
+        assert!(matches!(item, AstItemInStmt::Taken));
+
+        ControlFlow::Continue(())
     }
 }

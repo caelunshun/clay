@@ -12,7 +12,7 @@ use crate::{
     syntax::{
         ast::{
             AstAttribute, AstBarePath, AstBlock, AstExpr, AstExprField, AstExprKind, AstFnDef,
-            AstImplLikeMemberKind, AstItem, AstItemEnum, AstItemFn, AstItemImpl,
+            AstImplLikeMemberKind, AstItem, AstItemEnum, AstItemFn, AstItemImpl, AstItemInStmt,
             AstItemModuleContents, AstItemStruct, AstItemTrait, AstItemTypeAlias, AstMatchArm,
             AstPathPart, AstPathPartKind, AstPathPartKw, AstRangeExpr, AstReturnTy, AstStmtKind,
             AstStructKind, AstStructRest, AstTraitClauseList, AstTreePath, AstTreePathKind, AstTy,
@@ -484,6 +484,10 @@ impl<'sess, 'ast> UseLowerCtxt<'sess, 'ast> {
         for stmt in &ast.stmts {
             match &stmt.kind {
                 AstStmtKind::Item(item) => {
+                    let AstItemInStmt::Present(item) = item else {
+                        unreachable!();
+                    };
+
                     self.lower_item(item_id, item);
                 }
                 AstStmtKind::Expr(_) | AstStmtKind::Let(_) => {

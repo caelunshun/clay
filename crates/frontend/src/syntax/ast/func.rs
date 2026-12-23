@@ -45,7 +45,13 @@ pub struct AstStmt {
 pub enum AstStmtKind {
     Expr(AstExpr),
     Let(AstStmtLet),
-    Item(Box<AstItem>),
+    Item(AstItemInStmt),
+}
+
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
+pub enum AstItemInStmt {
+    Present(Box<AstItem>),
+    Taken,
 }
 
 #[derive(Debug, Clone, Hash, Eq, PartialEq)]

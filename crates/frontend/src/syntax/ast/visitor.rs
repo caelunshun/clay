@@ -6,11 +6,11 @@ use crate::{
         AstExprPathKind, AstFnArg, AstFnDef, AstGenericParam, AstGenericParamKind,
         AstGenericParamList, AstHrtbBinder, AstImplLikeBody, AstImplLikeMember,
         AstImplLikeMemberKind, AstItem, AstItemBase, AstItemEnum, AstItemFn, AstItemImpl,
-        AstItemModule, AstItemModuleContents, AstItemStruct, AstItemTrait, AstItemTypeAlias,
-        AstItemUse, AstLit, AstMatchArm, AstNamedSpec, AstOptMutability, AstParamedPath,
-        AstParamedPathSegment, AstPat, AstPatField, AstPatFieldKind, AstPatKind, AstPatStructRest,
-        AstPathPart, AstQualification, AstRangeExpr, AstRangeLimits, AstReturnTy, AstStmt,
-        AstStmtKind, AstStmtLet, AstStructAnonField, AstStructKind, AstStructNamedField,
+        AstItemInStmt, AstItemModule, AstItemModuleContents, AstItemStruct, AstItemTrait,
+        AstItemTypeAlias, AstItemUse, AstLit, AstMatchArm, AstNamedSpec, AstOptMutability,
+        AstParamedPath, AstParamedPathSegment, AstPat, AstPatField, AstPatFieldKind, AstPatKind,
+        AstPatStructRest, AstPathPart, AstQualification, AstRangeExpr, AstRangeLimits, AstReturnTy,
+        AstStmt, AstStmtKind, AstStmtLet, AstStructAnonField, AstStructKind, AstStructNamedField,
         AstStructRest, AstTraitClause, AstTraitClauseList, AstTraitImplClause,
         AstTraitOutlivesClause, AstTreePath, AstTreePathKind, AstTy, AstTyKind, AstTyOrRe,
         AstUnOpKind, AstVisibility, AstVisibilityKind, GroupDelimiter, Ident, Lifetime,
@@ -590,6 +590,10 @@ pub trait AstVisitorItem<'ast>: AstVisitorSignature<'ast> {
     }
 
     fn visit_attr(&mut self, attr: &'ast mut AstAttribute) -> ControlFlow<Self::Break> {
+        self.super_attr(attr)
+    }
+
+    fn super_attr(&mut self, attr: &'ast mut AstAttribute) -> ControlFlow<Self::Break> {
         let AstAttribute {
             span,
             is_inner,
@@ -606,6 +610,10 @@ pub trait AstVisitorItem<'ast>: AstVisitorSignature<'ast> {
     }
 
     fn visit_visibility(&mut self, vis: &'ast mut AstVisibility) -> ControlFlow<Self::Break> {
+        self.super_visibility(vis)
+    }
+
+    fn super_visibility(&mut self, vis: &'ast mut AstVisibility) -> ControlFlow<Self::Break> {
         let AstVisibility { span, kind } = vis;
 
         self.visit_span(span)?;
@@ -623,6 +631,10 @@ pub trait AstVisitorItem<'ast>: AstVisitorSignature<'ast> {
     }
 
     fn visit_item_base(&mut self, item: &'ast mut AstItemBase) -> ControlFlow<Self::Break> {
+        self.super_item_base(item)
+    }
+
+    fn super_item_base(&mut self, item: &'ast mut AstItemBase) -> ControlFlow<Self::Break> {
         let AstItemBase {
             span,
             outer_attrs,
@@ -671,6 +683,10 @@ pub trait AstVisitorItem<'ast>: AstVisitorSignature<'ast> {
     }
 
     fn visit_tree_path(&mut self, path: &'ast mut AstTreePath) -> ControlFlow<Self::Break> {
+        self.super_tree_path(path)
+    }
+
+    fn super_tree_path(&mut self, path: &'ast mut AstTreePath) -> ControlFlow<Self::Break> {
         let AstTreePath { span, base, kind } = path;
 
         self.visit_span(span)?;
@@ -699,6 +715,13 @@ pub trait AstVisitorItem<'ast>: AstVisitorSignature<'ast> {
     }
 
     fn visit_mod_contents(
+        &mut self,
+        item: &'ast mut AstItemModuleContents,
+    ) -> ControlFlow<Self::Break> {
+        self.super_mod_contents(item)
+    }
+
+    fn super_mod_contents(
         &mut self,
         item: &'ast mut AstItemModuleContents,
     ) -> ControlFlow<Self::Break> {
@@ -746,6 +769,13 @@ pub trait AstVisitorItem<'ast>: AstVisitorSignature<'ast> {
         &mut self,
         body: &'ast mut AstImplLikeBody,
     ) -> ControlFlow<Self::Break> {
+        self.super_impl_like_body(body)
+    }
+
+    fn super_impl_like_body(
+        &mut self,
+        body: &'ast mut AstImplLikeBody,
+    ) -> ControlFlow<Self::Break> {
         let AstImplLikeBody { span, members } = body;
 
         self.visit_span(span)?;
@@ -758,6 +788,13 @@ pub trait AstVisitorItem<'ast>: AstVisitorSignature<'ast> {
     }
 
     fn visit_impl_like_body_member(
+        &mut self,
+        member: &'ast mut AstImplLikeMember,
+    ) -> ControlFlow<Self::Break> {
+        self.super_impl_like_body_member(member)
+    }
+
+    fn super_impl_like_body_member(
         &mut self,
         member: &'ast mut AstImplLikeMember,
     ) -> ControlFlow<Self::Break> {
@@ -823,6 +860,10 @@ pub trait AstVisitorItem<'ast>: AstVisitorSignature<'ast> {
     }
 
     fn visit_fn_item(&mut self, item: &'ast mut AstItemFn) -> ControlFlow<Self::Break> {
+        self.super_fn_item(item)
+    }
+
+    fn super_fn_item(&mut self, item: &'ast mut AstItemFn) -> ControlFlow<Self::Break> {
         let AstItemFn { base, def } = item;
 
         self.visit_item_base(base)?;
@@ -885,6 +926,13 @@ pub trait AstVisitorItem<'ast>: AstVisitorSignature<'ast> {
         &mut self,
         variant: &'ast mut AstEnumVariant,
     ) -> ControlFlow<Self::Break> {
+        self.super_enum_variant(variant)
+    }
+
+    fn super_enum_variant(
+        &mut self,
+        variant: &'ast mut AstEnumVariant,
+    ) -> ControlFlow<Self::Break> {
         let AstEnumVariant { span, name, kind } = variant;
 
         self.visit_span(span)?;
@@ -895,6 +943,10 @@ pub trait AstVisitorItem<'ast>: AstVisitorSignature<'ast> {
     }
 
     fn visit_struct_kind(&mut self, kind: &'ast mut AstStructKind) -> ControlFlow<Self::Break> {
+        self.super_struct_kind(kind)
+    }
+
+    fn super_struct_kind(&mut self, kind: &'ast mut AstStructKind) -> ControlFlow<Self::Break> {
         match kind {
             AstStructKind::Unit => {
                 // (empty)
@@ -918,6 +970,13 @@ pub trait AstVisitorItem<'ast>: AstVisitorSignature<'ast> {
         &mut self,
         field: &'ast mut AstStructAnonField,
     ) -> ControlFlow<Self::Break> {
+        self.super_anon_struct_def_field(field)
+    }
+
+    fn super_anon_struct_def_field(
+        &mut self,
+        field: &'ast mut AstStructAnonField,
+    ) -> ControlFlow<Self::Break> {
         let AstStructAnonField { span, vis, ty } = field;
 
         self.visit_span(span)?;
@@ -928,6 +987,13 @@ pub trait AstVisitorItem<'ast>: AstVisitorSignature<'ast> {
     }
 
     fn visit_named_struct_def_field(
+        &mut self,
+        field: &'ast mut AstStructNamedField,
+    ) -> ControlFlow<Self::Break> {
+        self.super_named_struct_def_field(field)
+    }
+
+    fn super_named_struct_def_field(
         &mut self,
         field: &'ast mut AstStructNamedField,
     ) -> ControlFlow<Self::Break> {
@@ -947,6 +1013,10 @@ pub trait AstVisitorItem<'ast>: AstVisitorSignature<'ast> {
     }
 
     fn visit_type_alias(&mut self, item: &'ast mut AstItemTypeAlias) -> ControlFlow<Self::Break> {
+        self.super_type_alias(item)
+    }
+
+    fn super_type_alias(&mut self, item: &'ast mut AstItemTypeAlias) -> ControlFlow<Self::Break> {
         let AstItemTypeAlias {
             base,
             name,
@@ -970,13 +1040,14 @@ pub trait AstVisitorItem<'ast>: AstVisitorSignature<'ast> {
 // === AstVisitorExpr === //
 
 pub trait AstVisitorFunc<'ast>: AstVisitorSignature<'ast> {
-    fn visit_block_inner_item(&mut self, item: &'ast mut AstItem) -> ControlFlow<Self::Break>;
+    fn visit_block_inner_item(&mut self, item: &'ast mut AstItemInStmt)
+    -> ControlFlow<Self::Break>;
 
-    fn visit_fn_def(&mut self, def: &'ast mut AstFnDef) -> ControlFlow<Self::Break> {
-        self.super_fn_def(def)
+    fn visit_fn_def_entirely(&mut self, def: &'ast mut AstFnDef) -> ControlFlow<Self::Break> {
+        self.super_fn_def_entirely(def)
     }
 
-    fn super_fn_def(&mut self, def: &'ast mut AstFnDef) -> ControlFlow<Self::Break> {
+    fn super_fn_def_entirely(&mut self, def: &'ast mut AstFnDef) -> ControlFlow<Self::Break> {
         let AstFnDef {
             span,
             name,
