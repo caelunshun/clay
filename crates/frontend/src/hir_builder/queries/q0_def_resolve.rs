@@ -5,8 +5,8 @@ use crate::{
     syntax::{
         ast::{
             AstBarePath, AstFnDef, AstImplLikeBody, AstImplLikeMemberKind, AstItem, AstItemEnum,
-            AstItemFn, AstItemImpl, AstItemInStmt, AstItemModule, AstItemModuleContents,
-            AstItemStruct, AstItemTrait, AstItemTypeAlias, AstItemUse, AstPathPart,
+            AstItemFn, AstItemImpl, AstItemModule, AstItemModuleContents, AstItemStruct,
+            AstItemTrait, AstItemTypeAlias, AstItemUse, AstMaybeInline, AstPathPart,
             AstPathPartKind, AstPathPartKw, AstTreePath, AstTreePathKind, AstVisibility,
             AstVisitorFunc, AstVisitorItem, AstVisitorSignature, AstVisitorToken, Ident,
         },
@@ -17,7 +17,7 @@ use crate::{
 use balsa::Session;
 use salsa::{AsId, Database};
 use smallbox::SmallBox;
-use std::{convert::Infallible, mem, ops::ControlFlow, sync::Arc};
+use std::{convert::Infallible, ops::ControlFlow, sync::Arc};
 
 // === AST specify queries === //
 
@@ -325,14 +325,9 @@ impl<'sess> DefBuildCtxt<'sess> {
             impl AstVisitorFunc<'_> for SubItemCollector<'_, '_> {
                 fn visit_block_inner_item(
                     &mut self,
-                    item: &mut AstItemInStmt,
+                    item: &mut AstMaybeInline<AstItem, DefId>,
                 ) -> ControlFlow<Self::Break> {
-                    let AstItemInStmt::Present(item) = mem::replace(item, AstItemInStmt::Taken)
-                    else {
-                        unreachable!();
-                    };
-
-                    self.ctxt.build_item(self.owner, *item);
+                    self.ctxt.build_item(self.owner, *item.yoink());
                     ControlFlow::Continue(())
                 }
             }
@@ -452,8 +447,11 @@ impl AstVisitorItem<'_> for SpanAdjustVisitor {
 }
 
 impl AstVisitorFunc<'_> for SpanAdjustVisitor {
-    fn visit_block_inner_item(&mut self, item: &mut AstItemInStmt) -> ControlFlow<Self::Break> {
-        assert!(matches!(item, AstItemInStmt::Taken));
+    fn visit_block_inner_item(
+        &mut self,
+        item: &mut AstMaybeInline<AstItem, DefId>,
+    ) -> ControlFlow<Self::Break> {
+        assert!(matches!(item, AstMaybeInline::Extern(_)), "not yet patched");
 
         ControlFlow::Continue(())
     }

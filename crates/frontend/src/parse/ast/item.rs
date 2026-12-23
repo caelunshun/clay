@@ -5,7 +5,7 @@ use crate::{
         ast::{
             basic::{parse_attributes, parse_tree_path, parse_visibility},
             entry::P,
-            func::parse_func,
+            func::parse_func_def,
             types::{parse_generic_param_list, parse_trait_clause_list, parse_ty},
             utils::{
                 match_eos, match_group, match_ident, match_kw, match_punct, parse_comma_group,
@@ -254,7 +254,7 @@ pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItem> {
         }));
     }
 
-    match parse_func(p) {
+    match parse_func_def(p) {
         Ok(Some(def)) => {
             return Some(AstItem::Fn(AstItemFn {
                 base: make_base(p),
@@ -367,7 +367,7 @@ pub fn parse_impl_ish_member(p: P) -> Option<AstImplLikeMember> {
         );
     }
 
-    match parse_func(p) {
+    match parse_func_def(p) {
         Ok(Some(def)) => {
             return make_member(AstImplLikeMemberKind::Fn(Box::new(def)), p);
         }

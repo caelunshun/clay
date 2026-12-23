@@ -1,21 +1,24 @@
 use crate::{
     base::{ErrorGuaranteed, Span, Symbol},
-    syntax::ast::{
-        AstAssignOpKind, AstAttribute, AstBarePath, AstBinOpSpanned, AstBindingMode, AstBlock,
-        AstBoolLit, AstEnumVariant, AstExpr, AstExprField, AstExprKind, AstExprPath,
-        AstExprPathKind, AstFnArg, AstFnDef, AstGenericParam, AstGenericParamKind,
-        AstGenericParamList, AstHrtbBinder, AstImplLikeBody, AstImplLikeMember,
-        AstImplLikeMemberKind, AstItem, AstItemBase, AstItemEnum, AstItemFn, AstItemImpl,
-        AstItemInStmt, AstItemModule, AstItemModuleContents, AstItemStruct, AstItemTrait,
-        AstItemTypeAlias, AstItemUse, AstLit, AstMatchArm, AstNamedSpec, AstOptMutability,
-        AstParamedPath, AstParamedPathSegment, AstPat, AstPatField, AstPatFieldKind, AstPatKind,
-        AstPatStructRest, AstPathPart, AstQualification, AstRangeExpr, AstRangeLimits, AstReturnTy,
-        AstStmt, AstStmtKind, AstStmtLet, AstStructAnonField, AstStructKind, AstStructNamedField,
-        AstStructRest, AstTraitClause, AstTraitClauseList, AstTraitImplClause,
-        AstTraitOutlivesClause, AstTreePath, AstTreePathKind, AstTy, AstTyKind, AstTyOrRe,
-        AstUnOpKind, AstVisibility, AstVisibilityKind, GroupDelimiter, Ident, Lifetime,
-        OutlivesKind, Punct, StrLitKind, TokenCharLit, TokenGroup, TokenNumLit, TokenNumLitKind,
-        TokenPunct, TokenStrLit, TokenStream, TokenTree,
+    syntax::{
+        ast::{
+            AstAssignOpKind, AstAttribute, AstBarePath, AstBinOpSpanned, AstBindingMode, AstBlock,
+            AstBoolLit, AstEnumVariant, AstExpr, AstExprField, AstExprKind, AstExprPath,
+            AstExprPathKind, AstFnArg, AstFnDef, AstGenericParam, AstGenericParamKind,
+            AstGenericParamList, AstHrtbBinder, AstImplLikeBody, AstImplLikeMember,
+            AstImplLikeMemberKind, AstItem, AstItemBase, AstItemEnum, AstItemFn, AstItemImpl,
+            AstItemModule, AstItemModuleContents, AstItemStruct, AstItemTrait, AstItemTypeAlias,
+            AstItemUse, AstLit, AstMatchArm, AstMaybeInline, AstNamedSpec, AstOptMutability,
+            AstParamedPath, AstParamedPathSegment, AstPat, AstPatField, AstPatFieldKind,
+            AstPatKind, AstPatStructRest, AstPathPart, AstQualification, AstRangeExpr,
+            AstRangeLimits, AstReturnTy, AstStmt, AstStmtKind, AstStmtLet, AstStructAnonField,
+            AstStructKind, AstStructNamedField, AstStructRest, AstTraitClause, AstTraitClauseList,
+            AstTraitImplClause, AstTraitOutlivesClause, AstTreePath, AstTreePathKind, AstTy,
+            AstTyKind, AstTyOrRe, AstUnOpKind, AstVisibility, AstVisibilityKind, GroupDelimiter,
+            Ident, Lifetime, OutlivesKind, Punct, StrLitKind, TokenCharLit, TokenGroup,
+            TokenNumLit, TokenNumLitKind, TokenPunct, TokenStrLit, TokenStream, TokenTree,
+        },
+        defs2::DefId,
     },
 };
 use std::{ops::ControlFlow, sync::Arc};
@@ -1040,8 +1043,10 @@ pub trait AstVisitorItem<'ast>: AstVisitorSignature<'ast> {
 // === AstVisitorExpr === //
 
 pub trait AstVisitorFunc<'ast>: AstVisitorSignature<'ast> {
-    fn visit_block_inner_item(&mut self, item: &'ast mut AstItemInStmt)
-    -> ControlFlow<Self::Break>;
+    fn visit_block_inner_item(
+        &mut self,
+        item: &'ast mut AstMaybeInline<AstItem, DefId>,
+    ) -> ControlFlow<Self::Break>;
 
     fn visit_fn_def_entirely(&mut self, def: &'ast mut AstFnDef) -> ControlFlow<Self::Break> {
         self.super_fn_def_entirely(def)

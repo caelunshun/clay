@@ -1,10 +1,13 @@
 use crate::{
     base::{ErrorGuaranteed, HasSpan, Span},
     punct, puncts, symbol,
-    syntax::ast::{
-        AnyPunct, AstGenericParamList, AstItem, AstOptMutability, AstParamedPath,
-        AstParamedPathSegment, AstPathPart, AstReturnTy, AstTy, Ident, Lifetime, TokenCharLit,
-        TokenNumLit, TokenStrLit,
+    syntax::{
+        ast::{
+            AnyPunct, AstGenericParamList, AstItem, AstMaybeInline, AstOptMutability,
+            AstParamedPath, AstParamedPathSegment, AstPathPart, AstReturnTy, AstTy, Ident,
+            Lifetime, TokenCharLit, TokenNumLit, TokenStrLit,
+        },
+        defs2::DefId,
     },
 };
 use std::sync::Arc;
@@ -45,13 +48,7 @@ pub struct AstStmt {
 pub enum AstStmtKind {
     Expr(AstExpr),
     Let(AstStmtLet),
-    Item(AstItemInStmt),
-}
-
-#[derive(Debug, Clone, Hash, Eq, PartialEq)]
-pub enum AstItemInStmt {
-    Present(Box<AstItem>),
-    Taken,
+    Item(AstMaybeInline<AstItem, DefId>),
 }
 
 #[derive(Debug, Clone, Hash, Eq, PartialEq)]

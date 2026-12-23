@@ -23,10 +23,10 @@ use crate::{
     syntax::ast::{
         AstAssignOpKind, AstBinOpKind, AstBinOpSpanned, AstBindingMode, AstBlock, AstBoolLit,
         AstExpr, AstExprField, AstExprKind, AstExprPath, AstExprPathKind, AstFnArg, AstFnDef,
-        AstGenericParam, AstGenericParamKind, AstItemInStmt, AstLit, AstMatchArm, AstOptMutability,
-        AstPat, AstPatField, AstPatFieldKind, AstPatKind, AstPatStructRest, AstQualification,
-        AstRangeExpr, AstRangeLimits, AstStmt, AstStmtKind, AstStmtLet, AstStructRest, AstTy,
-        AstTyKind, AstUnOpKind, GroupDelimiter, Ident, Lifetime,
+        AstGenericParam, AstGenericParamKind, AstLit, AstMatchArm, AstMaybeInline,
+        AstOptMutability, AstPat, AstPatField, AstPatFieldKind, AstPatKind, AstPatStructRest,
+        AstQualification, AstRangeExpr, AstRangeLimits, AstStmt, AstStmtKind, AstStmtLet,
+        AstStructRest, AstTy, AstTyKind, AstUnOpKind, GroupDelimiter, Ident, Lifetime,
     },
 };
 use balsa::Session;
@@ -34,7 +34,7 @@ use bitflags::bitflags;
 
 // === Functions === //
 
-pub fn parse_func(p: P) -> Result<Option<AstFnDef>, ErrorGuaranteed> {
+pub fn parse_func_def(p: P) -> Result<Option<AstFnDef>, ErrorGuaranteed> {
     let start = p.next_span();
 
     if match_kw(kw!("fn")).expect(p).is_none() {
@@ -1135,7 +1135,7 @@ fn parse_block(p: P) -> AstBlock {
             if let Some(item) = parse_item(p, Vec::new()) {
                 stmts.push(AstStmt {
                     span: item.base().span,
-                    kind: AstStmtKind::Item(AstItemInStmt::Present(Box::new(item))),
+                    kind: AstStmtKind::Item(AstMaybeInline::Inline(Box::new(item))),
                 });
 
                 continue 'stmt;
