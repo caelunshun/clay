@@ -5,20 +5,20 @@ use crate::{
             AstAssignOpKind, AstAttribute, AstBarePath, AstBinOpSpanned, AstBindingMode, AstBlock,
             AstBoolLit, AstEnumVariant, AstExpr, AstExprField, AstExprKind, AstExprPath,
             AstExprPathKind, AstFnArg, AstFnDef, AstGenericParam, AstGenericParamKind,
-            AstGenericParamList, AstHrtbBinder, AstImplLikeBody, AstImplLikeMember,
-            AstImplLikeMemberKind, AstItem, AstItemBase, AstItemEnum, AstItemFn, AstItemImpl,
-            AstItemModule, AstItemModuleContents, AstItemStruct, AstItemTrait, AstItemTypeAlias,
-            AstItemUse, AstLit, AstMatchArm, AstMaybeInline, AstNamedSpec, AstOptMutability,
-            AstParamedPath, AstParamedPathSegment, AstPat, AstPatField, AstPatFieldKind,
-            AstPatKind, AstPatStructRest, AstPathPart, AstQualification, AstRangeExpr,
-            AstRangeLimits, AstReturnTy, AstStmt, AstStmtKind, AstStmtLet, AstStructAnonField,
-            AstStructKind, AstStructNamedField, AstStructRest, AstTraitClause, AstTraitClauseList,
+            AstGenericParamList, AstHrtbBinder, AstImplLikeBody, AstImplLikeMember, AstItem,
+            AstItemBase, AstItemEnum, AstItemFn, AstItemImpl, AstItemModule, AstItemModuleContents,
+            AstItemStruct, AstItemTrait, AstItemTypeAlias, AstItemTypeAliasBody, AstItemUse,
+            AstLit, AstMatchArm, AstMaybeInline, AstNamedSpec, AstOptMutability, AstParamedPath,
+            AstParamedPathSegment, AstPat, AstPatField, AstPatFieldKind, AstPatKind,
+            AstPatStructRest, AstPathPart, AstQualification, AstRangeExpr, AstRangeLimits,
+            AstReturnTy, AstStmt, AstStmtKind, AstStmtLet, AstStructAnonField, AstStructKind,
+            AstStructNamedField, AstStructRest, AstTraitClause, AstTraitClauseList,
             AstTraitImplClause, AstTraitOutlivesClause, AstTreePath, AstTreePathKind, AstTy,
             AstTyKind, AstTyOrRe, AstUnOpKind, AstVisibility, AstVisibilityKind, GroupDelimiter,
             Ident, Lifetime, OutlivesKind, Punct, StrLitKind, TokenCharLit, TokenGroup,
             TokenNumLit, TokenNumLitKind, TokenPunct, TokenStrLit, TokenStream, TokenTree,
         },
-        defs2::DefId,
+        defs2::{DefId, FnId, TypeAliasId},
     },
 };
 use std::{ops::ControlFlow, sync::Arc};
@@ -784,49 +784,63 @@ pub trait AstVisitorItem<'ast>: AstVisitorSignature<'ast> {
         self.visit_span(span)?;
 
         for member in members {
-            self.visit_impl_like_body_member(member)?;
+            self.visit_impl_like_member(member)?;
         }
 
         ControlFlow::Continue(())
     }
 
-    fn visit_impl_like_body_member(
+    fn visit_impl_like_member(
         &mut self,
         member: &'ast mut AstImplLikeMember,
     ) -> ControlFlow<Self::Break> {
-        self.super_impl_like_body_member(member)
+        match member {
+            AstImplLikeMember::Type(member) => {
+                self.visit_impl_like_type_equals(member)?;
+            }
+            AstImplLikeMember::Fn(member) => {
+                self.visit_impl_like_fn(member)?;
+            }
+            AstImplLikeMember::Error(base, err) => {
+                self.visit_item_base(base)?;
+                let _: ErrorGuaranteed = *err;
+            }
+        }
+
+        ControlFlow::Continue(())
     }
 
-    fn super_impl_like_body_member(
+    fn visit_impl_like_type_equals(
         &mut self,
-        member: &'ast mut AstImplLikeMember,
+        member: &'ast mut AstMaybeInline<AstItemTypeAlias, TypeAliasId>,
     ) -> ControlFlow<Self::Break> {
-        let AstImplLikeMember {
-            span,
-            attrs,
-            vis,
-            kind,
-        } = member;
+        self.super_impl_like_type_equals(member)
+    }
 
-        self.visit_span(span)?;
-        self.visit_attrs(attrs)?;
-        self.visit_visibility(vis)?;
+    fn super_impl_like_type_equals(
+        &mut self,
+        member: &'ast mut AstMaybeInline<AstItemTypeAlias, TypeAliasId>,
+    ) -> ControlFlow<Self::Break> {
+        if let Some(member) = member.as_inline_mut() {
+            self.visit_type_alias(member)?;
+        }
 
-        match kind {
-            AstImplLikeMemberKind::TypeEquals(name, ty) => {
-                self.visit_ident(name)?;
-                self.visit_ty(ty)?;
-            }
-            AstImplLikeMemberKind::TypeInherits(name, clauses) => {
-                self.visit_ident(name)?;
-                self.visit_trait_clause_list(clauses)?;
-            }
-            AstImplLikeMemberKind::Fn(def) => {
-                self.visit_item_inner_fn_def(def)?;
-            }
-            AstImplLikeMemberKind::Error(_) => {
-                // (empty)
-            }
+        ControlFlow::Continue(())
+    }
+
+    fn visit_impl_like_fn(
+        &mut self,
+        member: &'ast mut AstMaybeInline<AstItemFn, FnId>,
+    ) -> ControlFlow<Self::Break> {
+        self.super_impl_like_fn(member)
+    }
+
+    fn super_impl_like_fn(
+        &mut self,
+        member: &'ast mut AstMaybeInline<AstItemFn, FnId>,
+    ) -> ControlFlow<Self::Break> {
+        if let Some(member) = member.as_inline_mut() {
+            self.visit_fn_item(member)?;
         }
 
         ControlFlow::Continue(())
@@ -1034,7 +1048,33 @@ pub trait AstVisitorItem<'ast>: AstVisitorSignature<'ast> {
             self.visit_generic_param_list(generics)?;
         }
 
-        self.visit_ty(body)?;
+        self.visit_type_alias_body(body)?;
+
+        ControlFlow::Continue(())
+    }
+
+    fn visit_type_alias_body(
+        &mut self,
+        body: &'ast mut AstItemTypeAliasBody,
+    ) -> ControlFlow<Self::Break> {
+        self.super_type_alias_body(body)
+    }
+
+    fn super_type_alias_body(
+        &mut self,
+        body: &'ast mut AstItemTypeAliasBody,
+    ) -> ControlFlow<Self::Break> {
+        match body {
+            AstItemTypeAliasBody::Equals(ty) => {
+                self.visit_ty(ty)?;
+            }
+            AstItemTypeAliasBody::Inherits(clauses) => {
+                self.visit_trait_clause_list(clauses)?;
+            }
+            AstItemTypeAliasBody::Error(_) => {
+                // (empty)
+            }
+        }
 
         ControlFlow::Continue(())
     }

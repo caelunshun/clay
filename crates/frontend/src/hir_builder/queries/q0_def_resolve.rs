@@ -4,7 +4,7 @@ use crate::{
     symbol,
     syntax::{
         ast::{
-            AstBarePath, AstFnDef, AstImplLikeBody, AstImplLikeMemberKind, AstItem, AstItemEnum,
+            AstBarePath, AstFnDef, AstImplLikeBody, AstImplLikeMember, AstItem, AstItemEnum,
             AstItemFn, AstItemImpl, AstItemModule, AstItemModuleContents, AstItemStruct,
             AstItemTrait, AstItemTypeAlias, AstItemUse, AstMaybeInline, AstPathPart,
             AstPathPartKind, AstPathPartKw, AstTreePath, AstTreePathKind, AstVisibility,
@@ -277,10 +277,10 @@ impl<'sess> DefBuildCtxt<'sess> {
     pub fn build_impl_body(&mut self, owner: BuilderDefId, ast: AstImplLikeBody) {
         for member in ast.members {
             match member.kind {
-                AstImplLikeMemberKind::Fn(ast) => self.build_fn_def(owner, None, *ast),
-                AstImplLikeMemberKind::Error(_)
-                | AstImplLikeMemberKind::TypeEquals(_, _)
-                | AstImplLikeMemberKind::TypeInherits(_, _) => {
+                AstImplLikeMember::Fn(ast) => self.build_fn_def(owner, None, *ast),
+                AstImplLikeMember::Error(_)
+                | AstImplLikeMember::TypeEquals(_, _)
+                | AstImplLikeMember::TypeInherits(_, _) => {
                     // (empty)
                 }
             }

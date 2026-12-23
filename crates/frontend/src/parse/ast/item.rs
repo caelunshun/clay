@@ -1,5 +1,5 @@
 use crate::{
-    base::Span,
+    base::Diag,
     kw,
     parse::{
         ast::{
@@ -15,10 +15,10 @@ use crate::{
     },
     punct, symbol,
     syntax::ast::{
-        AstAttribute, AstEnumVariant, AstImplLikeBody, AstImplLikeMember, AstImplLikeMemberKind,
-        AstItem, AstItemBase, AstItemEnum, AstItemFn, AstItemImpl, AstItemModule,
-        AstItemModuleContents, AstItemStruct, AstItemTrait, AstItemTypeAlias, AstItemUse,
-        AstStructAnonField, AstStructKind, AstStructNamedField, AstTraitClauseList, GroupDelimiter,
+        AstAttribute, AstEnumVariant, AstImplLikeBody, AstImplLikeMember, AstItem, AstItemBase,
+        AstItemEnum, AstItemFn, AstItemImpl, AstItemModule, AstItemModuleContents, AstItemStruct,
+        AstItemTrait, AstItemTypeAlias, AstItemTypeAliasBody, AstItemUse, AstMaybeInline,
+        AstStructAnonField, AstStructKind, AstStructNamedField, GroupDelimiter,
     },
 };
 
@@ -121,11 +121,21 @@ pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItem> {
 
         let generics = parse_generic_param_list(p);
 
-        if match_punct(punct!('=')).expect(p).is_none() {
-            p.stuck().ignore_not_in_loop();
-        }
+        let body = 'body: {
+            if match_punct(punct!('=')).expect(p).is_some() {
+                let body = Box::new(parse_ty(p));
 
-        let body = Box::new(parse_ty(p));
+                break 'body AstItemTypeAliasBody::Equals(body);
+            }
+
+            if match_punct(punct!(':')).expect(p).is_some() {
+                let body = Box::new(parse_trait_clause_list(p));
+
+                break 'body AstItemTypeAliasBody::Inherits(body);
+            };
+
+            AstItemTypeAliasBody::Error(p.stuck().error())
+        };
 
         if match_punct(punct!(';')).expect(p).is_none() {
             p.stuck().ignore_not_in_loop();
@@ -311,75 +321,27 @@ pub fn parse_impl_ish_body(p: P) -> AstImplLikeBody {
 }
 
 pub fn parse_impl_ish_member(p: P) -> Option<AstImplLikeMember> {
-    let start = p.next_span();
-
     let attrs = parse_attributes(p);
 
-    let vis = parse_visibility(p);
+    match parse_item(p, attrs)? {
+        AstItem::Mod(AstItemModule { base, .. })
+        | AstItem::Use(AstItemUse { base, .. })
+        | AstItem::Trait(AstItemTrait { base, .. })
+        | AstItem::Impl(AstItemImpl { base, .. })
+        | AstItem::Struct(AstItemStruct { base, .. })
+        | AstItem::Enum(AstItemEnum { base, .. }) => {
+            let err = Diag::span_err(base.span, "expected associated type or function").emit();
 
-    let make_member = |kind: AstImplLikeMemberKind, p: P| {
-        Some(AstImplLikeMember {
-            span: start.to(p.prev_span()),
-            attrs,
-            vis,
-            kind,
-        })
-    };
-
-    if match_kw(kw!("type")).expect(p).is_some() {
-        let Some(name) = match_ident().expect(p) else {
-            return make_member(AstImplLikeMemberKind::Error(p.stuck().error()), p);
-        };
-
-        if match_punct(punct!('=')).expect(p).is_some() {
-            let ty = parse_ty(p);
-
-            if match_punct(punct!(';')).expect(p).is_none() {
-                p.stuck().ignore_not_in_loop();
-            }
-
-            return make_member(AstImplLikeMemberKind::TypeEquals(name, ty), p);
+            Some(AstImplLikeMember::Error(base, err))
         }
-
-        if match_punct(punct!(':')).expect(p).is_some() {
-            let clauses = parse_trait_clause_list(p);
-
-            if match_punct(punct!(';')).expect(p).is_none() {
-                p.stuck().ignore_not_in_loop();
-            }
-
-            return make_member(AstImplLikeMemberKind::TypeInherits(name, clauses), p);
-        }
-
-        if match_punct(punct!(';')).expect(p).is_none() {
-            p.stuck().ignore_not_in_loop();
-        }
-
-        return make_member(
-            AstImplLikeMemberKind::TypeInherits(
-                name,
-                AstTraitClauseList {
-                    span: Span::DUMMY,
-                    clauses: Vec::new(),
-                },
-            ),
-            p,
-        );
+        AstItem::Fn(item) => Some(AstImplLikeMember::Fn(AstMaybeInline::Inline(Box::new(
+            item,
+        )))),
+        AstItem::TypeAlias(item) => Some(AstImplLikeMember::Type(AstMaybeInline::Inline(
+            Box::new(item),
+        ))),
+        AstItem::Error(base, err) => Some(AstImplLikeMember::Error(base, err)),
     }
-
-    match parse_func_def(p) {
-        Ok(Some(def)) => {
-            return make_member(AstImplLikeMemberKind::Fn(Box::new(def)), p);
-        }
-        Ok(None) => {
-            // (fallthrough)
-        }
-        Err(error) => {
-            return make_member(AstImplLikeMemberKind::Error(error), p);
-        }
-    }
-
-    None
 }
 
 pub fn parse_struct_kind(p: P) -> AstStructKind {

@@ -7,7 +7,7 @@ use crate::{
     syntax::{
         ast::{
             AstGenericDef, AstGenericParam, AstGenericParamKind, AstGenericParamList,
-            AstImplLikeBody, AstImplLikeMemberKind, AstTraitClauseList, AstTy, AstTyKind, Ident,
+            AstImplLikeBody, AstImplLikeMember, AstTraitClauseList, AstTy, AstTyKind, Ident,
         },
         defs::Item,
         types::{
@@ -442,7 +442,7 @@ impl IntraItemLowerCtxt<'_, '_> {
 
         for member in &body.members {
             match &member.kind {
-                AstImplLikeMemberKind::TypeEquals(name, exact_ty) => {
+                AstImplLikeMember::TypeEquals(name, exact_ty) => {
                     let Some(generic) = def.r(s).associated_types.get(&name.text) else {
                         Diag::span_err(name.span, "no such associated type parameter").emit();
                         continue;
@@ -463,9 +463,9 @@ impl IntraItemLowerCtxt<'_, '_> {
                         *param = Some(SigTyOrRe::Ty(exact_ty));
                     }
                 }
-                AstImplLikeMemberKind::TypeInherits(..)
-                | AstImplLikeMemberKind::Fn(..)
-                | AstImplLikeMemberKind::Error(_) => {
+                AstImplLikeMember::TypeInherits(..)
+                | AstImplLikeMember::Fn(..)
+                | AstImplLikeMember::Error(_) => {
                     // (ignored)
                 }
             }

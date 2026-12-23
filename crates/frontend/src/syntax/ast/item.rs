@@ -1,8 +1,11 @@
 use crate::{
     base::{ErrorGuaranteed, Span},
-    syntax::ast::{
-        AstAttribute, AstFnDef, AstGenericParamList, AstTraitClauseList, AstTreePath, AstTy,
-        AstVisibility, Ident,
+    syntax::{
+        ast::{
+            AstAttribute, AstFnDef, AstGenericParamList, AstMaybeInline, AstTraitClauseList,
+            AstTreePath, AstTy, AstVisibility, Ident,
+        },
+        defs2::{FnId, TypeAliasId},
     },
 };
 
@@ -68,7 +71,14 @@ pub struct AstItemTypeAlias {
     pub base: AstItemBase,
     pub name: Ident,
     pub generics: Option<AstGenericParamList>,
-    pub body: Box<AstTy>,
+    pub body: AstItemTypeAliasBody,
+}
+
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
+pub enum AstItemTypeAliasBody {
+    Equals(Box<AstTy>),
+    Inherits(Box<AstTraitClauseList>),
+    Error(ErrorGuaranteed),
 }
 
 #[derive(Debug, Clone, Hash, Eq, PartialEq)]
@@ -159,17 +169,8 @@ pub struct AstImplLikeBody {
 }
 
 #[derive(Debug, Clone, Hash, Eq, PartialEq)]
-pub struct AstImplLikeMember {
-    pub span: Span,
-    pub attrs: Vec<AstAttribute>,
-    pub vis: AstVisibility,
-    pub kind: AstImplLikeMemberKind,
-}
-
-#[derive(Debug, Clone, Hash, Eq, PartialEq)]
-pub enum AstImplLikeMemberKind {
-    TypeEquals(Ident, AstTy),
-    TypeInherits(Ident, AstTraitClauseList),
-    Fn(Box<AstFnDef>),
-    Error(ErrorGuaranteed),
+pub enum AstImplLikeMember {
+    Type(AstMaybeInline<AstItemTypeAlias, TypeAliasId>),
+    Fn(AstMaybeInline<AstItemFn, FnId>),
+    Error(AstItemBase, ErrorGuaranteed),
 }

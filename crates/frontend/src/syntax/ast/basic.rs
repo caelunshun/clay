@@ -19,20 +19,28 @@ pub enum AstMaybeInline<T, D> {
 }
 
 impl<T, D> AstMaybeInline<T, D> {
-    pub fn expect_inline(&self) -> &T {
-        let AstMaybeInline::Inline(inner) = self else {
-            panic!("not inline");
-        };
+    pub fn as_inline(&self) -> Option<&T> {
+        if let AstMaybeInline::Inline(inner) = self {
+            Some(inner)
+        } else {
+            None
+        }
+    }
 
-        inner
+    pub fn expect_inline(&self) -> &T {
+        self.as_inline().expect("not inline")
+    }
+
+    pub fn as_inline_mut(&mut self) -> Option<&mut T> {
+        if let AstMaybeInline::Inline(inner) = self {
+            Some(inner)
+        } else {
+            None
+        }
     }
 
     pub fn expect_inline_mut(&mut self) -> &mut T {
-        let AstMaybeInline::Inline(inner) = self else {
-            panic!("not inline");
-        };
-
-        inner
+        self.as_inline_mut().expect("not inline")
     }
 
     pub fn expect_extern(&self) -> D

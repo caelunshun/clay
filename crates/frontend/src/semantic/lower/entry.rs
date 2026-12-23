@@ -12,7 +12,7 @@ use crate::{
     syntax::{
         ast::{
             AstAttribute, AstBarePath, AstBlock, AstExpr, AstExprField, AstExprKind, AstFnDef,
-            AstImplLikeMemberKind, AstItem, AstItemEnum, AstItemFn, AstItemImpl,
+            AstImplLikeMember, AstItem, AstItemEnum, AstItemFn, AstItemImpl,
             AstItemModuleContents, AstItemStruct, AstItemTrait, AstItemTypeAlias, AstMatchArm,
             AstPathPart, AstPathPartKind, AstPathPartKw, AstRangeExpr, AstReturnTy, AstStmtKind,
             AstStructKind, AstStructRest, AstTraitClauseList, AstTreePath, AstTreePathKind, AstTy,
@@ -724,7 +724,7 @@ impl<'sess, 'ast> InterItemLowerCtxt<'sess, '_, 'ast> {
 
         for member in &ast.body.members {
             match &member.kind {
-                AstImplLikeMemberKind::TypeInherits(name, clauses) => {
+                AstImplLikeMember::TypeInherits(name, clauses) => {
                     let generic = TypeGeneric {
                         span: member.span,
                         ident: *name,
@@ -737,11 +737,11 @@ impl<'sess, 'ast> InterItemLowerCtxt<'sess, '_, 'ast> {
                     generic_clause_lists.push(Some(clauses));
                     associated_types.insert(name.text, generic);
                 }
-                AstImplLikeMemberKind::TypeEquals(..) => {
+                AstImplLikeMember::TypeEquals(..) => {
                     Diag::span_err(member.span, "default associated types are not supported")
                         .emit();
                 }
-                AstImplLikeMemberKind::Fn(ast) => {
+                AstImplLikeMember::Fn(ast) => {
                     let method_task = self.lower_fn_def(None, ast);
                     let method = method_task.def;
 
@@ -774,7 +774,7 @@ impl<'sess, 'ast> InterItemLowerCtxt<'sess, '_, 'ast> {
 
                     methods.push(method_task);
                 }
-                AstImplLikeMemberKind::Error(_) => {
+                AstImplLikeMember::Error(_) => {
                     // (ignored)
                 }
             }
@@ -1110,7 +1110,7 @@ impl<'sess, 'ast> InterItemLowerCtxt<'sess, '_, 'ast> {
         let mut method_defs = Vec::new();
 
         for member in &ast.body.members {
-            let AstImplLikeMemberKind::Fn(def) = &member.kind else {
+            let AstImplLikeMember::Fn(def) = &member.kind else {
                 continue;
             };
 
@@ -1333,10 +1333,10 @@ impl IntraItemLowerCtxt<'_, '_> {
                     }
 
                     match &member.kind {
-                        AstImplLikeMemberKind::TypeEquals(_, _) => {
+                        AstImplLikeMember::TypeEquals(_, _) => {
                             // (verified in `lower_trait_instance_of_impl_block`)
                         }
-                        AstImplLikeMemberKind::TypeInherits(name, _) => {
+                        AstImplLikeMember::TypeInherits(name, _) => {
                             Diag::span_err(
                                 name.span,
                                 "all associated type parameters must be specified in an `impl` \
@@ -1344,12 +1344,12 @@ impl IntraItemLowerCtxt<'_, '_> {
                             )
                             .emit();
                         }
-                        AstImplLikeMemberKind::Fn(def) => {
+                        AstImplLikeMember::Fn(def) => {
                             if def.body.is_none() {
                                 Diag::span_err(def.name.span, "missing method body").emit();
                             }
                         }
-                        AstImplLikeMemberKind::Error(_) => {
+                        AstImplLikeMember::Error(_) => {
                             // (trivially accepted)
                         }
                     }
@@ -1369,20 +1369,20 @@ impl IntraItemLowerCtxt<'_, '_> {
                 // Validate members
                 for member in &ast.body.members {
                     match &member.kind {
-                        AstImplLikeMemberKind::TypeEquals(ident, _)
-                        | AstImplLikeMemberKind::TypeInherits(ident, _) => {
+                        AstImplLikeMember::TypeEquals(ident, _)
+                        | AstImplLikeMember::TypeInherits(ident, _) => {
                             Diag::span_err(
                                 ident.span,
                                 "associated types cannot be specified in inherent `impl` blocks",
                             )
                             .emit();
                         }
-                        AstImplLikeMemberKind::Fn(def) => {
+                        AstImplLikeMember::Fn(def) => {
                             if def.body.is_none() {
                                 Diag::span_err(def.name.span, "missing method body").emit();
                             }
                         }
-                        AstImplLikeMemberKind::Error(_) => {
+                        AstImplLikeMember::Error(_) => {
                             // (accepted)
                         }
                     }
