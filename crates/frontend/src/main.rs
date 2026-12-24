@@ -1,5 +1,10 @@
 use balsa::Session;
-use clay_frontend::base::{FileId, flush_diagnostics, flush_diagnostics_in_ice};
+use clay_frontend::{
+    base::{FileId, flush_diagnostics, flush_diagnostics_in_ice},
+    hir_builder::queries::q0_def_resolve::{AstModuleNoEqWrapper, resolve_ast_to_crate},
+    parse::{ast::parse_file, token::tokenize},
+    symbol,
+};
 use salsa::{Database, DatabaseImpl};
 use std::{env, fs, mem::DropGuard, path::Path, thread::panicking};
 
@@ -36,6 +41,7 @@ fn entrypoint(db: &dyn Database) {
             panic!("bad usage");
         };
 
+        // Load all necessary files
         let std_entrypoint = Path::new(std_entrypoint);
         let app_entrypoint = Path::new(app_entrypoint);
 
@@ -55,6 +61,22 @@ fn entrypoint(db: &dyn Database) {
         .full_span(s.db())
         .erase_span();
 
-        // TODO
+        // Lower `std`
+        let std_tokens = tokenize(s, std_span);
+        let std_ast = parse_file(&std_tokens);
+        let std_crate = resolve_ast_to_crate(
+            s.db(),
+            symbol!("std"),
+            AstModuleNoEqWrapper::new(s.db(), std_ast),
+        );
+
+        // Lower `app`
+        let app_tokens = tokenize(s, app_span);
+        let app_ast = parse_file(&app_tokens);
+        let app_crate = resolve_ast_to_crate(
+            s.db(),
+            symbol!("app"),
+            AstModuleNoEqWrapper::new(s.db(), app_ast),
+        );
     })
 }

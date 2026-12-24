@@ -244,6 +244,17 @@ macro_rules! define_kinds {
         }
 
         paste::paste! {
+            impl DefId {$(
+                pub fn [< as_ $name:snake>](self, s: &Session) -> Option<[<$name Id>]> {
+                    self.typed(s).[< as_ $name:snake>]()
+                }
+
+                #[track_caller]
+                pub fn [< expect_ $name:snake>](self, s: &Session) -> [<$name Id>] {
+                    self.typed(s).[< expect_ $name:snake>]()
+                }
+            )*}
+
             #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
             pub enum TypedDefId {
                 $($name([<$name Id>]),)*
@@ -289,21 +300,17 @@ macro_rules! define_kinds {
                     }
 
                     pub fn [< expect_ $name:snake>](self) -> [<$name Id>] {
-                        self.[< as_ $name:snake>]().unwrap_or_else(|| panic!("{:?} is {}", self.raw(), self.kind().a_what()))
+                        self.[< as_ $name:snake>]().unwrap_or_else(|| {
+                            panic!(
+                                "{:?} is {}, not {}",
+                                self.raw(),
+                                self.kind().a_what(),
+                                [<$name Id>]::KIND.a_what(),
+                            )
+                        })
                     }
                 )*
             }
-
-            impl DefId {$(
-                pub fn [< as_ $name:snake>](self, s: &Session) -> Option<[<$name Id>]> {
-                    self.typed(s).[< as_ $name:snake>]()
-                }
-
-                #[track_caller]
-                pub fn [< expect_ $name:snake>](self, s: &Session) -> [<$name Id>] {
-                    self.[< as_ $name:snake>](s).unwrap_or_else(|| panic!("{:?} is {}", self, self.kind(s).a_what()))
-                }
-            )*}
 
             $(
                 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, salsa::Supertype)]
@@ -316,7 +323,7 @@ macro_rules! define_kinds {
                         let real_kind = id.kind(s);
 
                         if real_kind != Self::KIND {
-                            panic!("{id:?} is {}", real_kind.a_what());
+                            panic!("{id:?} is {}, not {}", real_kind.a_what(), Self::KIND.a_what());
                         }
 
                         Self::new_unchecked(id)
@@ -398,7 +405,7 @@ impl DefKind {
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, salsa::Supertype)]
 pub enum DefItemId {
-    Mod(ModuleId),
+    Module(ModuleId),
     Trait(TraitId),
     Impl(ImplId),
     Fn(FnId),
@@ -410,20 +417,24 @@ pub enum DefItemId {
 impl DefItemId {
     pub const fn try_downcast(typed: TypedDefId) -> Option<Self> {
         match typed {
-            TypedDefId::Module(module_id) => todo!(),
-            TypedDefId::Trait(trait_id) => todo!(),
-            TypedDefId::Struct(struct_id) => todo!(),
-            TypedDefId::Enum(enum_id) => todo!(),
-            TypedDefId::EnumVariant(enum_variant_id) => todo!(),
-            TypedDefId::Fn(fn_id) => todo!(),
-            TypedDefId::TypeAlias(type_alias_id) => todo!(),
-            TypedDefId::Impl(impl_id) => todo!(),
-            TypedDefId::BlockScope(block_scope_id) => todo!(),
+            TypedDefId::Module(id) => Some(DefItemId::Module(id)),
+            TypedDefId::Trait(id) => Some(DefItemId::Trait(id)),
+            TypedDefId::Struct(id) => Some(DefItemId::Struct(id)),
+            TypedDefId::Enum(id) => Some(DefItemId::Enum(id)),
+            TypedDefId::Fn(id) => Some(DefItemId::Fn(id)),
+            TypedDefId::TypeAlias(id) => Some(DefItemId::TypeAlias(id)),
+            TypedDefId::Impl(id) => Some(DefItemId::Impl(id)),
+            TypedDefId::EnumVariant(_) | TypedDefId::BlockScope(_) => None,
         }
     }
 
     pub fn downcast(typed: TypedDefId) -> Self {
-        Self::try_downcast(typed)
-            .unwrap_or_else(|| panic!("expected item, got {}", typed.kind().bare_what()))
+        Self::try_downcast(typed).unwrap_or_else(|| {
+            panic!(
+                "expected item, got {} at {:?}",
+                typed.kind().bare_what(),
+                typed.raw()
+            )
+        })
     }
 }

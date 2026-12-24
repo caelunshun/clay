@@ -399,7 +399,7 @@ impl<'sess> DefBuildFromAstCtxt<'sess> {
         let owner = self.create_def(
             owner,
             &ast.base,
-            DefIdDisamb::Trait {
+            DefIdDisamb::Fn {
                 name: ast.def.name.text,
             },
             // The block scope will be the `DefId` hosting nested items.
