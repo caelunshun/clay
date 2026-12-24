@@ -1,3 +1,4 @@
+/*
 use crate::{
     base::{Diag, ErrorGuaranteed, LeafDiag, Level, Span, Symbol},
     semantic::lower::entry::{
@@ -737,7 +738,17 @@ impl IntraItemLowerCtxt<'_, '_> {
     }
 }
 
+*/
+
 // === Cross-phase === //
+
+use crate::{
+    base::{Diag, LeafDiag, Level, Span},
+    syntax::types::{AnyGeneric, GenericBinder, SigGenericList, SigReKind, SigTyKind, SigTyOrRe},
+    utils::salsa::ListIntern,
+};
+use balsa::{Obj, Session};
+use std::iter;
 
 pub fn normalize_positional_generic_arity(
     s: &Session,

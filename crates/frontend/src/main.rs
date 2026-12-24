@@ -1,15 +1,5 @@
-use balsa::{ObjBuilder, Session};
-use clay_frontend::{
-    base::{FileId, flush_diagnostics, flush_diagnostics_in_ice},
-    parse::{ast::parse_file, token::tokenize},
-    semantic::{
-        analysis::TyCtxt,
-        infer::ImplCache,
-        lower::{bootstrap::synthesize_bootstrap_crate, entry::lower_full_ast},
-    },
-    symbol,
-    syntax::defs::LangItems,
-};
+use balsa::Session;
+use clay_frontend::base::{FileId, flush_diagnostics, flush_diagnostics_in_ice};
 use salsa::{Database, DatabaseImpl};
 use std::{env, fs, mem::DropGuard, path::Path, thread::panicking};
 
@@ -65,43 +55,6 @@ fn entrypoint(db: &dyn Database) {
         .full_span(s.db())
         .erase_span();
 
-        // Compile standard library
-        let std_tokens = tokenize(s, std_span);
-        let std_ast = parse_file(&std_tokens);
-        let std_krate = lower_full_ast(s, symbol!("std"), &std_ast, |ctxt| {
-            let builder = ObjBuilder::new(s, "bootstrap crate", 0);
-            ctxt.push_prelude_glob(*synthesize_bootstrap_crate(&builder).r(s).root);
-        });
-
-        let mut impl_cache = ImplCache::default();
-        impl_cache.populate(s, std_krate);
-
-        let mut lang_items = LangItems::default();
-        lang_items.populate(s, std_krate);
-
-        TyCtxt {
-            session: s,
-            impl_cache: &impl_cache,
-            lang_items: &lang_items,
-        }
-        .check_crate(std_krate);
-
-        // Compile app
-        let app_tokens = tokenize(s, app_span);
-        let app_ast = parse_file(&app_tokens);
-        let app_krate = lower_full_ast(s, symbol!("app"), &app_ast, |ctxt| {
-            ctxt.push_prelude_use(symbol!("std"), *std_krate.r(s).root);
-            ctxt.push_prelude_glob(lang_items.std_prelude().unwrap().r(s).item);
-        });
-
-        impl_cache.populate(s, app_krate);
-        lang_items.populate(s, app_krate);
-
-        TyCtxt {
-            session: s,
-            impl_cache: &impl_cache,
-            lang_items: &lang_items,
-        }
-        .check_crate(app_krate);
+        // TODO
     })
 }
