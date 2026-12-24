@@ -922,7 +922,7 @@ pub trait Matcher<I: CursorIter> {
     }
 
     #[track_caller]
-    fn expect_covert(&self, visible: bool, p: &mut impl ParserLike<Cursor = I>) -> Self::Output
+    fn expect_covert(&self, p: &mut impl ParserLike<Cursor = I>, visible: bool) -> Self::Output
     where
         Self::Output: DefaultReject,
     {

@@ -6,10 +6,20 @@ use crate::{
 };
 use balsa::{LateInit, Session};
 use clay_core::FastIndexMap;
+use index_vec::{IndexVec, define_index_type};
 use salsa::Database;
 use std::fmt;
 
 // === DefId === //
+
+define_index_type! {
+    pub struct BuilderDefId = u32;
+}
+
+impl BuilderDefId {
+    pub const ROOT: Self = BuilderDefId { _raw: 0 };
+    pub const PRELUDE: Self = BuilderDefId { _raw: 1 };
+}
 
 #[salsa::tracked(no_lifetime)]
 pub struct CrateId {
@@ -23,7 +33,7 @@ pub struct CrateId {
     pub prelude: LateInit<DefId>,
 
     #[tracked]
-    pub all_def_ids: LateInit<Vec<DefId>>,
+    pub all_def_ids: LateInit<IndexVec<BuilderDefId, DefId>>,
 }
 
 /// A `DefId` plays dual duty as...
@@ -381,5 +391,39 @@ impl DefKind {
             DefKind::Impl => symbol!("an impl"),
             DefKind::BlockScope => symbol!("a block scope"),
         }
+    }
+}
+
+// === Categories === //
+
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, salsa::Supertype)]
+pub enum DefItemId {
+    Mod(ModuleId),
+    Trait(TraitId),
+    Impl(ImplId),
+    Fn(FnId),
+    Struct(StructId),
+    Enum(EnumId),
+    TypeAlias(TypeAliasId),
+}
+
+impl DefItemId {
+    pub const fn try_downcast(typed: TypedDefId) -> Option<Self> {
+        match typed {
+            TypedDefId::Module(module_id) => todo!(),
+            TypedDefId::Trait(trait_id) => todo!(),
+            TypedDefId::Struct(struct_id) => todo!(),
+            TypedDefId::Enum(enum_id) => todo!(),
+            TypedDefId::EnumVariant(enum_variant_id) => todo!(),
+            TypedDefId::Fn(fn_id) => todo!(),
+            TypedDefId::TypeAlias(type_alias_id) => todo!(),
+            TypedDefId::Impl(impl_id) => todo!(),
+            TypedDefId::BlockScope(block_scope_id) => todo!(),
+        }
+    }
+
+    pub fn downcast(typed: TypedDefId) -> Self {
+        Self::try_downcast(typed)
+            .unwrap_or_else(|| panic!("expected item, got {}", typed.kind().bare_what()))
     }
 }

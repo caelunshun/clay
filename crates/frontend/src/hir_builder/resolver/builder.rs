@@ -8,24 +8,16 @@ use crate::{
     syntax::{
         ast::{AstBarePath, AstVisibility, AstVisibilityKind, Ident},
         defs2::{
-            CrateId, DefId, DefIdDisamb, DefLink, DefSingleChild, DefSingleChildKind, Visibility,
+            BuilderDefId, CrateId, DefId, DefIdDisamb, DefLink, DefSingleChild, DefSingleChildKind,
+            Visibility,
         },
     },
 };
 use balsa::{LateInit, Session};
 use clay_core::FastIndexMap;
-use index_vec::{IndexSlice, IndexVec, define_index_type};
+use index_vec::{IndexSlice, IndexVec};
 use salsa::AsId as _;
 use std::mem;
-
-define_index_type! {
-    pub struct BuilderDefId = u32;
-}
-
-impl BuilderDefId {
-    pub const ROOT: Self = BuilderDefId { _raw: 0 };
-    pub const PRELUDE: Self = BuilderDefId { _raw: 1 };
-}
 
 #[derive(Clone)]
 pub enum BuilderVisibility {
@@ -452,7 +444,7 @@ impl<'sess> ModuleTreeBuilder<'sess> {
             &krate.prelude(db),
             frozen_def_map[BuilderDefId::PRELUDE.index()],
         );
-        LateInit::init(&krate.all_def_ids(db), frozen_def_map.raw);
+        LateInit::init(&krate.all_def_ids(db), frozen_def_map);
 
         krate
     }

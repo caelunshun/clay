@@ -1,5 +1,4 @@
 use crate::{
-    base::Diag,
     kw,
     parse::{
         ast::{
@@ -15,14 +14,14 @@ use crate::{
     },
     punct, symbol,
     syntax::ast::{
-        AstAttribute, AstEnumVariant, AstImplLikeBody, AstImplLikeMember, AstItem, AstItemBase,
-        AstItemEnum, AstItemFn, AstItemImpl, AstItemModule, AstItemModuleContents, AstItemStruct,
-        AstItemTrait, AstItemTypeAlias, AstItemTypeAliasBody, AstItemUse, AstMaybeInline,
-        AstStructAnonField, AstStructKind, AstStructNamedField, GroupDelimiter,
+        AstAttribute, AstEnumVariant, AstItem, AstItemBase, AstItemContainer, AstItemEnum,
+        AstItemFn, AstItemImpl, AstItemInline, AstItemModule, AstItemStruct, AstItemTrait,
+        AstItemTypeAlias, AstItemTypeAliasBody, AstItemUse, AstStructAnonField, AstStructKind,
+        AstStructNamedField, GroupDelimiter,
     },
 };
 
-pub fn parse_mod_contents(p: P) -> AstItemModuleContents {
+pub fn parse_item_container(p: P) -> AstItemContainer {
     let mut inner_attrs = Vec::new();
     let mut items = Vec::new();
 
@@ -58,7 +57,7 @@ pub fn parse_mod_contents(p: P) -> AstItemModuleContents {
         };
 
         if let Some(item) = parse_item(p, outer_attrs) {
-            items.push(item);
+            items.push(AstItem::Inline(Box::new(item)));
             continue;
         }
 
@@ -71,10 +70,10 @@ pub fn parse_mod_contents(p: P) -> AstItemModuleContents {
         }
     }
 
-    AstItemModuleContents { inner_attrs, items }
+    AstItemContainer { inner_attrs, items }
 }
 
-pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItem> {
+pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItemInline> {
     let start = p.next_span();
 
     let vis = parse_visibility(p);
@@ -92,13 +91,13 @@ pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItem> {
 
     if match_kw(kw!("mod")).expect(p).is_some() {
         let Some(name) = match_ident().expect_to_parse(p, symbol!("module name")) else {
-            return Some(AstItem::Error(make_base(p), p.stuck().error()));
+            return Some(AstItemInline::Error(make_base(p), p.stuck().error()));
         };
 
         if let Some(group) = match_group(GroupDelimiter::Brace).expect(p) {
-            return Some(AstItem::Mod(AstItemModule {
+            return Some(AstItemInline::Mod(AstItemModule {
                 name,
-                contents: Some(parse_mod_contents(&mut p.enter(&group))),
+                contents: Some(parse_item_container(&mut p.enter(&group))),
                 base: make_base(p),
             }));
         } else {
@@ -106,7 +105,7 @@ pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItem> {
                 p.stuck().ignore_not_in_loop();
             }
 
-            return Some(AstItem::Mod(AstItemModule {
+            return Some(AstItemInline::Mod(AstItemModule {
                 name,
                 contents: None,
                 base: make_base(p),
@@ -116,7 +115,7 @@ pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItem> {
 
     if match_kw(kw!("type")).expect(p).is_some() {
         let Some(name) = match_ident().expect_to_parse(p, symbol!("type name")) else {
-            return Some(AstItem::Error(make_base(p), p.stuck().error()));
+            return Some(AstItemInline::Error(make_base(p), p.stuck().error()));
         };
 
         let generics = parse_generic_param_list(p);
@@ -141,7 +140,7 @@ pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItem> {
             p.stuck().ignore_not_in_loop();
         }
 
-        return Some(AstItem::TypeAlias(AstItemTypeAlias {
+        return Some(AstItemInline::TypeAlias(AstItemTypeAlias {
             name,
             generics,
             body,
@@ -151,7 +150,7 @@ pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItem> {
 
     if match_kw(kw!("trait")).expect(p).is_some() {
         let Some(name) = match_ident().expect_to_parse(p, symbol!("trait name")) else {
-            return Some(AstItem::Error(make_base(p), p.stuck().error()));
+            return Some(AstItemInline::Error(make_base(p), p.stuck().error()));
         };
 
         let generics = parse_generic_param_list(p);
@@ -159,9 +158,9 @@ pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItem> {
             .expect(p)
             .map(|_| parse_trait_clause_list(p));
 
-        let body = parse_impl_ish_body(p);
+        let body = parse_item_container(p);
 
-        return Some(AstItem::Trait(AstItemTrait {
+        return Some(AstItemInline::Trait(AstItemTrait {
             name,
             generics,
             inherits,
@@ -179,9 +178,9 @@ pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItem> {
             .is_some()
             .then(|| parse_ty(p));
 
-        let body = parse_impl_ish_body(p);
+        let body = parse_item_container(p);
 
-        return Some(AstItem::Impl(AstItemImpl {
+        return Some(AstItemInline::Impl(AstItemImpl {
             generics,
             first_ty,
             second_ty,
@@ -192,14 +191,14 @@ pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItem> {
 
     if match_kw(kw!("use")).expect(p).is_some() {
         let Some(path) = parse_tree_path(p) else {
-            return Some(AstItem::Error(make_base(p), p.stuck().error()));
+            return Some(AstItemInline::Error(make_base(p), p.stuck().error()));
         };
 
         if match_punct(punct!(';')).expect(p).is_none() {
             p.stuck().ignore_not_in_loop();
         }
 
-        return Some(AstItem::Use(AstItemUse {
+        return Some(AstItemInline::Use(AstItemUse {
             path,
             base: make_base(p),
         }));
@@ -207,7 +206,7 @@ pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItem> {
 
     if match_kw(kw!("struct")).expect(p).is_some() {
         let Some(name) = match_ident().expect_to_parse(p, symbol!("struct name")) else {
-            return Some(AstItem::Error(make_base(p), p.stuck().error()));
+            return Some(AstItemInline::Error(make_base(p), p.stuck().error()));
         };
 
         let generics = parse_generic_param_list(p);
@@ -217,7 +216,7 @@ pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItem> {
             p.stuck().ignore_not_in_loop();
         }
 
-        return Some(AstItem::Struct(AstItemStruct {
+        return Some(AstItemInline::Struct(AstItemStruct {
             base: make_base(p),
             name,
             generics,
@@ -227,13 +226,13 @@ pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItem> {
 
     if match_kw(kw!("enum")).expect(p).is_some() {
         let Some(name) = match_ident().expect_to_parse(p, symbol!("enum name")) else {
-            return Some(AstItem::Error(make_base(p), p.stuck().error()));
+            return Some(AstItemInline::Error(make_base(p), p.stuck().error()));
         };
 
         let generics = parse_generic_param_list(p);
 
         let Some(group) = match_group(GroupDelimiter::Brace).expect(p) else {
-            return Some(AstItem::Error(make_base(p), p.stuck().error()));
+            return Some(AstItemInline::Error(make_base(p), p.stuck().error()));
         };
 
         let variants = parse_comma_group(&mut p.enter(&group), |p| {
@@ -256,7 +255,7 @@ pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItem> {
         .filter_map(Result::ok)
         .collect();
 
-        return Some(AstItem::Enum(AstItemEnum {
+        return Some(AstItemInline::Enum(AstItemEnum {
             base: make_base(p),
             name,
             generics,
@@ -266,7 +265,7 @@ pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItem> {
 
     match parse_func_def(p) {
         Ok(Some(def)) => {
-            return Some(AstItem::Fn(AstItemFn {
+            return Some(AstItemInline::Fn(AstItemFn {
                 base: make_base(p),
                 def,
             }));
@@ -275,73 +274,15 @@ pub fn parse_item(p: P, outer_attrs: Vec<AstAttribute>) -> Option<AstItem> {
             // (fallthrough)
         }
         Err(error) => {
-            return Some(AstItem::Error(make_base(p), error));
+            return Some(AstItemInline::Error(make_base(p), error));
         }
     }
 
     if !uncommitted {
-        return Some(AstItem::Error(make_base(p), p.stuck().error()));
+        return Some(AstItemInline::Error(make_base(p), p.stuck().error()));
     }
 
     None
-}
-
-pub fn parse_impl_ish_body(p: P) -> AstImplLikeBody {
-    let Some(group) = match_group(GroupDelimiter::Brace).expect(p) else {
-        p.stuck().ignore_not_in_loop();
-
-        return AstImplLikeBody {
-            span: p.next_span(),
-            members: Vec::new(),
-        };
-    };
-
-    let p = &mut p.enter(&group);
-    let mut members = Vec::new();
-
-    loop {
-        if match_eos(p) {
-            break;
-        }
-
-        if let Some(member) = parse_impl_ish_member(p) {
-            members.push(member);
-            continue;
-        }
-
-        if p.stuck().should_break() {
-            break;
-        }
-    }
-
-    AstImplLikeBody {
-        span: group.span,
-        members,
-    }
-}
-
-pub fn parse_impl_ish_member(p: P) -> Option<AstImplLikeMember> {
-    let attrs = parse_attributes(p);
-
-    match parse_item(p, attrs)? {
-        AstItem::Mod(AstItemModule { base, .. })
-        | AstItem::Use(AstItemUse { base, .. })
-        | AstItem::Trait(AstItemTrait { base, .. })
-        | AstItem::Impl(AstItemImpl { base, .. })
-        | AstItem::Struct(AstItemStruct { base, .. })
-        | AstItem::Enum(AstItemEnum { base, .. }) => {
-            let err = Diag::span_err(base.span, "expected associated type or function").emit();
-
-            Some(AstImplLikeMember::Error(base, err))
-        }
-        AstItem::Fn(item) => Some(AstImplLikeMember::Fn(AstMaybeInline::Inline(Box::new(
-            item,
-        )))),
-        AstItem::TypeAlias(item) => Some(AstImplLikeMember::Type(AstMaybeInline::Inline(
-            Box::new(item),
-        ))),
-        AstItem::Error(base, err) => Some(AstImplLikeMember::Error(base, err)),
-    }
 }
 
 pub fn parse_struct_kind(p: P) -> AstStructKind {

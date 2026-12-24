@@ -1,24 +1,21 @@
 use crate::{
     base::{ErrorGuaranteed, Span, Symbol},
-    syntax::{
-        ast::{
-            AstAssignOpKind, AstAttribute, AstBarePath, AstBinOpSpanned, AstBindingMode, AstBlock,
-            AstBoolLit, AstEnumVariant, AstExpr, AstExprField, AstExprKind, AstExprPath,
-            AstExprPathKind, AstFnArg, AstFnDef, AstGenericParam, AstGenericParamKind,
-            AstGenericParamList, AstHrtbBinder, AstImplLikeBody, AstImplLikeMember, AstItem,
-            AstItemBase, AstItemEnum, AstItemFn, AstItemImpl, AstItemModule, AstItemModuleContents,
-            AstItemStruct, AstItemTrait, AstItemTypeAlias, AstItemTypeAliasBody, AstItemUse,
-            AstLit, AstMatchArm, AstMaybeInline, AstNamedSpec, AstOptMutability, AstParamedPath,
-            AstParamedPathSegment, AstPat, AstPatField, AstPatFieldKind, AstPatKind,
-            AstPatStructRest, AstPathPart, AstQualification, AstRangeExpr, AstRangeLimits,
-            AstReturnTy, AstStmt, AstStmtKind, AstStmtLet, AstStructAnonField, AstStructKind,
-            AstStructNamedField, AstStructRest, AstTraitClause, AstTraitClauseList,
-            AstTraitImplClause, AstTraitOutlivesClause, AstTreePath, AstTreePathKind, AstTy,
-            AstTyKind, AstTyOrRe, AstUnOpKind, AstVisibility, AstVisibilityKind, GroupDelimiter,
-            Ident, Lifetime, OutlivesKind, Punct, StrLitKind, TokenCharLit, TokenGroup,
-            TokenNumLit, TokenNumLitKind, TokenPunct, TokenStrLit, TokenStream, TokenTree,
-        },
-        defs2::{DefId, FnId, TypeAliasId},
+    syntax::ast::{
+        AstAssignOpKind, AstAttribute, AstBarePath, AstBinOpSpanned, AstBindingMode, AstBlock,
+        AstBoolLit, AstEnumVariant, AstExpr, AstExprField, AstExprKind, AstExprPath,
+        AstExprPathKind, AstFnArg, AstFnDef, AstGenericParam, AstGenericParamKind,
+        AstGenericParamList, AstHrtbBinder, AstItem, AstItemBase, AstItemContainer, AstItemEnum,
+        AstItemExtern, AstItemFn, AstItemImpl, AstItemInline, AstItemModule, AstItemStruct,
+        AstItemTrait, AstItemTypeAlias, AstItemTypeAliasBody, AstItemUse, AstItemWipExtern, AstLit,
+        AstMatchArm, AstNamedSpec, AstOptMutability, AstParamedPath, AstParamedPathSegment, AstPat,
+        AstPatField, AstPatFieldKind, AstPatKind, AstPatStructRest, AstPathPart, AstQualification,
+        AstRangeExpr, AstRangeLimits, AstReturnTy, AstStmt, AstStmtKind, AstStmtLet,
+        AstStructAnonField, AstStructKind, AstStructNamedField, AstStructRest, AstTraitClause,
+        AstTraitClauseList, AstTraitImplClause, AstTraitOutlivesClause, AstTreePath,
+        AstTreePathKind, AstTy, AstTyKind, AstTyOrRe, AstUnOpKind, AstVisibility,
+        AstVisibilityKind, GroupDelimiter, Ident, Lifetime, OutlivesKind, Punct, StrLitKind,
+        TokenCharLit, TokenGroup, TokenNumLit, TokenNumLitKind, TokenPunct, TokenStrLit,
+        TokenStream, TokenTree,
     },
 };
 use std::{ops::ControlFlow, sync::Arc};
@@ -549,32 +546,52 @@ pub trait AstVisitorItem<'ast>: AstVisitorSignature<'ast> {
 
     fn super_item(&mut self, item: &'ast mut AstItem) -> ControlFlow<Self::Break> {
         match item {
-            AstItem::Mod(item) => {
+            AstItem::Inline(item) => {
+                self.visit_item_inline(item)?;
+            }
+            AstItem::WipExtern(item) => {
+                let _: AstItemWipExtern = *item;
+            }
+            AstItem::Extern(item) => {
+                let _: AstItemExtern = *item;
+            }
+        }
+
+        ControlFlow::Continue(())
+    }
+
+    fn visit_item_inline(&mut self, item: &'ast mut AstItemInline) -> ControlFlow<Self::Break> {
+        self.super_item_inline(item)
+    }
+
+    fn super_item_inline(&mut self, item: &'ast mut AstItemInline) -> ControlFlow<Self::Break> {
+        match item {
+            AstItemInline::Mod(item) => {
                 self.visit_mod(item)?;
             }
-            AstItem::Use(item) => {
+            AstItemInline::Use(item) => {
                 self.visit_use(item)?;
             }
-            AstItem::Trait(item) => {
+            AstItemInline::Trait(item) => {
                 self.visit_trait(item)?;
             }
-            AstItem::Impl(item) => {
+            AstItemInline::Impl(item) => {
                 self.visit_impl(item)?;
             }
-            AstItem::Fn(item) => {
-                self.visit_fn_item(item)?;
+            AstItemInline::Fn(item) => {
+                self.visit_item_fn(item)?;
             }
-            AstItem::Struct(item) => {
+            AstItemInline::Struct(item) => {
                 self.visit_struct(item)?;
             }
-            AstItem::Enum(item) => {
+            AstItemInline::Enum(item) => {
                 self.visit_enum(item)?;
             }
-            AstItem::TypeAlias(item) => {
+            AstItemInline::TypeAlias(item) => {
                 self.visit_type_alias(item)?;
             }
-            AstItem::Error(item, _) => {
-                self.visit_item_base(item)?;
+            AstItemInline::Error(base, _) => {
+                self.visit_item_base(base)?;
             }
         }
 
@@ -666,7 +683,7 @@ pub trait AstVisitorItem<'ast>: AstVisitorSignature<'ast> {
         self.visit_ident(name)?;
 
         if let Some(contents) = contents {
-            self.visit_mod_contents(contents)?;
+            self.visit_item_container(contents)?;
         }
 
         ControlFlow::Continue(())
@@ -717,18 +734,18 @@ pub trait AstVisitorItem<'ast>: AstVisitorSignature<'ast> {
         ControlFlow::Continue(())
     }
 
-    fn visit_mod_contents(
+    fn visit_item_container(
         &mut self,
-        item: &'ast mut AstItemModuleContents,
+        item: &'ast mut AstItemContainer,
     ) -> ControlFlow<Self::Break> {
-        self.super_mod_contents(item)
+        self.super_item_container(item)
     }
 
-    fn super_mod_contents(
+    fn super_item_container(
         &mut self,
-        item: &'ast mut AstItemModuleContents,
+        item: &'ast mut AstItemContainer,
     ) -> ControlFlow<Self::Break> {
-        let AstItemModuleContents { inner_attrs, items } = item;
+        let AstItemContainer { inner_attrs, items } = item;
 
         self.visit_attrs(inner_attrs)?;
 
@@ -763,85 +780,7 @@ pub trait AstVisitorItem<'ast>: AstVisitorSignature<'ast> {
             self.visit_trait_clause_list(inherits)?;
         }
 
-        self.visit_impl_like_body(body)?;
-
-        ControlFlow::Continue(())
-    }
-
-    fn visit_impl_like_body(
-        &mut self,
-        body: &'ast mut AstImplLikeBody,
-    ) -> ControlFlow<Self::Break> {
-        self.super_impl_like_body(body)
-    }
-
-    fn super_impl_like_body(
-        &mut self,
-        body: &'ast mut AstImplLikeBody,
-    ) -> ControlFlow<Self::Break> {
-        let AstImplLikeBody { span, members } = body;
-
-        self.visit_span(span)?;
-
-        for member in members {
-            self.visit_impl_like_member(member)?;
-        }
-
-        ControlFlow::Continue(())
-    }
-
-    fn visit_impl_like_member(
-        &mut self,
-        member: &'ast mut AstImplLikeMember,
-    ) -> ControlFlow<Self::Break> {
-        match member {
-            AstImplLikeMember::Type(member) => {
-                self.visit_impl_like_type_equals(member)?;
-            }
-            AstImplLikeMember::Fn(member) => {
-                self.visit_impl_like_fn(member)?;
-            }
-            AstImplLikeMember::Error(base, err) => {
-                self.visit_item_base(base)?;
-                let _: ErrorGuaranteed = *err;
-            }
-        }
-
-        ControlFlow::Continue(())
-    }
-
-    fn visit_impl_like_type_equals(
-        &mut self,
-        member: &'ast mut AstMaybeInline<AstItemTypeAlias, TypeAliasId>,
-    ) -> ControlFlow<Self::Break> {
-        self.super_impl_like_type_equals(member)
-    }
-
-    fn super_impl_like_type_equals(
-        &mut self,
-        member: &'ast mut AstMaybeInline<AstItemTypeAlias, TypeAliasId>,
-    ) -> ControlFlow<Self::Break> {
-        if let Some(member) = member.as_inline_mut() {
-            self.visit_type_alias(member)?;
-        }
-
-        ControlFlow::Continue(())
-    }
-
-    fn visit_impl_like_fn(
-        &mut self,
-        member: &'ast mut AstMaybeInline<AstItemFn, FnId>,
-    ) -> ControlFlow<Self::Break> {
-        self.super_impl_like_fn(member)
-    }
-
-    fn super_impl_like_fn(
-        &mut self,
-        member: &'ast mut AstMaybeInline<AstItemFn, FnId>,
-    ) -> ControlFlow<Self::Break> {
-        if let Some(member) = member.as_inline_mut() {
-            self.visit_fn_item(member)?;
-        }
+        self.visit_item_container(body)?;
 
         ControlFlow::Continue(())
     }
@@ -871,16 +810,16 @@ pub trait AstVisitorItem<'ast>: AstVisitorSignature<'ast> {
             self.visit_ty(second_ty)?;
         }
 
-        self.visit_impl_like_body(body)?;
+        self.visit_item_container(body)?;
 
         ControlFlow::Continue(())
     }
 
-    fn visit_fn_item(&mut self, item: &'ast mut AstItemFn) -> ControlFlow<Self::Break> {
-        self.super_fn_item(item)
+    fn visit_item_fn(&mut self, item: &'ast mut AstItemFn) -> ControlFlow<Self::Break> {
+        self.super_item_fn(item)
     }
 
-    fn super_fn_item(&mut self, item: &'ast mut AstItemFn) -> ControlFlow<Self::Break> {
+    fn super_item_fn(&mut self, item: &'ast mut AstItemFn) -> ControlFlow<Self::Break> {
         let AstItemFn { base, def } = item;
 
         self.visit_item_base(base)?;
@@ -1083,10 +1022,7 @@ pub trait AstVisitorItem<'ast>: AstVisitorSignature<'ast> {
 // === AstVisitorExpr === //
 
 pub trait AstVisitorFunc<'ast>: AstVisitorSignature<'ast> {
-    fn visit_block_inner_item(
-        &mut self,
-        item: &'ast mut AstMaybeInline<AstItem, DefId>,
-    ) -> ControlFlow<Self::Break>;
+    fn visit_block_inner_item(&mut self, item: &'ast mut AstItem) -> ControlFlow<Self::Break>;
 
     fn visit_fn_def_entirely(&mut self, def: &'ast mut AstFnDef) -> ControlFlow<Self::Break> {
         self.super_fn_def_entirely(def)

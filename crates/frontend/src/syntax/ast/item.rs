@@ -2,10 +2,10 @@ use crate::{
     base::{ErrorGuaranteed, Span},
     syntax::{
         ast::{
-            AstAttribute, AstFnDef, AstGenericParamList, AstMaybeInline, AstTraitClauseList,
-            AstTreePath, AstTy, AstVisibility, Ident,
+            AstAttribute, AstFnDef, AstGenericParamList, AstTraitClauseList, AstTreePath, AstTy,
+            AstVisibility, Ident,
         },
-        defs2::{FnId, TypeAliasId},
+        defs2::{BuilderDefId, DefItemId},
     },
 };
 
@@ -13,6 +13,13 @@ use crate::{
 
 #[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub enum AstItem {
+    Inline(Box<AstItemInline>),
+    WipExtern(AstItemWipExtern),
+    Extern(AstItemExtern),
+}
+
+#[derive(Debug, Clone, Hash, Eq, PartialEq)]
+pub enum AstItemInline {
     Mod(AstItemModule),
     Use(AstItemUse),
     Trait(AstItemTrait),
@@ -24,17 +31,31 @@ pub enum AstItem {
     Error(AstItemBase, ErrorGuaranteed),
 }
 
-impl AstItem {
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub enum AstItemWipExtern {
+    Def(BuilderDefId),
+    Use,
+    Error(ErrorGuaranteed),
+}
+
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub enum AstItemExtern {
+    Def(DefItemId),
+    Use,
+    Error(ErrorGuaranteed),
+}
+
+impl AstItemInline {
     pub fn base(&self) -> &AstItemBase {
-        let (AstItem::Mod(AstItemModule { base, .. })
-        | AstItem::Use(AstItemUse { base, .. })
-        | AstItem::Trait(AstItemTrait { base, .. })
-        | AstItem::Impl(AstItemImpl { base, .. })
-        | AstItem::Fn(AstItemFn { base, .. })
-        | AstItem::Struct(AstItemStruct { base, .. })
-        | AstItem::Enum(AstItemEnum { base, .. })
-        | AstItem::TypeAlias(AstItemTypeAlias { base, .. })
-        | AstItem::Error(base, ..)) = self;
+        let (AstItemInline::Mod(AstItemModule { base, .. })
+        | AstItemInline::Use(AstItemUse { base, .. })
+        | AstItemInline::Trait(AstItemTrait { base, .. })
+        | AstItemInline::Impl(AstItemImpl { base, .. })
+        | AstItemInline::Fn(AstItemFn { base, .. })
+        | AstItemInline::Struct(AstItemStruct { base, .. })
+        | AstItemInline::Enum(AstItemEnum { base, .. })
+        | AstItemInline::TypeAlias(AstItemTypeAlias { base, .. })
+        | AstItemInline::Error(base, ..)) = self;
 
         base
     }
@@ -51,11 +72,11 @@ pub struct AstItemBase {
 pub struct AstItemModule {
     pub base: AstItemBase,
     pub name: Ident,
-    pub contents: Option<AstItemModuleContents>,
+    pub contents: Option<AstItemContainer>,
 }
 
 #[derive(Debug, Clone, Hash, Eq, PartialEq)]
-pub struct AstItemModuleContents {
+pub struct AstItemContainer {
     pub inner_attrs: Vec<AstAttribute>,
     pub items: Vec<AstItem>,
 }
@@ -87,7 +108,7 @@ pub struct AstItemTrait {
     pub name: Ident,
     pub generics: Option<AstGenericParamList>,
     pub inherits: Option<AstTraitClauseList>,
-    pub body: AstImplLikeBody,
+    pub body: AstItemContainer,
 }
 
 #[derive(Debug, Clone, Hash, Eq, PartialEq)]
@@ -96,7 +117,7 @@ pub struct AstItemImpl {
     pub generics: Option<AstGenericParamList>,
     pub first_ty: AstTy,
     pub second_ty: Option<AstTy>,
-    pub body: AstImplLikeBody,
+    pub body: AstItemContainer,
 }
 
 #[derive(Debug, Clone, Hash, Eq, PartialEq)]
@@ -158,19 +179,4 @@ pub struct AstEnumVariant {
     pub span: Span,
     pub name: Ident,
     pub kind: AstStructKind,
-}
-
-// === Impl-like Bodies === //
-
-#[derive(Debug, Clone, Hash, Eq, PartialEq)]
-pub struct AstImplLikeBody {
-    pub span: Span,
-    pub members: Vec<AstImplLikeMember>,
-}
-
-#[derive(Debug, Clone, Hash, Eq, PartialEq)]
-pub enum AstImplLikeMember {
-    Type(AstMaybeInline<AstItemTypeAlias, TypeAliasId>),
-    Fn(AstMaybeInline<AstItemFn, FnId>),
-    Error(AstItemBase, ErrorGuaranteed),
 }

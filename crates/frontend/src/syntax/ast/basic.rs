@@ -5,71 +5,8 @@ use crate::{
         ast::{AstGenericParamList, Ident, Keyword, Lifetime, Punct, TokenGroup},
         types::Mutability,
     },
-    utils::mem::Handle,
 };
-use std::{mem, sync::Arc};
-
-// === MaybeInline === //
-
-#[derive(Debug, Clone, Hash, Eq, PartialEq)]
-pub enum AstMaybeInline<T, D> {
-    Inline(Box<T>),
-    Extern(D),
-    ExternStillUninit,
-}
-
-impl<T, D> AstMaybeInline<T, D> {
-    pub fn as_inline(&self) -> Option<&T> {
-        if let AstMaybeInline::Inline(inner) = self {
-            Some(inner)
-        } else {
-            None
-        }
-    }
-
-    pub fn expect_inline(&self) -> &T {
-        self.as_inline().expect("not inline")
-    }
-
-    pub fn as_inline_mut(&mut self) -> Option<&mut T> {
-        if let AstMaybeInline::Inline(inner) = self {
-            Some(inner)
-        } else {
-            None
-        }
-    }
-
-    pub fn expect_inline_mut(&mut self) -> &mut T {
-        self.as_inline_mut().expect("not inline")
-    }
-
-    pub fn expect_extern(&self) -> D
-    where
-        D: Handle,
-    {
-        match self {
-            AstMaybeInline::Inline(_) => panic!("still inline"),
-            AstMaybeInline::Extern(value) => *value,
-            AstMaybeInline::ExternStillUninit => panic!("not yet initialized"),
-        }
-    }
-
-    pub fn yoink(&mut self) -> Box<T> {
-        match mem::replace(self, AstMaybeInline::ExternStillUninit) {
-            AstMaybeInline::Inline(value) => value,
-            _ => panic!("already yoinked"),
-        }
-    }
-
-    pub fn resolve(&mut self, def: D) {
-        assert!(
-            matches!(self, AstMaybeInline::ExternStillUninit),
-            "already resolved or never yoinked"
-        );
-
-        *self = AstMaybeInline::Extern(def);
-    }
-}
+use std::sync::Arc;
 
 // === Attributes === //
 

@@ -287,7 +287,7 @@ pub fn parse_ref_prefix<'g>(p: &mut impl TokenParserLike<'g>) -> Option<AstRefPr
     let lifetime = match kind {
         AstRefPrefixKind::Regular => match_lifetime().expect(p),
         AstRefPrefixKind::Gc => {
-            if let Some(lt) = match_lifetime().expect_covert(false, p)
+            if let Some(lt) = match_lifetime().expect_covert(p, false)
                 && p.emits_errors()
             {
                 Diag::span_err(
