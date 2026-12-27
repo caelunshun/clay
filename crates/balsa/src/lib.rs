@@ -5,6 +5,7 @@ mod late_init;
 mod obj;
 mod pointee;
 mod session;
+mod split_query;
 
 pub use self::{
     builder::ObjBuilder,
@@ -12,6 +13,7 @@ pub use self::{
     obj::{KeyedObj, Obj, ObjIterExt, ObjList, ObjOwner, ObjPtrIterExt, ObjPtrList, ObjSlot},
     pointee::{ObjKey, ObjPointee, obj_pointee_internals},
     session::Session,
+    split_query::split_query_internals,
 };
 
 #[cfg(test)]

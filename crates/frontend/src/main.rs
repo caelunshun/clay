@@ -1,7 +1,7 @@
 use balsa::Session;
 use clay_frontend::{
     base::{FileId, flush_diagnostics, flush_diagnostics_in_ice},
-    hir_builder::queries::q0_def_resolve::{AstModuleNoEqWrapper, resolve_ast_to_crate},
+    hir_builder::{AstModuleNoEqWrapper, resolve_ast_to_crate},
     parse::{ast::parse_file, token::tokenize},
     symbol,
 };

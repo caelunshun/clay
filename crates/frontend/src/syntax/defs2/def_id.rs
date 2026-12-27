@@ -2,9 +2,13 @@ use crate::{
     base::{Span, Symbol},
     hir_builder::resolver::{BaseModuleTree as _, FrozenModuleTree},
     symbol,
+    syntax::{
+        func::{FnDef, FnItem},
+        types::{RegionGeneric, SigTraitClauseList, TypeGeneric},
+    },
     utils::format::{SimpleListFormatGlue, format_list_into},
 };
-use balsa::{LateInit, Session};
+use balsa::{LateInit, Obj, Session, split_query};
 use clay_core::FastIndexMap;
 use index_vec::{IndexVec, define_index_type};
 use salsa::Database;
@@ -121,6 +125,26 @@ impl DefId {
 
     pub fn typed(self, s: &Session) -> TypedDefId {
         TypedDefId::new(s, self)
+    }
+
+    pub fn ownership_path(self, s: &Session) -> String {
+        // TODO
+        _ = s;
+        format!("{self:?}")
+    }
+
+    pub fn contextual_path(self, s: &Session, in_scope: DefId) -> String {
+        // TODO
+        _ = in_scope;
+        self.ownership_path(s)
+    }
+
+    pub fn bare_category_path(self, s: &Session, in_scope: DefId) -> String {
+        format!(
+            "{} `{}`",
+            self.kind(s).bare_what(),
+            self.contextual_path(s, in_scope),
+        )
     }
 }
 
@@ -403,38 +427,86 @@ impl DefKind {
 
 // === Categories === //
 
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, salsa::Supertype)]
-pub enum DefItemId {
-    Module(ModuleId),
-    Trait(TraitId),
-    Impl(ImplId),
-    Fn(FnId),
-    Struct(StructId),
-    Enum(EnumId),
-    TypeAlias(TypeAliasId),
+macro_rules! define_categories {
+    ($(
+        $(#[$attr:tt])*
+        $name:ident $name_friendly:literal {
+            $($variant:ident),*
+            $(,)?
+        }
+    )*) => {
+        paste::paste! {
+            $(
+                $(#[$($attr)*])*
+                #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, salsa::Supertype)]
+                pub enum $name {
+                    $($variant([<$variant Id>]),)*
+                }
+
+                $(
+                    impl From<[<$variant Id>]> for $name {
+                        fn from(id: [<$variant Id>]) -> Self {
+                            Self::$variant(id)
+                        }
+                    }
+                )*
+
+                impl $name {
+                    pub const fn try_downcast(typed: TypedDefId) -> Option<Self> {
+                        match typed {
+                            $(TypedDefId::$variant(id) => Some(Self::$variant(id)),)*
+                            _ => None,
+                        }
+                    }
+
+                    pub fn downcast(typed: TypedDefId) -> Self {
+                        Self::try_downcast(typed).unwrap_or_else(|| {
+                            panic!(
+                                "expected {}, got {} at {:?}",
+                                $name_friendly,
+                                typed.kind().bare_what(),
+                                typed.raw()
+                            )
+                        })
+                    }
+
+                    pub const fn typed(self) -> TypedDefId {
+                        match self {
+                            $(Self::$variant(id) => TypedDefId::$variant(id),)*
+                        }
+                    }
+
+                    pub const fn raw(self) -> DefId {
+                        self.typed().raw()
+                    }
+                }
+            )*
+        }
+    };
 }
 
-impl DefItemId {
-    pub const fn try_downcast(typed: TypedDefId) -> Option<Self> {
-        match typed {
-            TypedDefId::Module(id) => Some(DefItemId::Module(id)),
-            TypedDefId::Trait(id) => Some(DefItemId::Trait(id)),
-            TypedDefId::Struct(id) => Some(DefItemId::Struct(id)),
-            TypedDefId::Enum(id) => Some(DefItemId::Enum(id)),
-            TypedDefId::Fn(id) => Some(DefItemId::Fn(id)),
-            TypedDefId::TypeAlias(id) => Some(DefItemId::TypeAlias(id)),
-            TypedDefId::Impl(id) => Some(DefItemId::Impl(id)),
-            TypedDefId::EnumVariant(_) | TypedDefId::BlockScope(_) => None,
-        }
+define_categories! {
+    DefItemId "item" {
+        Module,
+        Trait,
+        Struct,
+        Enum,
+        Fn,
+        TypeAlias,
+        Impl,
     }
 
-    pub fn downcast(typed: TypedDefId) -> Self {
-        Self::try_downcast(typed).unwrap_or_else(|| {
-            panic!(
-                "expected item, got {} at {:?}",
-                typed.kind().bare_what(),
-                typed.raw()
-            )
-        })
+    AdtId "ADT" {
+        Struct,
+        Enum,
     }
+}
+
+// === Queries === //
+
+split_query! {
+    pub fn fn_hir(db: &dyn Database, id: FnItem) -> Obj<FnDef>;
+
+    pub fn ty_generic_clauses(db: &dyn Database, id: Obj<TypeGeneric>) -> SigTraitClauseList;
+    pub fn re_generic_clauses(db: &dyn Database, id: Obj<RegionGeneric>) -> SigTraitClauseList;
 }

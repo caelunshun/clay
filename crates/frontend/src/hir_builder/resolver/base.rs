@@ -1,8 +1,8 @@
 use self::fsm::{ResolveFsmAction, ResolveFsmError, ResolveFsmState};
 use crate::{
-    base::{HardDiag, HasSpan, LeafDiag, Span, Symbol},
+    base::{ErrorGuaranteed, HardDiag, HasSpan, LeafDiag, Span, Symbol},
     syntax::{
-        ast::AstPathPart,
+        ast::{AstBarePath, AstPathPart},
         defs2::{DefIdDisamb, DefKind, DefLink, DefSingleChild, Visibility},
     },
     utils::mem::Handle,
@@ -106,6 +106,15 @@ pub trait PathModuleTree: BaseModuleTree {
         path: impl IntoIterator<Item = AstPathPart>,
     ) -> Result<Self::Def, ResolverError<Self::Def>> {
         PathResolver::new(start).step(self, path)
+    }
+
+    fn resolve_bare_path(
+        &mut self,
+        start: Self::Def,
+        path: &AstBarePath,
+    ) -> Result<Self::Def, ErrorGuaranteed> {
+        self.resolve_path(start, path.parts.iter().copied())
+            .map_err(|err| err.to_diag(self).emit())
     }
 }
 

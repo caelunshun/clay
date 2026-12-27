@@ -7,4 +7,5 @@ edition = "2024"
 bumpalo.workspace = true
 derive-where.workspace = true
 foldhash.workspace = true
+inventory.workspace = true
 salsa.workspace = true
