@@ -7,9 +7,6 @@ pub use self::const_ops::*;
 mod extension;
 pub use self::extension::*;
 
-mod iterator;
-pub use self::iterator::*;
-
 mod match_pair;
 pub use self::match_pair::*;
 

@@ -10,7 +10,7 @@ use crate::{
         },
     },
     utils::{
-        lang::{UnionIsectBuilder, UnionIsectIter, UnionIsectOp},
+        iter::{UnionIsectBuilder, UnionIsectIter, UnionIsectOp},
         salsa::{ListIntern, ListInternExt, ValueIntern as _},
     },
 };

@@ -5,7 +5,10 @@ use crate::{
         ast::{AstBarePath, AstPathPart},
         defs2::{DefIdDisamb, DefKind, DefLink, DefSingleChild, Visibility},
     },
-    utils::mem::Handle,
+    utils::{
+        iter::{CxIterator, CxIteratorNever},
+        mem::Handle,
+    },
 };
 use clay_core::FastHashSet;
 use derive_where::derive_where;
@@ -80,9 +83,10 @@ pub trait VisibilityModuleTree: BaseModuleTree {
 pub trait PathModuleTree: BaseModuleTree {
     fn single_child(&mut self, def: Self::Def, name: Symbol) -> Option<DefSingleChild<Self::Def>>;
 
-    fn glob_child_count(&mut self, def: Self::Def) -> usize;
-
-    fn glob_child(&mut self, def: Self::Def, idx: usize) -> Option<DefLink<Self::Def>>;
+    fn glob_children(
+        &mut self,
+        def: Self::Def,
+    ) -> impl CxIterator<Self, Item = DefLink<Self::Def>> + use<Self>;
 
     fn resolve_path(
         &mut self,
@@ -144,12 +148,11 @@ impl<T: Handle> PathModuleTree for NeverModuleTree<T> {
         self.0
     }
 
-    fn glob_child_count(&mut self, _def: Self::Def) -> usize {
-        self.0
-    }
-
-    fn glob_child(&mut self, _def: Self::Def, _idx: usize) -> Option<DefLink<Self::Def>> {
-        self.0
+    fn glob_children(
+        &mut self,
+        _def: Self::Def,
+    ) -> impl CxIterator<Self, Item = DefLink<Self::Def>> + use<T> {
+        self.0 as CxIteratorNever<_>
     }
 }
 
@@ -669,45 +672,45 @@ fn path_lookup_no_scan_inner<T: ?Sized + PathModuleTree>(
         // Collect resolutions
         let mut first_resolution = None::<(T::Def, Span)>;
 
-        for link_idx in 0..tree.glob_child_count(finger) {
-            let Some(link) = tree.glob_child(finger, link_idx) else {
-                continue;
-            };
-
-            if !tree.is_visible(start, link.visibility) {
-                continue;
-            }
-
-            let resolution = match path_lookup_no_scan_inner(
-                tree,
-                start,
-                finger,
-                name,
-                reentrant_glob_lookups,
-            ) {
-                Ok(v) => v,
-                Err(err @ ResolverLookupError::AmbiguousByGlob { .. }) => {
-                    return Err(err);
-                }
-                Err(ResolverLookupError::NotVisible { .. } | ResolverLookupError::NoSuchName) => {
+        cbit::cbit!(
+            for (tree, link) in tree.glob_children(finger).for_each(tree) {
+                if !tree.is_visible(start, link.visibility) {
                     continue;
                 }
-                Err(ResolverLookupError::NotAncestorForVisibility) => unreachable!(),
-            };
 
-            if let Some((first_resolution, first_resolution_span)) = first_resolution {
-                if resolution != first_resolution {
-                    return Err(ResolverLookupError::AmbiguousByGlob {
-                        ambiguities: [
-                            (first_resolution, first_resolution_span),
-                            (resolution, link.span),
-                        ],
-                    });
+                let resolution = match path_lookup_no_scan_inner(
+                    tree,
+                    start,
+                    finger,
+                    name,
+                    reentrant_glob_lookups,
+                ) {
+                    Ok(v) => v,
+                    Err(err @ ResolverLookupError::AmbiguousByGlob { .. }) => {
+                        return Err(err);
+                    }
+                    Err(
+                        ResolverLookupError::NotVisible { .. } | ResolverLookupError::NoSuchName,
+                    ) => {
+                        continue;
+                    }
+                    Err(ResolverLookupError::NotAncestorForVisibility) => unreachable!(),
+                };
+
+                if let Some((first_resolution, first_resolution_span)) = first_resolution {
+                    if resolution != first_resolution {
+                        return Err(ResolverLookupError::AmbiguousByGlob {
+                            ambiguities: [
+                                (first_resolution, first_resolution_span),
+                                (resolution, link.span),
+                            ],
+                        });
+                    }
+                } else {
+                    first_resolution = Some((resolution, link.span));
                 }
-            } else {
-                first_resolution = Some((resolution, link.span));
             }
-        }
+        );
 
         reentrant_glob_lookups.remove(&finger);
 

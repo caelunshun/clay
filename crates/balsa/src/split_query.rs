@@ -91,7 +91,7 @@ macro_rules! split_query {
         }
 
         const _: () = {
-            struct Wrapper($crate::split_query_internals::SplitQueryEntry<$query_name>);
+            $query_vis struct Wrapper($crate::split_query_internals::SplitQueryEntry<$query_name>);
 
             $crate::split_query_internals::collect!(Wrapper);
 

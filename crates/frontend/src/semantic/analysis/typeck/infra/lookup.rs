@@ -18,7 +18,7 @@ use crate::{
         },
     },
     utils::{
-        lang::IterEither,
+        iter::IterEither,
         salsa::{ListIntern as _, ValueIntern as _, ValueInternExt as _},
     },
 };

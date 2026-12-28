@@ -2,6 +2,7 @@ use crate::{
     base::Symbol,
     hir_builder::resolver::{BaseModuleTree, PathModuleTree, VisibilityModuleTree},
     syntax::defs2::{DefId, DefIdDisamb, DefLink, DefSingleChild, DefSingleChildKind},
+    utils::iter::{CxIterator, IterIgnoreContextExt},
 };
 use balsa::Session;
 
@@ -43,16 +44,21 @@ impl VisibilityModuleTree for FrozenModuleTree<'_> {
     }
 }
 
-impl PathModuleTree for FrozenModuleTree<'_> {
+impl<'a> FrozenModuleTree<'a> {
+    pub fn glob_children_iter(self, def: DefId) -> impl Iterator<Item = DefLink<DefId>> + use<'a> {
+        def.glob_children(self.0.db()).iter().copied()
+    }
+}
+
+impl<'a> PathModuleTree for FrozenModuleTree<'a> {
     fn single_child(&mut self, def: Self::Def, name: Symbol) -> Option<DefSingleChild<Self::Def>> {
         def.single_child(self.0.db(), name)
     }
 
-    fn glob_child_count(&mut self, def: Self::Def) -> usize {
-        def.glob_children(self.0.db()).len()
-    }
-
-    fn glob_child(&mut self, def: Self::Def, idx: usize) -> Option<DefLink<Self::Def>> {
-        Some(def.glob_children(self.0.db())[idx])
+    fn glob_children(
+        &mut self,
+        def: Self::Def,
+    ) -> impl CxIterator<Self, Item = DefLink<Self::Def>> + use<'a> {
+        self.glob_children_iter(def).ignore_context()
     }
 }
