@@ -63,22 +63,6 @@ pub trait BaseModuleTree {
             Visibility::PubIn(target) => self.is_descendant_of(target, start),
         }
     }
-
-    fn ancestors(&mut self, mut def: Self::Def) -> Vec<Self::Def> {
-        let mut collector = Vec::new();
-
-        loop {
-            collector.push(def);
-
-            let Some(parent) = self.direct_parent(def) else {
-                break;
-            };
-
-            def = parent;
-        }
-
-        collector
-    }
 }
 
 pub trait VisibilityModuleTree: BaseModuleTree {
@@ -115,6 +99,57 @@ pub trait PathModuleTree: BaseModuleTree {
     ) -> Result<Self::Def, ErrorGuaranteed> {
         self.resolve_path(start, path.parts.iter().copied())
             .map_err(|err| err.to_diag(self).emit())
+    }
+}
+
+#[derive_where(Copy, Clone)]
+pub struct NeverModuleTree<T>(!, PhantomData<fn() -> T>);
+
+impl<T: Handle> BaseModuleTree for NeverModuleTree<T> {
+    type Def = T;
+
+    fn disamb(&mut self, _def: Self::Def) -> DefIdDisamb {
+        self.0
+    }
+
+    fn display_path(&mut self, _def: Self::Def) -> String {
+        self.0
+    }
+
+    fn direct_parent(&mut self, _def: Self::Def) -> Option<Self::Def> {
+        self.0
+    }
+
+    fn krate_root(&mut self, _def: Self::Def) -> Self::Def {
+        self.0
+    }
+
+    fn prelude_root(&mut self, _def: Self::Def) -> Self::Def {
+        self.0
+    }
+}
+
+impl<T: Handle> VisibilityModuleTree for NeverModuleTree<T> {
+    fn direct_module_child(&mut self, _def: Self::Def, _name: Symbol) -> Option<Self::Def> {
+        self.0
+    }
+}
+
+impl<T: Handle> PathModuleTree for NeverModuleTree<T> {
+    fn single_child(
+        &mut self,
+        _def: Self::Def,
+        _name: Symbol,
+    ) -> Option<DefSingleChild<Self::Def>> {
+        self.0
+    }
+
+    fn glob_child_count(&mut self, _def: Self::Def) -> usize {
+        self.0
+    }
+
+    fn glob_child(&mut self, _def: Self::Def, _idx: usize) -> Option<DefLink<Self::Def>> {
+        self.0
     }
 }
 

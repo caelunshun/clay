@@ -1,17 +1,18 @@
 use crate::{
     base::{Span, Symbol},
-    bool_enum, format_lazy, symbol,
+    bool_enum,
+    hir_builder::resolver::{PathFmtMode, PathFmtOpts},
+    symbol,
     syntax::{
         func::{FnDef, FnItem},
         types::{RegionGeneric, SigTraitClauseList, TypeGeneric},
     },
-    utils::format::{ErasedFormat, SimpleListFormatGlue, format_list_into},
 };
 use balsa::{LateInit, Obj, Session, split_query};
 use clay_core::FastIndexMap;
 use index_vec::{IndexVec, define_index_type};
-use salsa::{AsId, Database};
-use std::fmt;
+use salsa::Database;
+use std::fmt::{self, Display};
 
 // === DefId === //
 
@@ -98,7 +99,10 @@ pub struct DefId {
 
 impl fmt::Debug for DefId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        Session::with_attached(|s| self.format_path(f, s, PathFmtOptions::DEBUG_DISPLAY))
+        Session::with_attached(|s| {
+            self.path(s, PathFmtMode::DEBUG_DISPLAY.to_opts(None))
+                .fmt(f)
+        })
     }
 }
 
@@ -109,6 +113,18 @@ impl DefId {
 
     pub fn typed(self, s: &Session) -> TypedDefId {
         TypedDefId::new(s, self)
+    }
+
+    pub fn path(self, s: &Session, opts: PathFmtOpts<DefId>) -> impl fmt::Display {
+        todo!()
+    }
+}
+
+#[salsa::tracked]
+impl DefId {
+    #[salsa::tracked(returns(copy))]
+    pub fn single_child(self, db: &dyn Database, name: Symbol) -> Option<DefSingleChild<DefId>> {
+        self.single_children(db).get(&name).copied()
     }
 }
 
@@ -455,229 +471,6 @@ define_categories! {
     AdtId "ADT" {
         Struct,
         Enum,
-    }
-}
-
-// === Def Operations === //
-
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum DefAncestorChain {
-    Canonical,
-    PublicPath,
-}
-
-#[derive(Debug, Clone)]
-pub struct DefAncestorIter<'sess> {
-    session: &'sess Session,
-    chain: DefAncestorChain,
-    curr: Option<DefId>,
-}
-
-impl<'sess> DefAncestorIter<'sess> {
-    pub fn new(s: &'sess Session, chain: DefAncestorChain, first: Option<DefId>) -> Self {
-        Self {
-            session: s,
-            chain,
-            curr: first,
-        }
-    }
-
-    pub fn chain(&self) -> DefAncestorChain {
-        self.chain
-    }
-}
-
-impl Iterator for DefAncestorIter<'_> {
-    type Item = DefId;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        let s = self.session;
-        let curr = self.curr?;
-
-        self.curr = curr.parent_in_chain(s, self.chain);
-
-        Some(curr)
-    }
-}
-
-impl DefId {
-    pub fn parent_in_chain(self, s: &Session, chain: DefAncestorChain) -> Option<DefId> {
-        match chain {
-            DefAncestorChain::Canonical => self.parent(s.db()),
-            DefAncestorChain::PublicPath => self.public_path_parent(s.db()),
-        }
-    }
-
-    pub fn ancestors<'sess>(self, s: &'sess Session) -> DefAncestorIter<'sess> {
-        DefAncestorIter::new(s, DefAncestorChain::Canonical, Some(self))
-    }
-
-    pub fn public_path_ancestors<'sess>(self, s: &'sess Session) -> DefAncestorIter<'sess> {
-        DefAncestorIter::new(s, DefAncestorChain::PublicPath, Some(self))
-    }
-}
-
-#[salsa::tracked]
-impl DefId {
-    #[salsa::tracked(returns(copy))]
-    pub fn single_child(self, db: &dyn Database, name: Symbol) -> Option<DefSingleChild<DefId>> {
-        self.single_children(db).get(&name).copied()
-    }
-}
-
-#[derive(Copy, Clone, Hash, Eq, PartialEq)]
-pub struct PathFmtOptions {
-    pub path_chain: DefAncestorChain,
-    pub local_prefix_mode: LocalPathPrefixMode,
-    pub foreign_prefix_mode: ForeignPathPrefixMode,
-    pub shortcut_from_scope: Option<DefId>,
-    pub verbose: bool,
-}
-
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum LocalPathPrefixMode {
-    UseName,
-    UseCrate,
-    Omit,
-}
-
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum ForeignPathPrefixMode {
-    UseLocalName,
-}
-
-impl PathFmtOptions {
-    pub const CANONICAL_FOR_DIAG: PathFmtOptions = PathFmtOptions {
-        path_chain: DefAncestorChain::Canonical,
-        local_prefix_mode: LocalPathPrefixMode::UseCrate,
-        foreign_prefix_mode: ForeignPathPrefixMode::UseLocalName,
-        shortcut_from_scope: None,
-        verbose: false,
-    };
-
-    pub const PUBLIC_FOR_DIAG: PathFmtOptions = PathFmtOptions {
-        path_chain: DefAncestorChain::PublicPath,
-        local_prefix_mode: LocalPathPrefixMode::UseCrate,
-        foreign_prefix_mode: ForeignPathPrefixMode::UseLocalName,
-        shortcut_from_scope: None,
-        verbose: false,
-    };
-
-    pub const DEBUG_DISPLAY: PathFmtOptions = PathFmtOptions {
-        path_chain: DefAncestorChain::Canonical,
-        local_prefix_mode: LocalPathPrefixMode::UseCrate,
-        foreign_prefix_mode: ForeignPathPrefixMode::UseLocalName,
-        shortcut_from_scope: None,
-        verbose: true,
-    };
-
-    #[must_use]
-    pub const fn with_path_chain(mut self, mode: DefAncestorChain) -> Self {
-        self.path_chain = mode;
-        self
-    }
-
-    #[must_use]
-    pub const fn with_local_prefix_mode(mut self, mode: LocalPathPrefixMode) -> Self {
-        self.local_prefix_mode = mode;
-        self
-    }
-
-    #[must_use]
-    pub const fn with_foreign_prefix_mode(mut self, mode: ForeignPathPrefixMode) -> Self {
-        self.foreign_prefix_mode = mode;
-        self
-    }
-
-    #[must_use]
-    pub const fn with_shortcut_from_scope(mut self, scope: Option<DefId>) -> Self {
-        self.shortcut_from_scope = scope;
-        self
-    }
-}
-
-impl DefId {
-    pub fn path(self, s: &Session, opts: PathFmtOptions) -> impl fmt::Display {
-        fmt::from_fn(move |f| self.format_path(f, s, opts))
-    }
-
-    pub fn format_path(
-        self,
-        f: &mut fmt::Formatter,
-        s: &Session,
-        opts: PathFmtOptions,
-    ) -> fmt::Result {
-        let PathFmtOptions {
-            path_chain,
-            local_prefix_mode,
-            foreign_prefix_mode,
-            shortcut_from_scope,
-            verbose,
-        } = opts;
-
-        // if let Some(shortcut_from_scope) = shortcut_from_scope
-        //     && let Some(resolved) = FrozenModuleTree(s)
-        //         .discover_resolutions(shortcut_from_scope)
-        //         .unique_prioritizing(|| {})
-        // {
-        //     todo!()
-        // }
-
-        let mut ancestor_fmt = DefAncestorIter::new(s, path_chain, Some(self))
-            .filter(|part| {
-                !matches!(
-                    part.disamb(s.db()),
-                    DefIdDisamb::ModuleRoot | DefIdDisamb::PreludeRoot
-                )
-            })
-            .map(|part| {
-                ErasedFormat::<[usize; 2]>::from_fn(move |f| {
-                    match part.disamb(s.db()) {
-                        DefIdDisamb::ModuleRoot | DefIdDisamb::PreludeRoot => unreachable!(),
-                        DefIdDisamb::Module { name }
-                        | DefIdDisamb::Trait { name }
-                        | DefIdDisamb::Struct { name }
-                        | DefIdDisamb::Enum { name }
-                        | DefIdDisamb::EnumVariant { name }
-                        | DefIdDisamb::Fn { name }
-                        | DefIdDisamb::TypeAlias { name } => f.write_str(name.text(s.db()))?,
-                        DefIdDisamb::Impl { .. } => f.write_str("{impl}")?,
-                        DefIdDisamb::BlockScope => f.write_str("{scope}")?,
-                    }
-
-                    if verbose {
-                        write!(f, "#{:?}", part.as_id())?;
-                    }
-
-                    Ok(())
-                })
-            })
-            .collect::<Vec<_>>();
-
-        ancestor_fmt.reverse();
-
-        let krate = self.krate(s.db());
-        let prefix = if krate.is_local(s.db()).is_truthy() {
-            match local_prefix_mode {
-                LocalPathPrefixMode::UseName => {
-                    Some(format_lazy!(in [usize; 2]; "{}", krate.name(s.db())))
-                }
-                LocalPathPrefixMode::UseCrate => Some(format_lazy!("crate")),
-                LocalPathPrefixMode::Omit => None,
-            }
-        } else {
-            match foreign_prefix_mode {
-                ForeignPathPrefixMode::UseLocalName => Some(format_lazy!("{}", krate.name(s.db()))),
-            }
-        };
-
-        format_list_into(
-            f,
-            prefix.into_iter().chain(ancestor_fmt),
-            SimpleListFormatGlue::TURBO_LIST,
-        )?;
-
-        Ok(())
     }
 }
 
