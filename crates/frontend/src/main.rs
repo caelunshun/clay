@@ -4,6 +4,7 @@ use clay_frontend::{
     hir_builder::{AstModuleNoEqWrapper, resolve_ast_to_crate},
     parse::{ast::parse_file, token::tokenize},
     symbol,
+    syntax::defs2::{CrateInfo, CrateIsLocal},
 };
 use salsa::{Database, DatabaseImpl};
 use std::{env, fs, mem::DropGuard, path::Path, thread::panicking};
@@ -66,7 +67,10 @@ fn entrypoint(db: &dyn Database) {
         let std_ast = parse_file(&std_tokens);
         let std_crate = resolve_ast_to_crate(
             s.db(),
-            symbol!("std"),
+            CrateInfo {
+                import_name: symbol!("std"),
+                is_local: CrateIsLocal::No,
+            },
             AstModuleNoEqWrapper::new(s.db(), std_ast),
         );
 
@@ -75,7 +79,10 @@ fn entrypoint(db: &dyn Database) {
         let app_ast = parse_file(&app_tokens);
         let app_crate = resolve_ast_to_crate(
             s.db(),
-            symbol!("app"),
+            CrateInfo {
+                import_name: symbol!("app"),
+                is_local: CrateIsLocal::Yes,
+            },
             AstModuleNoEqWrapper::new(s.db(), app_ast),
         );
     })

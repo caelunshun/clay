@@ -1,10 +1,13 @@
 use crate::{
     base::Symbol,
-    hir_builder::resolver::{BaseModuleTree, PathModuleTree, VisibilityModuleTree},
-    syntax::defs2::{DefId, DefIdDisamb, DefLink, DefSingleChild, DefSingleChildKind},
+    hir_builder::resolver::{
+        BaseModuleTree, PathModuleTree, PreferredPathFormatChain, VisibilityModuleTree,
+    },
+    syntax::defs2::{CrateInfo, DefId, DefIdDisamb, DefLink, DefSingleChild, DefSingleChildKind},
     utils::iter::{CxIterator, IterIgnoreContextExt},
 };
 use balsa::Session;
+use salsa::AsId;
 
 #[derive(Copy, Clone)]
 pub struct FrozenModuleTree<'a>(pub &'a Session);
@@ -12,27 +15,52 @@ pub struct FrozenModuleTree<'a>(pub &'a Session);
 impl BaseModuleTree for FrozenModuleTree<'_> {
     type Def = DefId;
 
-    fn disamb(&mut self, def: Self::Def) -> DefIdDisamb {
+    fn disamb(&self, def: Self::Def) -> DefIdDisamb {
         def.disamb(self.0.db())
     }
 
-    fn display_path(&mut self, def: Self::Def) -> String {
-        // TODO
-        format!("{def:?}")
-    }
-
-    fn direct_parent(&mut self, def: Self::Def) -> Option<Self::Def> {
+    fn direct_parent(&self, def: Self::Def) -> Option<Self::Def> {
         def.parent(self.0.db())
     }
 
-    fn krate_root(&mut self, def: Self::Def) -> Self::Def {
+    fn krate_root(&self, def: Self::Def) -> Self::Def {
         let db = self.0.db();
         **def.krate(db).root(db)
     }
 
-    fn prelude_root(&mut self, def: Self::Def) -> Self::Def {
+    fn prelude_root(&self, def: Self::Def) -> Self::Def {
         let db = self.0.db();
         **def.krate(db).prelude(db)
+    }
+
+    fn krate_info_for_printing(&self, def: Self::Def) -> CrateInfo {
+        let db = self.0.db();
+        def.krate(db).info(db)
+    }
+
+    fn parent_for_printing(
+        &self,
+        def: Self::Def,
+        chain: PreferredPathFormatChain,
+    ) -> Option<Self::Def> {
+        let db = self.0.db();
+
+        match chain {
+            PreferredPathFormatChain::Canonical => def.parent(db),
+            PreferredPathFormatChain::PublicPath => def.public_path_parent(db),
+        }
+    }
+
+    fn verbose_suffix_for_printing(
+        &self,
+        f: &mut std::fmt::Formatter<'_>,
+        def: Self::Def,
+    ) -> std::fmt::Result {
+        write!(f, "{:?}", def.as_id())
+    }
+
+    fn as_path_tree_for_printing(&mut self) -> Option<&mut impl PathModuleTree<Def = Self::Def>> {
+        Some(self)
     }
 }
 

@@ -2,13 +2,13 @@ use crate::{
     base::{Diag, HardDiag, LeafDiag, Span, Symbol},
     bool_enum,
     hir_builder::resolver::{
-        BaseModuleTree, FrozenModuleTree, PathModuleTree, VisibilityModuleTree,
+        BaseModuleTree, FrozenModuleTree, NeverModuleTree, PathModuleTree,
+        PreferredPathFormatChain, VisibilityModuleTree,
     },
-    symbol,
     syntax::{
         ast::{AstBarePath, AstVisibility, AstVisibilityKind, Ident},
         defs2::{
-            BuilderDefId, CrateId, CrateIsLocal, DefId, DefIdDisamb, DefLink, DefSingleChild,
+            BuilderDefId, CrateInfo, CrateId, DefId, DefIdDisamb, DefLink, DefSingleChild,
             DefSingleChildKind, Visibility,
         },
     },
@@ -19,6 +19,8 @@ use clay_core::FastIndexMap;
 use index_vec::{IndexSlice, IndexVec};
 use salsa::AsId as _;
 use std::mem;
+
+// === ModuleTreeBuilder === //
 
 #[derive(Clone)]
 pub enum BuilderVisibility {
@@ -49,6 +51,7 @@ impl BuilderVisibility {
 
 pub struct ModuleTreeBuilder<'sess> {
     session: &'sess Session,
+    crate_descriptor: CrateInfo,
     definitions: IndexVec<BuilderDefId, BuilderDef>,
 }
 
@@ -57,7 +60,6 @@ struct BuilderDef {
     public_path_parent: Option<BuilderDefId>,
     span: Span,
     disamb: DefIdDisamb,
-    canonical_path: Option<Symbol>,
     single_children: FastIndexMap<Symbol, BuilderSingleChild>,
     glob_children: Vec<BuilderGlobChild>,
 }
@@ -107,15 +109,15 @@ impl AnyDefId {
 }
 
 impl<'sess> ModuleTreeBuilder<'sess> {
-    pub fn new(s: &'sess Session) -> Self {
+    pub fn new(s: &'sess Session, crate_descriptor: CrateInfo) -> Self {
         Self {
             session: s,
+            crate_descriptor,
             definitions: IndexVec::from_iter([
                 BuilderDef {
                     parent: None,
                     span: Span::DUMMY,
                     disamb: DefIdDisamb::ModuleRoot,
-                    canonical_path: None,
                     public_path_parent: None,
                     glob_children: Vec::new(),
                     single_children: FastIndexMap::default(),
@@ -124,7 +126,6 @@ impl<'sess> ModuleTreeBuilder<'sess> {
                     parent: None,
                     span: Span::DUMMY,
                     disamb: DefIdDisamb::PreludeRoot,
-                    canonical_path: None,
                     public_path_parent: None,
                     glob_children: Vec::new(),
                     single_children: FastIndexMap::default(),
@@ -148,7 +149,6 @@ impl<'sess> ModuleTreeBuilder<'sess> {
             parent: Some(parent),
             span,
             disamb,
-            canonical_path: None,
             public_path_parent: None, // (dummy)
             glob_children: Vec::new(),
             single_children: FastIndexMap::default(),
@@ -266,41 +266,18 @@ impl<'sess> ModuleTreeBuilder<'sess> {
         )
     }
 
-    pub fn finish(mut self, crate_name: Symbol) -> CrateId {
+    pub fn finish(mut self) -> CrateId {
         let s = self.session;
         let db = s.db();
-
-        // Determine canonical paths for each module.
-        for def_id in self.definitions.indices() {
-            match self.definitions[def_id].parent {
-                Some(parent) => {
-                    let parent_name = self.definitions[parent].canonical_path.unwrap();
-
-                    if let Some(own_name) = self.definitions[def_id].disamb.name() {
-                        if parent_name.text(s.db()).is_empty() {
-                            self.definitions[def_id].canonical_path = Some(own_name);
-                        } else {
-                            self.definitions[def_id].canonical_path =
-                                Some(Symbol::new(&format!("{parent_name}::{}", own_name)));
-                        }
-                    } else {
-                        self.definitions[def_id].canonical_path = Some(parent_name);
-                    }
-                }
-                None => {
-                    self.definitions[def_id].canonical_path = Some(symbol!(""));
-                }
-            }
-        }
 
         // Resolve visibilities.
         for def_id in self.definitions.indices() {
             fn resolve_visibility(
-                tree: &mut ModuleTreeBuilder,
+                builder: &mut ModuleTreeBuilder,
                 within: BuilderDefId,
                 fetch: impl for<'a> Fn(&'a mut ModuleTreeBuilder<'_>) -> &'a mut BuilderVisibility,
             ) {
-                let vis = fetch(tree);
+                let vis = fetch(builder);
 
                 if !matches!(vis, BuilderVisibility::PubInUnresolved(_)) {
                     return;
@@ -312,14 +289,19 @@ impl<'sess> ModuleTreeBuilder<'sess> {
                     return;
                 };
 
-                let Ok(target) = ModuleTreeVisibilityCx(tree)
+                let target = match ModuleTreeVisibilityCx(builder)
                     .resolve_visibility(within, path.parts.iter().copied())
-                else {
-                    // (leave the visibility as `pub`)
-                    return;
+                {
+                    Ok(target) => target,
+                    Err(err) => {
+                        err.to_diag(&mut ModuleTreeVisibilityCx(builder)).emit();
+
+                        // (leave the visibility as `pub`)
+                        return;
+                    }
                 };
 
-                *fetch(tree) = BuilderVisibility::PubInResolved(target);
+                *fetch(builder) = BuilderVisibility::PubInResolved(target);
             }
 
             for use_idx in 0..self.definitions[def_id].single_children.len() {
@@ -362,8 +344,7 @@ impl<'sess> ModuleTreeBuilder<'sess> {
 
         let krate = CrateId::new(
             db,
-            crate_name,
-            CrateIsLocal::Yes,
+            self.crate_descriptor,
             LateInit::uninit(),
             LateInit::uninit(),
             LateInit::uninit(),
@@ -460,18 +441,9 @@ impl<'sess> ModuleTreeBuilder<'sess> {
 
         krate
     }
-
-    fn local_path(&self, def: BuilderDefId) -> String {
-        let db = self.session.db();
-        let main_part = self.definitions[def].canonical_path.unwrap().text(db);
-
-        if !main_part.is_empty() {
-            format!("crate::{main_part}")
-        } else {
-            "crate".to_string()
-        }
-    }
 }
+
+// === ModuleTreeVisibilityCx === //
 
 #[derive(Copy, Clone)]
 struct ModuleTreeVisibilityCx<'a>(&'a ModuleTreeBuilder<'a>);
@@ -479,24 +451,44 @@ struct ModuleTreeVisibilityCx<'a>(&'a ModuleTreeBuilder<'a>);
 impl BaseModuleTree for ModuleTreeVisibilityCx<'_> {
     type Def = BuilderDefId;
 
-    fn disamb(&mut self, def: Self::Def) -> DefIdDisamb {
+    fn disamb(&self, def: Self::Def) -> DefIdDisamb {
         self.0.definitions[def].disamb
     }
 
-    fn display_path(&mut self, def: Self::Def) -> String {
-        self.0.local_path(def)
-    }
-
-    fn direct_parent(&mut self, def: Self::Def) -> Option<Self::Def> {
+    fn direct_parent(&self, def: Self::Def) -> Option<Self::Def> {
         self.0.definitions[def].parent
     }
 
-    fn krate_root(&mut self, _def: Self::Def) -> Self::Def {
+    fn krate_root(&self, _def: Self::Def) -> Self::Def {
         BuilderDefId::ROOT
     }
 
-    fn prelude_root(&mut self, _def: Self::Def) -> Self::Def {
+    fn prelude_root(&self, _def: Self::Def) -> Self::Def {
         BuilderDefId::PRELUDE
+    }
+
+    fn krate_info_for_printing(&self, _def: Self::Def) -> CrateInfo {
+        self.0.crate_descriptor
+    }
+
+    fn parent_for_printing(
+        &self,
+        def: Self::Def,
+        _chain: PreferredPathFormatChain,
+    ) -> Option<Self::Def> {
+        self.direct_parent(def)
+    }
+
+    fn verbose_suffix_for_printing(
+        &self,
+        f: &mut std::fmt::Formatter<'_>,
+        def: Self::Def,
+    ) -> std::fmt::Result {
+        write!(f, "L{}", def.index())
+    }
+
+    fn as_path_tree_for_printing(&mut self) -> Option<&mut impl PathModuleTree<Def = Self::Def>> {
+        None::<&mut NeverModuleTree<_>>
     }
 }
 
@@ -513,26 +505,21 @@ impl VisibilityModuleTree for ModuleTreeVisibilityCx<'_> {
     }
 }
 
+// === ModuleTreeSolverCx === //
+
 struct ModuleTreeSolverCx<'a, 'b>(&'a mut ModuleTreeBuilder<'b>);
 
 impl BaseModuleTree for ModuleTreeSolverCx<'_, '_> {
     type Def = AnyDefId;
 
-    fn disamb(&mut self, def: Self::Def) -> DefIdDisamb {
+    fn disamb(&self, def: Self::Def) -> DefIdDisamb {
         match def {
             AnyDefId::Local(def) => self.0.definitions[def].disamb,
             AnyDefId::Extern(def) => FrozenModuleTree(self.0.session).disamb(def),
         }
     }
 
-    fn display_path(&mut self, def: Self::Def) -> String {
-        match def {
-            AnyDefId::Local(def) => self.0.local_path(def),
-            AnyDefId::Extern(def) => FrozenModuleTree(self.0.session).display_path(def),
-        }
-    }
-
-    fn direct_parent(&mut self, def: Self::Def) -> Option<Self::Def> {
+    fn direct_parent(&self, def: Self::Def) -> Option<Self::Def> {
         match def {
             AnyDefId::Local(def) => self.0.definitions[def].parent.map(AnyDefId::Local),
             AnyDefId::Extern(def) => FrozenModuleTree(self.0.session)
@@ -541,79 +528,57 @@ impl BaseModuleTree for ModuleTreeSolverCx<'_, '_> {
         }
     }
 
-    fn krate_root(&mut self, def: Self::Def) -> Self::Def {
+    fn krate_root(&self, def: Self::Def) -> Self::Def {
         match def {
             AnyDefId::Local(_) => AnyDefId::Local(BuilderDefId::ROOT),
-            AnyDefId::Extern(did) => {
-                AnyDefId::Extern(FrozenModuleTree(self.0.session).krate_root(did))
+            AnyDefId::Extern(def) => {
+                AnyDefId::Extern(FrozenModuleTree(self.0.session).krate_root(def))
             }
         }
     }
 
-    fn prelude_root(&mut self, def: Self::Def) -> Self::Def {
+    fn prelude_root(&self, def: Self::Def) -> Self::Def {
         match def {
             AnyDefId::Local(_) => AnyDefId::Local(BuilderDefId::PRELUDE),
-            AnyDefId::Extern(did) => {
-                AnyDefId::Extern(FrozenModuleTree(self.0.session).prelude_root(did))
+            AnyDefId::Extern(def) => {
+                AnyDefId::Extern(FrozenModuleTree(self.0.session).prelude_root(def))
             }
         }
     }
-}
 
-impl ModuleTreeSolverCx<'_, '_> {
-    fn resolve_local_single_child(
-        &mut self,
-        def: BuilderDefId,
-        idx: usize,
-    ) -> Option<DefSingleChild<AnyDefId>> {
-        let single_child = &self.0.definitions[def].single_children[idx];
-
-        let kind = single_child.kind;
-        let span = single_child.name.span;
-        let visibility = single_child
-            .visibility
-            .unwrap_resolved()
-            .map_target(AnyDefId::Local);
-
-        let target = self.resolve_and_cache_path(
-            def,
-            |tree| &mut tree.0.definitions[def].single_children[idx].target,
-            StashPathForGlobUse::No,
-        )?;
-
-        Some(DefSingleChild {
-            kind,
-            link: DefLink {
-                span,
-                target,
-                visibility,
-            },
-        })
+    fn krate_info_for_printing(&self, def: Self::Def) -> CrateInfo {
+        match def {
+            AnyDefId::Local(_) => self.0.crate_descriptor,
+            AnyDefId::Extern(def) => FrozenModuleTree(self.0.session).krate_info_for_printing(def),
+        }
     }
 
-    fn resolve_local_glob_child(
-        &mut self,
-        def: BuilderDefId,
-        idx: usize,
-    ) -> Option<DefLink<AnyDefId>> {
-        let glob_child = &self.0.definitions[def].glob_children[idx];
-        let span = glob_child.span;
-        let visibility = glob_child
-            .visibility
-            .unwrap_resolved()
-            .map_target(AnyDefId::Local);
+    fn parent_for_printing(
+        &self,
+        def: Self::Def,
+        chain: PreferredPathFormatChain,
+    ) -> Option<Self::Def> {
+        // TODO
+        self.direct_parent(def)
+    }
 
-        let target = self.resolve_and_cache_path(
-            def,
-            |tree| &mut tree.0.definitions[def].glob_children[idx].target,
-            StashPathForGlobUse::No,
-        )?;
+    fn verbose_suffix_for_printing(
+        &self,
+        f: &mut std::fmt::Formatter<'_>,
+        def: Self::Def,
+    ) -> std::fmt::Result {
+        match def {
+            AnyDefId::Local(def) => {
+                write!(f, "L{}", def.index())
+            }
+            AnyDefId::Extern(def) => {
+                FrozenModuleTree(self.0.session).verbose_suffix_for_printing(f, def)
+            }
+        }
+    }
 
-        Some(DefLink {
-            span,
-            target,
-            visibility,
-        })
+    fn as_path_tree_for_printing(&mut self) -> Option<&mut impl PathModuleTree<Def = Self::Def>> {
+        Some(self)
     }
 }
 
@@ -693,7 +658,7 @@ impl<'a, 'b> PathModuleTree for ModuleTreeSolverCx<'a, 'b> {
 }
 
 bool_enum! {
-    pub enum StashPathForGlobUse {
+    enum StashPathForGlobUse {
         true => Yes;
         false => No;
     }
@@ -763,5 +728,60 @@ impl ModuleTreeSolverCx<'_, '_> {
         *fetch(self) = CachedPath::Resolved(target);
 
         Some(target)
+    }
+
+    fn resolve_local_single_child(
+        &mut self,
+        def: BuilderDefId,
+        idx: usize,
+    ) -> Option<DefSingleChild<AnyDefId>> {
+        let single_child = &self.0.definitions[def].single_children[idx];
+
+        let kind = single_child.kind;
+        let span = single_child.name.span;
+        let visibility = single_child
+            .visibility
+            .unwrap_resolved()
+            .map_target(AnyDefId::Local);
+
+        let target = self.resolve_and_cache_path(
+            def,
+            |tree| &mut tree.0.definitions[def].single_children[idx].target,
+            StashPathForGlobUse::No,
+        )?;
+
+        Some(DefSingleChild {
+            kind,
+            link: DefLink {
+                span,
+                target,
+                visibility,
+            },
+        })
+    }
+
+    fn resolve_local_glob_child(
+        &mut self,
+        def: BuilderDefId,
+        idx: usize,
+    ) -> Option<DefLink<AnyDefId>> {
+        let glob_child = &self.0.definitions[def].glob_children[idx];
+        let span = glob_child.span;
+        let visibility = glob_child
+            .visibility
+            .unwrap_resolved()
+            .map_target(AnyDefId::Local);
+
+        let target = self.resolve_and_cache_path(
+            def,
+            |tree| &mut tree.0.definitions[def].glob_children[idx].target,
+            StashPathForGlobUse::No,
+        )?;
+
+        Some(DefLink {
+            span,
+            target,
+            visibility,
+        })
     }
 }

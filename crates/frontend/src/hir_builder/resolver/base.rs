@@ -1,39 +1,55 @@
 use self::fsm::{ResolveFsmAction, ResolveFsmError, ResolveFsmState};
 use crate::{
     base::{ErrorGuaranteed, HardDiag, HasSpan, LeafDiag, Span, Symbol},
+    format_lazy,
     syntax::{
         ast::{AstBarePath, AstPathPart},
-        defs2::{DefIdDisamb, DefKind, DefLink, DefSingleChild, Visibility},
+        defs2::{CrateInfo, DefIdDisamb, DefKind, DefLink, DefSingleChild, Visibility},
     },
     utils::{
+        format::{ErasedFormat, SimpleListFormatGlue, format_list_into},
         iter::{CxIterator, CxIteratorNever},
         mem::Handle,
     },
 };
 use clay_core::FastHashSet;
 use derive_where::derive_where;
-use std::marker::PhantomData;
+use std::{fmt, marker::PhantomData};
 
 // === Traits === //
 
-pub trait BaseModuleTree {
+pub trait BaseModuleTree: Sized {
     type Def: Handle;
 
-    fn disamb(&mut self, def: Self::Def) -> DefIdDisamb;
+    fn disamb(&self, def: Self::Def) -> DefIdDisamb;
 
-    fn display_path(&mut self, def: Self::Def) -> String;
+    fn direct_parent(&self, def: Self::Def) -> Option<Self::Def>;
 
-    fn direct_parent(&mut self, def: Self::Def) -> Option<Self::Def>;
+    fn krate_root(&self, def: Self::Def) -> Self::Def;
 
-    fn krate_root(&mut self, def: Self::Def) -> Self::Def;
+    fn prelude_root(&self, def: Self::Def) -> Self::Def;
 
-    fn prelude_root(&mut self, def: Self::Def) -> Self::Def;
+    fn krate_info_for_printing(&self, def: Self::Def) -> CrateInfo;
 
-    fn kind(&mut self, def: Self::Def) -> DefKind {
+    fn parent_for_printing(
+        &self,
+        def: Self::Def,
+        chain: PreferredPathFormatChain,
+    ) -> Option<Self::Def>;
+
+    fn verbose_suffix_for_printing(
+        &self,
+        f: &mut fmt::Formatter<'_>,
+        def: Self::Def,
+    ) -> fmt::Result;
+
+    fn as_path_tree_for_printing(&mut self) -> Option<&mut impl PathModuleTree<Def = Self::Def>>;
+
+    fn kind(&self, def: Self::Def) -> DefKind {
         self.disamb(def).kind()
     }
 
-    fn is_descendant_of(&mut self, ancestor: Self::Def, mut descendant: Self::Def) -> bool {
+    fn is_descendant_of(&self, ancestor: Self::Def, mut descendant: Self::Def) -> bool {
         loop {
             if ancestor == descendant {
                 return true;
@@ -47,7 +63,7 @@ pub trait BaseModuleTree {
         }
     }
 
-    fn normalize_to_module(&mut self, mut def: Self::Def) -> Self::Def {
+    fn normalize_to_module(&self, mut def: Self::Def) -> Self::Def {
         while !self.kind(def).is_module() {
             def = self.direct_parent(def).unwrap();
         }
@@ -55,16 +71,38 @@ pub trait BaseModuleTree {
         def
     }
 
-    fn module_parent(&mut self, def: Self::Def) -> Option<Self::Def> {
+    fn module_parent(&self, def: Self::Def) -> Option<Self::Def> {
         let def = self.normalize_to_module(def);
         self.direct_parent(def)
     }
 
-    fn is_visible(&mut self, start: Self::Def, visibility: Visibility<Self::Def>) -> bool {
+    fn is_visible(&self, start: Self::Def, visibility: Visibility<Self::Def>) -> bool {
         match visibility {
             Visibility::Pub => true,
             Visibility::PubIn(target) => self.is_descendant_of(target, start),
         }
+    }
+
+    fn bare_what_path(&mut self, opts: PathFmtOpts<Self::Def>, target: Self::Def) -> String {
+        format!(
+            "{} `{}`",
+            self.kind(target).bare_what(),
+            self.path(opts, target)
+        )
+    }
+
+    fn a_what_path(&mut self, opts: PathFmtOpts<Self::Def>, target: Self::Def) -> String {
+        format!(
+            "{} `{}`",
+            self.kind(target).a_what(),
+            self.path(opts, target)
+        )
+    }
+
+    fn path(&mut self, opts: PathFmtOpts<Self::Def>, target: Self::Def) -> String {
+        let mut accum = String::new();
+        format_item_path_into(self, &mut accum, opts, target).unwrap();
+        accum
     }
 }
 
@@ -117,24 +155,44 @@ pub struct NeverModuleTree<T>(!, PhantomData<fn() -> T>);
 impl<T: Handle> BaseModuleTree for NeverModuleTree<T> {
     type Def = T;
 
-    fn disamb(&mut self, _def: Self::Def) -> DefIdDisamb {
+    fn disamb(&self, _def: Self::Def) -> DefIdDisamb {
         self.0
     }
 
-    fn display_path(&mut self, _def: Self::Def) -> String {
+    fn direct_parent(&self, _def: Self::Def) -> Option<Self::Def> {
         self.0
     }
 
-    fn direct_parent(&mut self, _def: Self::Def) -> Option<Self::Def> {
+    fn krate_root(&self, _def: Self::Def) -> Self::Def {
         self.0
     }
 
-    fn krate_root(&mut self, _def: Self::Def) -> Self::Def {
+    fn prelude_root(&self, _def: Self::Def) -> Self::Def {
         self.0
     }
 
-    fn prelude_root(&mut self, _def: Self::Def) -> Self::Def {
+    fn krate_info_for_printing(&self, _def: Self::Def) -> CrateInfo {
         self.0
+    }
+
+    fn parent_for_printing(
+        &self,
+        _def: Self::Def,
+        _chain: PreferredPathFormatChain,
+    ) -> Option<Self::Def> {
+        self.0
+    }
+
+    fn verbose_suffix_for_printing(
+        &self,
+        _f: &mut fmt::Formatter<'_>,
+        _def: Self::Def,
+    ) -> fmt::Result {
+        self.0
+    }
+
+    fn as_path_tree_for_printing(&mut self) -> Option<&mut impl PathModuleTree<Def = Self::Def>> {
+        self.0 as Option<&mut NeverModuleTree<_>>
     }
 }
 
@@ -166,6 +224,216 @@ impl<T: Handle> PathModuleTree for NeverModuleTree<T> {
     ) -> impl CxIterator<Self, Item = DefLink<Self::Def>> + use<T> {
         self.0 as CxIteratorNever<_>
     }
+}
+
+// === Path Printing === //
+
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub struct PathFmtOpts<T> {
+    pub mode: PathFmtMode,
+    pub in_scope: Option<T>,
+}
+
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub struct PathFmtMode {
+    pub path_chain: PreferredPathFormatChain,
+    pub local_prefix_mode: LocalPathPrefixMode,
+    pub foreign_prefix_mode: ForeignPathPrefixMode,
+    pub allow_shortcuts: bool,
+    pub verbose: bool,
+}
+
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub enum PreferredPathFormatChain {
+    Canonical,
+    PublicPath,
+}
+
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub enum LocalPathPrefixMode {
+    UseName,
+    UseCrate,
+    Omit,
+}
+
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub enum ForeignPathPrefixMode {
+    UseLocalName,
+}
+
+impl PathFmtMode {
+    pub const CANONICAL_FOR_DIAG: PathFmtMode = PathFmtMode {
+        path_chain: PreferredPathFormatChain::Canonical,
+        local_prefix_mode: LocalPathPrefixMode::UseCrate,
+        foreign_prefix_mode: ForeignPathPrefixMode::UseLocalName,
+        allow_shortcuts: false,
+        verbose: false,
+    };
+
+    pub const PUBLIC_FOR_DIAG: PathFmtMode = PathFmtMode {
+        path_chain: PreferredPathFormatChain::PublicPath,
+        local_prefix_mode: LocalPathPrefixMode::UseCrate,
+        foreign_prefix_mode: ForeignPathPrefixMode::UseLocalName,
+        allow_shortcuts: true,
+        verbose: false,
+    };
+
+    pub const DEBUG_DISPLAY: PathFmtMode = PathFmtMode {
+        path_chain: PreferredPathFormatChain::Canonical,
+        local_prefix_mode: LocalPathPrefixMode::UseCrate,
+        foreign_prefix_mode: ForeignPathPrefixMode::UseLocalName,
+        allow_shortcuts: false,
+        verbose: true,
+    };
+
+    #[must_use]
+    pub const fn with_path_chain(mut self, mode: PreferredPathFormatChain) -> Self {
+        self.path_chain = mode;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_local_prefix_mode(mut self, mode: LocalPathPrefixMode) -> Self {
+        self.local_prefix_mode = mode;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_foreign_prefix_mode(mut self, mode: ForeignPathPrefixMode) -> Self {
+        self.foreign_prefix_mode = mode;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_allow_shortcuts(mut self, allow_shortcuts: bool) -> Self {
+        self.allow_shortcuts = allow_shortcuts;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_verbose(mut self, verbose: bool) -> Self {
+        self.verbose = verbose;
+        self
+    }
+
+    #[must_use]
+    pub const fn to_opts<T>(self, in_scope: Option<T>) -> PathFmtOpts<T> {
+        PathFmtOpts {
+            mode: self,
+            in_scope,
+        }
+    }
+}
+
+#[derive(Debug)]
+#[derive_where(Clone)]
+struct PrintModuleAncestorIter<'a, T: BaseModuleTree> {
+    resolver: &'a T,
+    chain: PreferredPathFormatChain,
+    curr: Option<T::Def>,
+}
+
+impl<'a, T: BaseModuleTree> PrintModuleAncestorIter<'a, T> {
+    fn new(resolver: &'a T, chain: PreferredPathFormatChain, first: Option<T::Def>) -> Self {
+        Self {
+            resolver,
+            chain,
+            curr: first,
+        }
+    }
+}
+
+impl<T: BaseModuleTree> Iterator for PrintModuleAncestorIter<'_, T> {
+    type Item = T::Def;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let curr = self.curr?;
+        self.curr = self.resolver.parent_for_printing(curr, self.chain);
+
+        Some(curr)
+    }
+}
+
+fn format_item_path_into<T: BaseModuleTree>(
+    resolver: &mut T,
+    f: &mut impl fmt::Write,
+    opts: PathFmtOpts<T::Def>,
+    target: T::Def,
+) -> fmt::Result {
+    let PathFmtMode {
+        path_chain,
+        local_prefix_mode,
+        foreign_prefix_mode,
+        allow_shortcuts,
+        verbose,
+    } = opts.mode;
+
+    // TODO: print shortcuts
+    // if let Some(shortcut_from_scope) = shortcut_from_scope
+    //     && let Some(resolved) = FrozenModuleTree(s)
+    //         .discover_resolutions(shortcut_from_scope)
+    //         .unique_prioritizing(|| {})
+    // {
+    //     todo!()
+    // }
+
+    let mut ancestor_fmt = PrintModuleAncestorIter::new(resolver, path_chain, Some(target))
+        .filter(|&part| {
+            !matches!(
+                resolver.disamb(part),
+                DefIdDisamb::ModuleRoot | DefIdDisamb::PreludeRoot
+            )
+        })
+        .map(|part| {
+            let resolver = &*resolver;
+            ErasedFormat::<[usize; 2]>::from_fn(move |f| {
+                match resolver.disamb(part) {
+                    DefIdDisamb::ModuleRoot | DefIdDisamb::PreludeRoot => unreachable!(),
+                    DefIdDisamb::Module { name }
+                    | DefIdDisamb::Trait { name }
+                    | DefIdDisamb::Struct { name }
+                    | DefIdDisamb::Enum { name }
+                    | DefIdDisamb::EnumVariant { name }
+                    | DefIdDisamb::Fn { name }
+                    | DefIdDisamb::TypeAlias { name } => write!(f, "{name}")?,
+                    DefIdDisamb::Impl { .. } => f.write_str("{impl}")?,
+                    DefIdDisamb::BlockScope => f.write_str("{scope}")?,
+                }
+
+                if verbose {
+                    f.write_str("#")?;
+                    resolver.verbose_suffix_for_printing(f, part)?;
+                }
+
+                Ok(())
+            })
+        })
+        .collect::<Vec<_>>();
+
+    ancestor_fmt.reverse();
+
+    let krate = resolver.krate_info_for_printing(target);
+    let prefix = if krate.is_local.is_truthy() {
+        match local_prefix_mode {
+            LocalPathPrefixMode::UseName => {
+                Some(format_lazy!(in [usize; 2]; "{}", krate.import_name))
+            }
+            LocalPathPrefixMode::UseCrate => Some(format_lazy!("crate")),
+            LocalPathPrefixMode::Omit => None,
+        }
+    } else {
+        match foreign_prefix_mode {
+            ForeignPathPrefixMode::UseLocalName => Some(format_lazy!("{}", krate.import_name)),
+        }
+    };
+
+    format_list_into(
+        f,
+        prefix.into_iter().chain(ancestor_fmt),
+        SimpleListFormatGlue::TURBO_LIST,
+    )?;
+
+    Ok(())
 }
 
 // === Errors === //
@@ -238,7 +506,9 @@ impl<D> From<ResolverLookupError<D>> for ResolverErrorKind<D> {
 }
 
 impl<D: Handle> ResolverError<D> {
-    pub fn to_diag(self, tree: &mut (impl ?Sized + PathModuleTree<Def = D>)) -> HardDiag {
+    pub fn to_diag(self, tree: &mut (impl ?Sized + BaseModuleTree<Def = D>)) -> HardDiag {
+        let path_opts = PathFmtMode::CANONICAL_FOR_DIAG.to_opts(Some(self.starting_at));
+
         match self.kind {
             ResolverErrorKind::CrateCannotAppearHere => HardDiag::span_err(
                 self.part.span(),
@@ -251,8 +521,8 @@ impl<D: Handle> ResolverError<D> {
             ResolverErrorKind::TooManySuper => HardDiag::span_err(
                 self.part.span(),
                 format_args!(
-                    "too many leading `super` keywords within `{}`",
-                    tree.display_path(self.starting_at),
+                    "too many leading `super` keywords within {}",
+                    tree.bare_what_path(path_opts, self.starting_at),
                 ),
             ),
             ResolverErrorKind::NotAncestorForVisibility => HardDiag::span_err(
@@ -262,10 +532,9 @@ impl<D: Handle> ResolverError<D> {
             ResolverErrorKind::NoSuchName => HardDiag::span_err(
                 self.part.span(),
                 format_args!(
-                    "`{}` not found in {} `{}`",
+                    "`{}` not found in {}",
                     self.part.raw().text,
-                    tree.kind(self.at_finger).bare_what(),
-                    tree.display_path(self.at_finger),
+                    tree.bare_what_path(path_opts, self.at_finger),
                 ),
             ),
             ResolverErrorKind::NotVisible {
@@ -279,18 +548,17 @@ impl<D: Handle> ResolverError<D> {
                 HardDiag::span_err(
                     self.part.span(),
                     format_args!(
-                        "`{}` in `{}` is not visible to `{}`",
+                        "`{}` in {} is not visible to {}",
                         self.part.raw().text,
-                        tree.display_path(self.at_finger),
-                        tree.display_path(self.starting_at),
+                        tree.bare_what_path(path_opts, self.at_finger),
+                        tree.bare_what_path(path_opts, self.starting_at),
                     ),
                 )
                 .child(LeafDiag::span_note(
                     link_span,
                     format_args!(
-                        "this is only visible to descendants of {} `{}`",
-                        tree.kind(scope).bare_what(),
-                        tree.display_path(scope),
+                        "this is only visible to descendants of {}",
+                        tree.bare_what_path(path_opts, scope),
                     ),
                 ))
             }
@@ -300,25 +568,23 @@ impl<D: Handle> ResolverError<D> {
                 HardDiag::span_err(
                     self.part.span(),
                     format_args!(
-                        "`{}` in `{}` is ambiguous",
+                        "`{}` in {} is ambiguous",
                         self.part.raw().text,
-                        tree.display_path(self.at_finger)
+                        tree.bare_what_path(path_opts, self.at_finger)
                     ),
                 )
                 .child(LeafDiag::span_note(
                     first_span,
                     format_args!(
-                        "first glob import resolves to {} `{}`",
-                        tree.kind(first).bare_what(),
-                        tree.display_path(first),
+                        "first glob import resolves to {}",
+                        tree.bare_what_path(path_opts, first),
                     ),
                 ))
                 .child(LeafDiag::span_note(
                     other_span,
                     format_args!(
-                        "second glob import resolves to {} `{}`",
-                        tree.kind(other).bare_what(),
-                        tree.display_path(other),
+                        "second glob import resolves to {}",
+                        tree.bare_what_path(path_opts, other),
                     ),
                 ))
             }

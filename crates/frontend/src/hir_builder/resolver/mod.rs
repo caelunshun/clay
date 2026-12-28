@@ -1,8 +1,5 @@
-mod base_path;
-pub use self::base_path::*;
-
-mod base_resolve;
-pub use self::base_resolve::*;
+mod base;
+pub use self::base::*;
 
 mod builder;
 pub use self::builder::*;

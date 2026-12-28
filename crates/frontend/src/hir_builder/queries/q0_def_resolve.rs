@@ -1,5 +1,5 @@
 use crate::{
-    base::{Diag, HasSpan as _, Span, Symbol, anon_delay_bug},
+    base::{Diag, HasSpan as _, Span, anon_delay_bug},
     bool_enum,
     hir_builder::resolver::{BuilderVisibility, ModuleTreeBuilder},
     symbol,
@@ -12,8 +12,8 @@ use crate::{
             AstVisitorFunc, AstVisitorItem, AstVisitorSignature, AstVisitorToken, Ident,
         },
         defs2::{
-            BuilderDefId, CrateId, DefId, DefIdDisamb, DefItemId, EnumId, EnumVariantId, FnId,
-            ImplId, ModuleId, StructId, TraitId, TypeAliasId,
+            BuilderDefId, CrateInfo, CrateId, DefId, DefIdDisamb, DefItemId, EnumId,
+            EnumVariantId, FnId, ImplId, ModuleId, StructId, TraitId, TypeAliasId,
         },
         types::AdtEnumVariantIdx,
     },
@@ -86,13 +86,13 @@ pub struct AstModuleNoEqWrapper {
 #[salsa::tracked(no_eq)]
 pub fn resolve_ast_to_crate(
     db: &dyn Database,
-    crate_name: Symbol,
+    crate_info: CrateInfo,
     module_root: AstModuleNoEqWrapper,
 ) -> CrateId {
     Session::acquire(db, |s| {
         let mut module_root = module_root.ast(s.db()).clone();
 
-        let mut ctxt = DefBuildFromAstCtxt::new(s);
+        let mut ctxt = DefBuildFromAstCtxt::new(s, crate_info);
 
         ctxt.build_item_container(
             BuilderOwner {
@@ -102,7 +102,7 @@ pub fn resolve_ast_to_crate(
             &mut module_root,
         );
 
-        ctxt.finish(crate_name)
+        ctxt.finish()
     })
 }
 
@@ -127,9 +127,9 @@ bool_enum! {
 }
 
 impl<'sess> DefBuildFromAstCtxt<'sess> {
-    pub fn new(s: &'sess Session) -> Self {
+    pub fn new(s: &'sess Session, crate_info: CrateInfo) -> Self {
         Self {
-            builder: ModuleTreeBuilder::new(s),
+            builder: ModuleTreeBuilder::new(s, crate_info),
             specify_queue: Vec::new(),
         }
     }
@@ -171,9 +171,9 @@ impl<'sess> DefBuildFromAstCtxt<'sess> {
         self.specify_queue.push(smallbox::smallbox!(task));
     }
 
-    pub fn finish(self, crate_name: Symbol) -> CrateId {
+    pub fn finish(self) -> CrateId {
         let s = self.session();
-        let krate = self.builder.finish(crate_name);
+        let krate = self.builder.finish();
         let all_def_ids = krate.all_def_ids(s.db());
 
         for mut task in self.specify_queue {

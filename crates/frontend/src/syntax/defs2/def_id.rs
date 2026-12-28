@@ -1,7 +1,7 @@
 use crate::{
     base::{Span, Symbol},
     bool_enum,
-    hir_builder::resolver::{PathFmtMode, PathFmtOpts},
+    hir_builder::resolver::{BaseModuleTree, FrozenModuleTree, PathFmtMode},
     symbol,
     syntax::{
         func::{FnDef, FnItem},
@@ -12,7 +12,7 @@ use balsa::{LateInit, Obj, Session, split_query};
 use clay_core::FastIndexMap;
 use index_vec::{IndexVec, define_index_type};
 use salsa::Database;
-use std::fmt::{self, Display};
+use std::fmt;
 
 // === DefId === //
 
@@ -28,11 +28,7 @@ impl BuilderDefId {
 #[salsa::tracked(no_lifetime)]
 pub struct CrateId {
     #[returns(copy)]
-    pub name: Symbol,
-
-    #[tracked]
-    #[returns(copy)]
-    pub is_local: CrateIsLocal,
+    pub info: CrateInfo,
 
     #[tracked]
     pub root: LateInit<DefId>,
@@ -42,6 +38,12 @@ pub struct CrateId {
 
     #[tracked]
     pub all_def_ids: LateInit<IndexVec<BuilderDefId, DefId>>,
+}
+
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub struct CrateInfo {
+    pub import_name: Symbol,
+    pub is_local: CrateIsLocal,
 }
 
 bool_enum! {
@@ -100,8 +102,7 @@ pub struct DefId {
 impl fmt::Debug for DefId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         Session::with_attached(|s| {
-            self.path(s, PathFmtMode::DEBUG_DISPLAY.to_opts(None))
-                .fmt(f)
+            f.write_str(&FrozenModuleTree(s).path(PathFmtMode::DEBUG_DISPLAY.to_opts(None), *self))
         })
     }
 }
@@ -113,10 +114,6 @@ impl DefId {
 
     pub fn typed(self, s: &Session) -> TypedDefId {
         TypedDefId::new(s, self)
-    }
-
-    pub fn path(self, s: &Session, opts: PathFmtOpts<DefId>) -> impl fmt::Display {
-        todo!()
     }
 }
 
