@@ -45,6 +45,15 @@ impl VisibilityModuleTree for FrozenModuleTree<'_> {
 }
 
 impl<'a> FrozenModuleTree<'a> {
+    pub fn single_children_iter(
+        self,
+        def: DefId,
+    ) -> impl Iterator<Item = (Symbol, DefSingleChild<DefId>)> + use<'a> {
+        def.single_children(self.0.db())
+            .iter()
+            .map(|(&k, &v)| (k, v))
+    }
+
     pub fn glob_children_iter(self, def: DefId) -> impl Iterator<Item = DefLink<DefId>> + use<'a> {
         def.glob_children(self.0.db()).iter().copied()
     }
@@ -53,6 +62,13 @@ impl<'a> FrozenModuleTree<'a> {
 impl<'a> PathModuleTree for FrozenModuleTree<'a> {
     fn single_child(&mut self, def: Self::Def, name: Symbol) -> Option<DefSingleChild<Self::Def>> {
         def.single_child(self.0.db(), name)
+    }
+
+    fn single_children(
+        &mut self,
+        def: Self::Def,
+    ) -> impl CxIterator<Self, Item = (Symbol, DefSingleChild<Self::Def>)> + use<'a> {
+        self.single_children_iter(def).ignore_context()
     }
 
     fn glob_children(

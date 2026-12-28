@@ -83,6 +83,11 @@ pub trait VisibilityModuleTree: BaseModuleTree {
 pub trait PathModuleTree: BaseModuleTree {
     fn single_child(&mut self, def: Self::Def, name: Symbol) -> Option<DefSingleChild<Self::Def>>;
 
+    fn single_children(
+        &mut self,
+        def: Self::Def,
+    ) -> impl CxIterator<Self, Item = (Symbol, DefSingleChild<Self::Def>)> + use<Self>;
+
     fn glob_children(
         &mut self,
         def: Self::Def,
@@ -146,6 +151,13 @@ impl<T: Handle> PathModuleTree for NeverModuleTree<T> {
         _name: Symbol,
     ) -> Option<DefSingleChild<Self::Def>> {
         self.0
+    }
+
+    fn single_children(
+        &mut self,
+        _def: Self::Def,
+    ) -> impl CxIterator<Self, Item = (Symbol, DefSingleChild<Self::Def>)> + use<T> {
+        self.0 as CxIteratorNever<_>
     }
 
     fn glob_children(

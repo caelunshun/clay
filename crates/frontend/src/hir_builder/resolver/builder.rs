@@ -560,18 +560,13 @@ impl BaseModuleTree for ModuleTreeSolverCx<'_, '_> {
     }
 }
 
-impl<'a, 'b> PathModuleTree for ModuleTreeSolverCx<'a, 'b> {
-    fn single_child(&mut self, def: Self::Def, name: Symbol) -> Option<DefSingleChild<Self::Def>> {
-        let def = match def {
-            AnyDefId::Local(def) => def,
-            AnyDefId::Extern(def) => {
-                return FrozenModuleTree(self.0.session)
-                    .single_child(def, name)
-                    .map(|res| res.map_target(AnyDefId::Extern));
-            }
-        };
-
-        let single_child = self.0.definitions[def].single_children.get(&name)?;
+impl ModuleTreeSolverCx<'_, '_> {
+    fn resolve_local_single_child(
+        &mut self,
+        def: BuilderDefId,
+        idx: usize,
+    ) -> Option<DefSingleChild<AnyDefId>> {
+        let single_child = &self.0.definitions[def].single_children[idx];
 
         let kind = single_child.kind;
         let span = single_child.name.span;
@@ -582,7 +577,7 @@ impl<'a, 'b> PathModuleTree for ModuleTreeSolverCx<'a, 'b> {
 
         let target = self.resolve_and_cache_path(
             def,
-            |tree| &mut tree.0.definitions[def].single_children[&name].target,
+            |tree| &mut tree.0.definitions[def].single_children[idx].target,
             StashPathForGlobUse::No,
         )?;
 
@@ -596,6 +591,79 @@ impl<'a, 'b> PathModuleTree for ModuleTreeSolverCx<'a, 'b> {
         })
     }
 
+    fn resolve_local_glob_child(
+        &mut self,
+        def: BuilderDefId,
+        idx: usize,
+    ) -> Option<DefLink<AnyDefId>> {
+        let glob_child = &self.0.definitions[def].glob_children[idx];
+        let span = glob_child.span;
+        let visibility = glob_child
+            .visibility
+            .unwrap_resolved()
+            .map_target(AnyDefId::Local);
+
+        let target = self.resolve_and_cache_path(
+            def,
+            |tree| &mut tree.0.definitions[def].glob_children[idx].target,
+            StashPathForGlobUse::No,
+        )?;
+
+        Some(DefLink {
+            span,
+            target,
+            visibility,
+        })
+    }
+}
+
+impl<'a, 'b> PathModuleTree for ModuleTreeSolverCx<'a, 'b> {
+    fn single_child(&mut self, def: Self::Def, name: Symbol) -> Option<DefSingleChild<Self::Def>> {
+        match def {
+            AnyDefId::Local(def) => {
+                let idx = self.0.definitions[def]
+                    .single_children
+                    .get_index_of(&name)?;
+
+                self.resolve_local_single_child(def, idx)
+            }
+            AnyDefId::Extern(def) => {
+                return FrozenModuleTree(self.0.session)
+                    .single_child(def, name)
+                    .map(|res| res.map_target(AnyDefId::Extern));
+            }
+        }
+    }
+
+    fn single_children(
+        &mut self,
+        def: Self::Def,
+    ) -> impl CxIterator<Self, Item = (Symbol, DefSingleChild<Self::Def>)> + use<'a, 'b> {
+        match def {
+            AnyDefId::Local(def) => {
+                let mut iter = (0..self.0.definitions[def].single_children.len()).into_iter();
+
+                CxIterEither::Left(cx_iter_fn(move |tree: &mut Self| {
+                    loop {
+                        let idx = iter.next()?;
+
+                        if let Some(res) = tree.resolve_local_single_child(def, idx) {
+                            let name = tree.0.definitions[def].single_children[idx].name.text;
+
+                            break Some((name, res));
+                        }
+                    }
+                }))
+            }
+            AnyDefId::Extern(def) => CxIterEither::Right(
+                FrozenModuleTree(self.0.session)
+                    .single_children_iter(def)
+                    .map(|(name, res)| (name, res.map_target(AnyDefId::Extern)))
+                    .ignore_context(),
+            ),
+        }
+    }
+
     fn glob_children(
         &mut self,
         def: Self::Def,
@@ -605,26 +673,13 @@ impl<'a, 'b> PathModuleTree for ModuleTreeSolverCx<'a, 'b> {
                 let mut iter = (0..self.0.definitions[def].glob_children.len()).into_iter();
 
                 CxIterEither::Left(cx_iter_fn(move |tree: &mut Self| {
-                    let idx = iter.next()?;
+                    loop {
+                        let idx = iter.next()?;
 
-                    let glob_child = &tree.0.definitions[def].glob_children[idx];
-                    let span = glob_child.span;
-                    let visibility = glob_child
-                        .visibility
-                        .unwrap_resolved()
-                        .map_target(AnyDefId::Local);
-
-                    let target = tree.resolve_and_cache_path(
-                        def,
-                        |tree| &mut tree.0.definitions[def].glob_children[idx].target,
-                        StashPathForGlobUse::No,
-                    )?;
-
-                    Some(DefLink {
-                        span,
-                        target,
-                        visibility,
-                    })
+                        if let Some(res) = tree.resolve_local_glob_child(def, idx) {
+                            break Some(res);
+                        }
+                    }
                 }))
             }
             AnyDefId::Extern(def) => CxIterEither::Right(
