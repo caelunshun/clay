@@ -469,6 +469,14 @@ define_categories! {
         Struct,
         Enum,
     }
+
+    GenericOwnerId "generic owner" {
+        Trait,
+        Struct,
+        Enum,
+        Fn,
+        TypeAlias,
+    }
 }
 
 // === Def Queries === //

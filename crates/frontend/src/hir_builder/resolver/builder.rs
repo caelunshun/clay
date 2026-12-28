@@ -8,7 +8,7 @@ use crate::{
     syntax::{
         ast::{AstBarePath, AstVisibility, AstVisibilityKind, Ident},
         defs2::{
-            BuilderDefId, CrateInfo, CrateId, DefId, DefIdDisamb, DefLink, DefSingleChild,
+            BuilderDefId, CrateId, CrateInfo, DefId, DefIdDisamb, DefLink, DefSingleChild,
             DefSingleChildKind, Visibility,
         },
     },
@@ -556,9 +556,9 @@ impl BaseModuleTree for ModuleTreeSolverCx<'_, '_> {
     fn parent_for_printing(
         &self,
         def: Self::Def,
-        chain: PreferredPathFormatChain,
+        _chain: PreferredPathFormatChain,
     ) -> Option<Self::Def> {
-        // TODO
+        // `PublicPath` parents are not resolved at this step.
         self.direct_parent(def)
     }
 

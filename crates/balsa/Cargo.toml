@@ -9,3 +9,4 @@ derive-where.workspace = true
 foldhash.workspace = true
 inventory.workspace = true
 salsa.workspace = true
+thiserror.workspace = true

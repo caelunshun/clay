@@ -4,6 +4,7 @@ mod builder;
 mod late_init;
 mod obj;
 mod pointee;
+mod serde_static;
 mod session;
 mod split_query;
 
@@ -12,6 +13,7 @@ pub use self::{
     late_init::LateInit,
     obj::{KeyedObj, Obj, ObjIterExt, ObjList, ObjOwner, ObjPtrIterExt, ObjPtrList, ObjSlot},
     pointee::{ObjKey, ObjPointee, obj_pointee_internals},
+    serde_static::{SerdeStatic, serde_static_internals},
     session::Session,
     split_query::split_query_internals,
 };
