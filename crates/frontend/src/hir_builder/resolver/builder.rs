@@ -8,8 +8,8 @@ use crate::{
     syntax::{
         ast::{AstBarePath, AstVisibility, AstVisibilityKind, Ident},
         defs2::{
-            BuilderDefId, CrateId, DefId, DefIdDisamb, DefLink, DefSingleChild, DefSingleChildKind,
-            Visibility,
+            BuilderDefId, CrateId, CrateIsLocal, DefId, DefIdDisamb, DefLink, DefSingleChild,
+            DefSingleChildKind, Visibility,
         },
     },
 };
@@ -53,6 +53,7 @@ pub struct ModuleTreeBuilder<'sess> {
 
 struct BuilderDef {
     parent: Option<BuilderDefId>,
+    public_path_parent: Option<BuilderDefId>,
     span: Span,
     disamb: DefIdDisamb,
     canonical_path: Option<Symbol>,
@@ -114,6 +115,7 @@ impl<'sess> ModuleTreeBuilder<'sess> {
                     span: Span::DUMMY,
                     disamb: DefIdDisamb::ModuleRoot,
                     canonical_path: None,
+                    public_path_parent: None,
                     glob_children: Vec::new(),
                     single_children: FastIndexMap::default(),
                 },
@@ -122,6 +124,7 @@ impl<'sess> ModuleTreeBuilder<'sess> {
                     span: Span::DUMMY,
                     disamb: DefIdDisamb::PreludeRoot,
                     canonical_path: None,
+                    public_path_parent: None,
                     glob_children: Vec::new(),
                     single_children: FastIndexMap::default(),
                 },
@@ -145,6 +148,7 @@ impl<'sess> ModuleTreeBuilder<'sess> {
             span,
             disamb,
             canonical_path: None,
+            public_path_parent: None, // (dummy)
             glob_children: Vec::new(),
             single_children: FastIndexMap::default(),
         });
@@ -349,12 +353,16 @@ impl<'sess> ModuleTreeBuilder<'sess> {
             }
         }
 
+        // Determine public paths for each item.
+        // TODO
+
         // Create the entire frozen graph
         let mut frozen_def_map = IndexVec::<BuilderDefId, DefId>::new();
 
         let krate = CrateId::new(
             db,
             crate_name,
+            CrateIsLocal::Yes,
             LateInit::uninit(),
             LateInit::uninit(),
             LateInit::uninit(),
@@ -366,6 +374,9 @@ impl<'sess> ModuleTreeBuilder<'sess> {
                 krate,
                 builder_def.parent.map(|idx| frozen_def_map[idx.index()]),
                 builder_def.disamb,
+                builder_def
+                    .public_path_parent
+                    .map(|idx| frozen_def_map[idx.index()]),
                 LateInit::uninit(),
                 LateInit::uninit(),
                 LateInit::uninit(),
