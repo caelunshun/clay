@@ -12,13 +12,13 @@ use crate::{
             AstVisitorFunc, AstVisitorItem, AstVisitorSignature, AstVisitorToken, Ident,
         },
         defs2::{
-            BuilderDefId, CrateInfo, CrateId, DefId, DefIdDisamb, DefItemId, EnumId,
-            EnumVariantId, FnId, ImplId, ModuleId, StructId, TraitId, TypeAliasId,
+            BuilderDefId, CrateId, CrateInfo, DefId, DefIdDisamb, DefItemId, EnumId, EnumVariantId,
+            FnId, ImplId, ModuleId, StructId, TraitId, TypeAliasId,
         },
         types::AdtEnumVariantIdx,
     },
 };
-use balsa::Session;
+use balsa::{Session, specify_query};
 use index_vec::IndexSlice;
 use salsa::{AsId, Database};
 use smallbox::SmallBox;
@@ -26,52 +26,15 @@ use std::{convert::Infallible, mem, ops::ControlFlow, sync::Arc};
 
 // === AST specify queries === //
 
-#[salsa::tracked(specify)]
-pub fn ast_for_mod(db: &dyn Database, id: ModuleId) -> AstItemModule {
-    _ = (db, id);
-    unreachable!("never initialized");
-}
-
-#[salsa::tracked(specify)]
-pub fn ast_for_trait(db: &dyn Database, id: TraitId) -> AstItemTrait {
-    _ = (db, id);
-    unreachable!("never initialized");
-}
-
-#[salsa::tracked(specify)]
-pub fn ast_for_impl(db: &dyn Database, id: ImplId) -> AstItemImpl {
-    _ = (db, id);
-    unreachable!("never initialized");
-}
-
-#[salsa::tracked(specify)]
-pub fn ast_for_fn(db: &dyn Database, id: FnId) -> AstItemFn {
-    _ = (db, id);
-    unreachable!("never initialized");
-}
-
-#[salsa::tracked(specify)]
-pub fn ast_for_struct(db: &dyn Database, id: StructId) -> AstItemStruct {
-    _ = (db, id);
-    unreachable!("never initialized");
-}
-
-#[salsa::tracked(specify)]
-pub fn ast_for_enum(db: &dyn Database, id: EnumId) -> AstItemEnum {
-    _ = (db, id);
-    unreachable!("never initialized");
-}
-
-#[salsa::tracked(specify)]
-pub fn index_of_enum_variant(db: &dyn Database, id: EnumVariantId) -> AdtEnumVariantIdx {
-    _ = (db, id);
-    unreachable!("never initialized");
-}
-
-#[salsa::tracked(specify)]
-pub fn ast_for_type_alias(db: &dyn Database, id: TypeAliasId) -> AstItemTypeAlias {
-    _ = (db, id);
-    unreachable!("never initialized");
+specify_query! {
+    pub fn ast_for_mod(ModuleId) -> AstItemModule;
+    pub fn ast_for_trait(TraitId) -> AstItemTrait;
+    pub fn ast_for_impl(ImplId) -> AstItemImpl;
+    pub fn ast_for_fn(FnId) -> AstItemFn;
+    pub fn ast_for_struct(StructId) -> AstItemStruct;
+    pub fn ast_for_enum(EnumId) -> AstItemEnum;
+    pub fn index_of_enum_variant(EnumVariantId) -> AdtEnumVariantIdx;
+    pub fn ast_for_type_alias(TypeAliasId) -> AstItemTypeAlias;
 }
 
 // === AST Building === //

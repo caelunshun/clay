@@ -1,5 +1,98 @@
 use derive_where::derive_where;
 
+// === `specify_query!` === //
+
+#[doc(hidden)]
+pub mod specify_query_internals {
+    pub use super::specify_query;
+    pub use crate::Session;
+    pub use salsa;
+    pub use std::panic;
+}
+
+#[macro_export]
+macro_rules! specify_query {
+    () => {};
+    (
+        $(#[$($attr:tt)*])*
+        $vis:vis fn $name:ident
+            $(<$db:lifetime>)? ($id_ty:ty $(,)?) -> $value:ty
+            $([ $($salsa_attr:tt)* ])?;
+
+        $($rest:tt)*
+    ) => {
+        $crate::specify_query! {
+            $(#[$($attr)*])*
+            $vis fn $name $(<$db>)?($id_ty) -> $value $([$($salsa_attr)*])? {
+                $crate::specify_query_internals::panic!("never specified");
+            }
+        }
+
+        $crate::specify_query! {
+            $($rest)*
+        }
+    };
+    (
+        $(#[$($attr:tt)*])*
+        $vis:vis fn $name:ident
+            $(<$db:lifetime>)? ($id_ty:ty $(,)?) -> $value:ty
+            $([ $($salsa_attr:tt)* ])?
+        {
+            $($default:tt)*
+        }
+
+        $($rest:tt)*
+    ) => {
+        $crate::specify_query! {
+            $(#[$($attr)*])*
+            $vis fn $name $(<$db>)?(s, id: $id_ty) -> $value $([$($salsa_attr)*])? {
+                $($default)*
+            }
+        }
+
+        $crate::specify_query! {
+            $($rest)*
+        }
+    };
+    (
+        $(#[$($attr:tt)*])*
+        $vis:vis fn $name:ident
+            $(<$db:lifetime>)? (
+                $session:ident,
+                $id_name:ident: $id_ty:ty
+                $(,)?
+            ) -> $value:ty
+            $([ $($salsa_attr:tt)* ])?
+        {
+            $($default:tt)*
+        }
+
+        $($rest:tt)*
+    ) => {
+        #[$crate::specify_query_internals::salsa::tracked(
+            specify,
+            $($($salsa_attr)*)?
+        )]
+        $(#[$($attr)*])*
+        $vis fn $name $(<$db>)? (
+            db: &dyn $crate::specify_query_internals::salsa::Database,
+            #[allow(unused)] $id_name: $id_ty,
+        ) -> $value {
+            $crate::specify_query_internals::Session::acquire(db, |#[allow(unused)] s| {
+                $($default)*
+            })
+        }
+
+        $crate::specify_query! {
+            $($rest)*
+        }
+    };
+}
+
+pub use specify_query;
+
+// === `split_query!` === //
+
 pub trait SplitQuery: Sized + 'static {
     type SubmitWrapper: inventory::Collect;
     type FilterFn: 'static + Copy + Send + Sync;
