@@ -217,8 +217,8 @@ impl<'a> TyCtxt<'a> {
 
         for &generic in &generics.r(s).defs {
             let clauses = match generic {
-                AnyGeneric::Re(generic) => *generic.r(s).clauses,
-                AnyGeneric::Ty(generic) => *generic.r(s).clauses,
+                AnyGeneric::Re(generic) => generic.r(s).clauses.r(s),
+                AnyGeneric::Ty(generic) => generic.r(s).clauses.r(s),
             };
 
             ccx.import_here(env, clauses);

@@ -98,8 +98,6 @@ pub trait SplitQuery: Sized + 'static {
     type FilterFn: 'static + Copy + Send + Sync;
     type InvokeFn: 'static + Copy + Send + Sync;
 
-    fn wrap_entry(entry: SplitQueryEntry<Self>) -> Self::SubmitWrapper;
-
     fn unwrap_entry(entry: &Self::SubmitWrapper) -> SplitQueryEntry<Self>;
 }
 
@@ -153,6 +151,7 @@ pub fn invoke_helper<Q: SplitQuery>(
 pub mod split_query_internals {
     pub use super::{SplitQuery, SplitQueryEntry, invoke_helper, split_query};
     pub use inventory::{collect, submit};
+    pub use salsa;
     pub use std::primitive::bool;
 }
 
@@ -160,16 +159,62 @@ pub mod split_query_internals {
 macro_rules! split_query {
     (
         $(#[$($query_attr:tt)*])*
-        $query_vis:vis fn $query_name:ident $(<$db:lifetime>)? (
+        $query_vis:vis tracked $([$($salsa:tt)*])? fn $query_name:ident $(<$($lt:lifetime),* $(,)?>)? (
             $($arg_name:ident: $arg_ty:ty),*
             $(,)?
         ) $(-> $ret:ty)?;
 
         $($rest:tt)*
     ) => {
+        $crate::split_query_internals::split_query! {
+            @internal
+
+            #[$crate::split_query_internals::salsa::tracked$(($($salsa)*))?]
+            $(#[$($query_attr)*])*
+            $query_vis fn $query_name $(<$($lt),*>)? (
+                $($arg_name: $arg_ty),*
+            ) $(-> $ret)?;
+        }
+
+        $crate::split_query_internals::split_query!($($rest)*);
+    };
+    (
+        $(#[$($query_attr:tt)*])*
+        $query_vis:vis untracked fn $query_name:ident $(<$($lt:lifetime),* $(,)?>)? (
+            $($arg_name:ident: $arg_ty:ty),*
+            $(,)?
+        ) $(-> $ret:ty)?;
+
+        $($rest:tt)*
+    ) => {
+        #[allow(unused, non_camel_case_types)]
+        $query_vis struct $query_name {
+            _priv: !,
+        }
+
+        $crate::split_query_internals::split_query! {
+            @internal
+
+            $(#[$($query_attr)*])*
+            $query_vis fn $query_name $(<$($lt),*>)? (
+                $($arg_name: $arg_ty),*
+            ) $(-> $ret)?;
+        }
+
+        $crate::split_query_internals::split_query!($($rest)*);
+    };
+    (
+        @internal
+
+        $(#[$($query_attr:tt)*])*
+        $query_vis:vis fn $query_name:ident $(<$($lt:lifetime),* $(,)?>)? (
+            $($arg_name:ident: $arg_ty:ty),*
+            $(,)?
+        ) $(-> $ret:ty)?;
+    ) => {
         $(#[$($query_attr)*])*
         #[allow(unused)]
-        $query_vis fn $query_name $(<$db>)? (
+        $query_vis fn $query_name $(<$($lt),*>)? (
             $($arg_name: $arg_ty),*
         ) $(-> $ret)? {
             $crate::split_query_internals::invoke_helper::<$query_name>(
@@ -178,32 +223,21 @@ macro_rules! split_query {
             ($($arg_name,)*)
         }
 
-        #[allow(unused, non_camel_case_types)]
-        $query_vis struct $query_name {
-            _priv: !,
-        }
-
         const _: () = {
-            $query_vis struct Wrapper($crate::split_query_internals::SplitQueryEntry<$query_name>);
+            $query_vis struct Wrapper(pub $crate::split_query_internals::SplitQueryEntry<$query_name>);
 
             $crate::split_query_internals::collect!(Wrapper);
 
             impl $crate::split_query_internals::SplitQuery for $query_name {
                 type SubmitWrapper = Wrapper;
-                type FilterFn = $(for<$($db)?>)? fn($(&$arg_ty),*) -> $crate::split_query_internals::bool;
-                type InvokeFn = $(for<$($db)?>)? fn($($arg_ty),*) $(-> $ret)?;
-
-                fn wrap_entry(entry: $crate::split_query_internals::SplitQueryEntry<Self>) -> Wrapper {
-                    Wrapper(entry)
-                }
+                type FilterFn = $(for<$($lt),*>)? fn($(&$arg_ty),*) -> $crate::split_query_internals::bool;
+                type InvokeFn = $(for<$($lt),*>)? fn($($arg_ty),*) $(-> $ret)?;
 
                 fn unwrap_entry(entry: &Self::SubmitWrapper) -> $crate::split_query_internals::SplitQueryEntry<Self> {
                     entry.0
                 }
             }
         };
-
-        $crate::split_query_internals::split_query!($($rest)*);
     };
     (
         impl $path:ty = fn$(<$db:lifetime>)? (
@@ -235,10 +269,14 @@ macro_rules! split_query {
             }
 
             $crate::split_query_internals::submit!(
-                $crate::split_query_internals::SplitQueryEntry::<$path> {
-                    defined_at: "meow",
-                    filter_func: filter,
-                    invoke_func: invoke,
+                type Wrapper = <$path as $crate::split_query_internals::SplitQuery>::SubmitWrapper;
+
+                Wrapper {
+                    0: $crate::split_query_internals::SplitQueryEntry::<$path> {
+                        defined_at: "meow",
+                        filter_func: filter,
+                        invoke_func: invoke,
+                    }
                 }
             );
 

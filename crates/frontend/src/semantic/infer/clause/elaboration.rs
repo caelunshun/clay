@@ -583,7 +583,7 @@ impl<'sess> ClauseCx<'sess> {
                     ),
                     ImportWfMode::ReportElsewhere,
                 )
-                .import_trait_clause_list(*generic.r(s).clauses)
+                .import_trait_clause_list(generic.r(s).clauses.r(s))
                 .report_delay_bug();
 
             let clauses = extra_clauses.chain(s, base_clauses);

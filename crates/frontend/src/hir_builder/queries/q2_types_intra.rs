@@ -1,7 +1,7 @@
 use crate::{
     base::{Diag, ErrorGuaranteed, HasSpan as _, LeafDiag, Level, Span, Symbol},
     hir_builder::{
-        resolver::{BaseModuleTree, FrozenModuleTree, PathModuleTree},
+        resolver::{BaseModuleTree, FrozenModuleTree, PathFmtMode, PathModuleTree},
         utils::NameMap,
     },
     symbol,
@@ -161,7 +161,10 @@ impl HirBuildTypeIntraCtxt<'_> {
             path.span,
             format_args!(
                 "expected trait, found {}",
-                offending_item.bare_category_path(s, self.target),
+                FrozenModuleTree(s).bare_what_path(
+                    PathFmtMode::PUBLIC_FOR_DIAG.to_opts(Some(self.target)),
+                    offending_item,
+                ),
             ),
         )
         .emit())

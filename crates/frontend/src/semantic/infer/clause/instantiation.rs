@@ -70,7 +70,7 @@ impl ClauseCx<'_> {
         for (&generic, &subst) in target_binder.r(s).defs.iter().zip(target_vars.r(s)) {
             match (generic, subst) {
                 (AnyGeneric::Re(generic), TyOrRe::Re(target)) => {
-                    for &clause in generic.r(s).clauses.elems.r(s) {
+                    for &clause in generic.r(s).clauses.r(s).elems.r(s) {
                         let clause = self.import_elsewhere(&binder_env, clause);
 
                         let TraitClause::Outlives(allowed_to_outlive_dir, allowed_to_outlive) =
@@ -92,7 +92,7 @@ impl ClauseCx<'_> {
                         unreachable!()
                     };
 
-                    let clauses = self.import_elsewhere(&binder_env, *generic.r(s).clauses);
+                    let clauses = self.import_elsewhere(&binder_env, generic.r(s).clauses.r(s));
 
                     self.init_ty_universal_direct_clauses(target, clauses);
                 }
@@ -275,7 +275,7 @@ impl<'sess> ClauseCx<'sess> {
         {
             match (generic, var) {
                 (AnyGeneric::Re(generic), TyOrRe::Re(var)) => {
-                    for &clause in generic.r(s).clauses.elems.r(s) {
+                    for &clause in generic.r(s).clauses.r(s).elems.r(s) {
                         let SigTraitClauseKind::Outlives(must_outlive_dir, must_outlive) =
                             clause.kind
                         else {
@@ -305,7 +305,7 @@ impl<'sess> ClauseCx<'sess> {
                     }
                 }
                 (AnyGeneric::Ty(generic), TyOrRe::Ty(var)) => {
-                    for &clause in generic.r(s).clauses.elems.r(s) {
+                    for &clause in generic.r(s).clauses.r(s).elems.r(s) {
                         let clause = self
                             .importer(
                                 fuel,

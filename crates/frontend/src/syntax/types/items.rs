@@ -5,6 +5,7 @@ use crate::{
     syntax::{
         ast::{Ident, Lifetime},
         defs::{Item, Visibility},
+        defs2::GenericOwnerId,
         func::FnDef,
         types::{
             AdtInstance, SigTraitClauseList, SigTraitInstance, SigTy, Ty, TyKind, TyOrReKind,
@@ -13,10 +14,11 @@ use crate::{
     },
     utils::salsa::ValueInternExt as _,
 };
-use balsa::{LateInit, Obj, ObjBuilder, ObjPointee as _, Session};
+use balsa::{LateInit, Obj, ObjBuilder, ObjPointee as _, Session, split_query};
 use clay_core::FastHashMap;
 use derive_where::derive_where;
 use index_vec::{IndexVec, define_index_type};
+use salsa::Database;
 use std::fmt;
 
 // === Adt Items === //
@@ -372,8 +374,8 @@ impl AnyGeneric {
 
     pub fn clauses(self, s: &Session) -> SigTraitClauseList {
         match self {
-            AnyGeneric::Re(re) => *re.r(s).clauses,
-            AnyGeneric::Ty(ty) => *ty.r(s).clauses,
+            AnyGeneric::Re(re) => re.r(s).clauses.r(s),
+            AnyGeneric::Ty(ty) => ty.r(s).clauses.r(s),
         }
     }
 
@@ -393,7 +395,7 @@ pub struct RegionGeneric {
     pub lifetime: Lifetime,
     #[derive_where(skip)]
     pub binder: LateInit<PosInBinder>,
-    pub clauses: LateInit<SigTraitClauseList>,
+    pub clauses: GenericClauseHolder,
 }
 
 balsa::obj_pointee!(RegionGeneric => [no_eq]);
@@ -406,10 +408,26 @@ pub struct TypeGeneric {
     pub ident: Ident,
     #[derive_where(skip)]
     pub binder: LateInit<PosInBinder>,
-    pub clauses: LateInit<SigTraitClauseList>,
+    pub clauses: GenericClauseHolder,
 }
 
 balsa::obj_pointee!(TypeGeneric => [no_eq]);
+
+#[salsa::tracked(debug, no_lifetime)]
+pub struct GenericClauseHolder {}
+
+split_query! {
+    pub tracked[returns(copy), specify] fn resolve_generic_clause_holder(
+        db: &dyn Database,
+        holder: GenericClauseHolder,
+    ) -> SigTraitClauseList;
+}
+
+impl GenericClauseHolder {
+    pub fn r(self, s: &Session) -> SigTraitClauseList {
+        resolve_generic_clause_holder(s.db(), self)
+    }
+}
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct PosInBinder {

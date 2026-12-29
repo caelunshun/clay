@@ -3,10 +3,7 @@ use crate::{
     bool_enum,
     hir_builder::resolver::{BaseModuleTree, FrozenModuleTree, PathFmtMode},
     symbol,
-    syntax::{
-        func::{FnDef, FnItem},
-        types::{RegionGeneric, SigTraitClauseList, TypeGeneric},
-    },
+    syntax::func::FnDef,
 };
 use balsa::{LateInit, Obj, Session, split_query};
 use clay_core::FastIndexMap;
@@ -482,8 +479,5 @@ define_categories! {
 // === Def Queries === //
 
 split_query! {
-    pub fn fn_hir(db: &dyn Database, id: FnItem) -> Obj<FnDef>;
-
-    pub fn ty_generic_clauses(db: &dyn Database, id: Obj<TypeGeneric>) -> SigTraitClauseList;
-    pub fn re_generic_clauses(db: &dyn Database, id: Obj<RegionGeneric>) -> SigTraitClauseList;
+    pub tracked[returns(copy)] fn fn_hir(db: &dyn Database, id: FnId) -> Obj<FnDef>;
 }

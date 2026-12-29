@@ -50,9 +50,9 @@ z3 = "0.23.0"
 
 [workspace.dependencies.salsa]
 version = "0.28.7"
-# git = "https://github.com/Radbuglet/salsa.git"
-# branch = "allow-supertype-on-struct" # -> `5f4ec01e3c63dc75a3d6fe5a7f19e527dfe1668e`
-path = "../salsa"
+git = "https://github.com/Radbuglet/salsa.git"
+branch = "strip-invisible-groups" # -> `dbd94891a64f53fffb31fd67e1ce61a8cc9a60f9`
+# path = "../salsa"
 
 [workspace.dependencies.bumpalo]
 version = "3.20.3"
