@@ -1,9 +1,13 @@
 use crate::{
     base::{ErrorGuaranteed, HasSpan, Span, Symbol},
+    hir_builder::resolver::{PathFmtMode, PathFmtOpts},
     list_intern,
     syntax::{
         ast::{Ident, Lifetime},
-        defs::{AdtCtor, AdtCtorOwner, AdtId, FnId, ImplId, TraitId, TypeAliasId},
+        defs::{
+            AdtCtor, AdtId, DefId, DefIdPathExt, DefIdUpcast, FnId, GenericOwnerExt, TraitId,
+            TypeAliasId,
+        },
         types::{
             DebruijnMap, DynSiteIdx, HrtbDebruijn, Mutability, RelationDirection, SimpleTyKind,
             TyOrReKind,
@@ -15,7 +19,7 @@ use crate::{
     },
     value_intern,
 };
-use balsa::{LateInit, Obj, ObjBuilder, Session};
+use balsa::{LateInit, Obj, ObjBuilder, ObjPointee as _, Session};
 use derive_where::derive_where;
 use salsa::Database;
 use std::{
@@ -209,12 +213,15 @@ pub enum SigFnOwner {
     Trait {
         instance: SigTraitSpec,
         self_ty: SigTy,
-        method_idx: u32,
+
+        /// The function owned by the `TraitId`.
+        method: FnId,
     },
     Inherent {
         self_ty: SigTy,
-        block: ImplId,
-        method_idx: u32,
+
+        /// The function owned by the inherent `ImplId`.
+        method: FnId,
     },
     AdtCtor(Obj<AdtCtor>),
 }
@@ -303,12 +310,10 @@ pub struct SigTraitSpec {
 
 impl fmt::Debug for SigTraitSpec {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        Session::with_attached(|s| {
-            f.debug_struct("TraitSpec")
-                .field("def", &self.def.r(s).item.r(s).name.unwrap().text)
-                .field("params", &self.params)
-                .finish()
-        })
+        f.debug_struct("TraitSpec")
+            .field("def", &self.def)
+            .field("params", &self.params)
+            .finish()
     }
 }
 
@@ -321,12 +326,10 @@ pub struct SigTraitInstance {
 
 impl fmt::Debug for SigTraitInstance {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        Session::with_attached(|s| {
-            f.debug_struct("TraitInstance")
-                .field("def", &self.def.r(s).item.r(s).name.unwrap().text)
-                .field("params", &self.params)
-                .finish()
-        })
+        f.debug_struct("TraitInstance")
+            .field("def", &self.def)
+            .field("params", &self.params)
+            .finish()
     }
 }
 
@@ -504,6 +507,7 @@ impl AnyGenericIdent {
 #[derive(Clone)]
 pub struct SigPrettyFmt<'a> {
     pub session: &'a Session,
+    pub path_fmt_opts: PathFmtOpts<DefId>,
     pub binders: RefCell<DebruijnMap<SigHrtbDebruijnDef>>,
 }
 
@@ -511,6 +515,7 @@ impl<'a> SigPrettyFmt<'a> {
     pub fn new(session: &'a Session) -> Self {
         Self {
             session,
+            path_fmt_opts: PathFmtMode::PUBLIC_FOR_DIAG.to_opts(None),
             binders: RefCell::default(),
         }
     }
@@ -582,12 +587,7 @@ impl<'a> SigPrettyFmt<'a> {
                 SigTyKind::UsedDyn(site) => write!(f, "dyn.use#{}", site.index()),
                 SigTyKind::Infer => f.write_str("_"),
                 SigTyKind::Alias(item, generics) => {
-                    write!(
-                        f,
-                        "{}{}",
-                        self.item(item.r(s).item),
-                        self.generic_params(generics)
-                    )
+                    write!(f, "{}{}", self.item(item), self.generic_params(generics))
                 }
                 SigTyKind::Project(project) => self.project(project).fmt(f),
                 SigTyKind::Simple(kind) => self.simple_ty(kind).fmt(f),
@@ -630,12 +630,10 @@ impl<'a> SigPrettyFmt<'a> {
 
     pub fn adt(&self, adt: SigAdtInstance) -> impl fmt::Display {
         fmt::from_fn(move |f| {
-            let s = self.session();
-
             write!(
                 f,
                 "{}{}",
-                self.item(adt.def.r(s).item),
+                self.item(adt.def),
                 self.generic_params(adt.params)
             )
         })
@@ -664,46 +662,22 @@ impl<'a> SigPrettyFmt<'a> {
                 SigFnOwner::Trait {
                     instance,
                     self_ty,
-                    method_idx,
+                    method,
                 } => {
                     write!(
                         f,
                         "<{} as {}>::{}",
                         self.ty(self_ty),
                         self.trait_spec(instance),
-                        instance.def.r(s).methods[method_idx as usize]
-                            .r(s)
-                            .name
-                            .text,
+                        method.name(s).text,
                     )
                 }
-                SigFnOwner::Inherent {
-                    self_ty,
-                    block,
-                    method_idx,
-                } => write!(
-                    f,
-                    "<{}>::{}",
-                    self.ty(self_ty),
-                    block.r(s).methods[method_idx as usize]
-                        .unwrap()
-                        .r(s)
-                        .name
-                        .text,
-                ),
-                SigFnOwner::AdtCtor(ctor) => match ctor.r(s).owner {
-                    AdtCtorOwner::Struct(def) => {
-                        write!(f, "{}", self.item(def.r(s).adt.r(s).item))
-                    }
-                    AdtCtorOwner::EnumVariant(def) => {
-                        write!(
-                            f,
-                            "{}::{}",
-                            self.item(def.r(s).body.r(s).adt.r(s).item),
-                            def.r(s).ident.text,
-                        )
-                    }
-                },
+                SigFnOwner::Inherent { self_ty, method } => {
+                    write!(f, "<{}>::{}", self.ty(self_ty), method.name(s).text)
+                }
+                SigFnOwner::AdtCtor(ctor) => {
+                    f.write_str(&ctor.r(s).owner.path(s, self.path_fmt_opts))
+                }
             }
         })
     }
@@ -723,7 +697,7 @@ impl<'a> SigPrettyFmt<'a> {
                 "<{} as {}>::{}",
                 self.ty(target),
                 self.trait_spec(spec),
-                spec.def.r(s).generics.r(s).defs[assoc_idx as usize]
+                spec.def.generics(s).r(s).defs[assoc_idx as usize]
                     .ident(s)
                     .text(),
             )
@@ -740,12 +714,12 @@ impl<'a> SigPrettyFmt<'a> {
                 params,
             } = spec;
 
-            self.item(def.r(s).item).fmt(f)?;
+            self.item(def).fmt(f)?;
 
             let mut params = params
                 .r(s)
                 .iter()
-                .zip(&def.r(s).generics.r(s).defs)
+                .zip(&def.generics(s).r(s).defs)
                 .enumerate()
                 .filter(|(_idx, (para, _generic))| match para.kind {
                     SigTraitParamKind::Equals(_) => true,
@@ -754,7 +728,7 @@ impl<'a> SigPrettyFmt<'a> {
                 .map(|(idx, (para, generic))| {
                     fmt::from_fn(move |f| match para.kind {
                         SigTraitParamKind::Equals(v) => {
-                            if idx < *def.r(s).regular_generic_count as usize {
+                            if idx < def.regular_generic_count(s) {
                                 self.ty_or_re(v).fmt(f)
                             } else {
                                 write!(f, "{} = {}", generic.ident(s).text(), self.ty_or_re(v))
@@ -882,10 +856,10 @@ impl<'a> SigPrettyFmt<'a> {
         })
     }
 
-    pub fn item(&self, item: FnId) -> impl fmt::Display {
+    pub fn item(&self, item: impl DefIdUpcast<DefId>) -> impl fmt::Display {
         fmt::from_fn(move |f| {
             let s = self.session();
-            item.r(s).display_path(s).fmt(f)
+            item.path_into(f, s, self.path_fmt_opts)
         })
     }
 }

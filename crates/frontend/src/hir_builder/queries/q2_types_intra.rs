@@ -10,7 +10,7 @@ use crate::{
             AstBarePath, AstNamedSpec, AstTraitClause, AstTraitClauseList, AstTraitOutlivesClause,
             AstTy, AstTyKind, AstTyOrRe, Lifetime, OutlivesKind,
         },
-        defs2::{AdtId, DefId, TraitId, TypeAliasId},
+        defs::{AdtId, DefId, TraitId, TypeAliasId},
         types::{
             DebruijnAbsolute, DebruijnTop, HrtbDebruijn, RegionGeneric, RelationDirection,
             SigAdtInstance, SigHrtbBinder, SigProjectType, SigRe, SigReKind, SigTraitClause,

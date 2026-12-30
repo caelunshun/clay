@@ -373,12 +373,10 @@ pub struct TraitSpec {
 
 impl fmt::Debug for TraitSpec {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        Session::with_attached(|s| {
-            f.debug_struct("TraitSpec")
-                .field("def", &self.def.r(s).item.r(s).name.unwrap().text)
-                .field("params", &self.params)
-                .finish()
-        })
+        f.debug_struct("TraitSpec")
+            .field("def", &self.def)
+            .field("params", &self.params)
+            .finish()
     }
 }
 
@@ -390,12 +388,10 @@ pub struct TraitInstance {
 
 impl fmt::Debug for TraitInstance {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        Session::with_attached(|s| {
-            f.debug_struct("TraitInstance")
-                .field("def", &self.def.r(s).item.r(s).name.unwrap().text)
-                .field("params", &self.params)
-                .finish()
-        })
+        f.debug_struct("TraitInstance")
+            .field("def", &self.def)
+            .field("params", &self.params)
+            .finish()
     }
 }
 

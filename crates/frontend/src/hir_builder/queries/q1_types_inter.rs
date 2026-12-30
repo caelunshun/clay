@@ -3,7 +3,7 @@ use crate::{
     hir_builder::queries::q0_def_resolve::{ast_for_struct, ast_for_trait},
     syntax::{
         ast::{AstGenericDef, AstGenericParamList},
-        defs2::GenericOwnerId,
+        defs::GenericOwnerId,
         types::{
             AnyGeneric, AnyGenericIdent, GenericBinder, GenericClauseHolder, RegionGeneric,
             SigTraitClauseList, TypeGeneric, resolve_generic_clause_holder,

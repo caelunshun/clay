@@ -3,7 +3,7 @@ use crate::{
     hir_builder::resolver::{
         BaseModuleTree, PathModuleTree, PreferredPathFormatChain, VisibilityModuleTree,
     },
-    syntax::defs2::{CrateInfo, DefId, DefIdDisamb, DefLink, DefSingleChild, DefSingleChildKind},
+    syntax::defs::{CrateInfo, DefId, DefIdDisamb, DefLink, DefSingleChild, DefSingleChildKind},
     utils::iter::{CxIterator, IterIgnoreContextExt},
 };
 use balsa::Session;

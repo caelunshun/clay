@@ -4,8 +4,10 @@ use crate::{
     symbol,
     syntax::{
         ast::Ident,
-        defs::{AdtId, DefId, EnumId, StructId, TypeAliasId, Visibility},
-        types::{AdtInstance, GenericBinder, SigTy, Ty, TyKind, TyOrReList},
+        defs::{
+            AdtId, DefId, DefIdPathExt as _, DefIdUpcast, EnumId, StructId, TypeAliasId, Visibility,
+        },
+        types::{AdtInstance, SigTy, Ty, TyKind, TyOrReList},
     },
     utils::salsa::ValueInternExt as _,
 };
@@ -16,15 +18,17 @@ use salsa::Database;
 
 // === AdtBody === //
 
+pub trait AdtBodyExt: DefIdUpcast<AdtId> {
+    fn body(self, s: &Session) -> AdtBody {
+        adt_body(s.db(), self.upcast())
+    }
+}
+
 split_query! {
     pub tracked[returns(copy)] fn adt_body(db: &dyn Database, id: AdtId) -> AdtBody;
 }
 
-impl AdtId {
-    pub fn body(self, s: &Session) -> AdtBody {
-        adt_body(s.db(), self)
-    }
-}
+impl<T: DefIdUpcast<AdtId>> AdtBodyExt for T {}
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum AdtBody {
@@ -251,28 +255,17 @@ impl AdtCtorInstance {
     }
 }
 
-// === TypeAliasBody === //
+// === TypeAliasId === //
 
 split_query! {
     pub tracked[returns(copy)] fn type_alias_body(
         db: &dyn Database,
         id: TypeAliasId,
-    ) -> TypeAliasBody;
+    ) -> SigTy;
 }
 
 impl TypeAliasId {
-    pub fn body(self, s: &Session) -> TypeAliasBody {
+    pub fn body(self, s: &Session) -> SigTy {
         type_alias_body(s.db(), self)
     }
 }
-
-#[derive(Debug, Copy, Clone)]
-pub struct TypeAliasBody {
-    /// The set of parameter generics and associated types defined by this type alias.
-    pub generics: Obj<GenericBinder>,
-
-    /// The body to which the type is expanded.
-    pub body: SigTy,
-}
-
-balsa::obj_pointee!(TypeAliasBody => [no_eq]);

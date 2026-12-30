@@ -11,7 +11,7 @@ use crate::{
             AstPathPartKind, AstPathPartKw, AstTreePath, AstTreePathKind, AstVisibility,
             AstVisitorFunc, AstVisitorItem, AstVisitorSignature, AstVisitorToken, Ident,
         },
-        defs2::{
+        defs::{
             BuilderDefId, CrateId, CrateInfo, DefId, DefIdDisamb, DefItemId, EnumId, EnumVariantId,
             FnId, ImplId, ModuleId, StructId, TraitId, TypeAliasId,
         },

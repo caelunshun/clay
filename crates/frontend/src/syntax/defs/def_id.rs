@@ -1,7 +1,7 @@
 use crate::{
     base::{Span, Symbol},
     bool_enum,
-    hir_builder::resolver::{BaseModuleTree, FrozenModuleTree, PathFmtMode, PathFmtOpts},
+    hir_builder::resolver::{BaseModuleTree, FrozenModuleTree, PathFmtMode},
     symbol,
     utils::mem::Handle,
 };
@@ -68,6 +68,10 @@ bool_enum! {
 ///    - The rationale is that we already go through the effort of converting the AST into a graph
 ///      for module resolution and that graph turns out to be very useful for keying queries so why
 ///      not do both?
+///    - Regular salsa structs offer an advantage over a graph of `Obj`s from multiple owners since
+///      we can attach metadata to these objects using salsa queries and offer multiple
+///      implementations for queries using the split query mechanism, which is helpful for importing
+///      definitions from both a local AST and a crate's compiled representation.
 ///
 /// See [`DefIdDisamb`] for the set of things a `DefId` could represent. The specific user-data for
 /// a given `DefId` is attached using `specify` and regular queries defined in the actual lowering
@@ -112,10 +116,6 @@ impl DefId {
 
     pub fn as_typed(self, s: &Session) -> TypedDefId {
         TypedDefId::new(s, self)
-    }
-
-    pub fn path(self, s: &Session, opts: PathFmtOpts<DefId>) -> String {
-        FrozenModuleTree(s).path(opts, self)
     }
 }
 

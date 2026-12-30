@@ -4,7 +4,7 @@ use clay_frontend::{
     hir_builder::{AstModuleNoEqWrapper, resolve_ast_to_crate},
     parse::{ast::parse_file, token::tokenize},
     symbol,
-    syntax::defs2::{CrateInfo, CrateIsLocal},
+    syntax::defs::{CrateInfo, CrateIsLocal},
 };
 use salsa::{Database, DatabaseImpl};
 use std::{env, fs, mem::DropGuard, path::Path, thread::panicking};

@@ -4,7 +4,7 @@ use crate::{
     format_lazy,
     syntax::{
         ast::{AstBarePath, AstPathPart},
-        defs2::{CrateInfo, DefIdDisamb, DefKind, DefLink, DefSingleChild, Visibility},
+        defs::{CrateInfo, DefIdDisamb, DefKind, DefLink, DefSingleChild, Visibility},
     },
     utils::{
         format::{ErasedFormat, SimpleListFormatGlue, format_list_into},
@@ -97,6 +97,15 @@ pub trait BaseModuleTree: Sized {
             self.kind(target).a_what(),
             self.path(opts, target)
         )
+    }
+
+    fn path_into(
+        &mut self,
+        f: &mut (impl ?Sized + fmt::Write),
+        opts: PathFmtOpts<Self::Def>,
+        target: Self::Def,
+    ) -> fmt::Result {
+        format_item_path_into(self, f, opts, target)
     }
 
     fn path(&mut self, opts: PathFmtOpts<Self::Def>, target: Self::Def) -> String {
@@ -356,7 +365,7 @@ impl<T: BaseModuleTree> Iterator for PrintModuleAncestorIter<'_, T> {
 
 fn format_item_path_into<T: BaseModuleTree>(
     resolver: &mut T,
-    f: &mut impl fmt::Write,
+    f: &mut (impl ?Sized + fmt::Write),
     opts: PathFmtOpts<T::Def>,
     target: T::Def,
 ) -> fmt::Result {

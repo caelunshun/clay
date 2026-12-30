@@ -1,31 +1,52 @@
 use crate::{
     base::Symbol,
     syntax::{
-        defs::{FnId, TraitId},
-        types::{GenericBinder, SigTraitClauseList, TypeGeneric},
+        defs::{FnId, ImplId, TraitId},
+        types::{SigTraitClauseList, SigTraitInstance, SigTy, TypeGeneric},
     },
 };
-use balsa::{LateInit, Obj};
+use balsa::{LateInit, Obj, Session};
 use clay_core::FastHashMap;
 
+// === Trait === //
+
+impl TraitId {
+    pub fn generic_trait_info(self, s: &Session) -> &TraitGenericInfo {
+        todo!()
+    }
+
+    pub fn method_trait_info(&self, s: &Session) -> &TraitGenericInfo {
+        todo!()
+    }
+
+    pub fn regular_generic_count(self, s: &Session) -> usize {
+        self.generic_trait_info(s).regular_generic_count as usize
+    }
+
+    pub fn inherits(self, s: &Session) -> SigTraitClauseList {
+        todo!()
+    }
+
+    pub fn method_at_idx(self, s: &Session, idx: usize) -> FnId {
+        todo!()
+    }
+
+    pub fn method_with_name(self, s: &Session, name: Symbol) -> Option<FnId> {
+        todo!()
+    }
+}
+
 #[derive(Debug, Clone)]
-pub struct TraitBody {
-    /// The item defining this trait.
-    pub item: TraitId,
-
-    /// The set of parameter generics and associated types defined by this trait. This list starts
-    /// with a `regular_generic_count` number of generic parameters followed by associated types.
-    pub generics: Obj<GenericBinder>,
-
-    /// The set of traits inherited by the current trait.
-    pub inherits: SigTraitClauseList,
-
+pub struct TraitGenericInfo {
     /// The number of generic parameters taken by this trait.
-    pub regular_generic_count: LateInit<u32>,
+    pub regular_generic_count: u32,
 
     /// Maps associated type names to their generic parameter as bound in `generics`.
     pub associated_types: FastHashMap<Symbol, Obj<TypeGeneric>>,
+}
 
+#[derive(Debug, Clone)]
+pub struct TraitMethodInfo {
     /// The set of methods defined by this trait.
     pub methods: Vec<FnId>,
 
@@ -33,15 +54,24 @@ pub struct TraitBody {
     pub name_to_method: LateInit<FastHashMap<Symbol, u32>>,
 }
 
-balsa::obj_pointee!(TraitBody => [no_eq]);
+// === Impl === //
 
-#[derive(Debug, Clone)]
-pub struct ImplItem {
-    pub item: Obj<Item>,
-    pub generics: Obj<GenericBinder>,
-    pub trait_: LateInit<Option<SigTraitInstance>>,
-    pub target: LateInit<SigTy>,
-    pub methods: LateInit<Vec<Option<Obj<FnDef>>>>,
+impl ImplId {
+    pub fn sig(self, s: &Session) -> ImplSig {
+        todo!()
+    }
+
+    pub fn methods(self, s: &Session) -> &[Option<FnId>] {
+        todo!()
+    }
+
+    pub fn method_at_idx(self, s: &Session, idx: usize) -> Option<FnId> {
+        todo!()
+    }
 }
 
-balsa::obj_pointee!(ImplItem => [no_eq]);
+#[derive(Debug, Copy, Clone)]
+pub struct ImplSig {
+    pub trait_: Option<SigTraitInstance>,
+    pub target: SigTy,
+}

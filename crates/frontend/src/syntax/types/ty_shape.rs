@@ -6,7 +6,6 @@ use crate::{
         types::{Mutability, SimpleTyKind},
     },
 };
-use balsa::Obj;
 
 list_intern! {
     pub TyShapeList = TyShape;

@@ -7,7 +7,7 @@ use crate::{
     },
     syntax::{
         ast::{AstBarePath, AstVisibility, AstVisibilityKind, Ident},
-        defs2::{
+        defs::{
             BuilderDefId, CrateId, CrateInfo, DefId, DefIdDisamb, DefLink, DefSingleChild,
             DefSingleChildKind, Visibility,
         },
