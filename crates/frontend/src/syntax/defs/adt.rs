@@ -4,7 +4,7 @@ use crate::{
     symbol,
     syntax::{
         ast::Ident,
-        defs::{AdtId, DefId, TypeAliasId, Visibility},
+        defs::{AdtId, DefId, EnumId, StructId, TypeAliasId, Visibility},
         types::{AdtInstance, GenericBinder, SigTy, Ty, TyKind, TyOrReList},
     },
     utils::salsa::ValueInternExt as _,
@@ -47,8 +47,8 @@ impl From<Obj<AdtBodyEnum>> for AdtBody {
 impl AdtBody {
     pub fn item(self, s: &Session) -> AdtId {
         match self {
-            AdtBody::Struct(body) => body.r(s).item,
-            AdtBody::Enum(body) => body.r(s).item,
+            AdtBody::Struct(body) => body.r(s).item.as_adt(),
+            AdtBody::Enum(body) => body.r(s).item.as_adt(),
         }
     }
 
@@ -69,7 +69,7 @@ impl AdtBody {
 
 #[derive(Debug, Clone)]
 pub struct AdtBodyStruct {
-    pub item: AdtId,
+    pub item: StructId,
     pub ctor: LateInit<Obj<AdtCtor>>,
 }
 
@@ -77,7 +77,7 @@ balsa::obj_pointee!(AdtBodyStruct => [no_eq]);
 
 #[derive(Debug, Clone)]
 pub struct AdtBodyEnum {
-    pub item: AdtId,
+    pub item: EnumId,
     pub variants: LateInit<IndexVec<AdtEnumVariantIdx, Obj<AdtEnumVariant>>>,
     pub by_name: LateInit<FastHashMap<Symbol, AdtEnumVariantIdx>>,
 }
@@ -99,6 +99,12 @@ pub struct AdtEnumVariant {
 
 balsa::obj_pointee!(AdtEnumVariant => [no_eq]);
 
+impl AdtEnumVariant {
+    pub fn item(&self, s: &Session) -> EnumId {
+        self.body.r(s).item
+    }
+}
+
 // === AdtCtor === //
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
@@ -108,13 +114,24 @@ pub enum AdtCtorOwner {
 }
 
 impl AdtCtorOwner {
+    pub fn item(self, s: &Session) -> AdtId {
+        self.body(s).item(s)
+    }
+
+    pub fn body(self, s: &Session) -> AdtBody {
+        match self {
+            AdtCtorOwner::Struct(def) => AdtBody::Struct(def),
+            AdtCtorOwner::EnumVariant(def) => AdtBody::Enum(def.r(s).body),
+        }
+    }
+
     pub fn path(self, s: &Session, opts: PathFmtOpts<DefId>) -> String {
         match self {
-            AdtCtorOwner::Struct(struct_) => struct_.r(s).item.raw().path(s, opts),
+            AdtCtorOwner::Struct(struct_) => struct_.r(s).item.path(s, opts),
             AdtCtorOwner::EnumVariant(variant) => {
                 format!(
                     "{}::{}",
-                    variant.r(s).body.r(s).item.raw().path(s, opts),
+                    variant.r(s).item(s).path(s, opts),
                     variant.r(s).ident.text,
                 )
             }
@@ -136,17 +153,6 @@ impl AdtCtorOwner {
         match self {
             AdtCtorOwner::Struct(..) => symbol!("`struct`s"),
             AdtCtorOwner::EnumVariant(..) => symbol!("`enum` variants"),
-        }
-    }
-
-    pub fn item(self, s: &Session) -> AdtId {
-        self.body(s).item(s)
-    }
-
-    pub fn body(self, s: &Session) -> AdtBody {
-        match self {
-            AdtCtorOwner::Struct(def) => AdtBody::Struct(def),
-            AdtCtorOwner::EnumVariant(def) => AdtBody::Enum(def.r(s).body),
         }
     }
 }

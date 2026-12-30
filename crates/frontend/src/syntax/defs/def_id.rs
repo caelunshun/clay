@@ -3,12 +3,14 @@ use crate::{
     bool_enum,
     hir_builder::resolver::{BaseModuleTree, FrozenModuleTree, PathFmtMode, PathFmtOpts},
     symbol,
+    utils::mem::Handle,
 };
 use balsa::{LateInit, Session};
 use clay_core::FastIndexMap;
 use index_vec::{IndexVec, define_index_type};
 use salsa::Database;
 use std::fmt;
+use thiserror::Error;
 
 // === DefId === //
 
@@ -108,7 +110,7 @@ impl DefId {
         self.disamb(s.db()).kind()
     }
 
-    pub fn typed(self, s: &Session) -> TypedDefId {
+    pub fn as_typed(self, s: &Session) -> TypedDefId {
         TypedDefId::new(s, self)
     }
 
@@ -227,7 +229,109 @@ impl<R> Visibility<R> {
     }
 }
 
-// === DefKind === //
+// === Kinds === //
+
+#[derive(Debug, Clone, Error)]
+#[error("{:?} is {}, not {}", id.as_def_id(), id.kind().a_what(), expected)]
+pub struct DefFromTypedError {
+    pub id: TypedDefId,
+    pub expected: &'static str,
+}
+
+pub trait DefIdCastTarget: Handle + salsa::AsId {
+    fn try_from_typed(id: TypedDefId) -> Result<Self, DefFromTypedError>;
+
+    #[track_caller]
+    fn expect_from_typed(id: TypedDefId) -> Self {
+        Self::try_from_typed(id).unwrap()
+    }
+}
+
+pub trait DefIdUpcast<T: DefIdCastTarget>: DefIdWrapper {
+    fn perform_upcast(me: Self) -> T;
+}
+
+pub trait DefIdWrapper: DefIdCastTarget {
+    fn try_new(s: &Session, id: DefId) -> Result<Self, DefFromTypedError> {
+        Self::try_from_typed(TypedDefId::new(s, id))
+    }
+
+    #[track_caller]
+    fn new(s: &Session, id: DefId) -> Self {
+        Self::try_new(s, id).unwrap()
+    }
+
+    fn as_typed(self) -> TypedDefId;
+
+    fn as_def_id(self) -> DefId;
+
+    fn kind(self) -> DefKind;
+
+    fn try_downcast<T: DefIdWrapper>(self) -> Result<T, DefFromTypedError> {
+        T::try_from_typed(self.as_typed())
+    }
+
+    fn expect_downcast<T: DefIdWrapper>(self) -> T {
+        T::expect_from_typed(self.as_typed())
+    }
+
+    fn upcast<T>(self) -> T
+    where
+        T: DefIdWrapper,
+        Self: DefIdUpcast<T>,
+    {
+        Self::perform_upcast(self)
+    }
+}
+
+macro_rules! impl_wrapper_conversions {
+    (
+        ty = $ty_name:ident;
+        snake_name = $snake_name:ident;
+    ) => {
+        paste::paste! {
+            impl From<$ty_name> for DefId {
+                fn from(value: $ty_name) -> Self {
+                    value.as_def_id()
+                }
+            }
+
+            impl From<$ty_name> for TypedDefId {
+                fn from(value: $ty_name) -> Self {
+                    value.as_typed()
+                }
+            }
+
+            impl DefId {
+                pub fn [< as_ $snake_name >](self, s: &Session) -> Result<$ty_name, DefFromTypedError> {
+                    self.as_typed(s).[< as_ $snake_name>]()
+                }
+
+                #[track_caller]
+                pub fn [< expect_ $snake_name >](self, s: &Session) -> $ty_name {
+                    self.as_typed(s).[< expect_ $snake_name >]()
+                }
+            }
+
+            impl TypedDefId {
+                pub fn [< as_ $snake_name >](self) -> Result<$ty_name, DefFromTypedError> {
+                    $ty_name::try_from_typed(self)
+                }
+
+                #[track_caller]
+                pub fn [< expect_ $snake_name >](self) -> $ty_name {
+                    self.[< as_ $snake_name >]().unwrap()
+                }
+            }
+
+            impl DefIdUpcast<DefId> for $ty_name {
+                fn perform_upcast(me: Self) -> DefId {
+                    me.as_def_id()
+                }
+            }
+        }
+    };
+}
 
 macro_rules! define_kinds {
     ($($name:ident),*$(,)?) => {
@@ -237,72 +341,29 @@ macro_rules! define_kinds {
         }
 
         paste::paste! {
-            impl DefId {$(
-                pub fn [< as_ $name:snake>](self, s: &Session) -> Option<[<$name Id>]> {
-                    self.typed(s).[< as_ $name:snake>]()
-                }
-
-                #[track_caller]
-                pub fn [< expect_ $name:snake>](self, s: &Session) -> [<$name Id>] {
-                    self.typed(s).[< expect_ $name:snake>]()
-                }
-            )*}
-
             #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
             pub enum TypedDefId {
                 $($name([<$name Id>]),)*
             }
 
-            $(
-                impl From<[<$name Id>]> for TypedDefId {
-                    fn from(value: [<$name Id>]) -> Self {
-                        Self::$name(value)
-                    }
-                }
-            )*
-
             impl TypedDefId {
-                pub fn new(s: &Session, id: DefId) -> Self {
-                    Self::from_parts(id.kind(s), id)
-                }
-
-                pub const fn from_parts(kind: DefKind, id: DefId) -> Self {
+                pub fn from_parts(kind: DefKind, id: DefId) -> Self {
                     match kind {
                         $(DefKind::$name => Self::$name([<$name Id>]::new_unchecked(id)),)*
                     }
                 }
 
-                pub const fn raw(self) -> DefId {
+                pub fn as_def_id(self) -> DefId {
                     match self {
-                        $(Self::$name(v) => v.raw(),)*
+                        $(Self::$name(v) => v.as_def_id(),)*
                     }
                 }
 
-                pub const fn kind(self) -> DefKind {
+                pub fn kind(self) -> DefKind {
                     match self {
                         $(Self::$name(_) => DefKind::$name,)*
                     }
                 }
-
-                $(
-                    pub const fn [< as_ $name:snake>](self) -> Option<[<$name Id>]> {
-                        match self {
-                            Self::$name(v) => Some(v),
-                            _ => None,
-                        }
-                    }
-
-                    pub fn [< expect_ $name:snake>](self) -> [<$name Id>] {
-                        self.[< as_ $name:snake>]().unwrap_or_else(|| {
-                            panic!(
-                                "{:?} is {}, not {}",
-                                self.raw(),
-                                self.kind().a_what(),
-                                [<$name Id>]::KIND.a_what(),
-                            )
-                        })
-                    }
-                )*
             }
 
             $(
@@ -312,32 +373,40 @@ macro_rules! define_kinds {
                 impl [<$name Id>] {
                     pub const KIND: DefKind = DefKind::$name;
 
-                    pub fn new(s: &Session, id: DefId) -> Self {
-                        let real_kind = id.kind(s);
-
-                        if real_kind != Self::KIND {
-                            panic!("{id:?} is {}, not {}", real_kind.a_what(), Self::KIND.a_what());
-                        }
-
-                        Self::new_unchecked(id)
-                    }
-
-                    pub fn try_new(s: &Session, id: DefId) -> Option<Self> {
-                        let real_kind = id.kind(s);
-                        (real_kind == Self::KIND).then_some(Self::new_unchecked(id))
-                    }
-
-                    pub const fn new_unchecked(id: DefId) -> Self {
+                    pub fn new_unchecked(id: DefId) -> Self {
                         Self(id)
                     }
+                }
 
-                    pub const fn any_type(self) -> TypedDefId {
+                impl DefIdCastTarget for [<$name Id>] {
+                    fn try_from_typed(id: TypedDefId) -> Result<Self, DefFromTypedError> {
+                        match id {
+                            TypedDefId::$name(id) => Ok(id),
+                            _ => Err(DefFromTypedError {
+                                id,
+                                expected: stringify!($name),
+                            }),
+                        }
+                    }
+                }
+
+                impl DefIdWrapper for [<$name Id>] {
+                    fn as_typed(self) -> TypedDefId {
                         TypedDefId::$name(self)
                     }
 
-                    pub const fn raw(self) -> DefId {
+                    fn as_def_id(self) -> DefId {
                         self.0
                     }
+
+                    fn kind(self) -> DefKind {
+                        Self::KIND
+                    }
+                }
+
+                impl_wrapper_conversions! {
+                    ty = [<$name Id>];
+                    snake_name = [<$name:snake>];
                 }
             )*
         }
@@ -354,6 +423,38 @@ define_kinds! {
     TypeAlias,
     Impl,
     BlockScope,
+}
+
+impl DefIdCastTarget for DefId {
+    fn try_from_typed(id: TypedDefId) -> Result<Self, DefFromTypedError> {
+        Ok(id.as_def_id())
+    }
+}
+
+impl DefId {
+    pub fn try_cast<T: DefIdCastTarget>(self, s: &Session) -> Result<T, DefFromTypedError> {
+        T::try_from_typed(self.as_typed(s))
+    }
+
+    #[track_caller]
+    pub fn expect_cast<T: DefIdCastTarget>(self, s: &Session) -> T {
+        self.try_cast(s).unwrap()
+    }
+}
+
+impl TypedDefId {
+    pub fn new(s: &Session, id: DefId) -> Self {
+        Self::from_parts(id.kind(s), id)
+    }
+
+    pub fn try_cast<T: DefIdCastTarget>(self) -> Result<T, DefFromTypedError> {
+        T::try_from_typed(self)
+    }
+
+    #[track_caller]
+    pub fn expect_cast<T: DefIdCastTarget>(self) -> T {
+        self.try_cast().unwrap()
+    }
 }
 
 impl DefKind {
@@ -396,6 +497,33 @@ impl DefKind {
 
 // === Categories === //
 
+macro_rules! define_upcasts {
+    (
+        $($lhs:ident => $rhs:ident),*
+        $(,)?
+    ) => {
+        paste::paste! {$(
+            impl From<[<$lhs Id>]> for [<$rhs Id>] {
+                fn from(id: [<$lhs Id>]) -> Self {
+                    Self::expect_from_typed(id.as_typed())
+                }
+            }
+
+            impl DefIdUpcast<[<$rhs Id>]> for [<$lhs Id>] {
+                fn perform_upcast(me: [<$lhs Id>]) -> [<$rhs Id>] {
+                    [<$rhs Id>]::expect_from_typed(me.as_typed())
+                }
+            }
+
+            impl [<$lhs Id>] {
+                pub fn [< as_ $rhs:snake >](self) -> [< $rhs Id >] {
+                    self.upcast()
+                }
+            }
+        )*}
+    };
+}
+
 macro_rules! define_categories {
     ($(
         $(#[$attr:tt])*
@@ -408,46 +536,45 @@ macro_rules! define_categories {
             $(
                 $(#[$($attr)*])*
                 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq, salsa::Supertype)]
-                pub enum $name {
+                pub enum [<$name Id>] {
                     $($variant([<$variant Id>]),)*
                 }
 
-                $(
-                    impl From<[<$variant Id>]> for $name {
-                        fn from(id: [<$variant Id>]) -> Self {
-                            Self::$variant(id)
+                impl DefIdCastTarget for [<$name Id>] {
+                    fn try_from_typed(id: TypedDefId) -> Result<Self, DefFromTypedError> {
+                        match id {
+                            $(TypedDefId::$variant(id) => Ok(Self::$variant(id)),)*
+                            _ => Err(DefFromTypedError {
+                                id,
+                                expected: $name_friendly,
+                            }),
                         }
                     }
-                )*
+                }
 
-                impl $name {
-                    pub const fn try_downcast(typed: TypedDefId) -> Option<Self> {
-                        match typed {
-                            $(TypedDefId::$variant(id) => Some(Self::$variant(id)),)*
-                            _ => None,
-                        }
-                    }
-
-                    pub fn downcast(typed: TypedDefId) -> Self {
-                        Self::try_downcast(typed).unwrap_or_else(|| {
-                            panic!(
-                                "expected {}, got {} at {:?}",
-                                $name_friendly,
-                                typed.kind().bare_what(),
-                                typed.raw()
-                            )
-                        })
-                    }
-
-                    pub const fn typed(self) -> TypedDefId {
+                impl DefIdWrapper for [<$name Id>] {
+                    fn as_typed(self) -> TypedDefId {
                         match self {
-                            $(Self::$variant(id) => TypedDefId::$variant(id),)*
+                            $(Self::$variant(id) => TypedDefId::$variant(id)),*
                         }
                     }
 
-                    pub const fn raw(self) -> DefId {
-                        self.typed().raw()
+                    fn as_def_id(self) -> DefId {
+                        self.as_typed().as_def_id()
                     }
+
+                    fn kind(self) -> DefKind {
+                        self.as_typed().kind()
+                    }
+                }
+
+                define_upcasts! {
+                    $($variant => $name),*
+                }
+
+                impl_wrapper_conversions! {
+                    ty = [<$name Id>];
+                    snake_name = [<$name:snake>];
                 }
             )*
         }
@@ -455,7 +582,7 @@ macro_rules! define_categories {
 }
 
 define_categories! {
-    DefItemId "item" {
+    DefItem "item" {
         Module,
         Trait,
         Struct,
@@ -465,12 +592,12 @@ define_categories! {
         Impl,
     }
 
-    AdtId "ADT" {
+    Adt "ADT" {
         Struct,
         Enum,
     }
 
-    GenericOwnerId "generic owner" {
+    GenericOwner "generic owner" {
         Trait,
         Struct,
         Enum,
