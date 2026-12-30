@@ -2,8 +2,9 @@ use crate::{
     base::{ErrorGuaranteed, Span},
     syntax::{
         ast::{AstBinOpKind, AstLit, AstUnOpKind},
+        defs::{AdtCtor, AdtCtorFieldIdx},
         func::{LocalNameIdent, PatListFrontAndTail, ResolvedFieldIdx},
-        types::{AdtCtor, AdtCtorFieldIdx, DynSiteIdx, Mutability, SigTy, SigTyKind, SimpleTyKind},
+        types::{DynSiteIdx, Mutability, SigTy, SigTyKind, SimpleTyKind},
     },
     utils::salsa::ValueIntern as _,
 };

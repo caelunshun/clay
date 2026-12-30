@@ -1,7 +1,10 @@
 use crate::{
     base::Symbol,
     list_intern,
-    syntax::types::{AdtItem, Mutability, SimpleTyKind, TraitItem},
+    syntax::{
+        defs::{AdtId, TraitId},
+        types::{Mutability, SimpleTyKind},
+    },
 };
 use balsa::Obj;
 
@@ -31,7 +34,7 @@ pub enum SolidTyShapeKind {
     /// - The remaining `trait_def.regular_generic_count` child types (minus the number of region
     ///   generics) represent the trait arguments.
     ///
-    TraitImpl(Obj<TraitItem>),
+    TraitImpl(TraitId),
 
     /// A top-level impl-cache type indicating the implementation of a specific method in an inherent
     /// `impl` block. This type has exactly one child type indicating the *receiver target*.
@@ -44,7 +47,7 @@ pub enum SolidTyShapeKind {
 
     Simple(SimpleTyKind),
     Reference(Mutability),
-    Adt(Obj<AdtItem>),
+    Adt(AdtId),
     Trait,
     Tuple(u32),
 

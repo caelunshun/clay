@@ -2,11 +2,11 @@ use crate::{
     base::{ErrorGuaranteed, Span, Symbol},
     list_intern, symbol,
     syntax::{
-        func::{FnItem, LocalNameIdent, MirPlace},
+        defs::{AdtCtor, AdtId, FnId, ImplId, TraitId},
+        func::{LocalNameIdent, MirPlace},
         types::{
-            AdtCtor, AdtItem, FloatKind, HrtbDebruijn, ImplItem, IntKind, Mutability,
-            RegionGeneric, RelationDirection, SigHrtbBinder, SigTraitClauseListInner, SimpleTyKind,
-            TraitItem, TyOrReKind, TypeGeneric,
+            FloatKind, HrtbDebruijn, IntKind, Mutability, RegionGeneric, RelationDirection,
+            SigHrtbBinder, SigTraitClauseListInner, SimpleTyKind, TyOrReKind, TypeGeneric,
         },
     },
     utils::salsa::{ListIntern as _, ValueIntern as _, ValueInternExt as _},
@@ -310,7 +310,7 @@ pub struct UniversalTyProjInner {
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct AdtInstance {
-    pub def: Obj<AdtItem>,
+    pub def: AdtId,
     pub params: TyOrReList,
 }
 
@@ -367,7 +367,7 @@ pub enum TraitParam {
 
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
 pub struct TraitSpec {
-    pub def: Obj<TraitItem>,
+    pub def: TraitId,
     pub params: TraitParamList,
 }
 
@@ -384,7 +384,7 @@ impl fmt::Debug for TraitSpec {
 
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
 pub struct TraitInstance {
-    pub def: Obj<TraitItem>,
+    pub def: TraitId,
     pub params: TyOrReList,
 }
 
@@ -426,7 +426,7 @@ pub struct FnInstanceInner {
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum FnOwner {
-    Item(Obj<FnItem>),
+    Item(FnId),
     Trait {
         instance: TraitSpec,
         self_ty: Ty,
@@ -434,7 +434,7 @@ pub enum FnOwner {
     },
     Inherent {
         self_ty: Ty,
-        block: Obj<ImplItem>,
+        block: ImplId,
         method_idx: u32,
     },
     AdtCtor(Obj<AdtCtor>),
@@ -478,11 +478,11 @@ pub enum InferTyVarSourceInfo {
         span: Span,
     },
     TraitParam {
-        trait_: Obj<TraitItem>,
+        trait_: TraitId,
         idx: u32,
     },
     ImplBlockParam {
-        block: Obj<ImplItem>,
+        block: ImplId,
         idx: u32,
     },
     LateBoundFnGeneric {

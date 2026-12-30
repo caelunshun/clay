@@ -1,71 +1,13 @@
-use crate::{
-    base::Span,
-    syntax::{
-        ast::Ident,
-        defs::{Item, Visibility},
-        func::{HirExpr, HirPat, MirBody, ThirBody},
-        types::{AdtCtor, AdtCtorFieldIdx, GenericBinder, ImplItem, SigTy, TraitItem, Ty},
-    },
+use crate::syntax::{
+    defs::{AdtCtor, AdtCtorFieldIdx},
+    types::Ty,
 };
-use balsa::{LateInit, Obj, ObjList, ObjPointee, ObjPtrList, Session};
+use balsa::{Obj, ObjPointee, ObjPtrList, Session};
 use derive_where::derive_where;
 use std::{
     ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign},
     slice,
 };
-
-// === FnItem === //
-
-#[derive(Debug, Clone)]
-pub struct FnItem {
-    pub item: Obj<Item>,
-    pub def: LateInit<Obj<FnDef>>,
-}
-
-balsa::obj_pointee!(FnItem => [no_eq]);
-
-#[derive(Debug, Clone)]
-pub struct FnDef {
-    pub span: Span,
-    pub owner: LateInit<FnDefOwner>,
-    pub name: Ident,
-    pub impl_vis: Option<Visibility>,
-    pub generics: Obj<GenericBinder>,
-    pub has_self_param: LateInit<bool>,
-    pub args: LateInit<ObjList<FnArg>>,
-    pub ret_ty: LateInit<SigTy>,
-    pub hir_body: LateInit<Option<Obj<HirExpr>>>,
-    pub thir_body: LateInit<Option<ThirBody>>,
-    pub mir_body: LateInit<Option<MirBody>>,
-}
-
-balsa::obj_pointee!(FnDef => [no_eq]);
-
-#[derive(Debug, Copy, Clone)]
-pub enum FnDefOwner {
-    Item(Obj<FnItem>),
-    TraitMethod(Obj<TraitItem>, u32),
-    ImplMethod(Obj<ImplItem>, u32),
-}
-
-impl FnDefOwner {
-    pub fn as_item(self, s: &Session) -> Obj<Item> {
-        match self {
-            FnDefOwner::Item(def) => def.r(s).item,
-            FnDefOwner::TraitMethod(def, _) => def.r(s).item,
-            FnDefOwner::ImplMethod(def, _) => def.r(s).item,
-        }
-    }
-}
-
-#[derive(Debug, Clone)]
-pub struct FnArg {
-    pub span: Span,
-    pub pat: Obj<HirPat>,
-    pub ty: SigTy,
-}
-
-balsa::obj_pointee!(FnArg => [no_eq]);
 
 // === Divergence === //
 

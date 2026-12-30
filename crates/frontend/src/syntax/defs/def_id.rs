@@ -1,11 +1,10 @@
 use crate::{
     base::{Span, Symbol},
     bool_enum,
-    hir_builder::resolver::{BaseModuleTree, FrozenModuleTree, PathFmtMode},
+    hir_builder::resolver::{BaseModuleTree, FrozenModuleTree, PathFmtMode, PathFmtOpts},
     symbol,
-    syntax::func::FnDef,
 };
-use balsa::{LateInit, Obj, Session, split_query};
+use balsa::{LateInit, Session};
 use clay_core::FastIndexMap;
 use index_vec::{IndexVec, define_index_type};
 use salsa::Database;
@@ -111,6 +110,10 @@ impl DefId {
 
     pub fn typed(self, s: &Session) -> TypedDefId {
         TypedDefId::new(s, self)
+    }
+
+    pub fn path(self, s: &Session, opts: PathFmtOpts<DefId>) -> String {
+        FrozenModuleTree(s).path(opts, self)
     }
 }
 
@@ -474,10 +477,4 @@ define_categories! {
         Fn,
         TypeAlias,
     }
-}
-
-// === Def Queries === //
-
-split_query! {
-    pub tracked[returns(copy)] fn fn_hir(db: &dyn Database, id: FnId) -> Obj<FnDef>;
 }

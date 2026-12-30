@@ -1,5 +1,14 @@
-mod attr;
-pub use self::attr::*;
+mod adt;
+pub use self::adt::*;
 
-mod modules;
-pub use self::modules::*;
+mod def_id;
+pub use self::def_id::*;
+
+mod func;
+pub use self::func::*;
+
+mod generics;
+pub use self::generics::*;
+
+mod traits;
+pub use self::traits::*;

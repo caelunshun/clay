@@ -1,12 +1,12 @@
 use crate::{
     base::{ErrorGuaranteed, Span},
+    hir_builder::resolver::PathFmtMode,
     list_intern,
     syntax::{
         ast::{AstBinOpKind, AstLit, AstUnOpKind},
+        defs::{AdtCtor, AdtCtorOwner, AdtCtorSyntax},
         func::ResolvedFieldIdx,
-        types::{
-            AdtCtor, AdtCtorOwner, AdtCtorSyntax, DynSiteIdx, Mutability, SigPrettyFmt, SigTy,
-        },
+        types::{DynSiteIdx, Mutability, SigPrettyFmt, SigTy},
     },
     utils::{
         format::{IndentedFmt, SimpleListFormatGlue, fmt_write, format_list},
@@ -1458,6 +1458,7 @@ impl<'a> MirPrettyFmt<'a> {
     pub fn rvalue(&self, rvalue: &MirRvalue) -> impl fmt::Display {
         fmt::from_fn(move |f| {
             let s = self.session();
+            let path_fmt = PathFmtMode::CANONICAL_FOR_DIAG.to_opts(None);
 
             match rvalue {
                 MirRvalue::UnreachablePlaceholder => {
@@ -1481,16 +1482,16 @@ impl<'a> MirPrettyFmt<'a> {
                     AdtCtorSyntax::Unit => {
                         assert!(operands.is_empty());
 
-                        write!(f, "{}", ctor.r(s).owner.path(s))?;
+                        f.write_str(&ctor.r(s).owner.path(s, path_fmt))?;
                     }
                     AdtCtorSyntax::Tuple => {
                         write!(
                             f,
                             "{}({})",
-                            ctor.r(s).owner.path(s),
+                            ctor.r(s).owner.path(s, path_fmt),
                             format_list(
                                 operands.iter().map(|&op| self.operand(op)),
-                                SimpleListFormatGlue::COMMA_LIST
+                                SimpleListFormatGlue::COMMA_LIST,
                             )
                         )?;
                     }
@@ -1498,7 +1499,7 @@ impl<'a> MirPrettyFmt<'a> {
                         write!(
                             f,
                             "{} {{ {} }}",
-                            ctor.r(s).owner.path(s),
+                            ctor.r(s).owner.path(s, path_fmt),
                             format_list(
                                 operands.iter().enumerate().map(|(idx, &op)| {
                                     format!(
@@ -1507,7 +1508,7 @@ impl<'a> MirPrettyFmt<'a> {
                                         self.operand(op)
                                     )
                                 }),
-                                SimpleListFormatGlue::COMMA_LIST
+                                SimpleListFormatGlue::COMMA_LIST,
                             )
                         )?;
                     }

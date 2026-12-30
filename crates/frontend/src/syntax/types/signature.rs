@@ -1,13 +1,12 @@
 use crate::{
-    base::{ErrorGuaranteed, Span, Symbol},
+    base::{ErrorGuaranteed, HasSpan, Span, Symbol},
     list_intern,
     syntax::{
-        defs::Item,
-        func::FnItem,
+        ast::{Ident, Lifetime},
+        defs::{AdtCtor, AdtCtorOwner, AdtId, FnId, ImplId, TraitId, TypeAliasId},
         types::{
-            AdtCtor, AdtCtorOwner, AdtItem, DebruijnMap, DynSiteIdx, HrtbDebruijn, ImplItem,
-            Mutability, RegionGeneric, RelationDirection, SimpleTyKind, TraitItem, TyOrReKind,
-            TypeAliasItem, TypeGeneric,
+            DebruijnMap, DynSiteIdx, HrtbDebruijn, Mutability, RelationDirection, SimpleTyKind,
+            TyOrReKind,
         },
     },
     utils::{
@@ -16,7 +15,9 @@ use crate::{
     },
     value_intern,
 };
-use balsa::{Obj, Session};
+use balsa::{LateInit, Obj, ObjBuilder, Session};
+use derive_where::derive_where;
+use salsa::Database;
 use std::{
     cell::RefCell,
     fmt::{self, Debug, Display},
@@ -153,7 +154,7 @@ pub enum SigTyKind {
     Infer,
 
     /// A request to expand a type alias.
-    Alias(Obj<TypeAliasItem>, SigGenericList),
+    Alias(TypeAliasId, SigGenericList),
 
     /// A request to expand a projection of a trait.
     Project(SigProjectType),
@@ -191,7 +192,7 @@ impl SigTyKind {
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub struct SigAdtInstance {
-    pub def: Obj<AdtItem>,
+    pub def: AdtId,
     pub params: SigGenericList,
 }
 
@@ -204,7 +205,7 @@ pub struct SigFnInstance {
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum SigFnOwner {
-    Item(Obj<FnItem>),
+    Item(FnId),
     Trait {
         instance: SigTraitSpec,
         self_ty: SigTy,
@@ -212,7 +213,7 @@ pub enum SigFnOwner {
     },
     Inherent {
         self_ty: SigTy,
-        block: Obj<ImplItem>,
+        block: ImplId,
         method_idx: u32,
     },
     AdtCtor(Obj<AdtCtor>),
@@ -296,7 +297,7 @@ impl SigTraitParamKind {
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
 pub struct SigTraitSpec {
     pub span: Span,
-    pub def: Obj<TraitItem>,
+    pub def: TraitId,
     pub params: SigTraitParamList,
 }
 
@@ -314,7 +315,7 @@ impl fmt::Debug for SigTraitSpec {
 #[derive(Copy, Clone, Hash, Eq, PartialEq)]
 pub struct SigTraitInstance {
     pub span: Span,
-    pub def: Obj<TraitItem>,
+    pub def: TraitId,
     pub params: SigGenericList,
 }
 
@@ -326,6 +327,175 @@ impl fmt::Debug for SigTraitInstance {
                 .field("params", &self.params)
                 .finish()
         })
+    }
+}
+
+// === Generics === //
+
+/// A container for a list of generics which can be substituted all at once.
+#[derive(Debug, Clone, Default)]
+pub struct GenericBinder {
+    pub defs: Vec<AnyGeneric>,
+}
+
+balsa::obj_pointee!(GenericBinder => [no_eq]);
+
+impl GenericBinder {
+    pub fn seal(self, builder: &ObjBuilder<'_>) -> Obj<GenericBinder> {
+        let s = builder.session();
+        let binder = self.alloc_obj(builder);
+
+        for (i, generic) in binder.r(s).defs.iter().enumerate() {
+            LateInit::init(
+                match generic {
+                    AnyGeneric::Re(generic) => &generic.r(s).binder,
+                    AnyGeneric::Ty(generic) => &generic.r(s).binder,
+                },
+                PosInBinder {
+                    def: binder,
+                    idx: i as u32,
+                },
+            );
+        }
+
+        binder
+    }
+}
+
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub enum AnyGeneric {
+    Re(Obj<RegionGeneric>),
+    Ty(Obj<TypeGeneric>),
+}
+
+impl AnyGeneric {
+    pub fn kind(self) -> TyOrReKind {
+        match self {
+            AnyGeneric::Re(_) => TyOrReKind::Re,
+            AnyGeneric::Ty(_) => TyOrReKind::Ty,
+        }
+    }
+
+    pub fn ident(self, s: &Session) -> AnyGenericIdent {
+        match self {
+            AnyGeneric::Re(def) => AnyGenericIdent::Re(def.r(s).lifetime),
+            AnyGeneric::Ty(def) => AnyGenericIdent::Ty(def.r(s).ident),
+        }
+    }
+
+    pub fn as_re(self) -> Option<Obj<RegionGeneric>> {
+        match self {
+            AnyGeneric::Re(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    pub fn as_ty(self) -> Option<Obj<TypeGeneric>> {
+        match self {
+            AnyGeneric::Ty(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    pub fn unwrap_re(self) -> Obj<RegionGeneric> {
+        self.as_re().unwrap()
+    }
+
+    pub fn unwrap_ty(self) -> Obj<TypeGeneric> {
+        self.as_ty().unwrap()
+    }
+
+    pub fn binder(self, s: &Session) -> PosInBinder {
+        match self {
+            AnyGeneric::Re(re) => *re.r(s).binder,
+            AnyGeneric::Ty(ty) => *ty.r(s).binder,
+        }
+    }
+
+    pub fn clauses(self, s: &Session) -> SigTraitClauseList {
+        match self {
+            AnyGeneric::Re(re) => re.r(s).clauses.r(s),
+            AnyGeneric::Ty(ty) => ty.r(s).clauses.r(s),
+        }
+    }
+
+    pub fn span(self, s: &Session) -> Span {
+        match self {
+            AnyGeneric::Re(v) => v.r(s).span,
+            AnyGeneric::Ty(v) => v.r(s).span,
+        }
+    }
+}
+
+#[derive_where(Debug)]
+#[derive(Clone)]
+pub struct RegionGeneric {
+    #[derive_where(skip)]
+    pub span: Span,
+    pub lifetime: Lifetime,
+    #[derive_where(skip)]
+    pub binder: LateInit<PosInBinder>,
+    pub clauses: GenericClauseHolder,
+}
+
+balsa::obj_pointee!(RegionGeneric => [no_eq]);
+
+#[derive_where(Debug)]
+#[derive(Clone)]
+pub struct TypeGeneric {
+    #[derive_where(skip)]
+    pub span: Span,
+    pub ident: Ident,
+    #[derive_where(skip)]
+    pub binder: LateInit<PosInBinder>,
+    pub clauses: GenericClauseHolder,
+}
+
+balsa::obj_pointee!(TypeGeneric => [no_eq]);
+
+#[salsa::tracked(debug, no_lifetime)]
+pub struct GenericClauseHolder {}
+
+balsa::split_query! {
+    pub tracked[returns(copy), specify] fn resolve_generic_clause_holder(
+        db: &dyn Database,
+        holder: GenericClauseHolder,
+    ) -> SigTraitClauseList;
+}
+
+impl GenericClauseHolder {
+    pub fn r(self, s: &Session) -> SigTraitClauseList {
+        resolve_generic_clause_holder(s.db(), self)
+    }
+}
+
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub struct PosInBinder {
+    pub def: Obj<GenericBinder>,
+    pub idx: u32,
+}
+
+#[derive(Debug, Copy, Clone)]
+pub enum AnyGenericIdent {
+    Re(Lifetime),
+    Ty(Ident),
+}
+
+impl HasSpan for AnyGenericIdent {
+    fn span(&self) -> Span {
+        match self {
+            AnyGenericIdent::Re(v) => v.span,
+            AnyGenericIdent::Ty(v) => v.span,
+        }
+    }
+}
+
+impl AnyGenericIdent {
+    pub fn text(self) -> Symbol {
+        match self {
+            AnyGenericIdent::Re(lifetime) => lifetime.name,
+            AnyGenericIdent::Ty(ident) => ident.text,
+        }
     }
 }
 
@@ -490,7 +660,7 @@ impl<'a> SigPrettyFmt<'a> {
             f.write_str("fn @ ")?;
 
             match fn_owner {
-                SigFnOwner::Item(def) => self.item(def.r(s).item).fmt(f),
+                SigFnOwner::Item(def) => self.item(def).fmt(f),
                 SigFnOwner::Trait {
                     instance,
                     self_ty,
@@ -529,7 +699,7 @@ impl<'a> SigPrettyFmt<'a> {
                         write!(
                             f,
                             "{}::{}",
-                            self.item(def.r(s).owner.r(s).adt.r(s).item),
+                            self.item(def.r(s).body.r(s).adt.r(s).item),
                             def.r(s).ident.text,
                         )
                     }
@@ -712,7 +882,7 @@ impl<'a> SigPrettyFmt<'a> {
         })
     }
 
-    pub fn item(&self, item: Obj<Item>) -> impl fmt::Display {
+    pub fn item(&self, item: FnId) -> impl fmt::Display {
         fmt::from_fn(move |f| {
             let s = self.session();
             item.r(s).display_path(s).fmt(f)

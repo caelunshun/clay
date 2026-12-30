@@ -5,7 +5,7 @@ use crate::{
             AstAttribute, AstFnDef, AstGenericParamList, AstTraitClauseList, AstTreePath, AstTy,
             AstVisibility, Ident,
         },
-        defs2::{BuilderDefId, DefItemId},
+        defs::{BuilderDefId, DefItemId},
     },
 };
 

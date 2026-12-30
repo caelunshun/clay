@@ -6,8 +6,8 @@ use crate::{
             AstAssignOpKind, AstBinOpSpanned, AstLit, AstOptMutability, AstPatStructRest,
             AstRangeLimits, AstUnOpKind, Ident,
         },
-        defs::EnumVariantItem,
-        func::{FnItem, PatListFrontAndTail},
+        defs::{EnumVariantId, FnId},
+        func::PatListFrontAndTail,
         types::{Mutability, SigGenericList, SigTraitSpec, SigTy},
     },
 };
@@ -133,7 +133,7 @@ pub enum HirPatKind {
 #[derive(Debug, Copy, Clone)]
 pub enum AdtCtorUnresolved {
     ResolvedTy(SigTy),
-    ResolvedEnumVariant(Obj<EnumVariantItem>, SigGenericList),
+    ResolvedEnumVariant(EnumVariantId, SigGenericList),
     UnresolvedEnumVariant(SigTy, Ident),
 }
 
@@ -192,8 +192,8 @@ pub enum HirExprKind {
     Unary(AstUnOpKind, Obj<HirExpr>),
     Literal(AstLit),
     AdtCtorTy(SigTy),
-    AdtCtorEnumVariant(Obj<EnumVariantItem>, SigGenericList),
-    FnItemLit(Obj<FnItem>, Option<SigGenericList>),
+    AdtCtorEnumVariant(EnumVariantId, SigGenericList),
+    FnItemLit(FnId, Option<SigGenericList>),
     TypeRelative {
         self_ty: SigTy,
         as_trait: Option<SigTraitSpec>,
