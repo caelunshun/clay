@@ -724,7 +724,7 @@ impl<'sess> ClauseCx<'sess> {
                 .iter()
                 .enumerate()
                 .map(|(idx, &para)| {
-                    if idx >= *as_spec.def.r(s).regular_generic_count as usize {
+                    if idx >= as_spec.def.regular_generic_count(s) {
                         TraitParam::Unspecified(ListIntern::new_empty(s))
                     } else {
                         debug_assert!(matches!(para, TraitParam::Equals(_)));

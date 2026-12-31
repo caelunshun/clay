@@ -9,17 +9,20 @@ use crate::{
         },
         lower::generics::normalize_positional_generic_arity,
     },
-    syntax::types::{
-        AdtInstance, AnyGeneric, DebruijnMap, DebruijnTop, DynSiteIdx, FnInstance, FnInstanceInner,
-        FnOwner, GenericBinder, HrtbBinder, HrtbDebruijnDef, HrtbDebruijnDefList, HrtbProjection,
-        InferTyVarSourceInfo, Re, RegionGeneric, RelationMode, SigAdtInstance, SigFnInstance,
-        SigFnOwner, SigGenericList, SigHrtbBinder, SigProjectType, SigRe, SigReKind,
-        SigTraitClause, SigTraitClauseKind, SigTraitClauseList, SigTraitInstance,
-        SigTraitParamKind, SigTraitSpec, SigTy, SigTyKind, SigTyList, SigTyOrRe, SigTyOrReList,
-        TraitClause, TraitClauseList, TraitInstance, TraitParam, TraitSpec, Ty, TyFolder,
-        TyFolderInfallibleExt, TyKind, TyList, TyOrRe, TyOrReKind, TyOrReList, TypeAliasItem,
-        TypeGeneric, UniversalReVarSourceInfo, UniversalTy, UniversalTyProj, UniversalTyRoot,
-        UniversalTyRootSourceInfo,
+    syntax::{
+        defs::{GenericOwnerExt as _, TypeAliasId},
+        types::{
+            AdtInstance, AnyGeneric, DebruijnMap, DebruijnTop, DynSiteIdx, FnInstance,
+            FnInstanceInner, FnOwner, GenericBinder, HrtbBinder, HrtbDebruijnDef,
+            HrtbDebruijnDefList, HrtbProjection, InferTyVarSourceInfo, Re, RegionGeneric,
+            RelationMode, SigAdtInstance, SigFnInstance, SigFnOwner, SigGenericList, SigHrtbBinder,
+            SigProjectType, SigRe, SigReKind, SigTraitClause, SigTraitClauseKind,
+            SigTraitClauseList, SigTraitInstance, SigTraitParamKind, SigTraitSpec, SigTy,
+            SigTyKind, SigTyList, SigTyOrRe, SigTyOrReList, TraitClause, TraitClauseList,
+            TraitInstance, TraitParam, TraitSpec, Ty, TyFolder, TyFolderInfallibleExt, TyKind,
+            TyList, TyOrRe, TyOrReKind, TyOrReList, TypeGeneric, UniversalReVarSourceInfo,
+            UniversalTy, UniversalTyProj, UniversalTyRoot, UniversalTyRootSourceInfo,
+        },
     },
     typed_joiner,
     utils::salsa::{ListIntern, ListInternExt, ValueIntern as _, ValueInternExt as _},
@@ -232,7 +235,7 @@ pub struct SigImporter<'a, 'b> {
     ccx: &'a mut ClauseCx<'b>,
     fuel: ClauseFuel,
     opts: SigImporterOpts,
-    reentrant_aliases: FastHashMap<Obj<TypeAliasItem>, ReentrantAliasState>,
+    reentrant_aliases: FastHashMap<TypeAliasId, ReentrantAliasState>,
     hrtb_substs: DebruijnMap<Option<TyOrRe>>,
 }
 
@@ -321,7 +324,7 @@ impl<'a, 'sess> SigImporter<'a, 'sess> {
 
                 // Import the type alias's arguments.
                 let args = self
-                    .import_simple_generic_args(def.r(s).generics, args, FixArity::AssumeCorrect)
+                    .import_simple_generic_args(def.generics(s), args, FixArity::AssumeCorrect)
                     .flat_join(&mut collector);
 
                 // Prevent reentrant alias resolution (preorder).
@@ -341,7 +344,7 @@ impl<'a, 'sess> SigImporter<'a, 'sess> {
                 }
 
                 // Import the alias's inner contents.
-                let env = ClauseImportEnv::new(None, [GenericSubst::new(def.r(s).generics, args)]);
+                let env = ClauseImportEnv::new(None, [GenericSubst::new(def.generics(s), args)]);
 
                 let parent_universe = self.opts.universe.clone();
                 let parent_defer_project_in_binder = self.opts.defer_project_in_binder;
@@ -358,7 +361,7 @@ impl<'a, 'sess> SigImporter<'a, 'sess> {
 
                 // Subtle: we defer emission of reentrancy errors into the root context to ensure
                 // that they're aren't accidentally suppressed by the delay bug.
-                let body = self.import_ty(*def.r(s).body).flat_join(&mut collector);
+                let body = self.import_ty(def.body(s)).flat_join(&mut collector);
 
                 self.opts = old_opts;
 
@@ -517,7 +520,7 @@ impl<'a, 'sess> SigImporter<'a, 'sess> {
             def: adt.def,
             params: self
                 .import_simple_generic_args(
-                    adt.def.r(s).generics,
+                    adt.def.generics(s),
                     adt.params,
                     FixArity::AssumeCorrect,
                 )
@@ -549,6 +552,7 @@ impl<'a, 'sess> SigImporter<'a, 'sess> {
     }
 
     pub fn import_fn_owner(&mut self, owner: SigFnOwner) -> ImportPromise<'sess, FnOwner> {
+        let s = self.session();
         let mut collector = MultiPromiseBuilder::new();
 
         let owner = match owner {
@@ -556,7 +560,7 @@ impl<'a, 'sess> SigImporter<'a, 'sess> {
             SigFnOwner::Trait {
                 instance,
                 self_ty,
-                method_idx,
+                method,
             } => {
                 let self_ty = self.import_ty(self_ty).flat_join(&mut collector);
 
@@ -570,7 +574,7 @@ impl<'a, 'sess> SigImporter<'a, 'sess> {
                             Ok(ImportError::TraitFnOwner {
                                 instance,
                                 self_ty,
-                                method_idx,
+                                method,
                                 error: Box::new(error),
                             })
                         })
@@ -580,14 +584,10 @@ impl<'a, 'sess> SigImporter<'a, 'sess> {
                 FnOwner::Trait {
                     instance,
                     self_ty,
-                    method_idx,
+                    method,
                 }
             }
-            SigFnOwner::Inherent {
-                self_ty,
-                block,
-                method_idx,
-            } => {
+            SigFnOwner::Inherent { self_ty, method } => {
                 let self_ty = self.import_ty(self_ty).flat_join(&mut collector);
 
                 if self.opts.wf_mode.do_wf() {
@@ -595,25 +595,20 @@ impl<'a, 'sess> SigImporter<'a, 'sess> {
                         .resolve_inherent_impl_block_env(
                             self.fuel,
                             &self.opts.universe,
-                            block,
+                            method.owner(s).expect_inherent_impl(),
                             self_ty,
                         )
                         .filter_map(move |_ccx, error| {
                             Ok(ImportError::InherentBlockEnv {
                                 self_ty,
-                                block,
-                                method_idx,
+                                method,
                                 error: Box::new(error),
                             })
                         })
                         .join(&mut collector);
                 }
 
-                FnOwner::Inherent {
-                    self_ty,
-                    block,
-                    method_idx,
-                }
+                FnOwner::Inherent { self_ty, method }
             }
             SigFnOwner::AdtCtor(ctor) => FnOwner::AdtCtor(ctor),
         };
@@ -633,12 +628,12 @@ impl<'a, 'sess> SigImporter<'a, 'sess> {
 
         let early_args = args.map(|args| match owner {
             FnOwner::Item(def) => self
-                .import_simple_generic_args(def.r(s).def.r(s).generics, args, fix_arity)
+                .import_simple_generic_args(def.generics(s), args, fix_arity)
                 .flat_join(&mut collector),
             FnOwner::Trait {
                 instance,
                 self_ty,
-                method_idx,
+                method,
             } => {
                 let instance = self
                     .ccx
@@ -649,15 +644,14 @@ impl<'a, 'sess> SigImporter<'a, 'sess> {
                         Ok(ImportError::TraitFnOwner {
                             instance,
                             self_ty,
-                            method_idx,
+                            method,
                             error: Box::new(error),
                         })
                     })
                     .join(&mut collector);
 
-                let instance_binder = *instance.def.r(s).generics;
-                let method_def = instance.def.r(s).methods[method_idx as usize];
-                let method_binder = method_def.r(s).generics;
+                let instance_binder = instance.def.generics(s);
+                let method_binder = method.generics(s);
 
                 self.import_generic_args(method_binder, args, fix_arity, |args_imported| {
                     ClauseImportEnv::new(
@@ -670,11 +664,8 @@ impl<'a, 'sess> SigImporter<'a, 'sess> {
                 })
                 .flat_join(&mut collector)
             }
-            FnOwner::Inherent {
-                self_ty,
-                block,
-                method_idx,
-            } => {
+            FnOwner::Inherent { self_ty, method } => {
+                let block = method.owner(s).expect_inherent_impl();
                 let block_args = self
                     .ccx
                     .resolve_inherent_impl_block_env(self.fuel, &self.opts.universe, block, self_ty)
@@ -683,22 +674,20 @@ impl<'a, 'sess> SigImporter<'a, 'sess> {
 
                         Ok(ImportError::InherentBlockEnv {
                             self_ty,
-                            block,
-                            method_idx,
+                            method,
                             error: Box::new(error),
                         })
                     })
                     .join(&mut collector)
                     .params;
 
-                let method_def = block.r(s).methods[method_idx as usize].unwrap();
-                let method_binder = method_def.r(s).generics;
+                let method_binder = method.generics(s);
 
                 self.import_generic_args(method_binder, args, fix_arity, |args_imported| {
                     ClauseImportEnv::new(
                         Some(self_ty),
                         [
-                            GenericSubst::new(block.r(s).generics, block_args),
+                            GenericSubst::new(block.generics(s), block_args),
                             GenericSubst::new(method_binder, args_imported),
                         ],
                     )
@@ -706,7 +695,7 @@ impl<'a, 'sess> SigImporter<'a, 'sess> {
                 .flat_join(&mut collector)
             }
             FnOwner::AdtCtor(ctor) => self
-                .import_simple_generic_args(ctor.r(s).owner.item(s).r(s).generics, args, fix_arity)
+                .import_simple_generic_args(ctor.r(s).owner.item(s).generics(s), args, fix_arity)
                 .flat_join(&mut collector),
         });
 
@@ -785,7 +774,7 @@ impl<'a, 'sess> SigImporter<'a, 'sess> {
     ) -> ImportPromise<'sess, TraitInstance> {
         let s = self.session();
 
-        let binder = *instance.def.r(s).generics;
+        let binder = instance.def.generics(s);
 
         self.import_generic_args(binder, instance.params, FixArity::AssumeCorrect, |args| {
             ClauseImportEnv::new(Some(instance_applies_to), [GenericSubst::new(binder, args)])
@@ -1186,7 +1175,7 @@ impl<'a, 'sess> SigImporter<'a, 'sess> {
             .join(&mut collector);
 
         // Check the parameters.
-        let binder = *instance.def.r(s).generics;
+        let binder = instance.def.generics(s);
 
         self.ccx
             .ensure_binder_params_wf(
@@ -1197,7 +1186,7 @@ impl<'a, 'sess> SigImporter<'a, 'sess> {
                     Some(wf_self_ty),
                     [GenericSubst::new(binder, instance.params)],
                 ),
-                Some(*instance.def.r(s).regular_generic_count),
+                Some(instance.def.regular_generic_count(s)),
                 instance.params,
             )
             .map(move |_ccx, error| ImportError::BadTraitSpec {

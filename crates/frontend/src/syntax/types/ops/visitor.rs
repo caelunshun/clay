@@ -1,6 +1,6 @@
 use crate::{
     syntax::types::{
-        AdtInstance, FnInstance, FnInstanceInner, FnOwner, HrtbBinder, HrtbDebruijnDef,
+        AdtInstance, FnInstance, FnInstanceInner, FnIdOwner, HrtbBinder, HrtbDebruijnDef,
         HrtbDebruijnDefList, HrtbProjection, Re, TraitClause, TraitClauseList, TraitInstance,
         TraitParam, TraitParamList, TraitSpec, Ty, TyKind, TyList, TyOrRe, TyOrReList, UniversalTy,
         UniversalTyProj, UniversalTyProjInner,
@@ -67,7 +67,7 @@ pub trait TyVisitor<'sess> {
         self.walk_fallible(instance)
     }
 
-    fn visit_fn_owner(&mut self, owner: FnOwner) -> ControlFlow<Self::Break> {
+    fn visit_fn_owner(&mut self, owner: FnIdOwner) -> ControlFlow<Self::Break> {
         self.walk_fallible(owner)
     }
 
@@ -355,7 +355,7 @@ impl TyVisitable for FnInstance {
     }
 }
 
-impl TyVisitable for FnOwner {
+impl TyVisitable for FnIdOwner {
     fn visit_raw<'sess, V>(me: Self, visitor: &mut V) -> ControlFlow<V::Break>
     where
         V: ?Sized + TyVisitor<'sess>,
@@ -368,10 +368,10 @@ impl TyVisitable for FnOwner {
         V: ?Sized + TyVisitor<'sess>,
     {
         match me {
-            FnOwner::Item(_) | FnOwner::AdtCtor(_) => {
+            FnIdOwner::Item(_) | FnIdOwner::AdtCtor(_) => {
                 // (dead end)
             }
-            FnOwner::Trait {
+            FnIdOwner::Trait {
                 instance,
                 self_ty,
                 method_idx: _,
@@ -379,7 +379,7 @@ impl TyVisitable for FnOwner {
                 visitor.visit_fallible(instance)?;
                 visitor.visit_fallible(self_ty)?;
             }
-            FnOwner::Inherent {
+            FnIdOwner::Inherent {
                 self_ty,
                 block: _,
                 method_idx: _,

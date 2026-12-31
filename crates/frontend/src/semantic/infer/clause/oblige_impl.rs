@@ -10,14 +10,17 @@ use crate::{
         ObligationTermination, Promise, PromiseHandle, PromiseValue, TraitClauseError,
         UninstantiatedTraitImplError,
     },
-    syntax::types::{
-        HrtbBinder, ImplItem, RelationMode, SimpleTySet, TraitClause, TraitClauseList, TraitParam,
-        TraitSpec, Ty, TyKind, TyOrRe, TyVisitor, TyVisitorInfallibleExt, UniversalTy,
+    syntax::{
+        defs::ImplId,
+        types::{
+            HrtbBinder, RelationMode, SimpleTySet, TraitClause, TraitClauseList, TraitParam,
+            TraitSpec, Ty, TyKind, TyOrRe, TyVisitor, TyVisitorInfallibleExt, UniversalTy,
+        },
     },
     typed_joiner,
     utils::salsa::{ListIntern as _, ValueIntern as _, ValueInternExt as _},
 };
-use balsa::{Obj, Session};
+use balsa::Session;
 use clay_core::FastHashMap;
 use std::{convert::Infallible, ops::ControlFlow, rc::Rc};
 
@@ -375,9 +378,7 @@ impl<'sess> ClauseCx<'sess> {
 
         let mut param_iter = lhs.params.r(s).iter().zip(rhs.params.r(s)).enumerate();
 
-        for (idx, (&lhs, &rhs_param)) in
-            (&mut param_iter).take(*rhs.def.r(s).regular_generic_count as usize)
-        {
+        for (idx, (&lhs, &rhs_param)) in (&mut param_iter).take(rhs.def.regular_generic_count(s)) {
             match rhs_param {
                 TraitParam::Equals(rhs) => match (lhs, rhs) {
                     (TyOrRe::Re(lhs), TyOrRe::Re(rhs)) => {
@@ -469,7 +470,7 @@ impl<'sess> ClauseCx<'sess> {
         fuel: ClauseFuel,
         universe: &HrtbUniverse,
         lhs: Ty,
-        rhs: Obj<ImplItem>,
+        rhs: ImplId,
         spec: TraitSpec,
     ) -> Result<PromiseValue<'sess, Self, InstantiatedTraitImplErrorKind>, SelectionRejected> {
         let s = self.session();
@@ -512,7 +513,7 @@ impl<'sess> ClauseCx<'sess> {
             .iter()
             .zip(spec.params.r(s))
             .enumerate()
-            .take(*spec.def.r(s).regular_generic_count as usize)
+            .take(spec.def.regular_generic_count(s))
         {
             match required_param {
                 TraitParam::Equals(required) => match (instance, required) {
@@ -556,7 +557,7 @@ impl<'sess> ClauseCx<'sess> {
             .iter()
             .zip(spec.params.r(s))
             .enumerate()
-            .skip(*spec.def.r(s).regular_generic_count as usize)
+            .skip(spec.def.regular_generic_count(s))
         {
             // Associated types are never regions.
             let instance_ty = instance_ty.unwrap_ty();

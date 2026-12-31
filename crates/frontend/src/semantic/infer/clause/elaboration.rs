@@ -4,12 +4,15 @@ use crate::{
         ImportWfMode, InstantiatedTraitSpec, ObligationNotReady, ObligationResult,
         ObligationTermination, RePermissionFlags,
     },
-    syntax::types::{
-        AnyGeneric, DebruijnRelative, DebruijnTop, HrtbBinder, HrtbDebruijn, HrtbDebruijnDef,
-        HrtbProjection, InferTyVar, InferTyVarSourceInfo, Re, RelationMode, TraitClause,
-        TraitInstance, TraitParam, TraitSpec, Ty, TyFolder, TyFolderExt, TyFolderInfallibleExt,
-        TyKind, TyOrRe, TyVisitor, TyVisitorInfallibleExt, UniversalReVarSourceInfo, UniversalTy,
-        UniversalTyOrReRoot, UniversalTyProj, UniversalTyProjInner,
+    syntax::{
+        defs::GenericOwnerExt,
+        types::{
+            AnyGeneric, DebruijnRelative, DebruijnTop, HrtbBinder, HrtbDebruijn, HrtbDebruijnDef,
+            HrtbProjection, InferTyVar, InferTyVarSourceInfo, Re, RelationMode, TraitClause,
+            TraitInstance, TraitParam, TraitSpec, Ty, TyFolder, TyFolderExt, TyFolderInfallibleExt,
+            TyKind, TyOrRe, TyVisitor, TyVisitorInfallibleExt, UniversalReVarSourceInfo,
+            UniversalTy, UniversalTyOrReRoot, UniversalTyProj, UniversalTyProjInner,
+        },
     },
     utils::salsa::{ListIntern, ListInternExt, ValueIntern as _, ValueInternExt as _},
 };
@@ -166,7 +169,7 @@ impl<'sess> ClauseCx<'sess> {
                 .iter()
                 .enumerate()
                 .map(|(idx, &param)| {
-                    let is_assoc = idx >= *instantiated.def.r(s).regular_generic_count as usize;
+                    let is_assoc = idx >= instantiated.def.regular_generic_count(s);
 
                     match param {
                         TraitParam::Equals(eq) => {
@@ -222,13 +225,13 @@ impl<'sess> ClauseCx<'sess> {
                     ClauseImportEnv::new(
                         Some(TyKind::Universal(universal).intern(s)),
                         [GenericSubst::new(
-                            *instantiated.def.r(s).generics,
+                            instantiated.def.generics(s),
                             instantiated_with_late,
                         )],
                     ),
                     ImportWfMode::ReportElsewhere,
                 )
-                .import_trait_clause_list(*instantiated.def.r(s).inherits)
+                .import_trait_clause_list(instantiated.def.inherits(s))
                 // TODO
                 .report_delay_bug();
 
@@ -328,7 +331,7 @@ impl<'sess> ClauseCx<'sess> {
                         .r(s)
                         .iter()
                         .zip(peer_instantiated.params.r(s))
-                        .take(*instantiated.def.r(s).regular_generic_count as usize)
+                        .take(instantiated.def.regular_generic_count(s))
                     {
                         let (TraitParam::Equals(lhs), TraitParam::Equals(rhs)) = (lhs, rhs) else {
                             unreachable!()
@@ -374,7 +377,7 @@ impl<'sess> ClauseCx<'sess> {
                     for (merge_into, &merge_from) in instantiated_merge_params
                         .iter_mut()
                         .zip(merge_target.params.r(s))
-                        .skip(*instantiated.def.r(s).regular_generic_count as usize)
+                        .skip(instantiated.def.regular_generic_count(s))
                     {
                         match (merge_into, merge_from) {
                             (TraitParam::Equals(_), _) => {
@@ -433,7 +436,7 @@ impl<'sess> ClauseCx<'sess> {
             // Finally, unify `instantiated_with_late` with universals based off of HRTB temporary
             // universals so that super-traits can also begin being marked as done.
             {
-                let regular_generic_count = *instantiated.def.r(s).regular_generic_count as usize;
+                let regular_generic_count = instantiated.def.regular_generic_count(s);
 
                 let instantiated = self.resolve_elaborated_universal_trait_spec(
                     ClauseFuel::fresh(),
@@ -555,7 +558,7 @@ impl<'sess> ClauseCx<'sess> {
             .r(s)
             .iter()
             .zip(instance.params.r(s))
-            .zip(&spec.def.r(s).generics.r(s).defs)
+            .zip(&spec.def.generics(s).r(s).defs)
         {
             let TraitParam::Unspecified(extra_clauses) = param else {
                 continue;
@@ -579,7 +582,7 @@ impl<'sess> ClauseCx<'sess> {
                     universe.clone(),
                     ClauseImportEnv::new(
                         Some(TyKind::Universal(universal).intern(s)),
-                        [GenericSubst::new(*spec.def.r(s).generics, instance.params)],
+                        [GenericSubst::new(spec.def.generics(s), instance.params)],
                     ),
                     ImportWfMode::ReportElsewhere,
                 )

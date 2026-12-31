@@ -206,20 +206,15 @@ impl<'a, 'sess> SigExporter<'a, 'sess> {
             FnOwner::Trait {
                 instance,
                 self_ty,
-                method_idx,
+                method,
             } => SigFnOwner::Trait {
                 instance: self.export_trait_spec(instance),
                 self_ty: self.export_ty(self_ty),
-                method_idx,
+                method,
             },
-            FnOwner::Inherent {
-                self_ty,
-                block,
-                method_idx,
-            } => SigFnOwner::Inherent {
+            FnOwner::Inherent { self_ty, method } => SigFnOwner::Inherent {
                 self_ty: self.export_ty(self_ty),
-                block,
-                method_idx,
+                method,
             },
             FnOwner::AdtCtor(def) => SigFnOwner::AdtCtor(def),
         }

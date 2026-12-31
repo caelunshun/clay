@@ -5,12 +5,12 @@ use crate::{
         UniversalElaboration,
     },
     syntax::{
+        defs::{FnId, ImplId},
         func::MirSourceInfo,
         types::{
-            FnInstance, GenericBinder, HrtbBinder, ImplItem, InferTyVar, Re, RelationMode,
-            SigGenericList, SigHrtbBinder, SigProjectType, SigTraitSpec, SigTy, SimpleTySet,
-            TraitClauseList, TraitItem, TraitParam, TraitSpec, Ty, TyOrReList, UniversalReVar,
-            UniversalTy,
+            FnInstance, GenericBinder, HrtbBinder, InferTyVar, Re, RelationMode, SigGenericList,
+            SigHrtbBinder, SigProjectType, SigTraitSpec, SigTy, SimpleTySet, TraitClauseList,
+            TraitParam, TraitSpec, Ty, TyOrReList, UniversalReVar, UniversalTy,
         },
     },
     utils::{
@@ -302,20 +302,15 @@ impl ToDebugTree for InherentImplErrorImplCulprit {
 
 #[derive(Debug, Clone)]
 pub struct BlockImplUnsatisfiedError {
-    pub block: Obj<ImplItem>,
+    pub block: ImplId,
     pub culprits: Vec<BlockImplUnsatisfiedErrorCulprit>,
 }
 
 impl ToDebugTree for BlockImplUnsatisfiedError {
     fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'_, '_>) -> DebugTree {
-        let s = pretty.session();
-
         DebugTree::new()
             .with_prose("block impl unsatisfied")
-            .with_prose(format!(
-                "block: {}",
-                self.block.r(s).target.r(s).span.undurable(),
-            ))
+            .with_prose(format!("block: {:?}", self.block))
             .with_sublist(self.culprits.to_debug_tree(pretty))
     }
 }
@@ -452,13 +447,12 @@ pub enum ImportError {
     TraitFnOwner {
         instance: TraitSpec,
         self_ty: Ty,
-        method_idx: u32,
+        method: FnId,
         error: Box<TraitSpecResolutionError>,
     },
     InherentBlockEnv {
         self_ty: Ty,
-        block: Obj<ImplItem>,
-        method_idx: u32,
+        method: FnId,
         error: Box<InherentImplBlockSatisfyError>,
     },
     NoReflexiveImpl {
@@ -497,18 +491,19 @@ impl ToDebugTree for ImportError {
             ImportError::TraitFnOwner {
                 instance: _,
                 self_ty: _,
-                method_idx: _,
+                method,
                 error,
             } => DebugTree::new()
                 .with_prose("trait fn owner not WF")
+                .with_prose(format!("method: {method:?}"))
                 .with_sublist(error.to_debug_tree(pretty)),
             ImportError::InherentBlockEnv {
                 self_ty: _,
-                block: _,
-                method_idx: _,
+                method,
                 error,
             } => DebugTree::new()
                 .with_prose("inherent block env not WF")
+                .with_prose(format!("method: {method:?}"))
                 .with_sublist(error.to_debug_tree(pretty)),
             ImportError::NoReflexiveImpl { span, error } => DebugTree::new()
                 .with_prose("no reflexive impl")
@@ -754,20 +749,15 @@ impl ToDebugTree for InherentImplBlockSatisfyError {
 
 #[derive(Debug, Clone)]
 pub struct ImplBlockSatisfyError {
-    pub block: Obj<ImplItem>,
+    pub block: ImplId,
     pub culprits: Vec<ImplBlockSatisfyErrorCulprit>,
 }
 
 impl ToDebugTree for ImplBlockSatisfyError {
     fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'_, '_>) -> DebugTree {
-        let s = pretty.session();
-
         DebugTree::new()
             .with_prose("impl block satisfy error")
-            .with_prose(format!(
-                "block: {}",
-                self.block.r(s).target.r(s).span.undurable(),
-            ))
+            .with_prose(format!("block: {:?}", self.block))
             .with_sublist(self.culprits.to_debug_tree(pretty))
     }
 }
@@ -942,8 +932,7 @@ impl ToDebugTree for FnInstanceResolutionErrorKind {
 #[derive(Debug, Clone)]
 pub enum TypeRelativeFnDefToOwnerError {
     Trait {
-        item: Obj<TraitItem>,
-        method_idx: u32,
+        method: FnId,
         self_ty: Ty,
         error: Box<InstantiatedTraitImplError>,
     },
@@ -951,21 +940,14 @@ pub enum TypeRelativeFnDefToOwnerError {
 
 impl ToDebugTree for TypeRelativeFnDefToOwnerError {
     fn to_debug_tree(&self, pretty: &ClausePrettyFmtCx<'_, '_>) -> DebugTree {
-        let s = pretty.session();
-
         match self {
             TypeRelativeFnDefToOwnerError::Trait {
-                item,
-                method_idx,
+                method,
                 self_ty,
                 error,
             } => DebugTree::new()
                 .with_prose("type relative fn def to owner error (trait)")
-                .with_prose(format!("trait: {}", pretty.wrap(item.r(s).item)))
-                .with_prose(format!(
-                    "method: {}",
-                    item.r(s).methods[*method_idx as usize].r(s).name.text
-                ))
+                .with_prose(format!("method: {method:?}"))
                 .with_prose(format!("self type: {}", pretty.wrap(self_ty)))
                 .with_sublist(error.to_debug_tree(pretty)),
         }

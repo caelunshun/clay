@@ -426,12 +426,11 @@ pub enum FnOwner {
     Trait {
         instance: TraitSpec,
         self_ty: Ty,
-        method_idx: u32,
+        method: FnId,
     },
     Inherent {
         self_ty: Ty,
-        block: ImplId,
-        method_idx: u32,
+        method: FnId,
     },
     AdtCtor(Obj<AdtCtor>),
 }

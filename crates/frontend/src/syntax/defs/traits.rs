@@ -7,6 +7,11 @@ use crate::{
 };
 use balsa::{LateInit, Obj, Session};
 use clay_core::FastHashMap;
+use index_vec::{IndexSlice, define_index_type};
+
+define_index_type! {
+    pub struct FnIdMethodIdx = u32;
+}
 
 // === Trait === //
 
@@ -20,14 +25,14 @@ impl TraitId {
     }
 
     pub fn regular_generic_count(self, s: &Session) -> usize {
-        self.generic_trait_info(s).regular_generic_count as usize
+        self.generic_trait_info(s).regular_generic_count
     }
 
     pub fn inherits(self, s: &Session) -> SigTraitClauseList {
         todo!()
     }
 
-    pub fn method_at_idx(self, s: &Session, idx: usize) -> FnId {
+    pub fn method_at_idx(self, s: &Session, idx: FnIdMethodIdx) -> FnId {
         todo!()
     }
 
@@ -39,7 +44,7 @@ impl TraitId {
 #[derive(Debug, Clone)]
 pub struct TraitGenericInfo {
     /// The number of generic parameters taken by this trait.
-    pub regular_generic_count: u32,
+    pub regular_generic_count: usize,
 
     /// Maps associated type names to their generic parameter as bound in `generics`.
     pub associated_types: FastHashMap<Symbol, Obj<TypeGeneric>>,
@@ -61,11 +66,11 @@ impl ImplId {
         todo!()
     }
 
-    pub fn methods(self, s: &Session) -> &[Option<FnId>] {
+    pub fn methods(self, s: &Session) -> &IndexSlice<FnIdMethodIdx, [Option<FnId>]> {
         todo!()
     }
 
-    pub fn method_at_idx(self, s: &Session, idx: usize) -> Option<FnId> {
+    pub fn method_at_idx(self, s: &Session, idx: FnIdMethodIdx) -> Option<FnId> {
         todo!()
     }
 }

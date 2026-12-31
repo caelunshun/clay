@@ -361,19 +361,20 @@ impl<'sess> UnifyCx<'sess> {
                         FnOwner::Trait {
                             instance: lhs_instance,
                             self_ty: lhs_self_ty,
-                            method_idx: lhs_method_idx,
+                            method: lhs_method,
                         },
                         FnOwner::Trait {
                             instance: rhs_instance,
                             self_ty: rhs_self_ty,
-                            method_idx: rhs_method_idx,
+                            method: rhs_method,
                         },
                     ) => {
-                        if lhs_instance.def != rhs_instance.def || lhs_method_idx != rhs_method_idx
-                        {
+                        if lhs_method != rhs_method {
                             ty_culprits.push(TyAndTyUnifyCulprit::Types(lhs, rhs));
                             break 'func;
                         }
+
+                        debug_assert!(lhs_instance.def == rhs_instance.def);
 
                         self.unify_trait_spec_params_inner(
                             order,
@@ -395,16 +396,14 @@ impl<'sess> UnifyCx<'sess> {
                     (
                         FnOwner::Inherent {
                             self_ty: lhs_self_ty,
-                            block: lhs_block,
-                            method_idx: lhs_method_idx,
+                            method: lhs_method,
                         },
                         FnOwner::Inherent {
                             self_ty: rhs_self_ty,
-                            block: rhs_block,
-                            method_idx: rhs_method_idx,
+                            method: rhs_method,
                         },
                     ) => {
-                        if lhs_block != rhs_block || lhs_method_idx != rhs_method_idx {
+                        if lhs_method != rhs_method {
                             ty_culprits.push(TyAndTyUnifyCulprit::Types(lhs, rhs));
                             break 'func;
                         }
@@ -619,7 +618,7 @@ impl<'sess> UnifyCx<'sess> {
                     .r(s)
                     .iter()
                     .zip(rhs_as_spec.params.r(s))
-                    .take(*lhs_as_spec.def.r(s).regular_generic_count as usize)
+                    .take(lhs_as_spec.def.regular_generic_count(s))
                 {
                     let (TraitParam::Equals(lhs_para), TraitParam::Equals(rhs_para)) =
                         (lhs_para, rhs_para)

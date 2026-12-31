@@ -414,15 +414,15 @@ macro_rules! define_kinds {
 }
 
 define_kinds! {
-    Module,
-    Trait,
-    Struct,
+    BlockScope,
     Enum,
     EnumVariant,
     Fn,
-    TypeAlias,
     Impl,
-    BlockScope,
+    Module,
+    Struct,
+    Trait,
+    TypeAlias,
 }
 
 impl DefIdCastTarget for DefId {
@@ -468,29 +468,29 @@ impl DefKind {
 
     pub fn bare_what(self) -> Symbol {
         match self {
-            DefKind::Module => symbol!("module"),
-            DefKind::Trait => symbol!("trait"),
-            DefKind::Struct => symbol!("struct"),
+            DefKind::BlockScope => symbol!("block scope"),
             DefKind::Enum => symbol!("enum"),
             DefKind::EnumVariant => symbol!("enum variant"),
             DefKind::Fn => symbol!("function"),
-            DefKind::TypeAlias => symbol!("type"),
             DefKind::Impl => symbol!("impl"),
-            DefKind::BlockScope => symbol!("block scope"),
+            DefKind::Module => symbol!("module"),
+            DefKind::Struct => symbol!("struct"),
+            DefKind::Trait => symbol!("trait"),
+            DefKind::TypeAlias => symbol!("type"),
         }
     }
 
     pub fn a_what(self) -> Symbol {
         match self {
-            DefKind::Module => symbol!("a module"),
-            DefKind::Trait => symbol!("a trait"),
-            DefKind::Struct => symbol!("a struct"),
+            DefKind::BlockScope => symbol!("a block scope"),
             DefKind::Enum => symbol!("an enum"),
             DefKind::EnumVariant => symbol!("an enum variant"),
             DefKind::Fn => symbol!("a function"),
-            DefKind::TypeAlias => symbol!("a type"),
             DefKind::Impl => symbol!("an impl"),
-            DefKind::BlockScope => symbol!("a block scope"),
+            DefKind::Module => symbol!("a module"),
+            DefKind::Struct => symbol!("a struct"),
+            DefKind::Trait => symbol!("a trait"),
+            DefKind::TypeAlias => symbol!("a type"),
         }
     }
 }
@@ -583,25 +583,30 @@ macro_rules! define_categories {
 
 define_categories! {
     DefItem "item" {
-        Module,
-        Trait,
-        Struct,
         Enum,
         Fn,
-        TypeAlias,
         Impl,
+        Module,
+        Struct,
+        Trait,
+        TypeAlias,
     }
 
     Adt "ADT" {
-        Struct,
         Enum,
+        Struct,
     }
 
     GenericOwner "generic owner" {
-        Trait,
-        Struct,
         Enum,
         Fn,
+        Impl,
+        Struct,
+        Trait,
         TypeAlias,
     }
+}
+
+define_upcasts! {
+    Adt => GenericOwner
 }

@@ -2,7 +2,7 @@ use crate::{
     base::Span,
     syntax::{
         ast::Ident,
-        defs::{FnId, ImplId, TraitId},
+        defs::{FnId, FnIdMethodIdx, ImplId, TraitId},
         func::HirPat,
         types::SigTy,
     },
@@ -14,24 +14,45 @@ impl FnId {
         todo!()
     }
 
-    pub fn owner(self, s: &Session) -> FnOwner {
+    pub fn owner(self, s: &Session) -> FnIdOwner {
         todo!()
     }
 
-    pub fn fn_sig(self, s: &Session) -> &FnSig {
+    pub fn fn_sig(self, s: &Session) -> &FnIdSig {
         todo!()
     }
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub enum FnOwner {
+pub enum FnIdOwner {
     Item,
-    TraitMember { owner: TraitId, idx: u32 },
-    InherentImplMember { owner: ImplId, idx: u32 },
+    TraitDefMember {
+        trait_: TraitId,
+        index: FnIdMethodIdx,
+    },
+    TraitImplMember {
+        impl_: ImplId,
+        trait_: TraitId,
+        index: FnIdMethodIdx,
+    },
+    InherentImplMember {
+        impl_: ImplId,
+        index: FnIdMethodIdx,
+    },
+}
+
+impl FnIdOwner {
+    pub fn expect_inherent_impl(self) -> ImplId {
+        match self {
+            FnIdOwner::InherentImplMember { impl_, index: _ } => impl_,
+            _ => panic!("expected inherent impl"),
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
-pub struct FnSig {
+pub struct FnIdSig {
+    pub has_self_param: bool,
     pub inputs: Vec<FnArg>,
     pub output: SigTy,
 }

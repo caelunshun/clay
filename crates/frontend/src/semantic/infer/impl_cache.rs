@@ -2,11 +2,10 @@ use crate::{
     base::Symbol,
     semantic::infer::ClauseCx,
     syntax::{
-        defs::Crate,
-        func::FnDef,
+        defs::{CrateId, FnId, ImplId, TraitId},
         types::{
-            AdtInstance, ImplItem, SigAdtInstance, SigTy, SigTyKind, SigTyOrRe, SolidTyShape,
-            SolidTyShapeKind, TraitItem, TraitParam, TraitSpec, Ty, TyKind, TyOrRe, TyShape,
+            AdtInstance, SigAdtInstance, SigTy, SigTyKind, SigTyOrRe, SolidTyShape,
+            SolidTyShapeKind, TraitParam, TraitSpec, Ty, TyKind, TyOrRe, TyShape,
         },
     },
     utils::{
@@ -14,7 +13,7 @@ use crate::{
         salsa::{ListIntern, ListInternExt, ValueIntern as _},
     },
 };
-use balsa::{Obj, Session};
+use balsa::Session;
 use clay_core::FastHashMap;
 use derive_where::derive_where;
 use index_vec::{IndexVec, define_index_type};
@@ -29,64 +28,68 @@ pub struct ImplCache {
 
 #[derive(Debug, Copy, Clone)]
 pub enum ImplCacheEntry {
-    TraitImpl(Obj<ImplItem>),
-    InherentMethod(Obj<FnDef>),
+    TraitImpl(ImplId),
+    InherentMethod(FnId),
 }
 
 impl ImplCache {
-    pub fn populate(&mut self, s: &Session, krate: Obj<Crate>) {
-        for &item in &**krate.r(s).items {
-            let Some(item) = item.r(s).kind.as_impl() else {
+    pub fn populate(&mut self, s: &Session, krate: CrateId) {
+        for &item in krate.all_def_ids(s.db()).iter() {
+            let Ok(item) = item.as_impl(s) else {
                 continue;
             };
+
+            let item_sig = item.sig(s);
 
             let self_ty_shape = SigShapeEraser {
                 session: s,
                 self_ty: None,
             }
-            .shape_of_ty(*item.r(s).target);
+            .shape_of_ty(item_sig.target);
 
             let trait_eraser = SigShapeEraser {
                 session: s,
                 self_ty: Some(self_ty_shape),
             };
 
-            match *item.r(s).trait_ {
+            match item_sig.trait_ {
                 Some(trait_) => {
-                    let arg_count = *trait_.def.r(s).regular_generic_count as usize;
+                    let arg_count = trait_.def.regular_generic_count(s);
 
                     self.by_shape.insert(
                         s,
                         trait_eraser.shape_of_trait_impl(
                             trait_.def,
                             &trait_.params.elems.r(s)[..arg_count],
-                            *item.r(s).target,
+                            item_sig.target,
                         ),
                         ImplCacheEntry::TraitImpl(item),
                     );
                 }
                 None => {
-                    for &method in &**item.r(s).methods {
+                    for &method in item.methods(s) {
                         let method = method.unwrap();
 
                         self.by_shape.insert(
                             s,
-                            trait_eraser.shape_of_inherent_function(method.r(s).name.text),
+                            trait_eraser.shape_of_inherent_function(method.name(s).text),
                             ImplCacheEntry::InherentMethod(method),
                         );
 
-                        if !*method.r(s).has_self_param {
+                        let method_sig = method.fn_sig(s);
+
+                        if !method_sig.has_self_param {
                             continue;
                         }
 
                         // We perform an ad-hoc self-type substitution on the receiver to tighten
                         // its bounds. We don't need to bring in a full `ClauseCx` to do this
                         // because entries in the `ImplCache` are only approximations.
-                        let receiver = method.r(s).args.r(s)[0].ty;
+                        let receiver = method_sig.inputs[0].ty;
 
                         self.by_shape.insert(
                             s,
-                            trait_eraser.shape_of_inherent_method(receiver, method.r(s).name.text),
+                            trait_eraser.shape_of_inherent_method(receiver, method.name(s).text),
                             ImplCacheEntry::InherentMethod(method),
                         );
                     }
@@ -100,7 +103,7 @@ impl ImplCache {
         ccx: &'a ClauseCx<'sess>,
         receiver: Ty,
         name: Symbol,
-    ) -> impl Iterator<Item = Obj<FnDef>> + 'a {
+    ) -> impl Iterator<Item = FnId> + 'a {
         let s = ccx.session();
         let eraser = ImportedShapeEraser { ccx };
 
@@ -120,7 +123,7 @@ impl ImplCache {
         ccx: &'_ ClauseCx<'a>,
         self_ty: Ty,
         name: Symbol,
-    ) -> impl Iterator<Item = Obj<FnDef>> + use<'a> {
+    ) -> impl Iterator<Item = FnId> + use<'a> {
         let s = ccx.session();
         let eraser = ImportedShapeEraser { ccx };
 
@@ -140,7 +143,7 @@ impl ImplCache {
         ccx: &'a ClauseCx<'sess>,
         lhs: Ty,
         rhs: TraitSpec,
-    ) -> impl Iterator<Item = Obj<ImplItem>> + 'a {
+    ) -> impl Iterator<Item = ImplId> + 'a {
         let s = ccx.session();
         let eraser = ImportedShapeEraser { ccx };
 
@@ -149,7 +152,7 @@ impl ImplCache {
                 s,
                 eraser.shape_of_trait_impl(
                     rhs.def,
-                    &rhs.params.r(s)[..*rhs.def.r(s).regular_generic_count as usize]
+                    &rhs.params.r(s)[..rhs.def.regular_generic_count(s)]
                         .iter()
                         .map(|&v| match v {
                             TraitParam::Equals(v) => v,
@@ -177,15 +180,10 @@ pub struct SigShapeEraser<'a> {
 }
 
 impl SigShapeEraser<'_> {
-    pub fn shape_of_trait_impl(
-        &self,
-        def: Obj<TraitItem>,
-        args: &[SigTyOrRe],
-        target: SigTy,
-    ) -> TyShape {
+    pub fn shape_of_trait_impl(&self, def: TraitId, args: &[SigTyOrRe], target: SigTy) -> TyShape {
         let s = self.session;
 
-        debug_assert_eq!(args.len(), *def.r(s).regular_generic_count as usize);
+        debug_assert_eq!(args.len(), def.regular_generic_count(s));
 
         TyShape::Solid(SolidTyShape {
             kind: SolidTyShapeKind::TraitImpl(def),
@@ -270,10 +268,10 @@ pub struct ImportedShapeEraser<'a, 'sess> {
 }
 
 impl ImportedShapeEraser<'_, '_> {
-    pub fn shape_of_trait_impl(&self, def: Obj<TraitItem>, args: &[TyOrRe], target: Ty) -> TyShape {
+    pub fn shape_of_trait_impl(&self, def: TraitId, args: &[TyOrRe], target: Ty) -> TyShape {
         let s = self.ccx.session();
 
-        debug_assert_eq!(args.len(), *def.r(s).regular_generic_count as usize);
+        debug_assert_eq!(args.len(), def.regular_generic_count(s));
 
         TyShape::Solid(SolidTyShape {
             kind: SolidTyShapeKind::TraitImpl(def),

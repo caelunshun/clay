@@ -8,13 +8,12 @@ use crate::{
         TraitSpecResolutionErrorCulprit, TypeRelativeFnDefToOwnerError,
     },
     syntax::{
-        func::{FnDef, FnDefOwner},
+        defs::{AdtId, FnId, FnIdOwner, GenericOwnerExt, ImplId, TraitId, TypeAliasId},
         types::{
-            AdtInstance, AdtItem, AnyGeneric, FnInstance, FnOwner, GenericBinder, HrtbBinder,
-            ImplItem, InferTyVarSourceInfo, InstantiatedFnSig, RelationMode, SigTraitClauseKind,
-            TraitClause, TraitInstance, TraitItem, TraitParam, TraitSpec, Ty, TyKind, TyOrRe,
-            TyOrReKind, TyOrReList, TypeAliasItem, TypeGeneric, UniversalReVarSourceInfo,
-            UniversalTy, UniversalTyRootSourceInfo,
+            AdtInstance, AnyGeneric, FnInstance, FnOwner, GenericBinder, HrtbBinder,
+            InferTyVarSourceInfo, InstantiatedFnSig, RelationMode, SigTraitClauseKind, TraitClause,
+            TraitInstance, TraitParam, TraitSpec, Ty, TyKind, TyOrRe, TyOrReKind, TyOrReList,
+            TypeGeneric, UniversalReVarSourceInfo, UniversalTy, UniversalTyRootSourceInfo,
         },
     },
     typed_joiner,
@@ -104,7 +103,7 @@ impl ClauseCx<'_> {
 
 /// Specialized
 impl<'sess> ClauseCx<'sess> {
-    pub fn universal_env_for_trait_def(&mut self, def: Obj<TraitItem>) -> ClauseImportEnv {
+    pub fn universal_env_for_trait_def(&mut self, def: TraitId) -> ClauseImportEnv {
         let s = self.session();
 
         // Create a universal variable representing `Self`
@@ -118,7 +117,7 @@ impl<'sess> ClauseCx<'sess> {
         // Create universal variables for each parameter.
         let generic_params = self.universal_binder_to_init_vars(
             &ClauseImportEnv::new(Some(self_ty), []),
-            *def.r(s).generics,
+            def.generics(s),
         );
 
         // Make `Self` implement the trait with these synthesized parameters.
@@ -136,15 +135,15 @@ impl<'sess> ClauseCx<'sess> {
 
         ClauseImportEnv::new(
             Some(self_ty),
-            [GenericSubst::new(*def.r(s).generics, generic_params)],
+            [GenericSubst::new(def.generics(s), generic_params)],
         )
     }
 
-    pub fn universal_env_for_adt_def(&mut self, def: Obj<AdtItem>) -> ClauseImportEnv {
+    pub fn universal_env_for_adt_def(&mut self, def: AdtId) -> ClauseImportEnv {
         let s = self.session();
 
         // Create universal parameters.
-        let sig_generic_substs = self.universal_binder_to_uninit_vars(def.r(s).generics);
+        let sig_generic_substs = self.universal_binder_to_uninit_vars(def.generics(s));
 
         // Create the `Self` type.
         let self_ty = TyKind::Adt(AdtInstance {
@@ -156,67 +155,74 @@ impl<'sess> ClauseCx<'sess> {
         // Initialize the clauses.
         self.universal_init_vars_for_binder(
             &ClauseImportEnv::new(Some(self_ty), []),
-            def.r(s).generics,
+            def.generics(s),
             sig_generic_substs,
         );
 
         ClauseImportEnv::new(
             Some(self_ty),
-            [GenericSubst::new(def.r(s).generics, sig_generic_substs)],
+            [GenericSubst::new(def.generics(s), sig_generic_substs)],
         )
     }
 
-    pub fn universal_env_for_impl_block(&mut self, def: Obj<ImplItem>) -> ClauseImportEnv {
+    pub fn universal_env_for_impl_block(&mut self, def: ImplId) -> ClauseImportEnv {
         let s = self.session();
 
         // Create universal parameters.
-        let sig_generic_substs = self.universal_binder_to_uninit_vars(def.r(s).generics);
+        let sig_generic_substs = self.universal_binder_to_uninit_vars(def.generics(s));
 
         // Create the `Self` type.
         let self_ty = self.import_elsewhere(
             &ClauseImportEnv::new(
                 None,
-                [GenericSubst::new(def.r(s).generics, sig_generic_substs)],
+                [GenericSubst::new(def.generics(s), sig_generic_substs)],
             ),
-            *def.r(s).target,
+            def.sig(s).target,
         );
 
         // Initialize the clauses.
         self.universal_init_vars_for_binder(
             &ClauseImportEnv::new(Some(self_ty), []),
-            def.r(s).generics,
+            def.generics(s),
             sig_generic_substs,
         );
 
         ClauseImportEnv::new(
             Some(self_ty),
-            [GenericSubst::new(def.r(s).generics, sig_generic_substs)],
+            [GenericSubst::new(def.generics(s), sig_generic_substs)],
         )
     }
 
-    pub fn universal_env_for_fn_def(&mut self, def: Obj<FnDef>) -> ClauseImportEnv {
+    pub fn universal_env_for_fn_def(&mut self, def: FnId) -> ClauseImportEnv {
         let s = self.session();
 
         // Get parent environment
-        let env = match *def.r(s).owner {
-            FnDefOwner::Item(_item) => ClauseImportEnv::new(None, []),
-            FnDefOwner::TraitMethod(def, _idx) => self.universal_env_for_trait_def(def),
-            FnDefOwner::ImplMethod(def, _idx) => self.universal_env_for_impl_block(def),
+        let env = match def.owner(s) {
+            FnIdOwner::Item => ClauseImportEnv::new(None, []),
+            FnIdOwner::TraitDefMember { trait_, index: _ } => {
+                self.universal_env_for_trait_def(trait_)
+            }
+            FnIdOwner::InherentImplMember { impl_, index: _ }
+            | FnIdOwner::TraitImplMember {
+                impl_,
+                trait_: _,
+                index: _,
+            } => self.universal_env_for_impl_block(impl_),
         };
 
         // Extend with function environment
-        let substs = self.universal_binder_to_init_vars(&env, def.r(s).generics);
+        let substs = self.universal_binder_to_init_vars(&env, def.generics(s));
 
-        env.with_generics(GenericSubst::new(def.r(s).generics, substs))
+        env.with_generics(GenericSubst::new(def.generics(s), substs))
     }
 
-    pub fn universal_env_for_type_alias_def(&mut self, def: Obj<TypeAliasItem>) -> ClauseImportEnv {
+    pub fn universal_env_for_type_alias_def(&mut self, def: TypeAliasId) -> ClauseImportEnv {
         let s = self.session();
 
         let substs =
-            self.universal_binder_to_init_vars(&ClauseImportEnv::new(None, []), def.r(s).generics);
+            self.universal_binder_to_init_vars(&ClauseImportEnv::new(None, []), def.generics(s));
 
-        ClauseImportEnv::new(None, [GenericSubst::new(def.r(s).generics, substs)])
+        ClauseImportEnv::new(None, [GenericSubst::new(def.generics(s), substs)])
     }
 }
 
@@ -258,7 +264,7 @@ impl<'sess> ClauseCx<'sess> {
         universe: &HrtbUniverse,
         binder: Obj<GenericBinder>,
         binder_env: ClauseImportEnv,
-        verify_first_n: Option<u32>,
+        verify_first_n: Option<usize>,
         params: TyOrReList,
     ) -> Promise<'sess, BinderParamWfBinderError> {
         let s = self.session();
@@ -434,7 +440,7 @@ impl<'sess> ClauseCx<'sess> {
         &mut self,
         fuel: ClauseFuel,
         universe: &HrtbUniverse,
-        block: Obj<ImplItem>,
+        block: ImplId,
         self_ty: Ty,
     ) -> PromiseValue<'sess, InstantiatedImplBlock, InherentImplBlockSatisfyError> {
         let PromiseValue {
@@ -469,9 +475,7 @@ impl<'sess> ClauseCx<'sess> {
 
         match fn_instance.r(s).owner {
             FnOwner::Item(def) => {
-                let def = *def.r(s).def;
-
-                let fn_binder = def.r(s).generics;
+                let fn_binder = def.generics(s);
                 let PromiseValue {
                     value: early_args,
                     promise: early_args_err,
@@ -511,12 +515,11 @@ impl<'sess> ClauseCx<'sess> {
             FnOwner::Trait {
                 instance,
                 self_ty,
-                method_idx,
+                method,
             } => {
-                let fn_def = instance.def.r(s).methods[method_idx as usize];
-                let fn_binder = fn_def.r(s).generics;
+                let fn_binder = method.generics(s);
 
-                let instance_binder = *instance.def.r(s).generics;
+                let instance_binder = instance.def.generics(s);
                 let PromiseValue {
                     value: instance,
                     promise: resolve_instance_err,
@@ -542,7 +545,7 @@ impl<'sess> ClauseCx<'sess> {
                 } = self.resolve_fn_def_sig(
                     fuel,
                     universe,
-                    fn_def,
+                    method,
                     ClauseImportEnv::new(
                         Some(self_ty),
                         [
@@ -569,13 +572,8 @@ impl<'sess> ClauseCx<'sess> {
 
                 promise.and_value(sig)
             }
-            FnOwner::Inherent {
-                self_ty,
-                block,
-                method_idx,
-            } => {
-                let fn_def = block.r(s).methods[method_idx as usize].unwrap();
-                let fn_binder = fn_def.r(s).generics;
+            FnOwner::Inherent { self_ty, method } => {
+                let fn_binder = method.generics(s);
 
                 let PromiseValue {
                     value:
@@ -583,7 +581,12 @@ impl<'sess> ClauseCx<'sess> {
                             env: parent_env, ..
                         },
                     promise: resolve_block_err,
-                } = self.resolve_inherent_impl_block_env(fuel, universe, block, self_ty);
+                } = self.resolve_inherent_impl_block_env(
+                    fuel,
+                    universe,
+                    method.owner(s).expect_inherent_impl(),
+                    self_ty,
+                );
 
                 let PromiseValue {
                     value: early_args,
@@ -597,12 +600,12 @@ impl<'sess> ClauseCx<'sess> {
                 );
 
                 let full_env =
-                    parent_env.with_generics(GenericSubst::new(fn_def.r(s).generics, early_args));
+                    parent_env.with_generics(GenericSubst::new(method.generics(s), early_args));
 
                 let PromiseValue {
                     value: sig,
                     promise: sig_import_err,
-                } = self.resolve_fn_def_sig(fuel, universe, fn_def, full_env);
+                } = self.resolve_fn_def_sig(fuel, universe, method, full_env);
 
                 let promise = typed_joiner! {
                     let resolve_block_err = resolve_block_err;
@@ -632,7 +635,7 @@ impl<'sess> ClauseCx<'sess> {
                     universe,
                     fn_instance,
                     ClauseImportEnv::new(None, []),
-                    item.r(s).generics,
+                    item.generics(s),
                 );
 
                 let self_ty = TyKind::Adt(AdtInstance {
@@ -643,7 +646,7 @@ impl<'sess> ClauseCx<'sess> {
 
                 let env = ClauseImportEnv::new(
                     Some(self_ty),
-                    [GenericSubst::new(item.r(s).generics, early_args)],
+                    [GenericSubst::new(item.generics(s), early_args)],
                 );
 
                 let mut import_collector = MultiPromiseBuilder::new();
@@ -720,18 +723,18 @@ impl<'sess> ClauseCx<'sess> {
         &mut self,
         fuel: ClauseFuel,
         universe: &HrtbUniverse,
-        def: Obj<FnDef>,
+        def: FnId,
         env: ClauseImportEnv,
     ) -> MultiPromiseValue<'sess, InstantiatedFnSig, ImportError> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
 
+        let def_sig = def.fn_sig(s);
+
         let output = InstantiatedFnSig {
-            args: def
-                .r(s)
-                .args
-                .r(s)
+            args: def_sig
+                .inputs
                 .iter()
                 .map(|arg| {
                     self.importer(
@@ -751,7 +754,7 @@ impl<'sess> ClauseCx<'sess> {
                     env.clone(),
                     ImportWfMode::ReportElsewhere,
                 )
-                .import_ty(*def.r(s).ret_ty)
+                .import_ty(def_sig.output)
                 .flat_join(&mut collector),
         };
 
@@ -775,19 +778,18 @@ impl<'sess> ClauseCx<'sess> {
     fn fresh_trait_item_to_unconstrained_trait_spec(
         &mut self,
         universe: &HrtbUniverse,
-        item: Obj<TraitItem>,
+        item: TraitId,
     ) -> TraitSpec {
         let s = self.session();
 
         let params = item
-            .r(s)
-            .generics
+            .generics(s)
             .r(s)
             .defs
             .iter()
             .enumerate()
             .map(|(idx, def)| {
-                if idx >= *item.r(s).regular_generic_count as usize {
+                if idx >= item.regular_generic_count(s) {
                     debug_assert_eq!(def.kind(), TyOrReKind::Ty);
 
                     return TraitParam::Unspecified(ListIntern::new_empty(s));
@@ -814,20 +816,24 @@ impl<'sess> ClauseCx<'sess> {
         fuel: ClauseFuel,
         universe: &HrtbUniverse,
         self_ty: Ty,
-        def: Obj<FnDef>,
+        func: FnId,
     ) -> PromiseValue<'sess, FnOwner, TypeRelativeFnDefToOwnerError> {
         let s = self.session();
 
-        match *def.r(s).owner {
-            FnDefOwner::Item(_) => unreachable!(),
-            FnDefOwner::TraitMethod(item, method_idx) => {
-                let instance = self.fresh_trait_item_to_unconstrained_trait_spec(universe, item);
+        match func.owner(s) {
+            FnIdOwner::Item => unreachable!(),
+            FnIdOwner::TraitDefMember { trait_, index: _ }
+            | FnIdOwner::TraitImplMember {
+                trait_,
+                impl_: _,
+                index: _,
+            } => {
+                let instance = self.fresh_trait_item_to_unconstrained_trait_spec(universe, trait_);
 
                 let promise = self
                     .oblige_ty_meets_trait_instantiated(fuel, universe.clone(), self_ty, instance)
                     .map(move |_ccx, error| TypeRelativeFnDefToOwnerError::Trait {
-                        item,
-                        method_idx,
+                        method: func,
                         self_ty,
                         error: Box::new(error),
                     });
@@ -835,14 +841,15 @@ impl<'sess> ClauseCx<'sess> {
                 promise.and_value(FnOwner::Trait {
                     instance,
                     self_ty,
-                    method_idx,
+                    method: func,
                 })
             }
-            FnDefOwner::ImplMethod(block, method_idx) => PromiseValue::trivial(FnOwner::Inherent {
-                self_ty,
-                block,
-                method_idx,
-            }),
+            FnIdOwner::InherentImplMember { impl_: _, index: _ } => {
+                PromiseValue::trivial(FnOwner::Inherent {
+                    self_ty,
+                    method: func,
+                })
+            }
         }
     }
 
@@ -850,16 +857,18 @@ impl<'sess> ClauseCx<'sess> {
         &mut self,
         fuel: ClauseFuel,
         universe: &HrtbUniverse,
-        block: Obj<ImplItem>,
+        block: ImplId,
     ) -> PromiseValue<'sess, InstantiatedImplBlock, ImplBlockSatisfyError> {
         let s = self.session();
 
         let mut collector = MultiPromiseBuilder::new();
 
+        let block_sig = block.sig(s);
+
         // Instantiate fresh variables for each `impl` block generic.
         let params = self.fresh_binder_to_unconstrained_infer_params(
             universe,
-            block.r(s).generics,
+            block.generics(s),
             |_ccx, idx, _def| InferTyVarSourceInfo::ImplBlockParam {
                 block,
                 idx: idx as u32,
@@ -867,7 +876,7 @@ impl<'sess> ClauseCx<'sess> {
         );
 
         // Import the target type and trait.
-        let mut env = ClauseImportEnv::new(None, [GenericSubst::new(block.r(s).generics, params)]);
+        let mut env = ClauseImportEnv::new(None, [GenericSubst::new(block.generics(s), params)]);
 
         let target_ty = self
             .importer(
@@ -876,13 +885,13 @@ impl<'sess> ClauseCx<'sess> {
                 env.clone(),
                 ImportWfMode::ReportElsewhere,
             )
-            .import_ty(*block.r(s).target)
+            .import_ty(block_sig.target)
             .map(move |_ccx, error| ImplBlockSatisfyErrorCulprit::SelfTyImportError(error))
             .join(&mut collector);
 
         env.self_ty = Some(target_ty);
 
-        let target_trait = block.r(s).trait_.map(|trait_| {
+        let target_trait = block_sig.trait_.map(|trait_| {
             self.importer(
                 fuel,
                 universe.clone(),
@@ -894,16 +903,9 @@ impl<'sess> ClauseCx<'sess> {
             .join(&mut collector)
         });
 
-        self.ensure_binder_params_wf(
-            fuel,
-            universe,
-            block.r(s).generics,
-            env.clone(),
-            None,
-            params,
-        )
-        .map(move |_ccx, error| ImplBlockSatisfyErrorCulprit::GenericsUnsatisfied(error))
-        .join(&mut collector);
+        self.ensure_binder_params_wf(fuel, universe, block.generics(s), env.clone(), None, params)
+            .map(move |_ccx, error| ImplBlockSatisfyErrorCulprit::GenericsUnsatisfied(error))
+            .join(&mut collector);
 
         let promise = collector
             .finish()

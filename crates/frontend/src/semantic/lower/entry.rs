@@ -12,11 +12,11 @@ use crate::{
     syntax::{
         ast::{
             AstAttribute, AstBarePath, AstBlock, AstExpr, AstExprField, AstExprKind, AstFnDef,
-            AstImplLikeMember, AstItem, AstItemEnum, AstItemFn, AstItemImpl,
-            AstItemModuleContents, AstItemStruct, AstItemTrait, AstItemTypeAlias, AstMatchArm,
-            AstPathPart, AstPathPartKind, AstPathPartKw, AstRangeExpr, AstReturnTy, AstStmtKind,
-            AstStructKind, AstStructRest, AstTraitClauseList, AstTreePath, AstTreePathKind, AstTy,
-            AstVisibility, AstVisibilityKind, Ident,
+            AstImplLikeMember, AstItem, AstItemEnum, AstItemFn, AstItemImpl, AstItemModuleContents,
+            AstItemStruct, AstItemTrait, AstItemTypeAlias, AstMatchArm, AstPathPart,
+            AstPathPartKind, AstPathPartKw, AstRangeExpr, AstReturnTy, AstStmtKind, AstStructKind,
+            AstStructRest, AstTraitClauseList, AstTreePath, AstTreePathKind, AstTy, AstVisibility,
+            AstVisibilityKind, Ident,
         },
         defs::{Crate, EnumVariantItem, Item, ItemKind, ModuleItem, Visibility},
         func::{FnArg, FnDef, FnDefOwner, FnItem, HirLabelledBlock, HirLocal, LocalNameSymbol},
@@ -1297,7 +1297,7 @@ impl IntraItemLowerCtxt<'_, '_> {
 
     pub fn lower_impl<'ast>(
         mut self,
-        item: Obj<ImplItem>,
+        item: ImplId,
         ast: &AstItemImpl,
         generic_clause_lists: Vec<Option<&'ast AstTraitClauseList>>,
         method_defs: Vec<FnDefLowerTask<'ast>>,

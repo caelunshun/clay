@@ -2,14 +2,13 @@ use crate::{
     base::Symbol,
     semantic::infer::ClauseCx,
     syntax::{
-        defs::Item,
+        defs::{AdtCtor, DefId, DefIdPathExt, DefIdWrapper, GenericOwnerExt},
         types::{
-            AdtCtor, AdtCtorOwner, AdtInstance, DebruijnMap, FloatKind, FnInstance, FnOwner,
-            HrtbBinder, HrtbDebruijn, HrtbDebruijnDef, HrtbProjection, InferReVar, InferTyVar,
-            InferTyVarSourceInfo, IntKind, Re, SimpleTyKind, SimpleTySet, TraitClause,
-            TraitClauseList, TraitParam, TraitSpec, Ty, TyKind, TyOrRe, TyOrReList, UniversalReVar,
-            UniversalReVarSourceInfo, UniversalTy, UniversalTyProj, UniversalTyProjInner,
-            UniversalTyRoot, UniversalTyRootSourceInfo,
+            AdtInstance, DebruijnMap, FloatKind, FnInstance, FnOwner, HrtbBinder, HrtbDebruijn,
+            HrtbDebruijnDef, HrtbProjection, InferReVar, InferTyVar, InferTyVarSourceInfo, IntKind,
+            Re, SimpleTyKind, SimpleTySet, TraitClause, TraitClauseList, TraitParam, TraitSpec, Ty,
+            TyKind, TyOrRe, TyOrReList, UniversalReVar, UniversalReVarSourceInfo, UniversalTy,
+            UniversalTyProj, UniversalTyProjInner, UniversalTyRoot, UniversalTyRootSourceInfo,
         },
     },
     utils::{
@@ -190,7 +189,7 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, Ty> {
                     "<{} as {}>::{}",
                     self.cx.wrap(target),
                     self.cx.wrap(spec),
-                    spec.def.r(s).generics.r(s).defs[assoc_idx as usize]
+                    spec.def.generics(s).r(s).defs[assoc_idx as usize]
                         .ident(s)
                         .text(),
                 )
@@ -225,9 +224,8 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, SimpleTyKind> {
 
 impl fmt::Display for ClausePrettyFmt<'_, '_, AdtInstance> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let s = self.cx.session();
         let AdtInstance { def, params } = self.value;
-        f.write_str(&fmt_simple_ctor(self.cx, def.r(s).item, params))
+        f.write_str(&fmt_simple_ctor(self.cx, def.as_def_id(), params))
     }
 }
 
@@ -321,20 +319,20 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, TraitSpec> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let s = self.cx.session();
         let TraitSpec { def, params } = self.value;
-        self.cx.wrap(def.r(s).item).fmt(f)?;
+        self.cx.wrap(def.as_def_id()).fmt(f)?;
         let generics = format_list(
             params
                 .r(s)
                 .iter()
                 .enumerate()
                 .filter_map(|(def_idx, para)| {
-                    if def_idx < *def.r(s).regular_generic_count as usize {
+                    if def_idx < def.regular_generic_count(s) {
                         let TraitParam::Equals(para) = *para else {
                             unreachable!()
                         };
                         return Some(self.cx.wrap(para).to_string());
                     }
-                    let name = def.r(s).generics.r(s).defs[def_idx].ident(s).text();
+                    let name = def.generics(s).r(s).defs[def_idx].ident(s).text();
                     match para {
                         TraitParam::Equals(para) => {
                             Some(format!("{name} = {}", self.cx.wrap(para)))
@@ -357,10 +355,10 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, TraitSpec> {
     }
 }
 
-impl fmt::Display for ClausePrettyFmt<'_, '_, Obj<Item>> {
+impl fmt::Display for ClausePrettyFmt<'_, '_, DefId> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let s = self.cx.session();
-        f.write_str(self.value.r(s).path.text(s.db()))
+        f.write_str(self.value.path(s))
     }
 }
 
@@ -387,9 +385,7 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, InferTyVar> {
                             "<{} as {}>::{}",
                             self.cx.wrap(self_ty),
                             self.cx.wrap(spec),
-                            spec.def.r(s).generics.r(s).defs[idx as usize]
-                                .ident(s)
-                                .text(),
+                            spec.def.generics(s).r(s).defs[idx as usize].ident(s).text(),
                         )?;
                     }
                     InferTyVarSourceInfo::LateAssocElabPlaceholder
@@ -485,7 +481,7 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, UniversalTyProj> {
             "<{} as {}>::{}",
             self.cx.wrap(target),
             self.cx.wrap(as_spec),
-            as_spec.def.r(s).generics.r(s).defs[assoc_idx as usize]
+            as_spec.def.generics(s).r(s).defs[assoc_idx as usize]
                 .ident(s)
                 .text(),
         )
@@ -498,53 +494,27 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, FnInstance> {
         f.write_str("fn @ ")?;
         match self.value.r(s).owner {
             FnOwner::Item(def) => {
-                write!(f, "{}", self.cx.wrap(def.r(s).item))?;
+                write!(f, "{}", self.cx.wrap(def.as_def_id()))?;
             }
             FnOwner::Trait {
                 instance,
                 self_ty,
-                method_idx,
+                method,
             } => {
                 write!(
                     f,
                     "<{} as {}>::{}",
                     self.cx.wrap(self_ty),
                     self.cx.wrap(instance),
-                    instance.def.r(s).methods[method_idx as usize]
-                        .r(s)
-                        .name
-                        .text,
+                    method.name(s).text,
                 )?;
             }
-            FnOwner::Inherent {
-                self_ty,
-                block,
-                method_idx,
-            } => {
-                write!(
-                    f,
-                    "<{}>::{}",
-                    self.cx.wrap(self_ty),
-                    block.r(s).methods[method_idx as usize]
-                        .unwrap()
-                        .r(s)
-                        .name
-                        .text,
-                )?;
+            FnOwner::Inherent { self_ty, method } => {
+                write!(f, "<{}>::{}", self.cx.wrap(self_ty), method.name(s).text)?;
             }
-            FnOwner::AdtCtor(ctor) => match ctor.r(s).owner {
-                AdtCtorOwner::Struct(def) => {
-                    write!(f, "{}", self.cx.wrap(def.r(s).adt.r(s).item))?;
-                }
-                AdtCtorOwner::EnumVariant(def) => {
-                    write!(
-                        f,
-                        "{}::{}",
-                        self.cx.wrap(def.r(s).owner.r(s).adt.r(s).item),
-                        def.r(s).ident.text,
-                    )?;
-                }
-            },
+            FnOwner::AdtCtor(ctor) => {
+                ctor.r(s).owner.path(s, opts).fmt(f)?;
+            }
         }
         if let Some(early) = self.value.r(s).early_args
             && !early.r(s).is_empty()
@@ -561,7 +531,7 @@ impl fmt::Display for ClausePrettyFmt<'_, '_, FnInstance> {
     }
 }
 
-fn fmt_simple_ctor(cx: &ClausePrettyFmtCx, def: Obj<Item>, args: TyOrReList) -> String {
+fn fmt_simple_ctor(cx: &ClausePrettyFmtCx, def: DefId, args: TyOrReList) -> String {
     let s = cx.session();
 
     if args.r(s).is_empty() {
