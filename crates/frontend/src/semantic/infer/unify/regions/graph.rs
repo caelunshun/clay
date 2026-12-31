@@ -322,8 +322,8 @@ impl<'sess> RegionRelationGraph<'sess> {
                 f,
                 |node, f| match *node {
                     VizNode::Gc => f.write_str("'gc"),
-                    VizNode::Universal(var) => pretty.wrap(var).fmt(f),
-                    VizNode::Infer(var) => pretty.wrap(Re::InferVar(var)).fmt(f),
+                    VizNode::Universal(var) => pretty.universal_re(var).fmt(f),
+                    VizNode::Infer(var) => pretty.re(Re::InferVar(var)).fmt(f),
                     VizNode::Conjunction => f.write_str("^"),
                 },
                 |_edge, _f| Ok(()),

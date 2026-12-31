@@ -351,7 +351,7 @@ impl<'a, 'sess> SigExporter<'a, 'sess> {
                         "unexpected universal type `{}`",
                         self.ccx
                             .pretty(ClausePrettyFmtOpts::default())
-                            .wrap(universal)
+                            .universal_ty(universal)
                     )
                 }
             },

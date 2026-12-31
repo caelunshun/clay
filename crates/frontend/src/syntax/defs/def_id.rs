@@ -238,20 +238,28 @@ pub struct DefFromTypedError {
     pub expected: &'static str,
 }
 
-pub trait DefIdCastTarget: Handle + salsa::AsId {
+pub trait DefIdUpcastTarget: Handle + salsa::AsId {
+    fn upcast<T>(self) -> T
+    where
+        T: DefIdUpcastTarget,
+        Self: DefIdUpcast<T>,
+    {
+        Self::perform_upcast(self)
+    }
+}
+
+pub trait DefIdUpcast<T: DefIdUpcastTarget>: DefIdUpcastTarget {
+    fn perform_upcast(me: Self) -> T;
+}
+
+pub trait DefIdWrapper: DefIdUpcastTarget {
     fn try_from_typed(id: TypedDefId) -> Result<Self, DefFromTypedError>;
 
     #[track_caller]
     fn expect_from_typed(id: TypedDefId) -> Self {
         Self::try_from_typed(id).unwrap()
     }
-}
 
-pub trait DefIdUpcast<T: DefIdCastTarget>: DefIdWrapper {
-    fn perform_upcast(me: Self) -> T;
-}
-
-pub trait DefIdWrapper: DefIdCastTarget {
     fn try_new(s: &Session, id: DefId) -> Result<Self, DefFromTypedError> {
         Self::try_from_typed(TypedDefId::new(s, id))
     }
@@ -273,14 +281,6 @@ pub trait DefIdWrapper: DefIdCastTarget {
 
     fn expect_downcast<T: DefIdWrapper>(self) -> T {
         T::expect_from_typed(self.as_typed())
-    }
-
-    fn upcast<T>(self) -> T
-    where
-        T: DefIdWrapper,
-        Self: DefIdUpcast<T>,
-    {
-        Self::perform_upcast(self)
     }
 }
 
@@ -378,7 +378,9 @@ macro_rules! define_kinds {
                     }
                 }
 
-                impl DefIdCastTarget for [<$name Id>] {
+                impl DefIdUpcastTarget for [<$name Id>] {}
+
+                impl DefIdWrapper for [<$name Id>] {
                     fn try_from_typed(id: TypedDefId) -> Result<Self, DefFromTypedError> {
                         match id {
                             TypedDefId::$name(id) => Ok(id),
@@ -388,9 +390,7 @@ macro_rules! define_kinds {
                             }),
                         }
                     }
-                }
 
-                impl DefIdWrapper for [<$name Id>] {
                     fn as_typed(self) -> TypedDefId {
                         TypedDefId::$name(self)
                     }
@@ -425,19 +425,21 @@ define_kinds! {
     TypeAlias,
 }
 
-impl DefIdCastTarget for DefId {
-    fn try_from_typed(id: TypedDefId) -> Result<Self, DefFromTypedError> {
-        Ok(id.as_def_id())
+impl DefIdUpcastTarget for DefId {}
+
+impl DefIdUpcast<DefId> for DefId {
+    fn perform_upcast(me: Self) -> DefId {
+        me
     }
 }
 
 impl DefId {
-    pub fn try_cast<T: DefIdCastTarget>(self, s: &Session) -> Result<T, DefFromTypedError> {
+    pub fn try_cast<T: DefIdWrapper>(self, s: &Session) -> Result<T, DefFromTypedError> {
         T::try_from_typed(self.as_typed(s))
     }
 
     #[track_caller]
-    pub fn expect_cast<T: DefIdCastTarget>(self, s: &Session) -> T {
+    pub fn expect_cast<T: DefIdWrapper>(self, s: &Session) -> T {
         self.try_cast(s).unwrap()
     }
 }
@@ -447,12 +449,12 @@ impl TypedDefId {
         Self::from_parts(id.kind(s), id)
     }
 
-    pub fn try_cast<T: DefIdCastTarget>(self) -> Result<T, DefFromTypedError> {
+    pub fn try_cast<T: DefIdWrapper>(self) -> Result<T, DefFromTypedError> {
         T::try_from_typed(self)
     }
 
     #[track_caller]
-    pub fn expect_cast<T: DefIdCastTarget>(self) -> T {
+    pub fn expect_cast<T: DefIdWrapper>(self) -> T {
         self.try_cast().unwrap()
     }
 }
@@ -540,7 +542,9 @@ macro_rules! define_categories {
                     $($variant([<$variant Id>]),)*
                 }
 
-                impl DefIdCastTarget for [<$name Id>] {
+                impl DefIdUpcastTarget for [<$name Id>] {}
+
+                impl DefIdWrapper for [<$name Id>] {
                     fn try_from_typed(id: TypedDefId) -> Result<Self, DefFromTypedError> {
                         match id {
                             $(TypedDefId::$variant(id) => Ok(Self::$variant(id)),)*
@@ -550,9 +554,7 @@ macro_rules! define_categories {
                             }),
                         }
                     }
-                }
 
-                impl DefIdWrapper for [<$name Id>] {
                     fn as_typed(self) -> TypedDefId {
                         match self {
                             $(Self::$variant(id) => TypedDefId::$variant(id)),*

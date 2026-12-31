@@ -1,19 +1,16 @@
 use crate::{
     flags,
-    semantic::{
-        analysis::TyCtxt,
-        infer::{
-            AnyPromiseHandle, FloatingInferVar, GeneralOutlivesError, GeneralOutlivesErrorKind,
-            HrtbUniverse, ImplCache, InstantiatedTraitImplError, InstantiatedTraitImplErrorKind,
-            MultiPromise, MultiPromiseBuilder, NotCoveredError, ObligationNotReady,
-            ObligationTermination, Promise, PromiseHandle, PromiseMode, PromiseResolutionQueue,
-            ReAndReUnifyError, ReConstraintOrder, RePermissionFlags, TyAndSimpleTySetUnifyError,
-            TyAndTyRegionUnifyError, TyAndTyStructuralUnifyError, TyAndTyUnifyError,
-            TyAndTyUnifyErrorKind, UnifyCx, UnifyCxMode, UniversalElaboration,
-        },
+    semantic::infer::{
+        AnyPromiseHandle, FloatingInferVar, GeneralOutlivesError, GeneralOutlivesErrorKind,
+        HrtbUniverse, ImplCache, InstantiatedTraitImplError, InstantiatedTraitImplErrorKind,
+        MultiPromise, MultiPromiseBuilder, NotCoveredError, ObligationNotReady,
+        ObligationTermination, Promise, PromiseHandle, PromiseMode, PromiseResolutionQueue,
+        ReAndReUnifyError, ReConstraintOrder, RePermissionFlags, TyAndSimpleTySetUnifyError,
+        TyAndTyRegionUnifyError, TyAndTyStructuralUnifyError, TyAndTyUnifyError,
+        TyAndTyUnifyErrorKind, UnifyCx, UnifyCxMode, UniversalElaboration, impl_cache,
     },
     syntax::{
-        defs::LangItems,
+        defs::DefId,
         types::{
             InferTyVar, InferTyVarSourceInfo, Re, RelationMode, SimpleTySet, TraitClause,
             TraitClauseList, TraitParam, TraitSpec, Ty, TyKind, TyOrRe, TyOrReList, UniversalReVar,
@@ -145,8 +142,9 @@ impl ClauseFuel {
 /// WF-checking traits), you can immediately skip to region aware checking.
 #[derive(Clone)]
 pub struct ClauseCx<'sess> {
-    tcx: &'sess TyCtxt<'sess>,
     ucx: UnifyCx<'sess>,
+    scope: DefId,
+    impl_cache: &'sess ImplCache,
     pending_obligations: Vec<ClauseObligationState<'sess>>,
     promise_resolutions: PromiseResolutionQueue<'sess>,
     promise_mode: PromiseMode,
@@ -174,10 +172,11 @@ struct UniversalTyProjDescriptor {
 }
 
 impl<'sess> ClauseCx<'sess> {
-    pub fn new(tcx: &'sess TyCtxt<'sess>, mode: UnifyCxMode) -> Self {
+    pub fn new(s: &'sess Session, scope: DefId, mode: UnifyCxMode) -> Self {
         Self {
-            tcx,
-            ucx: UnifyCx::new(tcx.session(), mode),
+            ucx: UnifyCx::new(s, mode),
+            scope,
+            impl_cache: impl_cache(s, scope.krate(s.db())),
             pending_obligations: Vec::new(),
             promise_resolutions: PromiseResolutionQueue::default(),
             promise_mode: PromiseMode::RootContext,
@@ -187,16 +186,16 @@ impl<'sess> ClauseCx<'sess> {
         }
     }
 
-    pub fn tcx(&self) -> &'sess TyCtxt<'sess> {
-        self.tcx
-    }
-
     pub fn session(&self) -> &'sess Session {
         self.ucx.session()
     }
 
+    pub fn scope(&self) -> DefId {
+        self.scope
+    }
+
     pub fn impl_cache(&self) -> &'sess ImplCache {
-        self.tcx.impl_cache
+        self.impl_cache
     }
 
     pub fn lang_items(&self) -> &'sess LangItems {

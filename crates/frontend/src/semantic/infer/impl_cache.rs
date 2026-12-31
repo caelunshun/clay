@@ -17,7 +17,13 @@ use balsa::Session;
 use clay_core::FastHashMap;
 use derive_where::derive_where;
 use index_vec::{IndexVec, define_index_type};
+use salsa::Database;
 use std::slice;
+
+#[salsa::tracked(no_eq)]
+pub fn impl_cache(db: &dyn Database, krate: CrateId) -> ImplCache {
+    Session::acquire(db, |s| todo!())
+}
 
 // === ImplCache === //
 

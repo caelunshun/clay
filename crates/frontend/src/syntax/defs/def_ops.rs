@@ -16,11 +16,11 @@ pub trait DefIdPathExt: DefIdUpcast<DefId> {
         s: &Session,
         opts: PathFmtOpts<DefId>,
     ) -> fmt::Result {
-        FrozenModuleTree(s).path_into(f, opts, self.as_def_id())
+        FrozenModuleTree(s).path_into(f, opts, self.upcast())
     }
 
     fn path(self, s: &Session, opts: PathFmtOpts<DefId>) -> String {
-        FrozenModuleTree(s).path(opts, self.as_def_id())
+        FrozenModuleTree(s).path(opts, self.upcast())
     }
 
     fn verbose_path(self, s: &Session) -> String {
