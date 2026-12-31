@@ -1,41 +1,39 @@
 use crate::{
     flags,
-    semantic::analysis::{
-        TyCtxt,
-        borrowck::scopes::{MirScopedBuilder, RawMirScopedBuilder, TraitCache},
-    },
-    syntax::func::{
-        FnDef, MirBody, MirLocal, MirLocalIdx, MirPlace, MirPrettyFmt, MirRvalue, MirScopeIdx,
-        MirSourceInfo, ThirBody, ThirExpr, ThirLocal,
+    semantic::analysis::borrowck::scopes::{MirScopedBuilder, RawMirScopedBuilder, TraitCache},
+    syntax::{
+        defs::{FnId, fn_mir},
+        func::{
+            MirBody, MirLocal, MirLocalIdx, MirPlace, MirPrettyFmt, MirRvalue, MirScopeIdx,
+            MirSourceInfo, ThirBody, ThirExpr, ThirLocal,
+        },
     },
 };
-use balsa::{LateInit, Obj, Session};
+use balsa::{Obj, Session, split_query};
 use clay_core::FastHashMap;
+use salsa::Database;
 
-impl TyCtxt<'_> {
-    pub fn build_function_mir(&self, def: Obj<FnDef>) {
-        let s = self.session();
+split_query! {
+    impl fn_mir = fn(db: &dyn Database, def: FnId) -> Option<MirBody> {
+        Session::acquire(db, |s| {
+            let body = def.thir(s)?;
 
-        let Some(body) = &*def.r(s).thir_body else {
-            LateInit::init(&def.r(s).mir_body, None);
-            return;
-        };
+            let mut build_cx = MirFromThirCtx::new(s, def);
+            build_cx.lower_fn(body);
+            let body = build_cx.finish();
 
-        let mut build_cx = MirFromThirCtx::new(self, def);
-        build_cx.lower_fn(body);
-        let body = build_cx.finish();
+            if flags::should_print_mir_scopes() {
+                println!("{}", MirPrettyFmt::new(s, &body).flat_body());
+            }
 
-        if flags::should_print_mir_scopes() {
-            println!("{}", MirPrettyFmt::new(s, &body).flat_body());
-        }
-
-        LateInit::init(&def.r(s).mir_body, Some(body));
+            Some(body)
+        })
     }
 }
 
 pub struct MirFromThirCtx<'sess> {
-    pub tcx: &'sess TyCtxt<'sess>,
-    pub def: Obj<FnDef>,
+    pub session: &'sess Session,
+    pub def: FnId,
     pub raw_builder: RawMirScopedBuilder<'sess>,
     pub trait_cache: TraitCache<'sess>,
     pub labelled_scopes: FastHashMap<Obj<ThirExpr>, LabelledScope>,
@@ -65,26 +63,24 @@ pub struct LabelledScope {
 }
 
 impl<'sess> MirFromThirCtx<'sess> {
-    pub fn new(tcx: &'sess TyCtxt<'sess>, def: Obj<FnDef>) -> Self {
-        let s = tcx.session();
-
+    pub fn new(s: &'sess Session, def: FnId) -> Self {
         let mut this = Self {
-            tcx,
+            session: s,
             def,
             raw_builder: RawMirScopedBuilder::new(s),
-            trait_cache: TraitCache::new(tcx, def),
+            trait_cache: TraitCache::new(s, def),
             labelled_scopes: FastHashMap::default(),
             thir_locals: FastHashMap::default(),
         };
 
+        let def_sig = def.sig(s);
+
         let body = this.raw_builder.body_mut();
 
-        body.arg_count = def.r(s).args.r(s).len() as u32;
-        body.locals.push(MirLocal {
-            ty: *def.r(s).ret_ty,
-        });
+        body.arg_count = def_sig.inputs.len() as u32;
+        body.locals.push(MirLocal { ty: def_sig.output });
 
-        for arg in def.r(s).args.r(s) {
+        for arg in &def_sig.inputs {
             this.push_local(MirScopeIdx::ENTRY, MirLocal { ty: arg.ty });
         }
 
@@ -92,7 +88,7 @@ impl<'sess> MirFromThirCtx<'sess> {
     }
 
     pub fn session(&self) -> &'sess Session {
-        self.tcx.session()
+        self.session
     }
 
     pub fn lower_fn(&mut self, body: &ThirBody) {
@@ -102,9 +98,8 @@ impl<'sess> MirFromThirCtx<'sess> {
 
         for (idx, (hir_arg, thir_pat)) in self
             .def
-            .r(s)
-            .args
-            .r(s)
+            .sig(s)
+            .inputs
             .iter()
             .zip(body.arg_pats.iter())
             .enumerate()
@@ -130,6 +125,6 @@ impl<'sess> MirFromThirCtx<'sess> {
         let s = self.session();
 
         self.raw_builder
-            .finish(self.trait_cache.can_omit_drop(*self.def.r(s).ret_ty))
+            .finish(self.trait_cache.can_omit_drop(self.def.sig(s).output))
     }
 }

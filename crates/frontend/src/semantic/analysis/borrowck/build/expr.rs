@@ -5,12 +5,13 @@ use crate::{
     },
     syntax::{
         ast::{AstBinOpKind, AstBoolLit, AstLit},
+        defs::AdtCtorFieldIdx,
         func::{
             MirBinOpKind, MirLocal, MirLocalIdx, MirOperand, MirPlace, MirPlaceElem, MirRvalue,
             MirScopeIdx, MirSourceInfo, MirUnOpKind, ResolvedFieldIdx, ThirBlock,
             ThirBlockTrailing, ThirExpr, ThirExprKind, ThirStmt,
         },
-        types::{AdtCtorFieldIdx, SigTy},
+        types::SigTy,
     },
     utils::salsa::ListIntern,
 };

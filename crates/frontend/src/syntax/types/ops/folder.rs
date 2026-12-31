@@ -1,6 +1,6 @@
 use crate::{
     syntax::types::{
-        AdtInstance, FnInstance, FnInstanceInner, FnIdOwner, HrtbBinder, HrtbDebruijnDef,
+        AdtInstance, FnInstance, FnInstanceInner, FnOwner, HrtbBinder, HrtbDebruijnDef,
         HrtbDebruijnDefList, HrtbProjection, Re, TraitClause, TraitClauseList, TraitInstance,
         TraitParam, TraitParamList, TraitSpec, Ty, TyKind, TyList, TyOrRe, TyOrReList, UniversalTy,
         UniversalTyProj, UniversalTyProjInner,
@@ -99,7 +99,7 @@ pub trait TyFolder<'sess> {
         self.super_fallible(instance)
     }
 
-    fn fold_fn_owner(&mut self, owner: FnIdOwner) -> Result<FnIdOwner, Self::Error> {
+    fn fold_fn_owner(&mut self, owner: FnOwner) -> Result<FnOwner, Self::Error> {
         self.super_fallible(owner)
     }
 
@@ -381,7 +381,7 @@ impl TyFoldable for FnInstance {
     }
 }
 
-impl TyFoldable for FnIdOwner {
+impl TyFoldable for FnOwner {
     fn fold_raw<'sess, F>(me: Self, folder: &mut F) -> Result<Self, F::Error>
     where
         F: ?Sized + TyFolder<'sess>,
@@ -394,26 +394,21 @@ impl TyFoldable for FnIdOwner {
         F: ?Sized + TyFolder<'sess>,
     {
         match me {
-            FnIdOwner::Item(def) => Ok(FnIdOwner::Item(def)),
-            FnIdOwner::Trait {
+            FnOwner::Item(def) => Ok(FnOwner::Item(def)),
+            FnOwner::Trait {
                 instance,
                 self_ty,
-                method_idx,
-            } => Ok(FnIdOwner::Trait {
+                method,
+            } => Ok(FnOwner::Trait {
                 instance: folder.fold_fallible(instance)?,
                 self_ty: folder.fold_fallible(self_ty)?,
-                method_idx,
+                method,
             }),
-            FnIdOwner::Inherent {
-                self_ty,
-                block,
-                method_idx,
-            } => Ok(FnIdOwner::Inherent {
+            FnOwner::Inherent { self_ty, method } => Ok(FnOwner::Inherent {
                 self_ty: folder.fold_fallible(self_ty)?,
-                block,
-                method_idx,
+                method,
             }),
-            FnIdOwner::AdtCtor(ctor) => Ok(FnIdOwner::AdtCtor(ctor)),
+            FnOwner::AdtCtor(ctor) => Ok(FnOwner::AdtCtor(ctor)),
         }
     }
 }

@@ -2,18 +2,14 @@ use crate::{
     base::{Diag, anon_delay_bug},
     flags,
     semantic::{
-        analysis::{
-            TyCtxt,
-            borrowck::check::{
-                analysis::{LivenessAnalysis, OccupancyAnalysis, OccupancyAnalysisMode},
-                dataflow::{
-                    BackwardsDataflowAnalysis, DataflowScratch, DataflowView,
-                    ForwardsDataflowAnalysis as _,
-                },
-                places::{
-                    AtomicPlaceIdx, PlaceNumbering, PlaceSet, is_place_direct,
-                    number_places_in_body,
-                },
+        analysis::borrowck::check::{
+            analysis::{LivenessAnalysis, OccupancyAnalysis, OccupancyAnalysisMode},
+            dataflow::{
+                BackwardsDataflowAnalysis, DataflowScratch, DataflowView,
+                ForwardsDataflowAnalysis as _,
+            },
+            places::{
+                AtomicPlaceIdx, PlaceNumbering, PlaceSet, is_place_direct, number_places_in_body,
             },
         },
         infer::{
@@ -22,8 +18,9 @@ use crate::{
         },
     },
     syntax::{
+        defs::{DefIdWrapper, FnId, GenericOwnerExt, fn_borrowck},
         func::{
-            FnDef, MirBlockIdx, MirBody, MirBodyDirection, MirLocalIdx, MirLocationAfter, MirPlace,
+            MirBlockIdx, MirBody, MirBodyDirection, MirLocalIdx, MirLocationAfter, MirPlace,
             MirPlaceElem, MirPlaceMention, MirPlaceMentionKind, MirPrettyFmt, MirPrettyFmtHooks,
             MirRvalue, MirSourceInfo, MirStmtIdx, MirStmtKind, MirStraightBinOpKind,
             MirStraightUnOpKind, MirTerminatorKind, ResolvedFieldIdx, TraverseMentions,
@@ -38,352 +35,354 @@ use crate::{
         salsa::{ListIntern as _, ListInternExt, ValueIntern as _, ValueInternExt as _},
     },
 };
-use balsa::{Obj, Session};
+use balsa::{Session, split_query};
 use index_vec::IndexVec;
+use salsa::Database;
 use std::{cell::RefCell, fmt};
 
 // TODO: deduplicate diagnostics for local WF errors
 // TODO: region-aware copy checks
 // TODO: mutability analysis
-impl TyCtxt<'_> {
-    pub fn run_borrow_check(&self, def: Obj<FnDef>) {
-        let s = self.session();
+split_query! {
+    impl fn_borrowck = fn(db: &dyn Database, def: FnId) {
+        Session::acquire(db, |s| borrowck(s, def))
+    }
+}
 
-        let Some(body) = &*def.r(s).mir_body else {
-            return;
-        };
+fn borrowck(s: &Session, def: FnId) {
+    let Some(body) = def.mir(s) else {
+        return;
+    };
 
-        // Analyze dataflow facts about body
-        let place_numbering = number_places_in_body(s, body);
+    // Analyze dataflow facts about body
+    let place_numbering = number_places_in_body(s, body);
 
-        let mut liveness_scratch = DataflowScratch::default();
-        let mut liveness_analysis = LivenessAnalysis {
-            session: s,
-            body,
-            place_numbering: &place_numbering,
-        };
+    let mut liveness_scratch = DataflowScratch::default();
+    let mut liveness_analysis = LivenessAnalysis {
+        session: s,
+        body,
+        place_numbering: &place_numbering,
+    };
 
-        liveness_analysis.run(&mut liveness_scratch);
+    liveness_analysis.run(&mut liveness_scratch);
 
-        let mut liveness_iter =
-            DataflowView::new_backwards(&mut liveness_analysis, &mut liveness_scratch);
+    let mut liveness_iter =
+        DataflowView::new_backwards(&mut liveness_analysis, &mut liveness_scratch);
 
-        let mut occupancy_scratch = DataflowScratch::default();
-        let mut occupancy_analysis = OccupancyAnalysis {
-            session: s,
-            body,
-            place_numbering: &place_numbering,
-            mode: OccupancyAnalysisMode::May,
-        };
+    let mut occupancy_scratch = DataflowScratch::default();
+    let mut occupancy_analysis = OccupancyAnalysis {
+        session: s,
+        body,
+        place_numbering: &place_numbering,
+        mode: OccupancyAnalysisMode::May,
+    };
 
-        occupancy_analysis.run(&mut occupancy_scratch);
+    occupancy_analysis.run(&mut occupancy_scratch);
 
-        let mut occupancy_iter =
-            DataflowView::new_forwards(&mut occupancy_analysis, &mut occupancy_scratch);
+    let mut occupancy_iter =
+        DataflowView::new_forwards(&mut occupancy_analysis, &mut occupancy_scratch);
 
-        // Check ownership
-        fn process_mentions(
-            s: &Session,
-            mut state: PlaceSet,
-            place_numbering: &PlaceNumbering,
-            mentions: &[MirPlaceMention],
-            src_info: impl fmt::Display,
-        ) {
-            for mention in mentions {
-                if !is_place_direct(s, mention.place) {
-                    continue;
-                }
+    // Check ownership
+    fn process_mentions(
+        s: &Session,
+        mut state: PlaceSet,
+        place_numbering: &PlaceNumbering,
+        mentions: &[MirPlaceMention],
+        src_info: impl fmt::Display,
+    ) {
+        for mention in mentions {
+            if !is_place_direct(s, mention.place) {
+                continue;
+            }
 
-                if mention.kind.intersects(MirPlaceMentionKind::OCCUPANCY_ADD) {
-                    state.add_place(s, place_numbering, mention.place);
-                }
+            if mention.kind.intersects(MirPlaceMentionKind::OCCUPANCY_ADD) {
+                state.add_place(s, place_numbering, mention.place);
+            }
 
-                if mention
-                    .kind
-                    .intersects(MirPlaceMentionKind::OCCUPANCY_ACCESS)
-                    && !state.has_place(s, place_numbering, mention.place)
-                {
-                    Diag::anon_err(format_args!("value moved or never initialized! {src_info}"))
-                        .emit();
-                }
+            if mention
+                .kind
+                .intersects(MirPlaceMentionKind::OCCUPANCY_ACCESS)
+                && !state.has_place(s, place_numbering, mention.place)
+            {
+                Diag::anon_err(format_args!("value moved or never initialized! {src_info}")).emit();
+            }
 
-                if mention.kind.intersects(MirPlaceMentionKind::OCCUPANCY_DEAD) {
-                    state.remove_place(s, place_numbering, mention.place);
-                }
+            if mention.kind.intersects(MirPlaceMentionKind::OCCUPANCY_DEAD) {
+                state.remove_place(s, place_numbering, mention.place);
+            }
+        }
+    }
+
+    let fmt_cx = MirPrettyFmt::new(s, body);
+
+    if flags::should_print_mir_dataflow() {
+        pub struct FmtHooks<'r, 'a> {
+            liveness_iter: RefCell<&'r mut DataflowView<'a, PlaceSet>>,
+            occupancy_iter: RefCell<&'r mut DataflowView<'a, PlaceSet>>,
+            place_numbering: &'r PlaceNumbering,
+        }
+
+        impl FmtHooks<'_, '_> {
+            fn print_at(
+                &self,
+                cx: &MirPrettyFmt<'_>,
+                f: &mut fmt::Formatter,
+                place: MirLocationAfter,
+            ) -> fmt::Result {
+                writeln!(
+                    f,
+                    "// live: {}; occupied: {}",
+                    self.liveness_iter
+                        .borrow_mut()
+                        .natural_after(place)
+                        .pretty(cx, self.place_numbering),
+                    self.occupancy_iter
+                        .borrow_mut()
+                        .natural_after(place)
+                        .pretty(cx, self.place_numbering)
+                )
             }
         }
 
-        let fmt_cx = MirPrettyFmt::new(s, body);
-
-        if flags::should_print_mir_dataflow() {
-            pub struct FmtHooks<'r, 'a> {
-                liveness_iter: RefCell<&'r mut DataflowView<'a, PlaceSet>>,
-                occupancy_iter: RefCell<&'r mut DataflowView<'a, PlaceSet>>,
-                place_numbering: &'r PlaceNumbering,
+        impl<'r, 'a> MirPrettyFmtHooks for FmtHooks<'r, 'a> {
+            fn start_of_block(
+                &self,
+                cx: &MirPrettyFmt<'_>,
+                f: &mut fmt::Formatter<'_>,
+                block: MirBlockIdx,
+            ) -> fmt::Result {
+                self.print_at(cx, f, MirLocationAfter::BlockStart(block))
             }
 
-            impl FmtHooks<'_, '_> {
-                fn print_at(
-                    &self,
-                    cx: &MirPrettyFmt<'_>,
-                    f: &mut fmt::Formatter,
-                    place: MirLocationAfter,
-                ) -> fmt::Result {
-                    writeln!(
-                        f,
-                        "// live: {}; occupied: {}",
-                        self.liveness_iter
-                            .borrow_mut()
-                            .natural_after(place)
-                            .pretty(cx, self.place_numbering),
-                        self.occupancy_iter
-                            .borrow_mut()
-                            .natural_after(place)
-                            .pretty(cx, self.place_numbering)
-                    )
-                }
+            fn after_stmt(
+                &self,
+                cx: &MirPrettyFmt<'_>,
+                f: &mut fmt::Formatter<'_>,
+                stmt: MirStmtIdx,
+            ) -> fmt::Result {
+                self.print_at(cx, f, MirLocationAfter::Stmt(stmt))
             }
+        }
 
-            impl<'r, 'a> MirPrettyFmtHooks for FmtHooks<'r, 'a> {
-                fn start_of_block(
-                    &self,
-                    cx: &MirPrettyFmt<'_>,
-                    f: &mut fmt::Formatter<'_>,
-                    block: MirBlockIdx,
-                ) -> fmt::Result {
-                    self.print_at(cx, f, MirLocationAfter::BlockStart(block))
-                }
+        println!(
+            "{}",
+            fmt_cx
+                .with_hooks(&FmtHooks {
+                    liveness_iter: RefCell::new(&mut liveness_iter),
+                    occupancy_iter: RefCell::new(&mut occupancy_iter),
+                    place_numbering: &place_numbering,
+                })
+                .flat_body()
+        );
+    }
 
-                fn after_stmt(
-                    &self,
-                    cx: &MirPrettyFmt<'_>,
-                    f: &mut fmt::Formatter<'_>,
-                    stmt: MirStmtIdx,
-                ) -> fmt::Result {
-                    self.print_at(cx, f, MirLocationAfter::Stmt(stmt))
-                }
-            }
-
-            println!(
-                "{}",
-                fmt_cx
-                    .with_hooks(&FmtHooks {
-                        liveness_iter: RefCell::new(&mut liveness_iter),
-                        occupancy_iter: RefCell::new(&mut occupancy_iter),
-                        place_numbering: &place_numbering,
-                    })
-                    .flat_body()
+    for block in body.blocks() {
+        for stmt in block.stmts(MirBodyDirection::Forwards) {
+            process_mentions(
+                s,
+                occupancy_iter.trans_before(stmt.stmt).clone(),
+                &place_numbering,
+                &stmt.kind().mentions(s),
+                fmt_cx.plain_stmt(stmt.stmt()),
             );
+        }
+
+        process_mentions(
+            s,
+            occupancy_iter.trans_before_end(block.block).clone(),
+            &place_numbering,
+            &block.terminator_kind().mentions(s),
+            fmt_cx.plain_terminator(block.terminator()),
+        );
+    }
+
+    // Check regions
+    let mut ccx = ClauseCx::new(s, def.as_def_id(), UnifyCxMode::RegionAware);
+    let env = ccx.universal_env_for_fn_def(def);
+    // TODO: add dyn-site universals to environment
+
+    let shortest_sig_universal = ccx.fresh_re_infer();
+
+    let atomic_place_universals = place_numbering
+        .bit_to_atomic_place
+        .iter()
+        .map(|&place| ccx.fresh_re_universal(UniversalReVarSourceInfo::MirPlace(place)))
+        .collect::<IndexVec<AtomicPlaceIdx, Re>>();
+
+    let imported_locals = body
+        .locals
+        .iter()
+        .map(|&local| ccx.import_here(&env, local.ty))
+        .collect::<IndexVec<MirLocalIdx, Ty>>();
+
+    for &var in env.generics.iter().flat_map(|v| v.substs.r(s)) {
+        match var {
+            TyOrRe::Re(var) => {
+                ccx.permit_outlives(
+                    RelationMode::LhsOntoRhs,
+                    RePermissionFlags::empty(),
+                    var,
+                    shortest_sig_universal,
+                );
+            }
+            TyOrRe::Ty(ty) => {
+                ccx.permit_outlives(
+                    RelationMode::LhsOntoRhs,
+                    RePermissionFlags::empty(),
+                    ty,
+                    shortest_sig_universal,
+                );
+            }
+        }
+    }
+
+    // TODO: make this not `O(n^2)`.
+    for rhs in place_numbering.bit_to_atomic_place.indices() {
+        // All locals live shorter than our signature universals
+        ccx.permit_re_and_re(
+            RelationMode::LhsOntoRhs,
+            RePermissionFlags::empty(),
+            [shortest_sig_universal],
+            [atomic_place_universals[rhs]],
+        );
+
+        // Determine which other *locals* the `rhs` can outlive.
+        //
+        // `lhs` is allowed to outlive `rhs` if, for every instruction, `live(rhs)` implies
+        // `occupied(lhs)`. In other words, a local is allowed to outlive another one if, whenever
+        // the `rhs` local is in use, `lhs` can be referred to.
+        //
+        // Here is a pair of examples to help demonstrate this idea.
+        //
+        // This program is accepted:
+        //
+        // ```
+        // // occupied: {}, live: {}
+        // let mut a = Vec::<i32>::new();
+        // // occupied: {a}, live: {a}
+        // let mut b: &'_ mut Vec<i32> = &mut a;
+        // // occupied: {a, b}, live: {a, b}
+        // b.clear();
+        // // occupied: {a, b}, live: {a}
+        // drop(a);
+        // // occupied: {b}, live: {}
+        // a = Vec::<i32>::new();
+        // // occupied: {a, b}, live: {a}
+        // b = &mut a;
+        // // occupied: {a, b}, live: {b}
+        // b.clear();
+        // // occupied: {a, b}, live: {}
+        //
+        // // 'a can outlive 'b iff, for all instructions, live(b) implies occupied(a)
+        // // This is satisfied by this code so it compiles!
+        // ```
+        //
+        // ...while this program is rejected:
+        //
+        // ```
+        // // occupied: {}, live: {}
+        // let mut a = Vec::<i32>::new();
+        // // occupied: {a}, live: {a}
+        // let mut b: &'_ mut Vec<i32> = &mut a;
+        // // occupied: {a, b}, live: {a, b}
+        // b.clear();
+        // // occupied: {a, b}, live: {a, b}
+        // drop(a);
+        // // occupied: {b}, live: {b}
+        // a = Vec::<i32>::new();
+        // // occupied: {a, b}, live: {a, b}
+        // b.clear();
+        // // occupied: {a, b}, live: {a, b}
+        // b = &mut a;
+        // // occupied: {a, b}, live: {b}
+        // b.clear();
+        // // occupied: {a, b}, live: {}
+        //
+        // // 'a can outlive 'b iff, for all instructions, live(b) implies occupied(a)
+        // // This is broken by...
+        // //
+        // // ```
+        // // drop(a);
+        // // // occupied: {b}, live: {b}
+        // // ```
+        // //
+        // // ...so the code fails to compile!
+        // ```
+        let mut outlive_mask = PlaceSet::default();
+        outlive_mask.fill(&place_numbering);
+
+        fn refine_outlive_mask(
+            mask: &mut PlaceSet,
+            rhs: AtomicPlaceIdx,
+            liveness: &PlaceSet,
+            occupancy: &PlaceSet,
+        ) {
+            if !liveness.has_one(rhs) {
+                return;
+            }
+
+            mask.intersect(occupancy);
         }
 
         for block in body.blocks() {
+            refine_outlive_mask(
+                &mut outlive_mask,
+                rhs,
+                liveness_iter.natural_after(MirLocationAfter::BlockStart(block.block)),
+                occupancy_iter.natural_after(MirLocationAfter::BlockStart(block.block)),
+            );
+
             for stmt in block.stmts(MirBodyDirection::Forwards) {
-                process_mentions(
-                    s,
-                    occupancy_iter.trans_before(stmt.stmt).clone(),
-                    &place_numbering,
-                    &stmt.kind().mentions(s),
-                    fmt_cx.plain_stmt(stmt.stmt()),
-                );
-            }
-
-            process_mentions(
-                s,
-                occupancy_iter.trans_before_end(block.block).clone(),
-                &place_numbering,
-                &block.terminator_kind().mentions(s),
-                fmt_cx.plain_terminator(block.terminator()),
-            );
-        }
-
-        // Check regions
-        let mut ccx = ClauseCx::new(self, UnifyCxMode::RegionAware);
-        let env = ccx.universal_env_for_fn_def(def);
-        // TODO: add dyn-site universals to environment
-
-        let shortest_sig_universal = ccx.fresh_re_infer();
-
-        let atomic_place_universals = place_numbering
-            .bit_to_atomic_place
-            .iter()
-            .map(|&place| ccx.fresh_re_universal(UniversalReVarSourceInfo::MirPlace(place)))
-            .collect::<IndexVec<AtomicPlaceIdx, Re>>();
-
-        let imported_locals = body
-            .locals
-            .iter()
-            .map(|&local| ccx.import_here(&env, local.ty))
-            .collect::<IndexVec<MirLocalIdx, Ty>>();
-
-        for &var in env.generics.iter().flat_map(|v| v.substs.r(s)) {
-            match var {
-                TyOrRe::Re(var) => {
-                    ccx.permit_outlives(
-                        RelationMode::LhsOntoRhs,
-                        RePermissionFlags::empty(),
-                        var,
-                        shortest_sig_universal,
-                    );
-                }
-                TyOrRe::Ty(ty) => {
-                    ccx.permit_outlives(
-                        RelationMode::LhsOntoRhs,
-                        RePermissionFlags::empty(),
-                        ty,
-                        shortest_sig_universal,
-                    );
-                }
-            }
-        }
-
-        // TODO: make this not `O(n^2)`.
-        for rhs in place_numbering.bit_to_atomic_place.indices() {
-            // All locals live shorter than our signature universals
-            ccx.permit_re_and_re(
-                RelationMode::LhsOntoRhs,
-                RePermissionFlags::empty(),
-                [shortest_sig_universal],
-                [atomic_place_universals[rhs]],
-            );
-
-            // Determine which other *locals* the `rhs` can outlive.
-            //
-            // `lhs` is allowed to outlive `rhs` if, for every instruction, `live(rhs)` implies
-            // `occupied(lhs)`. In other words, a local is allowed to outlive another one if, whenever
-            // the `rhs` local is in use, `lhs` can be referred to.
-            //
-            // Here is a pair of examples to help demonstrate this idea.
-            //
-            // This program is accepted:
-            //
-            // ```
-            // // occupied: {}, live: {}
-            // let mut a = Vec::<i32>::new();
-            // // occupied: {a}, live: {a}
-            // let mut b: &'_ mut Vec<i32> = &mut a;
-            // // occupied: {a, b}, live: {a, b}
-            // b.clear();
-            // // occupied: {a, b}, live: {a}
-            // drop(a);
-            // // occupied: {b}, live: {}
-            // a = Vec::<i32>::new();
-            // // occupied: {a, b}, live: {a}
-            // b = &mut a;
-            // // occupied: {a, b}, live: {b}
-            // b.clear();
-            // // occupied: {a, b}, live: {}
-            //
-            // // 'a can outlive 'b iff, for all instructions, live(b) implies occupied(a)
-            // // This is satisfied by this code so it compiles!
-            // ```
-            //
-            // ...while this program is rejected:
-            //
-            // ```
-            // // occupied: {}, live: {}
-            // let mut a = Vec::<i32>::new();
-            // // occupied: {a}, live: {a}
-            // let mut b: &'_ mut Vec<i32> = &mut a;
-            // // occupied: {a, b}, live: {a, b}
-            // b.clear();
-            // // occupied: {a, b}, live: {a, b}
-            // drop(a);
-            // // occupied: {b}, live: {b}
-            // a = Vec::<i32>::new();
-            // // occupied: {a, b}, live: {a, b}
-            // b.clear();
-            // // occupied: {a, b}, live: {a, b}
-            // b = &mut a;
-            // // occupied: {a, b}, live: {b}
-            // b.clear();
-            // // occupied: {a, b}, live: {}
-            //
-            // // 'a can outlive 'b iff, for all instructions, live(b) implies occupied(a)
-            // // This is broken by...
-            // //
-            // // ```
-            // // drop(a);
-            // // // occupied: {b}, live: {b}
-            // // ```
-            // //
-            // // ...so the code fails to compile!
-            // ```
-            let mut outlive_mask = PlaceSet::default();
-            outlive_mask.fill(&place_numbering);
-
-            fn refine_outlive_mask(
-                mask: &mut PlaceSet,
-                rhs: AtomicPlaceIdx,
-                liveness: &PlaceSet,
-                occupancy: &PlaceSet,
-            ) {
-                if !liveness.has_one(rhs) {
-                    return;
-                }
-
-                mask.intersect(occupancy);
-            }
-
-            for block in body.blocks() {
                 refine_outlive_mask(
                     &mut outlive_mask,
                     rhs,
-                    liveness_iter.natural_after(MirLocationAfter::BlockStart(block.block)),
-                    occupancy_iter.natural_after(MirLocationAfter::BlockStart(block.block)),
-                );
-
-                for stmt in block.stmts(MirBodyDirection::Forwards) {
-                    refine_outlive_mask(
-                        &mut outlive_mask,
-                        rhs,
-                        // TODO: use better dataflow cache access patterns
-                        liveness_iter.natural_after(MirLocationAfter::Stmt(stmt.stmt)),
-                        occupancy_iter.natural_after(MirLocationAfter::Stmt(stmt.stmt)),
-                    );
-                }
-            }
-
-            for lhs in outlive_mask.iter() {
-                ccx.permit_re_and_re(
-                    RelationMode::LhsOntoRhs,
-                    RePermissionFlags::empty(),
-                    [atomic_place_universals[lhs]],
-                    [atomic_place_universals[rhs]],
+                    // TODO: use better dataflow cache access patterns
+                    liveness_iter.natural_after(MirLocationAfter::Stmt(stmt.stmt)),
+                    occupancy_iter.natural_after(MirLocationAfter::Stmt(stmt.stmt)),
                 );
             }
         }
 
-        let mut re_cx = RegionTyCheckCx {
-            ccx: &mut ccx,
-            place_numbering: &place_numbering,
-            env,
-            atomic_place_universals: &atomic_place_universals,
-            imported_locals: &imported_locals,
-            body,
-        };
-
-        // FIXME: more fine-grained
-        for (local_idx, local_ty) in body.locals.indices().zip(&imported_locals) {
-            for atomic in place_numbering
-                .lookup_range(s, MirPlace::new_root(s, local_idx))
-                .iter_newtyped()
-            {
-                re_cx
-                    .ccx
-                    .oblige_outlives(
-                        RelationMode::LhsOntoRhs,
-                        *local_ty,
-                        atomic_place_universals[atomic],
-                    )
-                    .map(move |_ccx, error| MirSpannedError(MirSourceInfo::Local(local_idx), error))
-                    .report_loud();
-            }
+        for lhs in outlive_mask.iter() {
+            ccx.permit_re_and_re(
+                RelationMode::LhsOntoRhs,
+                RePermissionFlags::empty(),
+                [atomic_place_universals[lhs]],
+                [atomic_place_universals[rhs]],
+            );
         }
-
-        re_cx.check_body();
-
-        ccx.verify();
     }
+
+    let mut re_cx = RegionTyCheckCx {
+        ccx: &mut ccx,
+        place_numbering: &place_numbering,
+        env,
+        atomic_place_universals: &atomic_place_universals,
+        imported_locals: &imported_locals,
+        body,
+    };
+
+    // FIXME: more fine-grained
+    for (local_idx, local_ty) in body.locals.indices().zip(&imported_locals) {
+        for atomic in place_numbering
+            .lookup_range(s, MirPlace::new_root(s, local_idx))
+            .iter_newtyped()
+        {
+            re_cx
+                .ccx
+                .oblige_outlives(
+                    RelationMode::LhsOntoRhs,
+                    *local_ty,
+                    atomic_place_universals[atomic],
+                )
+                .map(move |_ccx, error| MirSpannedError(MirSourceInfo::Local(local_idx), error))
+                .report_loud();
+        }
+    }
+
+    re_cx.check_body();
+
+    ccx.verify();
 }
 
 struct RegionTyCheckCx<'a, 'sess> {
@@ -513,7 +512,7 @@ impl<'a, 'sess> RegionTyCheckCx<'a, 'sess> {
 
                     let adt_env = ClauseImportEnv::new(
                         Some(ty),
-                        [GenericSubst::new(def.r(s).generics, params)],
+                        [GenericSubst::new(def.generics(s), params)],
                     );
 
                     let ty = *ctor.r(s).fields[*field_idx].ty;
@@ -551,7 +550,7 @@ impl<'a, 'sess> RegionTyCheckCx<'a, 'sess> {
                 assert_eq!(def, ctor.r(s).owner.item(s));
 
                 let adt_env =
-                    ClauseImportEnv::new(Some(lhs), [GenericSubst::new(def.r(s).generics, params)]);
+                    ClauseImportEnv::new(Some(lhs), [GenericSubst::new(def.generics(s), params)]);
 
                 for (field, operand) in ctor.r(s).fields.iter().zip(operands) {
                     let lhs = self.ccx.import_elsewhere(&adt_env, *field.ty);

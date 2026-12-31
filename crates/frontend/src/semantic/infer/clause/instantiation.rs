@@ -730,7 +730,7 @@ impl<'sess> ClauseCx<'sess> {
 
         let mut collector = MultiPromiseBuilder::new();
 
-        let def_sig = def.fn_sig(s);
+        let def_sig = def.sig(s);
 
         let output = InstantiatedFnSig {
             args: def_sig

@@ -1,86 +1,83 @@
 use crate::{
     semantic::{
-        analysis::{TyCtxt, typeck::infra::confirm::BodyCtxtConfirmState},
+        analysis::typeck::infra::confirm::BodyCtxtConfirmState,
         infer::{ClauseCx, ClauseImportEnv, HrtbUniverse, UnifyCxMode},
     },
     syntax::{
-        defs::{Item, LangItems},
-        func::{FnDef, HirLabelledBlock, HirLocal, ThirBody},
+        defs::{DefIdWrapper, FnId, fn_thir},
+        func::{HirLabelledBlock, HirLocal, ThirBody},
         types::{InferTyVarSourceInfo, Ty},
     },
 };
-use balsa::{LateInit, Obj, ObjBuilder, Session};
+use balsa::{Obj, ObjBuilder, Session, split_query};
 use clay_core::FastHashMap;
+use salsa::Database;
 
 // === Driver === //
 
-impl TyCtxt<'_> {
-    pub fn type_check_function(&self, def: Obj<FnDef>) {
-        let s = self.session();
+split_query! {
+    impl fn_thir = fn(db: &dyn Database, id: FnId) -> Option<ThirBody> {
+        Session::acquire(db, |s| type_check_function(s, id))
+    }
+}
 
-        // Setup a `ClauseCx` for signature validation.
-        {
-            let mut ccx = ClauseCx::new(self, UnifyCxMode::RegionAware);
-            let env_sig = ccx.universal_env_for_fn_def(def);
-
-            // WF-check the signature.
-            self.visit_generic_binder(&mut ccx, &env_sig, def.r(s).generics);
-
-            for arg in def.r(s).args.r(s) {
-                ccx.import_here(&env_sig, arg.ty);
-            }
-
-            ccx.import_here(&env_sig, *def.r(s).ret_ty);
-
-            ccx.verify();
-        }
-
-        // Check the body
-        let mut ccx = ClauseCx::new(self, UnifyCxMode::RegionBlind);
+fn type_check_function(s: &Session, def: FnId) -> Option<ThirBody> {
+    // Setup a `ClauseCx` for signature validation.
+    {
+        let mut ccx = ClauseCx::new(s, def.as_def_id(), UnifyCxMode::RegionAware);
         let env_sig = ccx.universal_env_for_fn_def(def);
 
-        let Some(body) = *def.r(s).hir_body else {
-            LateInit::init(&def.r(s).thir_body, None);
-            return;
-        };
-
-        let thir_builder = ObjBuilder::new(s, "THIR", 0);
-        let mut bcx = BodyCtxt::new(&mut ccx, def, &env_sig, &thir_builder);
+        // WF-check the signature.
+        self.visit_generic_binder(&mut ccx, &env_sig, def.r(s).generics);
 
         for arg in def.r(s).args.r(s) {
-            let env = bcx.import_env;
-            let ascription = bcx.ccx_mut().import_elsewhere(env, arg.ty);
-
-            bcx.check_pat_demand(arg.pat, ascription, None);
+            ccx.import_here(&env_sig, arg.ty);
         }
 
-        bcx.check_expr_demand(body, bcx.return_ty)
-            .ignore_divergence();
-
-        bcx.begin_confirmation();
-
-        let arg_pats = def
-            .r(s)
-            .args
-            .r(s)
-            .iter()
-            .map(|arg| bcx.confirm_thir_pat_outer(arg.pat))
-            .collect::<Vec<_>>();
-
-        let body = bcx.confirm_thir_expr_post(body);
-
-        LateInit::init(
-            &def.r(s).thir_body,
-            Some(ThirBody {
-                arg_pats,
-                expr: body,
-            }),
-        );
-
-        drop(bcx);
+        ccx.import_here(&env_sig, *def.r(s).ret_ty);
 
         ccx.verify();
     }
+
+    // Check the body
+    let mut ccx = ClauseCx::new(s, def.as_def_id(), UnifyCxMode::RegionBlind);
+    let env_sig = ccx.universal_env_for_fn_def(def);
+
+    let body = def.hir(s)?;
+
+    let thir_builder = ObjBuilder::new(s, "THIR", 0);
+    let mut bcx = BodyCtxt::new(&mut ccx, def, &env_sig, &thir_builder);
+
+    for arg in def.r(s).args.r(s) {
+        let env = bcx.import_env;
+        let ascription = bcx.ccx_mut().import_elsewhere(env, arg.ty);
+
+        bcx.check_pat_demand(arg.pat, ascription, None);
+    }
+
+    bcx.check_expr_demand(body, bcx.return_ty)
+        .ignore_divergence();
+
+    bcx.begin_confirmation();
+
+    let arg_pats = def
+        .r(s)
+        .args
+        .r(s)
+        .iter()
+        .map(|arg| bcx.confirm_thir_pat_outer(arg.pat))
+        .collect::<Vec<_>>();
+
+    let body = bcx.confirm_thir_expr_post(body);
+
+    drop(bcx);
+
+    ccx.verify();
+
+    Some(ThirBody {
+        arg_pats,
+        expr: body,
+    })
 }
 
 // === BodyCtxt === //

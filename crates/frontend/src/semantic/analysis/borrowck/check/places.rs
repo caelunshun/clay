@@ -1,10 +1,10 @@
 use crate::{
     syntax::{
+        defs::AdtCtorOwner,
         func::{
             MirBody, MirBodyDirection, MirPlace, MirPlaceElem, MirPrettyFmt, ResolvedFieldIdx,
             TraverseMentions,
         },
-        types::AdtCtorOwner,
     },
     utils::{
         format::DebugAsDisplay,
@@ -119,7 +119,7 @@ impl PlaceNumberingBuilder {
                             curr = self.ensure_child(
                                 curr,
                                 adt.r(s).idx.index(),
-                                adt.r(s).owner.r(s).variants.len(),
+                                adt.r(s).body.r(s).variants.len(),
                             );
                         }
                     }

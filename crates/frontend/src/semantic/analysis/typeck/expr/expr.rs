@@ -184,7 +184,7 @@ impl BodyCtxt<'_, '_> {
                                 "expected `dyn Trait`-object, got `{}`",
                                 self.ccx()
                                     .pretty(ClausePrettyFmtOpts::default())
-                                    .wrap(inner_ty)
+                                    .ty(inner_ty)
                             ),
                         )
                         .emit(),

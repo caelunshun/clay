@@ -3,11 +3,22 @@ use crate::{
     syntax::{
         ast::Ident,
         defs::{FnId, FnIdMethodIdx, ImplId, TraitId},
-        func::HirPat,
+        func::{HirExpr, HirPat, MirBody, ThirBody},
         types::SigTy,
     },
 };
-use balsa::{Obj, Session};
+use balsa::{Obj, Session, split_query};
+use salsa::Database;
+
+split_query! {
+    pub tracked[no_eq, returns(copy)] fn fn_hir(db: &dyn Database, id: FnId) -> Option<Obj<HirExpr>>;
+
+    pub tracked[no_eq, returns(as_ref)] fn fn_thir(db: &dyn Database, id: FnId) -> Option<ThirBody>;
+
+    pub tracked[no_eq, returns(as_ref)] fn fn_mir(db: &dyn Database, id: FnId) -> Option<MirBody>;
+
+    pub tracked fn fn_borrowck(db: &dyn Database, id: FnId);
+}
 
 impl FnId {
     pub fn name(self, s: &Session) -> Ident {
@@ -18,8 +29,24 @@ impl FnId {
         todo!()
     }
 
-    pub fn fn_sig(self, s: &Session) -> &FnIdSig {
+    pub fn sig(self, s: &Session) -> &FnIdSig {
         todo!()
+    }
+
+    pub fn hir(self, s: &Session) -> Option<Obj<HirExpr>> {
+        fn_hir(s.db(), self)
+    }
+
+    pub fn thir(self, s: &Session) -> Option<&ThirBody> {
+        fn_thir(s.db(), self)
+    }
+
+    pub fn mir(self, s: &Session) -> Option<&MirBody> {
+        fn_mir(s.db(), self)
+    }
+
+    pub fn borrowck(self, s: &Session) {
+        fn_borrowck(s.db(), self);
     }
 }
 

@@ -1,16 +1,14 @@
 use crate::{
     bool_enum,
-    semantic::{
-        analysis::TyCtxt,
-        infer::{ClauseCx, ClauseImportEnv, UnifyCxMode},
-    },
+    semantic::infer::{ClauseCx, ClauseImportEnv, UnifyCxMode},
     syntax::{
-        func::{FnDef, MirOperandMode},
+        defs::{DefIdWrapper, FnId},
+        func::MirOperandMode,
         types::{SigTy, SigTyKind},
     },
     utils::salsa::{ListIntern as _, ValueIntern as _},
 };
-use balsa::{Obj, Session};
+use balsa::Session;
 
 bool_enum! {
     pub enum CanOmitDrop {
@@ -25,8 +23,8 @@ pub struct TraitCache<'sess> {
 }
 
 impl<'sess> TraitCache<'sess> {
-    pub fn new(tcx: &'sess TyCtxt<'sess>, def: Obj<FnDef>) -> Self {
-        let mut ccx = ClauseCx::new(tcx, UnifyCxMode::RegionBlind);
+    pub fn new(s: &'sess Session, def: FnId) -> Self {
+        let mut ccx = ClauseCx::new(s, def.as_def_id(), UnifyCxMode::RegionBlind);
 
         let env = ccx.universal_env_for_fn_def(def);
 

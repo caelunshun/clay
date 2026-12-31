@@ -82,7 +82,7 @@ impl ImplCache {
                             ImplCacheEntry::InherentMethod(method),
                         );
 
-                        let method_sig = method.fn_sig(s);
+                        let method_sig = method.sig(s);
 
                         if !method_sig.has_self_param {
                             continue;
