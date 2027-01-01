@@ -23,6 +23,10 @@ pub trait DefIdPathExt: DefIdUpcast<DefId> {
         FrozenModuleTree(s).path(opts, self.upcast())
     }
 
+    fn bare_what_path(self, s: &Session, opts: PathFmtOpts<DefId>) -> String {
+        FrozenModuleTree(s).bare_what_path(opts, self.upcast())
+    }
+
     fn verbose_path(self, s: &Session) -> String {
         self.path(s, PathFmtMode::DEBUG_DISPLAY.to_opts(None))
     }

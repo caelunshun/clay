@@ -5,11 +5,11 @@ use crate::{
     syntax::{
         ast::Ident,
         defs::{
-            AdtId, DefId, DefIdPathExt as _, DefIdUpcast, EnumId, StructId, TypeAliasId, Visibility,
+            AdtId, DefId, DefIdPathExt as _, DefIdUpcast, EnumId, EnumVariantId, StructId,
+            TypeAliasId, Visibility,
         },
-        types::{AdtInstance, SigTy, Ty, TyKind, TyOrReList},
+        types::SigTy,
     },
-    utils::salsa::ValueInternExt as _,
 };
 use balsa::{LateInit, Obj, Session, split_query};
 use clay_core::FastHashMap;
@@ -29,6 +29,16 @@ split_query! {
 }
 
 impl<T: DefIdUpcast<AdtId>> AdtBodyExt for T {}
+
+split_query! {
+    pub tracked[returns(copy)] fn enum_variant_ctor(db: &dyn Database, id: EnumVariantId) -> Obj<AdtCtor>;
+}
+
+impl EnumVariantId {
+    pub fn ctor(self, s: &Session) -> Obj<AdtCtor> {
+        enum_variant_ctor(s.db(), self)
+    }
+}
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
 pub enum AdtBody {
@@ -234,25 +244,6 @@ pub struct AdtCtorField {
     pub vis: Visibility<DefId>,
     pub ident: Option<Ident>,
     pub ty: LateInit<SigTy>,
-}
-
-#[derive(Debug, Copy, Clone)]
-pub struct AdtCtorInstance {
-    pub def: Obj<AdtCtor>,
-    pub params: TyOrReList,
-}
-
-impl AdtCtorInstance {
-    pub fn to_adt_instance(self, s: &Session) -> AdtInstance {
-        AdtInstance {
-            def: self.def.r(s).owner.body(s).item(s),
-            params: self.params,
-        }
-    }
-
-    pub fn to_adt_instance_ty(self, s: &Session) -> Ty {
-        TyKind::Adt(self.to_adt_instance(s)).intern(s)
-    }
 }
 
 // === TypeAliasId === //

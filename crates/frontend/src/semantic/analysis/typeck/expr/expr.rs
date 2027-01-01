@@ -5,14 +5,15 @@ use crate::{
         infer::{ClauseImportEnv, ClausePrettyFmtOpts, FixArity, GenericSubst, HrtbUniverse},
     },
     syntax::{
+        defs::{AdtCtorFieldIdx, AdtCtorSyntax, GenericOwnerExt},
         func::{
             Divergence, DivergenceJoin, HirExpr, HirExprKind, HirRangeExpr, HirStructExpr,
             ThirExprKind, ThirStructField, TyAndDivergence,
         },
         types::{
-            AdtCtorFieldIdx, AdtCtorSyntax, AdtInstance, DynSiteIdx, FnInstanceInner, FnOwner,
-            InferTyVarSourceInfo, Re, SigAdtInstance, SimpleTyKind, Ty, TyKind, TyOrRe,
-            UniversalTy, UniversalTyRootSourceInfo,
+            AdtInstance, DynSiteIdx, FnInstanceInner, FnOwner, InferTyVarSourceInfo, Re,
+            SigAdtInstance, SimpleTyKind, Ty, TyKind, TyOrRe, UniversalTy,
+            UniversalTyRootSourceInfo,
         },
     },
     utils::salsa::{ListInternExt as _, ValueIntern as _, ValueInternExt as _},
@@ -381,14 +382,14 @@ impl BodyCtxt<'_, '_> {
                 self.put_thir_expr(expr, ty, |_bcx| ThirExprKind::CreateZst)
             }
             HirExprKind::AdtCtorEnumVariant(item, params) => {
-                let ctor = *item.r(s).adt_variant(s).r(s).ctor;
+                let ctor = item.ctor(s);
 
                 let ty = match &ctor.r(s).syntax {
                     AdtCtorSyntax::Unit => {
                         let AdtInstance { def: _, params } = self.ccx_mut().import_here(
                             import_env,
                             SigAdtInstance {
-                                def: item.r(s).adt(s),
+                                def: ctor.r(s).owner.item(s),
                                 params,
                             },
                         );
@@ -403,7 +404,7 @@ impl BodyCtxt<'_, '_> {
                         let AdtInstance { def: _, params } = self.ccx_mut().import_here(
                             import_env,
                             SigAdtInstance {
-                                def: item.r(s).adt(s),
+                                def: ctor.r(s).owner.item(s),
                                 params,
                             },
                         );
@@ -476,7 +477,7 @@ impl BodyCtxt<'_, '_> {
                     let init_ty_orig = *ctor.def.r(s).fields[adt_ctor_field].ty;
                     let init_ty_env = ClauseImportEnv::new(
                         Some(instance_ty),
-                        [GenericSubst::new(instance_owner.r(s).generics, ctor.params)],
+                        [GenericSubst::new(instance_owner.generics(s), ctor.params)],
                     );
 
                     let init_ty = self.ccx_mut().import_elsewhere(&init_ty_env, init_ty_orig);

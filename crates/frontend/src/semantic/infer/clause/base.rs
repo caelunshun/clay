@@ -176,7 +176,7 @@ impl<'sess> ClauseCx<'sess> {
         Self {
             ucx: UnifyCx::new(s, mode),
             scope,
-            impl_cache: impl_cache(s.db(), scope.krate(s.db())),
+            impl_cache: krate_impl_cache(s.db(), scope.krate(s.db())),
             pending_obligations: Vec::new(),
             promise_resolutions: PromiseResolutionQueue::default(),
             promise_mode: PromiseMode::RootContext,

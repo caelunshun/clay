@@ -159,6 +159,31 @@ pub enum TyKind {
     Error(ErrorGuaranteed),
 }
 
+#[derive(Debug, Copy, Clone)]
+pub struct AdtCtorInstance {
+    pub def: Obj<AdtCtor>,
+    pub params: TyOrReList,
+}
+
+impl AdtCtorInstance {
+    pub fn to_adt_instance(self, s: &Session) -> AdtInstance {
+        AdtInstance {
+            def: self.def.r(s).owner.body(s).item(s),
+            params: self.params,
+        }
+    }
+
+    pub fn to_adt_instance_ty(self, s: &Session) -> Ty {
+        TyKind::Adt(self.to_adt_instance(s)).intern(s)
+    }
+}
+
+#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
+pub struct AdtInstance {
+    pub def: AdtId,
+    pub params: TyOrReList,
+}
+
 // === Universals === //
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
@@ -306,12 +331,6 @@ pub struct UniversalTyProjInner {
     /// cached elaboration. This should not be considered as relevant to unification since multiple
     /// projections spawned in multiple places may still unify to one another.
     pub cache_idx: UniversalTyProjIdx,
-}
-
-#[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]
-pub struct AdtInstance {
-    pub def: AdtId,
-    pub params: TyOrReList,
 }
 
 #[derive(Debug, Copy, Clone, Hash, Eq, PartialEq)]

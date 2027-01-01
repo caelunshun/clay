@@ -22,24 +22,6 @@ split_query! {
 }
 
 fn type_check_function(s: &Session, def: FnId) -> Option<ThirBody> {
-    // Setup a `ClauseCx` for signature validation.
-    {
-        let mut ccx = ClauseCx::new(s, def.as_def_id(), UnifyCxMode::RegionAware);
-        let env_sig = ccx.universal_env_for_fn_def(def);
-
-        // WF-check the signature.
-        self.visit_generic_binder(&mut ccx, &env_sig, def.r(s).generics);
-
-        for arg in def.r(s).args.r(s) {
-            ccx.import_here(&env_sig, arg.ty);
-        }
-
-        ccx.import_here(&env_sig, *def.r(s).ret_ty);
-
-        ccx.verify();
-    }
-
-    // Check the body
     let mut ccx = ClauseCx::new(s, def.as_def_id(), UnifyCxMode::RegionBlind);
     let env_sig = ccx.universal_env_for_fn_def(def);
 
@@ -48,7 +30,7 @@ fn type_check_function(s: &Session, def: FnId) -> Option<ThirBody> {
     let thir_builder = ObjBuilder::new(s, "THIR", 0);
     let mut bcx = BodyCtxt::new(&mut ccx, def, &env_sig, &thir_builder);
 
-    for arg in def.r(s).args.r(s) {
+    for arg in &def.sig(s).inputs {
         let env = bcx.import_env;
         let ascription = bcx.ccx_mut().import_elsewhere(env, arg.ty);
 
@@ -61,9 +43,8 @@ fn type_check_function(s: &Session, def: FnId) -> Option<ThirBody> {
     bcx.begin_confirmation();
 
     let arg_pats = def
-        .r(s)
-        .args
-        .r(s)
+        .sig(s)
+        .inputs
         .iter()
         .map(|arg| bcx.confirm_thir_pat_outer(arg.pat))
         .collect::<Vec<_>>();
@@ -84,7 +65,7 @@ fn type_check_function(s: &Session, def: FnId) -> Option<ThirBody> {
 
 pub(super) struct BodyCtxt<'a, 'sess> {
     pub ccx: &'a mut ClauseCx<'sess>,
-    pub def: Obj<FnDef>,
+    pub def: FnId,
     pub import_env: &'a ClauseImportEnv,
     pub local_types: FastHashMap<Obj<HirLocal>, Ty>,
     pub block_break_demands: FastHashMap<HirLabelledBlock, Option<Ty>>,
@@ -96,13 +77,13 @@ pub(super) struct BodyCtxt<'a, 'sess> {
 impl<'a, 'sess> BodyCtxt<'a, 'sess> {
     pub fn new(
         ccx: &'a mut ClauseCx<'sess>,
-        def: Obj<FnDef>,
+        def: FnId,
         import_env: &'a ClauseImportEnv,
         thir_builder: &'a ObjBuilder<'sess>,
     ) -> Self {
         let s = ccx.session();
 
-        let return_ty = ccx.import_elsewhere(import_env, *def.r(s).ret_ty);
+        let return_ty = ccx.import_elsewhere(import_env, def.sig(s).output);
 
         Self {
             ccx,
@@ -128,9 +109,8 @@ impl<'a, 'sess> BodyCtxt<'a, 'sess> {
         self.thir_builder
     }
 
-    pub fn item(&self) -> Obj<Item> {
-        let s = self.session();
-        self.def.r(s).owner.as_item(s)
+    pub fn item(&self) -> FnId {
+        self.def
     }
 
     pub fn ccx(&self) -> &ClauseCx<'sess> {

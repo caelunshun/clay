@@ -10,5 +10,8 @@ pub use self::def_ops::*;
 mod func;
 pub use self::func::*;
 
+mod lang_items;
+pub use self::lang_items::*;
+
 mod traits;
 pub use self::traits::*;

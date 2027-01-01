@@ -226,8 +226,21 @@ impl<'a> TyCtxt<'a> {
     }
 
     pub fn visit_fn_def(&self, def: Obj<FnDef>) {
-        self.type_check_function(def);
-        self.build_function_mir(def);
-        self.run_borrow_check(def);
+        let s = self.session();
+
+        // Setup a `ClauseCx` for signature validation.
+        let mut ccx = ClauseCx::new(s, def.as_def_id(), UnifyCxMode::RegionAware);
+        let env_sig = ccx.universal_env_for_fn_def(def);
+
+        // WF-check the signature.
+        self.visit_generic_binder(&mut ccx, &env_sig, def.r(s).generics);
+
+        for arg in def.r(s).args.r(s) {
+            ccx.import_here(&env_sig, arg.ty);
+        }
+
+        ccx.import_here(&env_sig, *def.r(s).ret_ty);
+
+        ccx.verify();
     }
 }

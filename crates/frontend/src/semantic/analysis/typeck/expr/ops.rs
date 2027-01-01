@@ -12,14 +12,14 @@ use crate::{
             AstAssignOpKind, AstBinOpKind, AstBinOpSpanned, AstLit, AstUnOpKind, Ident,
             IntegralKind, NumLitBase, TokenNumLitKind,
         },
+        defs::{FnIdMethodIdx, TraitId},
         func::{
             Divergence, HirExpr, LocalNameIdent, ThirBlock, ThirBlockTrailing, ThirExpr,
             ThirExprKind, ThirLetStmt, ThirLocal, ThirStmt,
         },
         types::{
             FloatKind, FnInstanceInner, FnOwner, InferTyVarSourceInfo, IntKind, Mutability, Re,
-            RelationMode, SimpleTyKind, SimpleTySet, TraitItem, TraitParam, TraitSpec, Ty, TyKind,
-            TyOrRe,
+            RelationMode, SimpleTyKind, SimpleTySet, TraitParam, TraitSpec, Ty, TyKind, TyOrRe,
         },
     },
     utils::salsa::{ListIntern, ListInternExt, ValueIntern as _, ValueInternExt as _},
@@ -249,7 +249,7 @@ impl BodyCtxt<'_, '_> {
                                         .intern_iter(s),
                                     },
                                     self_ty: lhs,
-                                    method_idx: 0,
+                                    method: overload.method_at_idx(s, FnIdMethodIdx::from_usize(0)),
                                 },
                                 early_args: Some(ListIntern::new_empty(s)),
                             }
@@ -346,7 +346,9 @@ impl BodyCtxt<'_, '_> {
                     owner: FnOwner::Trait {
                         instance: op_trait_spec,
                         self_ty: lhs_ty,
-                        method_idx: 0,
+                        method: op_trait_spec
+                            .def
+                            .method_at_idx(s, FnIdMethodIdx::from_usize(0)),
                     },
                     early_args: None,
                 }
@@ -471,7 +473,9 @@ impl BodyCtxt<'_, '_> {
                     owner: FnOwner::Trait {
                         instance: op_trait_spec,
                         self_ty: lhs,
-                        method_idx: 0,
+                        method: op_trait_spec
+                            .def
+                            .method_at_idx(s, FnIdMethodIdx::from_usize(0)),
                     },
                     early_args: None,
                 }
@@ -619,7 +623,9 @@ impl BodyCtxt<'_, '_> {
                     owner: FnOwner::Trait {
                         instance: index_trait_spec,
                         self_ty: target_ty,
-                        method_idx: 0,
+                        method: index_trait_spec
+                            .def
+                            .method_at_idx(s, FnIdMethodIdx::from_usize(0)),
                     },
                     early_args: None,
                 }
@@ -635,7 +641,7 @@ impl BodyCtxt<'_, '_> {
 #[derive(Debug, Copy, Clone)]
 pub struct UnaryOperation {
     pub lhs: SimpleTySet,
-    pub overload: Option<Obj<TraitItem>>,
+    pub overload: Option<TraitId>,
 }
 
 #[derive(Debug, Copy, Clone)]
@@ -643,7 +649,7 @@ pub struct BinaryOperation {
     pub lhs: SimpleTySet,
     pub rhs: EquateOrSet,
     pub out: EquateOrTy,
-    pub overload: Option<Obj<TraitItem>>,
+    pub overload: Option<TraitId>,
 }
 
 #[derive(Debug, Copy, Clone)]
@@ -651,7 +657,7 @@ pub struct AssignOperation {
     pub lhs: SimpleTySet,
     pub rhs: EquateOrSet,
     pub pair_op: AstBinOpKind,
-    pub overload: Option<Obj<TraitItem>>,
+    pub overload: Option<TraitId>,
 }
 
 #[derive(Debug, Copy, Clone)]

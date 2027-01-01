@@ -21,7 +21,7 @@ use salsa::Database;
 use std::slice;
 
 #[salsa::tracked(no_eq)]
-pub fn impl_cache(db: &dyn Database, krate: CrateId) -> ImplCache {
+pub fn krate_impl_cache(db: &dyn Database, krate: CrateId) -> ImplCache {
     Session::acquire(db, |s| todo!())
 }
 

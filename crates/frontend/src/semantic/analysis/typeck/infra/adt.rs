@@ -1,13 +1,12 @@
 use crate::{
     base::{Diag, ErrorGuaranteed, Span},
+    hir_builder::resolver::{BaseModuleTree, FrozenModuleTree, PathFmtMode},
     semantic::{analysis::typeck::driver::BodyCtxt, infer::ClausePrettyFmtOpts},
     syntax::{
         ast::Ident,
+        defs::{AdtBody, AdtBodyExt as _, AdtCtor, AdtCtorFieldIdx, DefIdPathExt, DefIdWrapper},
         func::AdtCtorUnresolved,
-        types::{
-            AdtCtor, AdtCtorFieldIdx, AdtCtorInstance, AdtInstance, AdtKind, SigAdtInstance, Ty,
-            TyKind,
-        },
+        types::{AdtCtorInstance, AdtInstance, SigAdtInstance, Ty, TyKind},
     },
     utils::{
         format::{SimpleListFormatGlue, format_list},
@@ -37,12 +36,12 @@ impl BodyCtxt<'_, '_> {
                 self.resolve_ty_as_adt_ctor_instance(span, ty)
             }
             AdtCtorUnresolved::ResolvedEnumVariant(def, args) => Ok(AdtCtorInstance {
-                def: *def.r(s).adt_variant(s).r(s).ctor,
+                def: def.ctor(s),
                 params: self
                     .ccx_mut()
                     .importer_here(import_env)
                     .import_adt(SigAdtInstance {
-                        def: def.r(s).adt(s),
+                        def: def.ctor(s).r(s).owner.item(s),
                         params: args,
                     })
                     .report_loud()
@@ -53,9 +52,9 @@ impl BodyCtxt<'_, '_> {
 
                 let enum_instance = self.resolve_ty_as_adt_instance(span, enum_ty)?;
 
-                let def = match *enum_instance.def.r(s).kind {
-                    AdtKind::Enum(def) => def,
-                    AdtKind::Struct(_) => {
+                let def = match enum_instance.def.body(s) {
+                    AdtBody::Enum(def) => def,
+                    AdtBody::Struct(_) => {
                         return Err(Diag::span_err(
                             variant_name.span,
                             "unexpected path segment after struct",
@@ -96,9 +95,9 @@ impl BodyCtxt<'_, '_> {
         let s = self.session();
 
         let instance = self.resolve_ty_as_adt_instance(span, ty)?;
-        let def = match *instance.def.r(s).kind {
-            AdtKind::Struct(def) => *def.r(s).ctor,
-            AdtKind::Enum(_) => {
+        let def = match instance.def.body(s) {
+            AdtBody::Struct(def) => *def.r(s).ctor,
+            AdtBody::Enum(_) => {
                 return Err(Diag::span_err(span, "expected enum variant, got bare enum").emit());
             }
         };
@@ -129,7 +128,7 @@ impl BodyCtxt<'_, '_> {
                 span,
                 format_args!(
                     "expected ADT constructor; got `{}`",
-                    self.ccx.pretty(ClausePrettyFmtOpts::default()).wrap(ty),
+                    self.ccx.pretty(ClausePrettyFmtOpts::default()).ty(ty),
                 ),
             )
             .emit()),
@@ -146,13 +145,14 @@ impl BodyCtxt<'_, '_> {
         ctor: AdtCtorInstance,
     ) -> Result<(), ErrorGuaranteed> {
         let s = self.session();
+        let path_fmt_opts = PathFmtMode::PUBLIC_FOR_DIAG.to_opts(Some(self.def.as_def_id()));
 
         let offending_fields = ctor
             .def
             .r(s)
             .fields
             .iter()
-            .filter(|field| !field.vis.is_visible_to(s, self.item()))
+            .filter(|field| !FrozenModuleTree(s).is_visible(self.item().as_def_id(), field.vis))
             .collect::<Vec<_>>();
 
         if offending_fields.is_empty() {
@@ -163,8 +163,8 @@ impl BodyCtxt<'_, '_> {
                 format_args!(
                     "tuple constructor for {} is not visible to {} because field{} {} {} \
                              inaccessible",
-                    ctor.def.r(s).owner.bare_identified_what(s),
-                    self.item().r(s).bare_category_path(s),
+                    ctor.def.r(s).owner.bare_identified_what(s, path_fmt_opts),
+                    self.item().bare_what_path(s, path_fmt_opts),
                     if offending_fields.len() == 1 { "" } else { "s" },
                     format_list(
                         offending_fields
@@ -190,6 +190,8 @@ impl BodyCtxt<'_, '_> {
         deny_missing: Option<Span>,
     ) -> Vec<(AdtCtorFieldIdx, T)> {
         let s = self.session();
+        let path_fmt_opts = PathFmtMode::PUBLIC_FOR_DIAG.to_opts(Some(self.def.as_def_id()));
+
         let name_map = ctor.r(s).syntax.unwrap_names();
 
         let mut mentions = FastHashMap::default();
@@ -201,7 +203,7 @@ impl BodyCtxt<'_, '_> {
                     name.span,
                     format_args!(
                         "{} does not have field `{}`",
-                        ctor.r(s).owner.bare_identified_what(s),
+                        ctor.r(s).owner.bare_identified_what(s, path_fmt_opts),
                         name.text
                     ),
                 )
@@ -210,16 +212,15 @@ impl BodyCtxt<'_, '_> {
                 continue;
             };
 
-            if !ctor.r(s).fields[resolved_idx]
-                .vis
-                .is_visible_to(s, self.item())
+            if !FrozenModuleTree(s)
+                .is_visible(self.item().as_def_id(), ctor.r(s).fields[resolved_idx].vis)
             {
                 Diag::span_err(
                     name.span,
                     format_args!(
                         "field `{}` is not visible to {}",
                         name.text,
-                        self.item().r(s).bare_category_path(s)
+                        self.item().bare_what_path(s, path_fmt_opts),
                     ),
                 )
                 .emit();
@@ -259,7 +260,7 @@ impl BodyCtxt<'_, '_> {
                 deny_missing,
                 format_args!(
                     "{} is missing field{}: {}",
-                    ctor.r(s).owner.bare_identified_what(s),
+                    ctor.r(s).owner.bare_identified_what(s, path_fmt_opts),
                     if missing_field_list.len() == 1 {
                         ""
                     } else {

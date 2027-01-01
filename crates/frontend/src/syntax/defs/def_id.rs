@@ -329,6 +329,12 @@ macro_rules! impl_wrapper_conversions {
                     me.as_def_id()
                 }
             }
+
+            impl DefIdUpcast<$ty_name> for $ty_name {
+                fn perform_upcast(me: Self) -> $ty_name {
+                    me
+                }
+            }
         }
     };
 }
