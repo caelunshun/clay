@@ -178,20 +178,6 @@ macro_rules! define_lang_items {
     }
 }
 
-impl LangItems {
-    pub fn populate(&mut self, s: &Session, krate: CrateId) {
-        for &def in &**krate.r(s).items {
-            for attr in &**def.r(s).attrs {
-                let AttributeKind::Lang(EarlyAttrLang { name }) = attr.r(s).kind else {
-                    continue;
-                };
-
-                let (Ok(()) | Err(ErrorGuaranteed)) = self.define(s, name, attr.r(s).span, def);
-            }
-        }
-    }
-}
-
 define_lang_items! {
     deref_mut_trait => TraitValidator;
     deref_trait => TraitValidator;

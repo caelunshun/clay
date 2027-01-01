@@ -2,13 +2,12 @@ use crate::{
     semantic::analysis::typeck::driver::BodyCtxt,
     syntax::{
         ast::AstRangeLimits,
-        defs::LangItems,
+        defs::{AdtId, LangItems},
         func::{Divergence, DivergenceAnd, DivergenceJoin, HirRangeExpr},
-        types::{AdtInstance, AdtItem, Ty, TyKind, TyOrRe},
+        types::{AdtInstance, Ty, TyKind, TyOrRe},
     },
     utils::salsa::{ListIntern, ListInternExt as _, ValueInternExt as _},
 };
-use balsa::Obj;
 
 #[derive(Debug, Copy, Clone)]
 pub enum CheckedRangeExpr {
@@ -32,7 +31,7 @@ impl CheckedRangeExpr {
         }
     }
 
-    pub fn lang_item(self, lang_items: &LangItems) -> Obj<AdtItem> {
+    pub fn lang_item(self, lang_items: &LangItems) -> AdtId {
         match self {
             CheckedRangeExpr::Full => lang_items.range_full().unwrap(),
             CheckedRangeExpr::RangeFrom(_) => lang_items.range_from().unwrap(),

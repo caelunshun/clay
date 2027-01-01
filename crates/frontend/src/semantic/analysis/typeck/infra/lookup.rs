@@ -1,20 +1,20 @@
 use crate::{
     base::{Diag, ErrorGuaranteed, LeafDiag},
+    hir_builder::resolver::{BaseModuleTree, FrozenModuleTree},
     semantic::{
         analysis::typeck::{driver::BodyCtxt, infra::deref::attempt_deref},
         infer::{
             ClauseFuel, ClauseImportEnv, ElaboratedClause, FixArity, GenericSubst, HrtbUniverse,
             PromiseProbe, SpannedError, UnboundVarHandlingMode,
         },
-        lower::modules::{FrozenModuleResolver, PathResolver as _, traits_in_single_scope},
     },
     syntax::{
         ast::Ident,
-        func::{FnDef, FnDefOwner, HirExpr, ResolvedFieldIdx},
+        defs::{AdtBody, AdtBodyExt, AdtCtorSyntax, DefIdWrapper, FnId, GenericOwnerExt},
+        func::{HirExpr, ResolvedFieldIdx},
         types::{
-            AdtCtorSyntax, AdtKind, FnInstanceInner, FnOwner, InferTyVarSourceInfo,
-            InstantiatedFnSig, Mutability, Re, RelationMode, SigGenericList, TraitSpec, Ty,
-            TyFolderInfallibleExt, TyKind,
+            FnInstanceInner, FnOwner, InferTyVarSourceInfo, InstantiatedFnSig, Mutability, Re,
+            RelationMode, SigGenericList, TraitSpec, Ty, TyFolderInfallibleExt, TyKind,
         },
     },
     utils::{
@@ -28,7 +28,7 @@ use smallvec::SmallVec;
 #[derive(Debug, Copy, Clone)]
 pub struct LookupMethodResult {
     pub receiver: Ty,
-    pub resolution: Obj<FnDef>,
+    pub resolution: FnId,
 }
 
 #[derive(Debug, Copy, Clone)]
@@ -54,8 +54,8 @@ impl BodyCtxt<'_, '_> {
             let receiver = self.ccx_mut().peel_ty_infer_var_after_poll(receiver_iter);
 
             match *receiver.r(s) {
-                TyKind::Adt(instance) => match *instance.def.r(s).kind {
-                    AdtKind::Struct(def) => 'search: {
+                TyKind::Adt(instance) => match instance.def.body(s) {
+                    AdtBody::Struct(def) => 'search: {
                         let ctor = def.r(s).ctor.r(s);
 
                         let field = match &ctor.syntax {
@@ -72,16 +72,13 @@ impl BodyCtxt<'_, '_> {
                             break 'search;
                         };
 
-                        if !field.vis.is_visible_to(s, self.item()) {
+                        if !FrozenModuleTree(s).is_visible(self.item().as_def_id(), field.vis) {
                             break 'search;
                         }
 
                         let env = ClauseImportEnv::new(
                             Some(receiver),
-                            [GenericSubst::new(
-                                instance.def.r(s).generics,
-                                instance.params,
-                            )],
+                            [GenericSubst::new(instance.def.generics(s), instance.params)],
                         );
 
                         return Ok(Some(LookupFieldResult {
@@ -89,7 +86,7 @@ impl BodyCtxt<'_, '_> {
                             index: ResolvedFieldIdx::Adt(*def.r(s).ctor, field.idx),
                         }));
                     }
-                    AdtKind::Enum(_) => {
+                    AdtBody::Enum(_) => {
                         // (fallthrough)
                     }
                 },
@@ -208,12 +205,12 @@ impl BodyCtxt<'_, '_> {
         }
 
         let owner = if let Some(as_trait) = as_trait {
-            let &method_idx = as_trait.def.r(s).name_to_method.get(&assoc_name.text)?;
+            let method = as_trait.def.method_with_name(s, assoc_name.text)?;
 
             FnOwner::Trait {
                 instance: as_trait,
                 self_ty,
-                method_idx,
+                method,
             }
         } else {
             let scope_trait_candidates = self.collect_scope_trait_candidates(assoc_name);
@@ -262,7 +259,7 @@ impl<'sess> BodyCtxt<'sess, '_> {
         &mut self,
         query: MethodQuery,
         name: Ident,
-    ) -> SmallVec<[Obj<FnDef>; 2]> {
+    ) -> SmallVec<[FnId; 2]> {
         let s = self.session();
         let item = self.item();
 
@@ -315,9 +312,9 @@ impl<'sess> BodyCtxt<'sess, '_> {
             .collect()
     }
 
-    fn collect_scope_trait_candidates(&mut self, name: Ident) -> Vec<Obj<FnDef>> {
+    fn collect_scope_trait_candidates(&mut self, name: Ident) -> Vec<FnId> {
         let s = self.session();
-        let resolver = FrozenModuleResolver(s);
+        let resolver = FrozenModuleTree(s);
 
         resolver
             .root_search_modules(self.item())
@@ -332,7 +329,7 @@ impl<'sess> BodyCtxt<'sess, '_> {
             .collect::<Vec<_>>()
     }
 
-    fn collect_generic_clause_candidates(&mut self, ty: Ty, name: Ident) -> Vec<Obj<FnDef>> {
+    fn collect_generic_clause_candidates(&mut self, ty: Ty, name: Ident) -> Vec<FnId> {
         let s = self.session();
         let ty = self.ccx_mut().peel_ty_infer_var_after_poll(ty);
 
@@ -351,10 +348,7 @@ impl<'sess> BodyCtxt<'sess, '_> {
                 } => instantiated.def,
                 ElaboratedClause::Ready(binder) => binder.inner.def,
             })
-            .filter_map(|def| {
-                let &idx = def.r(s).name_to_method.get(&name.text)?;
-                Some(def.r(s).methods[idx as usize])
-            })
+            .filter_map(|def| def.method_with_name(s, name.text))
             .collect::<Vec<_>>()
     }
 
@@ -362,8 +356,8 @@ impl<'sess> BodyCtxt<'sess, '_> {
         &mut self,
         receiver: Ty,
         name: Ident,
-        scope_trait_candidates: &[Obj<FnDef>],
-        generic_clause_candidates: &[Obj<FnDef>],
+        scope_trait_candidates: &[FnId],
+        generic_clause_candidates: &[FnId],
     ) -> Option<LookupMethodResult> {
         self.lookup_single(
             MethodQuery::Method(receiver),
@@ -381,9 +375,9 @@ impl<'sess> BodyCtxt<'sess, '_> {
         &mut self,
         query: MethodQuery,
         name: Ident,
-        scope_trait_candidates: &[Obj<FnDef>],
-        generic_clause_candidates: &[Obj<FnDef>],
-    ) -> Option<Obj<FnDef>> {
+        scope_trait_candidates: &[FnId],
+        generic_clause_candidates: &[FnId],
+    ) -> Option<FnId> {
         let s = self.session();
 
         // Obtain a list of candidates.
@@ -399,7 +393,7 @@ impl<'sess> BodyCtxt<'sess, '_> {
             .chain(scope_trait_candidates);
 
         // Scan for inherent `impl` candidates.
-        let mut selections = SmallVec::<[Obj<FnDef>; 2]>::new();
+        let mut selections = SmallVec::<[FnId; 2]>::new();
 
         for candidate in candidates {
             // If we started finding trait candidates and already made an inherent selection, break
@@ -442,7 +436,7 @@ impl<'sess> BodyCtxt<'sess, '_> {
     }
 
     #[must_use]
-    fn attempt_single_candidate(&mut self, candidate: Obj<FnDef>, query: MethodQuery) -> bool {
+    fn attempt_single_candidate(&mut self, candidate: FnId, query: MethodQuery) -> bool {
         let s = self.session();
 
         let mut fork = self.ccx().clone().with_probe_mode();
@@ -451,7 +445,7 @@ impl<'sess> BodyCtxt<'sess, '_> {
 
         match query {
             MethodQuery::Method(receiver) => {
-                if !*candidate.r(s).has_self_param {
+                if !candidate.sig(s).has_self_param {
                     return false;
                 }
 

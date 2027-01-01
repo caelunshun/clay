@@ -4,7 +4,7 @@ use crate::{
         infer::{ClauseCx, ClauseImportEnv, HrtbUniverse, UnifyCxMode},
     },
     syntax::{
-        defs::{DefIdWrapper, FnId, fn_thir},
+        defs::{DefIdWrapper, FnId, LangItems, fn_thir},
         func::{HirLabelledBlock, HirLocal, ThirBody},
         types::{InferTyVarSourceInfo, Ty},
     },

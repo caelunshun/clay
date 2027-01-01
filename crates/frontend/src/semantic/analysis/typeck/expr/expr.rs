@@ -5,7 +5,7 @@ use crate::{
         infer::{ClauseImportEnv, ClausePrettyFmtOpts, FixArity, GenericSubst, HrtbUniverse},
     },
     syntax::{
-        defs::{AdtCtorFieldIdx, AdtCtorSyntax, GenericOwnerExt},
+        defs::{AdtBodyExt, AdtCtorFieldIdx, AdtCtorSyntax, GenericOwnerExt},
         func::{
             Divergence, DivergenceJoin, HirExpr, HirExprKind, HirRangeExpr, HirStructExpr,
             ThirExprKind, ThirStructField, TyAndDivergence,
@@ -177,9 +177,8 @@ impl BodyCtxt<'_, '_> {
                         })
                     }
                     TyKind::Error(err) => self.put_thir_expr_err(expr, err),
-                    _ => self.put_thir_expr_err(
-                        expr,
-                        Diag::span_err(
+                    _ => {
+                        let err = Diag::span_err(
                             target.r(s).span,
                             format_args!(
                                 "expected `dyn Trait`-object, got `{}`",
@@ -188,8 +187,10 @@ impl BodyCtxt<'_, '_> {
                                     .ty(inner_ty)
                             ),
                         )
-                        .emit(),
-                    ),
+                        .emit();
+
+                        self.put_thir_expr_err(expr, err)
+                    }
                 }
             }
             HirExprKind::If { .. } => self.check_expr_if(expr, demand_hint, &mut divergence),
@@ -249,8 +250,7 @@ impl BodyCtxt<'_, '_> {
 
                     let ctor = *res
                         .lang_item(lang_items)
-                        .r(s)
-                        .kind
+                        .body(s)
                         .as_struct()
                         .unwrap()
                         .r(s)

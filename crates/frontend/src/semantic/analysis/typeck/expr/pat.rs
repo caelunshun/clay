@@ -1,5 +1,6 @@
 use crate::{
     base::{Diag, ErrorGuaranteed, HasSpan as _, Span},
+    hir_builder::resolver::{BaseModuleTree, FrozenModuleTree, PathFmtMode},
     semantic::{
         analysis::typeck::{driver::BodyCtxt, infra::confirm::ThirExprConfirmedWithTy},
         infer::{ClauseImportEnv, ClausePrettyFmtOpts, GenericSubst, HrtbUniverse, SpannedError},
@@ -7,6 +8,9 @@ use crate::{
     symbol,
     syntax::{
         ast::{AstMutability, AstPatStructRest, Ident},
+        defs::{
+            AdtCtorField, AdtCtorSyntaxStyle, DefIdPathExt, DefIdWrapper, GenericOwnerExt as _,
+        },
         func::{
             AdtCtorUnresolved, Divergence, HirExpr, HirLocal, HirPat, HirPatKind,
             HirPatListFrontAndTail, HirPatNamedField, LocalNameIdent, PatListFrontAndTailLen,
@@ -14,8 +18,8 @@ use crate::{
             ThirPatKind, ThirStmt,
         },
         types::{
-            AdtCtorField, AdtCtorInstance, AdtCtorSyntaxStyle, AdtInstance, InferTyVarSourceInfo,
-            Mutability, Re, RelationMode, Ty, TyKind, TyOrRe,
+            AdtCtorInstance, AdtInstance, InferTyVarSourceInfo, Mutability, Re, RelationMode, Ty,
+            TyKind, TyOrRe,
         },
     },
     utils::salsa::{ListIntern, ListInternExt as _, ValueIntern as _, ValueInternExt as _},
@@ -152,6 +156,7 @@ impl<'a, 'sess> BodyCtxt<'a, 'sess> {
         mut lvalues: Option<&mut PatLvalueState>,
     ) {
         let s = self.session();
+        let path_fmt_opts = PathFmtMode::PUBLIC_FOR_DIAG.to_opts(Some(self.item().as_def_id()));
 
         let res = match pat.r(s).kind {
             HirPatKind::Hole | HirPatKind::Error(_) => {
@@ -295,9 +300,7 @@ impl<'a, 'sess> BodyCtxt<'a, 'sess> {
                             pat.r(s).span,
                             format_args!(
                                 "demand type must be tuple; got {}",
-                                self.ccx()
-                                    .pretty(ClausePrettyFmtOpts::default())
-                                    .wrap(demand)
+                                self.ccx().pretty(ClausePrettyFmtOpts::default()).ty(demand)
                             ),
                         )
                         .emit());
@@ -440,7 +443,7 @@ impl<'a, 'sess> BodyCtxt<'a, 'sess> {
                             "this pattern has{at_least} {child_count} field{}, but the \
                              corresponding tuple {} {only}has {}",
                             if child_count == 1 { "" } else { "s" },
-                            ctor.def.r(s).owner.bare_identified_what(s),
+                            ctor.def.r(s).owner.bare_identified_what(s, path_fmt_opts),
                             expected_len,
                         ),
                     )
@@ -449,14 +452,14 @@ impl<'a, 'sess> BodyCtxt<'a, 'sess> {
 
                 // Check fields
                 for (pat, field) in fields.zip(&ctor.def.r(s).fields, s) {
-                    if !field.vis.is_visible_to(s, self.item()) {
+                    if !FrozenModuleTree(s).is_visible(self.item().as_def_id(), field.vis) {
                         Diag::span_err(
                             pat.r(s).span,
                             format_args!(
                                 "field `{}` of {} is not visible to {}",
                                 field.idx.raw(),
-                                ctor.def.r(s).owner.bare_identified_what(s),
-                                self.item().r(s).bare_category_path(s),
+                                ctor.def.r(s).owner.bare_identified_what(s, path_fmt_opts),
+                                self.item().bare_what_path(s, path_fmt_opts),
                             ),
                         )
                         .emit();
@@ -465,7 +468,7 @@ impl<'a, 'sess> BodyCtxt<'a, 'sess> {
                     let demand = self.ccx_mut().import_elsewhere(
                         &ClauseImportEnv::new(
                             Some(adt_ty),
-                            [GenericSubst::new(adt_item.r(s).generics, ctor.params)],
+                            [GenericSubst::new(adt_item.generics(s), ctor.params)],
                         ),
                         *field.ty,
                     );
@@ -530,7 +533,7 @@ impl<'a, 'sess> BodyCtxt<'a, 'sess> {
                     let demand = self.ccx_mut().import_elsewhere(
                         &ClauseImportEnv::new(
                             Some(adt_ty),
-                            [GenericSubst::new(adt_item.r(s).generics, ctor.params)],
+                            [GenericSubst::new(adt_item.generics(s), ctor.params)],
                         ),
                         **ty,
                     );
@@ -635,7 +638,7 @@ impl<'a, 'sess> BodyCtxt<'a, 'sess> {
                     expected_syntax.style_name(),
                     self.ccx()
                         .pretty(ClausePrettyFmtOpts::default())
-                        .wrap(ctor.def),
+                        .adt_ctor(ctor.def),
                     actual_syntax.style_name(),
                 ),
             )

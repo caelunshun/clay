@@ -333,7 +333,7 @@ impl<'a, 'sess> ClausePrettyFmtCx<'a, 'sess> {
         })
     }
 
-    pub fn fmt(&self, value: Obj<AdtCtor>) -> impl fmt::Display {
+    pub fn adt_ctor(&self, value: Obj<AdtCtor>) -> impl fmt::Display {
         fmt::from_fn(move |f| {
             let s = self.session();
             f.write_str(

@@ -7,10 +7,10 @@ use crate::{
         ObligationTermination, Promise, PromiseHandle, PromiseMode, PromiseResolutionQueue,
         ReAndReUnifyError, ReConstraintOrder, RePermissionFlags, TyAndSimpleTySetUnifyError,
         TyAndTyRegionUnifyError, TyAndTyStructuralUnifyError, TyAndTyUnifyError,
-        TyAndTyUnifyErrorKind, UnifyCx, UnifyCxMode, UniversalElaboration, impl_cache,
+        TyAndTyUnifyErrorKind, UnifyCx, UnifyCxMode, UniversalElaboration, krate_impl_cache,
     },
     syntax::{
-        defs::DefId,
+        defs::{DefId, LangItems, krate_lang_items},
         types::{
             InferTyVar, InferTyVarSourceInfo, Re, RelationMode, SimpleTySet, TraitClause,
             TraitClauseList, TraitParam, TraitSpec, Ty, TyKind, TyOrRe, TyOrReList, UniversalReVar,
@@ -145,6 +145,7 @@ pub struct ClauseCx<'sess> {
     ucx: UnifyCx<'sess>,
     scope: DefId,
     impl_cache: &'sess ImplCache,
+    lang_items: &'sess LangItems,
     pending_obligations: Vec<ClauseObligationState<'sess>>,
     promise_resolutions: PromiseResolutionQueue<'sess>,
     promise_mode: PromiseMode,
@@ -173,10 +174,13 @@ struct UniversalTyProjDescriptor {
 
 impl<'sess> ClauseCx<'sess> {
     pub fn new(s: &'sess Session, scope: DefId, mode: UnifyCxMode) -> Self {
+        let krate = scope.krate(s.db());
+
         Self {
             ucx: UnifyCx::new(s, mode),
             scope,
-            impl_cache: krate_impl_cache(s.db(), scope.krate(s.db())),
+            impl_cache: krate_impl_cache(s.db(), krate),
+            lang_items: krate_lang_items(s.db(), krate),
             pending_obligations: Vec::new(),
             promise_resolutions: PromiseResolutionQueue::default(),
             promise_mode: PromiseMode::RootContext,
@@ -199,7 +203,7 @@ impl<'sess> ClauseCx<'sess> {
     }
 
     pub fn lang_items(&self) -> &'sess LangItems {
-        self.tcx.lang_items
+        self.lang_items
     }
 
     pub fn ucx(&self) -> &UnifyCx<'sess> {
